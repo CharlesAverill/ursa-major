@@ -48,6 +48,9 @@ Every optimization must keep the differential tests and fuzzing green
 and, as far as possible, come with its proof obligation in
 correctness.md.
 
+The real-hardware evaluation plan (boards, timing, energy) is in
+[evaluation.md](evaluation.md).
+
 ## Phase 2b: hot-path analysis (suggesting hardware functions)
 
 **Goal: profile a program and suggest which functions would be sped up
