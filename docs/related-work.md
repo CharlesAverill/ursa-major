@@ -1,0 +1,250 @@
+# Related work
+
+This is a working document: I add entries as I read papers. Each entry says
+**what it is**, **what Ursa Major reuses from it**, and **how we differ**.
+Entries marked *(unread, from abstract)* are papers I have only seen the
+abstract/summary of; if you can send me the PDF, see `docs/papers-wanted.md`.
+
+Ursa Major = CompCert fork that compiles functions marked
+`__attribute__((hardware))` to Kôika rule-based hardware, replaces their
+bodies in the software image with MMIO driver stubs, and (eventually) proves
+that the composed CPU + accelerator system has the same observable behavior
+(CompCert event traces) as the original C program.
+
+---
+
+## 1. Compositional / separate verified compilation (linking different compilations)
+
+### Compositional CompCert — Stewart, Beringer, Cuellar, Appel (POPL 2015)
+<https://www.cs.princeton.edu/~appel/papers/compcomp.pdf>,
+and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
+(Princeton TR-980-15, 2015).
+
+* **What:** First verified *separate* compiler Clight → x86. Introduces
+  **interaction semantics**: a module's semantics is a core-step relation that
+  can *halt at an external call* (`at_external`), wait for the environment,
+  and *resume* (`after_external`) with a return value and an updated memory.
+  **Language-independent linking** composes modules written in *different*
+  languages (each with its own interaction semantics) into one program
+  semantics, and **structured simulations** (logical relations over memory
+  injections with "leakage" / "reach-closure" conditions) let each module be
+  compiled and verified independently.
+* **Reuse in Ursa Major:** This is the conceptual backbone of our
+  correctness story. A hardware function is a *module in another language*
+  (Kôika). Its interaction with the C caller is exactly an interaction
+  semantics: it is *called* with arguments, it *suspends at external calls*
+  (e.g. `printf`, loads/stores to shared memory) which the software side
+  services, and it *returns*. Our "upcall" protocol (see `docs/design.md`) is
+  a hardware realization of `at_external`/`after_external`. The proof plan
+  (`docs/correctness.md`) states the hardware-side obligation as a structured
+  simulation between the RTL function's interaction semantics and the Kôika
+  device's interaction semantics as observed through MMIO.
+* **Difference:** CompComp links modules that all run on the *same* machine
+  and share one memory; we link a CPU-side Asm module with a device whose
+  "memory" is a set of Kôika registers and which reaches CPU memory only via
+  the software stub. We also need a *time-level* bridge (cycles of a rule
+  scheduler ↔ steps of a small-step semantics), which CompComp doesn't have.
+* *Note:* the goal statement mentions Gordon Stewart's work on composing
+  CompCert compilations — this is that line of work. If there is a more
+  recent Stewart paper you had in mind (e.g. from Ohio University) please
+  point me at it; I could not find one specifically about hardware.
+
+### Beringer, Stewart, Dockins, Appel — Verified Compilation for Shared-Memory C (ESOP 2014)
+<https://www.cs.princeton.edu/~appel/papers/shmemc.pdf>
+* **What:** Predecessor of CompComp: CompCert correctness when the
+  *environment* (not itself compiled) shares memory with the compiled
+  program. **Reuse:** exactly our situation on the software side — the
+  hardware unit is an uncompiled (from the CPU's point of view) environment
+  that touches CPU memory only via well-defined external interactions.
+
+### CompCertX / Stack-Aware CompCert — Wang, Wilke, Shao (POPL 2019); CertiKOS
+<https://flint.cs.yale.edu/shao/papers/sacc.pdf>
+* Contextual compilation of *layers*; finite stack. Relevant for (future)
+  bounding the stack the stub allocates for the hardware function.
+
+### CompCertM — Song, Cho, Kim, Kang, Hur (POPL 2020)
+* Mixed C/assembly verified compilation with *refinement under self-related
+  contexts (RUSC)*. Relevant because a hardware function compiled by us is,
+  from CompCert's view, a hand-written foreign module. *(unread, from abstract)*
+
+### CompCertO — Koenig & Shao (PLDI 2021)
+<https://flint.cs.yale.edu/flint/publications/compcerto.pdf>
+* **What:** CompCert with *open-module* semantics: each language has a
+  **language interface** (questions/answers, e.g. `C` = function name + args
+  + memory, `Asm` = register file + memory), and the correctness theorem is a
+  **simulation convention** between source and target interfaces. Based on
+  game semantics.
+* **Reuse:** We adopt CompCertO's vocabulary for the theorem statement: the
+  hardware device + its stub is an open module with the **C language
+  interface** (`li_c`): a question is `(function, args, memory)`, an answer
+  is `(retval, memory)`, and *outgoing* questions are the upcalls. The
+  stub+device must *refine* the original RTL/Clight function at `li_c`, and
+  then CompCertO-style horizontal composition gives whole-program
+  correctness. CompCertO itself is a fork of an older CompCert; we port the
+  *ideas*, not the code (see `docs/correctness.md` §3).
+
+### Fully Composable and Adequate Verified Compilation with Direct Refinements between Open Modules — Zhang, Wang, Wu, Koenig, Shao (POPL 2024)
+<https://arxiv.org/pdf/2302.12990>
+* Shows that CompCertO-style refinements can be made *direct* (C-level to
+  Asm-level with one simple convention) and adequate. **Reuse:** argues
+  that our end-to-end theorem can be stated with a single, simple
+  convention at the HW/SW boundary rather than CompCertO's full stack.
+
+### CompCertOC (Yale FLINT, TR) — multi-threaded/concurrent open modules
+<https://flint.cs.yale.edu/flint/publications/compcertoc-tr.pdf>
+* Relevant once hardware and software run *concurrently* (our
+  greedy event channel lets software service upcalls while the device is
+  still running — but the CPU thread is blocked in the stub, so we stay
+  sequential for now). *(unread, from abstract)*
+
+### Patterson & Ahmed — The Next 700 Compiler Correctness Theorems (ICFP 2019); Linking types (SNAPL 2017)
+* Taxonomy of compositional compiler correctness theorems. Used to
+  classify our theorem (it is a "separate compilation + multi-language
+  linking" theorem in their terms). *(from memory; to cite properly)*
+
+### DimSum — Sammler, Spies, Song, D'Osualdo, Krebbers, Garg, Dreyer (POPL 2023)
+<https://plv.mpi-sws.org/dimsum/>
+* Decentralized multi-language semantics: modules are labeled transition
+  systems with *events at their boundaries*, combined by *wrappers* that
+  translate between languages' events. **Reuse:** our "MMIO wrapper" that
+  translates C call/return events into MMIO register writes/reads is
+  precisely a DimSum-style wrapper; DimSum's design is the cleanest model
+  for stating the HW/SW interop semantics. We may borrow its definitions
+  (they are in Coq/Iris) for the formal "MMIO linking" operator.
+
+### Wang, Cuellar, Chlipala — Compiler Verification Meets Cross-Language Linking via Data Abstraction (OOPSLA 2014)
+<https://people.csail.mit.edu/wangpeng/bedrock-comp.pdf>
+* Linking verified modules from different languages via ADT specs.
+
+---
+
+## 2. Verified hardware compilation / HLS
+
+### Vericert — Herklotz, Pollard, Ramanathan, Wickerson (OOPSLA 2021)
+<https://www.cl.cam.ac.uk/~jpw48/papers/vericert_oopsla21.pdf>,
+Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/vericert>.
+* **What:** Verified C → Verilog HLS **built on CompCert**: CompCert front
+  end down to RTL, then RTL → HTL (a finite-state-machine-with-datapath IR,
+  one FSM state per RTL CFG node, a register per RTL pseudo-register, the
+  stack frame as a RAM) → Verilog. Forward simulation proven in Coq.
+  Follow-ups add scheduling (translation-validated) and resource sharing.
+* **Reuse:** We take Vericert's **compilation scheme** almost verbatim:
+  `RTL → FSMD`. Our IR "HTL-like" layer is expressed directly as a Kôika
+  rule (one `state` register + one register per RTL pseudo-register, a
+  single rule that does a `match state` and executes one RTL instruction per
+  cycle). We also reuse Vericert's proof structure (match_states relating
+  RTL `State`/`Callstate`/`Returnstate` with FSM state register + register
+  file) for the RTL→Kôika simulation (`docs/correctness.md` §4).
+* **Difference:** (1) Vericert compiles *whole programs* (main must be
+  hardware; no calls to external functions, no printf). We compile
+  *individual functions* and need the HW/SW boundary, MMIO and event
+  forwarding. (2) We target Kôika rather than Verilog so that we can reuse
+  Kôika's *verified* compiler from rules to circuits, and Kôika's
+  cycle-accurate simulator (Cuttlesim). (3) Vericert's memory = on-chip
+  RAM for the stack only; we additionally model *shared CPU memory*
+  accessed by upcalls.
+* License note: Vericert is GPL-3.0; Kôika is GPL-3.0; CompCert is
+  INRIA non-commercial/GPL dual. We only reuse *design*, not code, so far.
+
+### Kôika — Bourgeat, Pit-Claudel, Chlipala, Arvind (PLDI 2020)
+"The Essence of Bluespec: A Core Language for Rule-Based Hardware Design".
+<https://github.com/mit-plv/koika>
+* **What:** Coq-embedded rule-based HDL with one-rule-at-a-time (ORAAT)
+  semantics, a formal semantics in terms of *logs* of register reads/writes
+  per cycle, and a **verified compiler to circuits** (then printed as
+  Verilog).
+* **Reuse:** The whole hardware back end. Ursa Major's RTL→Kôika pass
+  produces Kôika `uaction`s (untyped syntax), which go through Kôika's
+  type checker and verified circuit compiler. The correctness of the last
+  mile (Kôika semantics ⇒ circuit semantics) is Kôika's theorem.
+
+### Cuttlesim — Pit-Claudel, Bourgeat, Lau, Arvind, Chlipala (ASPLOS 2021)
+<https://adam.chlipala.net/papers/CuttlesimASPLOS21/>
+* Cycle-accurate C++ models of Kôika designs. **Reuse:** our simulator.
+  The generated model is linked with the compiled software and an MMIO bus
+  shim, so a whole HW/SW program runs as a single native process
+  (`docs/design.md` §5).
+
+### Kami — Choi, Vijayaraghavan, Sherman, Chlipala, Arvind (ICFP 2017)
+* Bluespec-like HDL in Coq with modular refinement proofs (labeled
+  transition systems with method-call labels). Kami's *method-call
+  labels as observable events* is the closest hardware-side analogue to
+  CompCert's event traces and informs how we expose upcalls of the device
+  as labels.
+
+### Other HLS verification
+* LegUp (Canis et al., FPGA 2011 / TECS 2013): *hybrid flow* — user picks C
+  functions to accelerate, rest runs on a soft processor; accelerators and
+  CPU share memory over a bus. **This is the unverified ancestor of exactly
+  our user model** (function-granularity partitioning, attribute/config
+  marking). Nymble (TU Darmstadt) does sub-function partitioning.
+* Translation validation of HLS (e.g. Kundu, Lerner, Gupta 2008; Melchert
+  et al. FMCAD 2025 for CGRA compilers). *(from abstracts)*
+* 3LA / D2A (Huang et al., TODAES 2024): instruction-level abstractions
+  (ILA) as a *formal SW/HW interface* for accelerators. Our MMIO protocol
+  plays the role of their ILA; we could export an ILA-style spec of each
+  generated accelerator.
+
+---
+
+## 3. End-to-end HW/SW verification and MMIO
+
+### Lightbulb — Erbsen, Gruetter, Choi, Wood, Chlipala (PLDI 2021)
+"Integration Verification across Software and Hardware for a Simple Embedded System".
+<https://adam.chlipala.net/papers/LightbulbPLDI21/>
+* **What:** Bedrock2 program + verified compiler + Kami RISC-V processor,
+  one Coq theorem. **MMIO is modeled as a trace of I/O events** (load/store
+  to device addresses with values) — the *interface* both the software
+  proof and the hardware proof agree on.
+* **Reuse:** The idea of making MMIO *trace events* the meeting point
+  between the SW and HW proofs. In CompCert, `volatile` loads/stores to
+  global symbols already produce `Event_vload`/`Event_vstore` trace events —
+  so our stubs perform MMIO with volatile accesses, and the MMIO trace is
+  part of the CompCert trace of the *compiled* program. The proof then
+  shows the "MMIO-projection" of the trace is accepted by the device model
+  and the remaining (I/O) events coincide with the source program's.
+
+### Interaction Tree Semantics for RISC-V: Bridging Compiler and Hardware Verification (arXiv 2605.04933, 2026)
+<https://arxiv.org/html/2605.04933v2>
+* Uses interaction trees as a shared semantics between a compiler and
+  Kôika hardware (refines a Kôika ALU against an ISA spec). *(unread, from
+  abstract)* Very close in spirit; to read in detail. Interaction trees
+  (Xia et al., POPL 2020) are a candidate formalism for the device's
+  upcall behavior.
+
+### BORPH — So & Brodersen (Berkeley TR 2007, FPGA'06/TRETS'08)
+* FPGA designs as *hardware processes* with a **hardware system call
+  interface** (file I/O, stdout, "printf from gateware") serviced by the OS.
+  **Reuse:** our "upcall" channel is a hardware system call interface, and
+  BORPH is the main precedent for servicing I/O *while the hardware runs*
+  rather than after it finishes (see `docs/design.md` §4).
+
+### HW-CBMC (Kroening et al., Oxford)
+* Bounded model checking of C + Verilog co-designs. Our fuzzing harness is
+  the testing analogue: same program, all-software vs. HW/SW, compare traces.
+
+---
+
+## 4. CompCert itself
+
+* Leroy, "Formal verification of a realistic compiler" (CACM 2009) and
+  "A formally verified compiler back-end" (JAR 2009). Relevant facts used:
+  - observable behaviors are `Terminates(trace, ret) | Diverges(trace) |
+    Reacts(traceinf) | Goes_wrong(trace)`;
+  - events are external calls (`Event_syscall`), volatile loads/stores,
+    and annotations;
+  - semantic preservation is a *backward simulation* obtained from forward
+    simulation + determinism of the target.
+* CompCert's RTL (CFG of 3-address instructions over unbounded pseudo-
+  registers) is our hardware entry IR, as in Vericert.
+
+---
+
+## 5. Open questions to resolve by reading
+
+1. Does CompCertO's `li_c` refinement *with outgoing calls* already give us
+   the "suspend at external, resume" composition, so we can avoid porting
+   CompComp's structured simulations? (Likely yes.)
+2. How does the 2026 ITree-RISC-V paper connect Kôika's cycle semantics to a
+   small-step event semantics? Their bridge may be directly reusable for our
+   Kôika-side lemma (`docs/correctness.md` §5).

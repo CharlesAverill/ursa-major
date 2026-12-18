@@ -92,3 +92,4 @@
 _build/
 *.install
 .vscode
+_opam
