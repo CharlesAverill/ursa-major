@@ -1,0 +1,11 @@
+(coq.theory
+ (name examples)
+ (modules :standard)
+ (mode vo)
+ (theories Ltac2 Koika))
+
+(env
+ (dev (flags (:standard -w -39))))
+
+(include dune.inc)
+

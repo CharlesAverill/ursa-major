@@ -87,3 +87,8 @@
 .csdp.cache
 # Build auxiliaries
 /build
+
+# --- Ursa Major additions ---
+_build/
+*.install
+.vscode

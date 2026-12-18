@@ -1,0 +1,6 @@
+(coq.theory
+ (package koika)
+ (name Koika)
+ (modules :standard)
+ (mode vo)
+ (theories Ltac2))

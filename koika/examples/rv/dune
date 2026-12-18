@@ -1,0 +1,8 @@
+(coq.theory
+ (name rv)
+ (modules :standard)
+ (mode vo)
+ (theories Ltac2 Koika)
+ (flags "-w" "-overriding-logical-loadpath"))
+
+(include dune.inc)
