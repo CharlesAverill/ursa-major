@@ -1,0 +1,77 @@
+; `dune test`: differential tests of Ursa Major.  Every program is built
+; twice -- all-software (-fno-hardware) and HW/SW (hardware functions on
+; the Cuttlesim models of their Koika units) -- and must print the same
+; output and exit with the same status.
+
+(data_only_dirs multi)
+
+; Hand-written tests (ursa/tests/unit/*.c)
+(rule
+ (alias runtest)
+ (deps
+  difftest.sh
+  (glob_files unit/*.c)
+  %{workspace_root}/dist)
+ (action
+  (setenv
+   CCOMP
+   %{workspace_root}/dist/bin/ccomp
+   (setenv
+    STDLIB
+    %{workspace_root}/dist/lib/compcert
+    (setenv
+     URSA_HWGEN
+     %{workspace_root}/dist/bin/ursa-hwgen
+     (run sh %{dep:run-unit.sh}))))))
+
+; Multi-file program, separate compilation (ursa/tests/multi)
+(rule
+ (alias runtest)
+ (deps
+  (glob_files multi/*.c)
+  ../include/ursa.h
+  %{workspace_root}/dist)
+ (action
+  (setenv
+   CCOMP
+   %{workspace_root}/dist/bin/ccomp
+   (setenv
+    URSA_HWGEN
+    %{workspace_root}/dist/bin/ursa-hwgen
+    (run sh %{dep:run-multi.sh})))))
+
+; Fuzzing smoke test: one program per domain of the corpus (downloaded on
+; first use; skipped when offline).  The full campaign: dune build @fuzz
+(rule
+ (alias runtest)
+ (deps
+  (glob_files fuzz/*.py)
+  %{workspace_root}/dist)
+ (action
+  (setenv
+   CCOMP
+   %{workspace_root}/dist/bin/ccomp
+   (setenv
+    STDLIB
+    %{workspace_root}/dist/lib/compcert
+    (setenv
+     URSA_HWGEN
+     %{workspace_root}/dist/bin/ursa-hwgen
+     (run sh %{dep:run-fuzz.sh} --smoke))))))
+
+(rule
+ (alias fuzz)
+ (deps
+  (glob_files fuzz/*.py)
+  %{workspace_root}/dist)
+ (action
+  (setenv
+   CCOMP
+   %{workspace_root}/dist/bin/ccomp
+   (setenv
+    STDLIB
+    %{workspace_root}/dist/lib/compcert
+    (setenv
+     URSA_HWGEN
+     %{workspace_root}/dist/bin/ursa-hwgen
+     (run sh %{dep:run-fuzz.sh}))))))

@@ -6,6 +6,11 @@
 #
 # usage: difftest.sh [-k] file.c [extra ccomp args...]
 #   env: CCOMP (default: ccomp next to this repo), URSA_HWGEN, STDLIB
+# Make tool paths given in the environment absolute (dune passes relative ones).
+for v in CCOMP STDLIB URSA_HWGEN URSA_CORPORA; do
+  eval "p=\${$v:-}"
+  case "$p" in ""|/*) ;; *) eval "$v=\$(cd \"\$(dirname \"\$p\")\" && pwd)/\$(basename \"\$p\")"; export $v ;; esac
+done
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)

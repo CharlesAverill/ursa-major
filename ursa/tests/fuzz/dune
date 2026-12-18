@@ -1,0 +1,2 @@
+; Downloaded third-party programs (fuzz.py --fetch); never interpreted by dune.
+(data_only_dirs corpora)

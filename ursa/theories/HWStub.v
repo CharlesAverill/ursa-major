@@ -45,6 +45,7 @@ Require Import RTL.
 Require Import RTLtyping.
 Require Import KIR.
 Require Import RTLtoKIR.
+Require Import Liveness.
 
 Local Open Scope Z_scope.
 Local Open Scope error_monad_scope.
@@ -144,6 +145,36 @@ Fixpoint bfold_right {A: Type} (f: A -> node -> bm node) (l: list A) (k: node) :
 
 (** * Stub generation *)
 
+(** * Registers to preserve around a call upcall
+
+    A call may re-enter the unit; the stub then keeps the unit's live
+    registers on the CPU (see [service]).  We use CompCert's backward
+    dataflow solver with a *strict* liveness: unlike [Liveness.transfer],
+    an operation or load whose result is dead still reads its arguments
+    (the hardware executes it; a dead load is even an upcall that
+    dereferences its address). *)
+
+(** Strict liveness = [Liveness.analyze] on a copy of [f] where every
+    operation and load is replaced by a builtin with the same arguments
+    and result ([Liveness.transfer] treats builtins as always reading
+    their arguments and killing their results). *)
+Definition strictify (i: instruction) : instruction :=
+  match i with
+  | Iop _ args res s | Iload _ _ args res s =>
+      Ibuiltin (EF_debug 1%positive 1%positive nil) (List.map (@BA reg) args) (BR res) s
+  | _ => i
+  end.
+
+Definition strict_function (f: function) : function :=
+  mkfunction f.(fn_sig) f.(fn_params) f.(fn_stacksize)
+             (PTree.map1 strictify f.(fn_code)) f.(fn_entrypoint).
+
+Definition live_after (f: function) : node -> list reg :=
+  match Liveness.analyze (strict_function f) with
+  | Some live => fun n => Regset.elements live!!n
+  | None => fun _ => used_regs f
+  end.
+
 Section STUB.
 
 Variable unit_id: Z.          (**r the hardware unit (we use the ident of [f]) *)
@@ -195,7 +226,7 @@ Definition ret_kind (sg: signature) : option mmio_kind :=
     Calls may re-enter the unit: directly (recursion), or indirectly
     (through other functions, callbacks, ...).  The unit has a single
     register file, so around a call the stub keeps the unit's context
-    [saved] (all its registers) in its own pseudo-registers -- which
+    [saved] (its registers live after the call) in its own pseudo-registers -- which
     have the same numbers -- i.e. on the CPU stack, and writes it back
     afterwards. *)
 Definition service (sg: signature) (saved: list reg) (i: instruction) (loop: node) : bm node :=
@@ -228,12 +259,12 @@ Definition service (sg: signature) (saved: list reg) (i: instruction) (loop: nod
     end;
   bfold_right read_reg uses exec.
 
-Definition dispatch (sg: signature) (saved: list reg) (c: code) (upcalls: list node) (loop: node) : bm node :=
+Definition dispatch (sg: signature) (saved: node -> list reg) (c: code) (upcalls: list node) (loop: node) : bm node :=
   bfold_right
     (fun n next =>
        match c!n with
        | Some i =>
-           bdo site <- service sg saved i loop;
+           bdo site <- service sg (saved n) i loop;
            emit (Icond (Ccompluimm Ceq (Int64.repr (Zpos n))) (r_pc :: nil) site next)
        | None => bret next
        end)
@@ -248,7 +279,7 @@ Definition stub_code (f: function) (upcalls: list node) : bm node :=
     | Some k => bdo n <- emit (Ireturn (Some r_ret)); mmio_read k (kreg_index KRret) r_ret n
     end;
   (* UPCALL: read [pc] and dispatch *)
-  bdo n_disp <- dispatch f.(fn_sig) (used_regs f) f.(fn_code) upcalls loop;
+  bdo n_disp <- dispatch f.(fn_sig) (live_after f) f.(fn_code) upcalls loop;
   bdo n_upcall <- mmio_read MK_i64 (kreg_index KRpc) r_pc n_disp;
   bdo n_isup <- emit (Icond (Ccompluimm Ceq (Int64.repr st_upcall)) (r_status :: nil) n_upcall loop);
   bdo n_isdone <- emit (Icond (Ccompluimm Ceq (Int64.repr st_done)) (r_status :: nil) n_done n_isup);

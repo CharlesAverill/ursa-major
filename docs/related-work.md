@@ -62,10 +62,30 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
 * Contextual compilation of *layers*; finite stack. Relevant for (future)
   bounding the stack the stub allocates for the hardware function.
 
-### CompCertM — Song, Cho, Kim, Kang, Hur (POPL 2020)
-* Mixed C/assembly verified compilation with *refinement under self-related
-  contexts (RUSC)*. Relevant because a hardware function compiled by us is,
-  from CompCert's view, a hand-written foreign module. *(unread, from abstract)*
+### CompCertM — Song, Cho, Kim, Kim, Kang, Hur (POPL 2020)
+<https://sf.snu.ac.kr/publications/compcertm.pdf>
+* CompCert 3.5 extended for C/assembly linking with *open (mixed
+  forward-backward) simulations* allowing any memory relation (identity,
+  extension, injection, and a new "injection with module-local
+  invariants"), a *repaired interaction semantics* (behaviors that break
+  the calling convention are UB), and **RUSC** (Refinement Under
+  Self-related Contexts): `p ≽_R q` iff for every context self-related by
+  every relation in `R`, `C[p]` refines `C[q]`. RUSC is compositional
+  horizontally and vertically while letting each pass or module pick its
+  own simulation.
+* Their case studies verify *handwritten assembly modules against
+  specification modules* (`utod`, axiomatized in CompCert, is proved;
+  mutual C/asm recursion with module-local state).
+* For us: a hardware function's stub + device is a foreign module of
+  exactly this kind. RUSC gives a more modular statement of split
+  correctness than our whole-program simulation (HWStubproof.v): prove
+  `stub_f ⊗ D_f ≽_R f` once per function, with a memory relation
+  saying the unit's register file holds the function's frame, then
+  compose with CompCert's passes. The UB discipline for illegal
+  interference is also the right way to rule out software clobbering a
+  unit's MMIO window. Reconsider the proof architecture after the first
+  stub-simulation proofs; CompCertM tracks CompCert 3.5, so porting cost
+  matters.
 
 ### CompCertO — Koenig & Shao (PLDI 2021)
 <https://flint.cs.yale.edu/flint/publications/compcerto.pdf>
@@ -95,7 +115,7 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
 * Relevant once hardware and software run *concurrently* (our
   greedy event channel lets software service upcalls while the device is
   still running — but the CPU thread is blocked in the stub, so we stay
-  sequential for now). *(unread, from abstract)*
+  sequential for now). *(unread, from abstract; PDF wanted, see papers-wanted.md)*
 
 ### Patterson & Ahmed — The Next 700 Compiler Correctness Theorems (ICFP 2019); Linking types (SNAPL 2017)
 * Taxonomy of compositional compiler correctness theorems. Used to
@@ -117,6 +137,21 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
 * Linking verified modules from different languages via ADT specs.
 
 ---
+
+### Kang, Hur, Mansky, Garbuzov, Zdancewic, Vafeiadis — A Formal C Memory Model Supporting Integer-Pointer Casts (PLDI 2015)
+* The *quasi-concrete* memory model: blocks are logical until their
+  address is taken (cast to an integer), then they become concrete.
+  This is the most promising answer to our pointer question
+  (correctness.md §4): a hardware unit receives pointers as 64-bit
+  integers, which in this model is a cast that *realizes* the block;
+  the stub's upcall converts them back. Option 2 of correctness.md §4.
+
+### CompCertS — Besson, Blazy, Wilke (ITP 2015, JAR 2019)
+* CompCert with *symbolic values* and a memory model where pointer bits
+  are well-defined (low-level pointer arithmetic, bit operations on
+  pointers). An alternative to the quasi-concrete model for giving
+  meaning to hardware datapaths that manipulate pointer bits (alignment
+  masks, tagging).
 
 ## 2. Verified hardware compilation / HLS
 
@@ -204,13 +239,26 @@ Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/ver
   shows the "MMIO-projection" of the trace is accepted by the device model
   and the remaining (I/O) events coincide with the source program's.
 
-### Interaction Tree Semantics for RISC-V: Bridging Compiler and Hardware Verification (arXiv 2605.04933, 2026)
-<https://arxiv.org/html/2605.04933v2>
-* Uses interaction trees as a shared semantics between a compiler and
-  Kôika hardware (refines a Kôika ALU against an ISA spec). *(unread, from
-  abstract)* Very close in spirit; to read in detail. Interaction trees
-  (Xia et al., POPL 2020) are a candidate formalism for the device's
-  upcall behavior.
+### Interaction Tree Semantics for RISC-V: Bridging Compiler and Hardware Verification — Kan & Ertel (arXiv 2605.04933, 2026)
+<https://arxiv.org/abs/2605.04933>
+* An ITree semantics of RV32/64I(+CSR) whose instructions emit register
+  and memory *events* interpreted by handlers (virtual → physical memory
+  in two steps), validated by executable tests, and related by `rutt`
+  (heterogeneous up-to-tau bisimulation) to three neighbours: Vellvm
+  (compiler IR, upward), microarchitectural reorderings (laterally), and
+  a **Kôika ALU** (downward): `exec_RTYPE_execALU32_consistent` runs
+  Kôika's `interp_action` on the ALU and shows it produces the bit
+  representation of the value `v` the ISA model writes to `rd`; `v` is
+  the "connecting witness".
+* For us: (1) the Kôika refinement is exactly the shape of our KIR ⇔
+  Kôika bridge (correctness.md §5): run Kôika's interpreter on the
+  converted rule and relate it bitwise to `kcycle`; their per-operation
+  lemmas mirror our `RTLtoKIRproof` datapath lemmas. (2) Their
+  event-relation (`REv`/`RAns`) view is a candidate replacement for our
+  trace-level device consistency if we move to an ITree presentation of
+  the device (each MMIO op an event; the device a handler). (3) Their
+  separation of "specifying effects" from "implementing them" matches our
+  upcall design: a non-native instruction *is* an event the CPU handles.
 
 ### BORPH — So & Brodersen (Berkeley TR 2007, FPGA'06/TRETS'08)
 * FPGA designs as *hardware processes* with a **hardware system call

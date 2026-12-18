@@ -34,7 +34,10 @@ class Program:
                  args=(), rundir=None, desc=""):
         self.name, self.domain, self.repo = name, domain, repo
         self.srcs, self.incs = list(srcs), list(incs)
-        self.cflags, self.ldflags, self.args = list(cflags), list(ldflags), list(args)
+        # -fall: all of CompCert's optional C features (struct passing,
+        # bit fields, long double, ...), as real-world code needs them.
+        self.cflags = ["-fall"] + list(cflags)
+        self.ldflags, self.args = list(ldflags), list(args)
         self.rundir, self.desc = rundir, desc
 
 
@@ -122,11 +125,14 @@ def programs():
         rel = f"bench/parallel/rosace/thread{t}"
         ps.append(Program(f"flight/rosace-th{t}", "flight", "tacle-bench",
                           c_sources("tacle-bench", rel), incs=[rel], ldflags=["-lm"],
+                          # tentative definitions in headers; wcclibm.h #defines int32_t
+                          cflags=["-fcommon", "-Wp,-include,stdint.h"],
                           desc=f"ROSACE flight controller (ONERA), thread {t}"))
     # Space: DEBIE-1 (ESA/SSF) instrument software, x86 harness
     rel = "bench/parallel/DEBIE/code"
     ps.append(Program("space/debie", "space", "tacle-bench",
-                      c_sources("tacle-bench", rel) + c_sources("tacle-bench", rel + "/harness"),
+                      c_sources("tacle-bench", rel) + c_sources("tacle-bench", rel + "/harness")
+                      + c_sources("tacle-bench", rel + "/arch/x86"),
                       incs=[rel, rel + "/harness", rel + "/arch/x86"], ldflags=["-lm"],
                       desc="DEBIE-1 space debris detector on-board software (ESA), test harness"))
     # --- CompCert's own benchmarks ---

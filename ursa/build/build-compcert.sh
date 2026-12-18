@@ -1,0 +1,40 @@
+#!/bin/sh
+# Build Ursa Major's CompCert (ccomp + runtime) for `dune build`.
+#
+# CompCert is built by its own Makefile (configure, Rocq proofs,
+# extraction, menhir, ocamlopt).  To keep this incremental, the build
+# happens in a persistent work tree, _build/ursa-compcert, which is
+# synchronized (rsync, preserving timestamps) with the source files of
+# compcert/ and ursa/{theories,ocaml,include}; the installed result is
+# then copied to the dune directory target given as $2.
+#
+# usage: build-compcert.sh HWGEN_EXE DIST_DIR      (run by dune from _build/default)
+set -eu
+hwgen=$(realpath "$1")
+dist=$2
+src=$(cd ../.. && pwd)                  # the source tree (dune runs us in _build/default)
+work=$src/_build/ursa-compcert
+mkdir -p "$work"
+
+# 1. Sync the sources (tracked or new, not ignored: generated files excluded).
+(cd "$src" && git ls-files -z --cached --others --exclude-standard \
+                 compcert ursa/theories ursa/ocaml ursa/include) |
+  rsync -a --from0 --files-from=- "$src" "$work"
+
+# 2. Configure (once) and build.
+cd "$work/compcert"
+if [ ! -f Makefile.config ] || [ configure -nt Makefile.config ]; then
+  ./configure -ignore-rocq-version -prefix "$work/dist" x86_64-linux
+fi
+jobs=$(nproc 2>/dev/null || echo 4)
+make -j"$jobs" all >"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
+make install >>"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
+
+# 3. Install into the dune target: bin/ccomp (+ ursa-hwgen next to it,
+#    where ccomp looks for it), share/compcert.ini, lib/compcert.
+cd - >/dev/null
+rm -rf "$dist"
+mkdir -p "$dist"
+cp -r "$work/dist/bin" "$work/dist/share" "$work/dist/lib" "$dist/"
+cp "$hwgen" "$dist/bin/ursa-hwgen"
+echo "Ursa Major CompCert built: $dist/bin/ccomp (log: $work/build.log)"

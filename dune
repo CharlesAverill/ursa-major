@@ -1,0 +1,41 @@
+; Ursa Major: `dune build` builds everything:
+;   - Koika (koika/, its own dune files) and ursa-hwgen (ursa/hwgen);
+;   - Ursa Major's CompCert (compcert/ + ursa/{theories,ocaml,include}),
+;     by CompCert's Makefile, driven by ursa/build/build-compcert.sh,
+;     installed into _build/default/dist:
+;        dist/bin/ccomp  dist/bin/ursa-hwgen  dist/lib/compcert  dist/share
+; `dune test` runs the differential tests (ursa/tests).
+
+; CompCert has no dune files; it is built by its Makefile (rule below).
+(data_only_dirs compcert)
+
+(rule
+ (targets
+  (dir dist))
+ (deps
+  ursa/build/build-compcert.sh
+  (glob_files_rec compcert/*.v)
+  (glob_files_rec compcert/*.vp)
+  (glob_files_rec compcert/*.vy)
+  (glob_files_rec compcert/*.ml)
+  (glob_files_rec compcert/*.mli)
+  (glob_files_rec compcert/*.mll)
+  (glob_files_rec compcert/*.mly)
+  (glob_files_rec compcert/*.c)
+  (glob_files_rec compcert/*.h)
+  (glob_files_rec compcert/*.S)
+  (glob_files_rec compcert/*Makefile*)
+  compcert/configure
+  compcert/VERSION
+  (glob_files ursa/theories/*.v)
+  (glob_files ursa/ocaml/*.ml)
+  (glob_files ursa/include/*.h))
+ (action
+  (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist)))
+
+; `dune build` = everything (directory targets are not in @all).
+(alias
+ (name default)
+ (deps
+  dist
+  (alias_rec all)))
