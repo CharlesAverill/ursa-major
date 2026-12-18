@@ -198,6 +198,8 @@ Proof.
      [ptr_enc] (correctness.md §4). *)
 Admitted.
 
+(** General case: unsigned comparisons may compare pointers, which
+    depends on the pointer encoding [ptr_enc] (correctness.md §4). *)
 Theorem tr_condition_correct:
   forall ptr_enc width_of cond args e (rs: regset) st m b,
   pseudo_64 width_of ->
@@ -207,6 +209,123 @@ Theorem tr_condition_correct:
   snd (eval_kexpr width_of st e) = (if b then 1 else 0).
 Proof.
 Admitted.
+
+(** * Conditions: all integer comparisons and mask tests (no pointers) *)
+
+Lemma signed_of_32: forall x, signed_of 32 (Int.unsigned x) = Int.signed x.
+Proof.
+  intros. unfold signed_of. rewrite int_unsigned_mask_32.
+  unfold Int.signed. change (two_power_nat (Nat.pred 32)) with Int.half_modulus.
+  change (two_power_nat 32) with Int.modulus. reflexivity.
+Qed.
+
+Lemma signed_of_64: forall x, signed_of 64 (Int64.unsigned x) = Int64.signed x.
+Proof.
+  intros. unfold signed_of. rewrite int64_unsigned_mask_64.
+  unfold Int64.signed. change (two_power_nat (Nat.pred 64)) with Int64.half_modulus.
+  change (two_power_nat 64) with Int64.modulus. reflexivity.
+Qed.
+
+Definition bit (b: bool) : Z := if b then 1 else 0.
+
+(** Comparisons of two 32-bit values, signed. *)
+Ltac cmp_cases :=
+  repeat match goal with
+  | |- context [Z.gtb ?a ?b] => rewrite (Z.gtb_ltb a b)
+  | |- context [Z.geb ?a ?b] => rewrite (Z.geb_leb a b)
+  | |- context [Z.ltb ?a ?b] => destruct (Z.ltb_spec a b)
+  | |- context [Z.leb ?a ?b] => destruct (Z.leb_spec a b)
+  | |- context [Z.eqb ?a ?b] => destruct (Z.eqb_spec a b)
+  | |- context [zlt ?a ?b] => destruct (zlt a b)
+  | |- context [zeq ?a ?b] => destruct (zeq a b)
+  end; simpl; try lia; auto.
+
+Definition kcmp (s: bool) (c: comparison) : kbinop :=
+  match c with Ceq => KEq | Cne => KNe | Clt => KLt s | Cle => KLe s
+             | Cgt => KGt s | Cge => KGe s end.
+
+Lemma tr_cmp_kcmp: forall s c a b, tr_cmp s c a b = KEbinop (kcmp s c) a b.
+Proof. destruct c; reflexivity. Qed.
+
+Lemma cmp_signed_32:
+  forall c x y,
+  snd (eval_binop (kcmp true c) (32%nat, Int.unsigned x) (32%nat, Int.unsigned y)) = bit (Int.cmp c x y).
+Proof.
+  intros. destruct c; simpl; unfold cmp_val, bool_val, bit, Int.eq, Int.lt;
+  rewrite ?signed_of_32; cmp_cases.
+Qed.
+
+Lemma cmp_signed_64:
+  forall c x y,
+  snd (eval_binop (kcmp true c) (64%nat, Int64.unsigned x) (64%nat, Int64.unsigned y)) = bit (Int64.cmp c x y).
+Proof.
+  intros. destruct c; simpl; unfold cmp_val, bool_val, bit, Int64.eq, Int64.lt;
+  rewrite ?signed_of_64; cmp_cases.
+Qed.
+
+Lemma cmp_unsigned_32:
+  forall c x y,
+  snd (eval_binop (kcmp false c) (32%nat, Int.unsigned x) (32%nat, Int.unsigned y)) = bit (Int.cmpu c x y).
+Proof.
+  intros. destruct c; simpl; unfold cmp_val, bool_val, bit, Int.eq, Int.ltu; cmp_cases.
+Qed.
+
+Lemma cmp_unsigned_64:
+  forall c x y,
+  snd (eval_binop (kcmp false c) (64%nat, Int64.unsigned x) (64%nat, Int64.unsigned y)) = bit (Int64.cmpu c x y).
+Proof.
+  intros. destruct c; simpl; unfold cmp_val, bool_val, bit, Int64.eq, Int64.ltu; cmp_cases.
+Qed.
+
+(** Integer-valued registers (no pointers, no undef). *)
+Definition int_encodes (v: val) (z: Z) : Prop :=
+  match v with
+  | Vint n => z = Int.unsigned n
+  | Vlong n => z = Int64.unsigned n
+  | _ => False
+  end.
+
+Lemma eval_rd_long:
+  forall width_of st r n,
+  pseudo_64 width_of -> st (KRpseudo r) = Int64.unsigned n ->
+  eval_kexpr width_of st (rd r) = (64%nat, Int64.unsigned n).
+Proof. intros. unfold rd. cbn [eval_kexpr]. rewrite H, H0. auto. Qed.
+
+Lemma eval_c32: forall width_of st n, eval_kexpr width_of st (c32 n) = (32%nat, Int.unsigned n).
+Proof. intros. unfold c32. cbn [eval_kexpr]. rewrite int_unsigned_mask_32. auto. Qed.
+
+Lemma eval_c64: forall width_of st n, eval_kexpr width_of st (c64 n) = (64%nat, Int64.unsigned n).
+Proof. intros. unfold c64. cbn [eval_kexpr]. rewrite int64_unsigned_mask_64. auto. Qed.
+
+Theorem tr_condition_correct_int:
+  forall width_of cond args e (rs: regset) st m b,
+  pseudo_64 width_of ->
+  tr_condition cond args = Some e ->
+  (forall r, In r args -> int_encodes rs#r (st (KRpseudo r))) ->
+  eval_condition cond rs##args m = Some b ->
+  snd (eval_kexpr width_of st e) = bit b.
+Proof.
+  intros until b; intros W TR ENC EV.
+  destruct cond; simpl in TR;
+  (destruct args as [|a1 [|a2 [|a3 args]]]; try discriminate; inv TR);
+  simpl in EV;
+  pose proof (ENC a1 (or_introl eq_refl)) as H1; unfold int_encodes in H1;
+  try (pose proof (ENC a2 (or_intror (or_introl eq_refl))) as H2; unfold int_encodes in H2);
+  destruct (rs#a1); try contradiction;
+  try (destruct (rs#a2); try contradiction);
+  simpl in EV; try discriminate; inv EV;
+  rewrite ?tr_cmp_kcmp; cbn [eval_kexpr].
+  (* 32-bit register-register *)
+  all: try (rewrite (eval_lo32_int _ _ a1 _ W H1)); try (rewrite (eval_lo32_int _ _ a2 _ W H2)).
+  all: try (rewrite (eval_rd_long _ _ a1 _ W H1)); try (rewrite (eval_rd_long _ _ a2 _ W H2)).
+  all: rewrite ?eval_c32, ?eval_c64.
+  all: first [ apply cmp_signed_32 | apply cmp_signed_64 | apply cmp_unsigned_32
+             | apply cmp_unsigned_64 | idtac ].
+  all: simpl; unfold bool_val, bit, Int.eq, Int.zero; simpl.
+  all: rewrite H1, Z.shiftr_0_r, !int_unsigned_mask_32; unfold Int.and;
+       rewrite !Int.unsigned_repr_eq; unfold mask;
+       change (two_power_nat 32) with Int.modulus; cmp_cases.
+Qed.
 
 (** * Write-once: the generated rule never aborts *)
 

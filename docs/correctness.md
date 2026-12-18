@@ -272,7 +272,7 @@ Remaining obligations on this side:
 | `ursa/theories/HWStub.v` | stub generation | ✅ (definitions) |
 | `ursa/theories/UrsaCompiler.v` | pipeline | ✅ (definitions) |
 | `ursa/theories/Device.v` | MMIO events, device LTS, erasure, device-consistency, system behaviors | ✅ definitions, basic lemmas proved |
-| `ursa/theories/RTLtoKIRproof.v` | value encoding; datapath lemmas; write-once | ✅ write-once (units never abort), int/long consts, Omove, Osub/Omul/Oand/Oor/Oxor; 🟡 general `tr_operation_correct`, `tr_condition_correct` |
+| `ursa/theories/RTLtoKIRproof.v` | value encoding; datapath lemmas; write-once | ✅ write-once (units never abort), int/long consts, Omove, Osub/Omul/Oand/Oor/Oxor, `tr_condition_correct_int` (all integer comparisons and mask tests); 🟡 general `tr_operation_correct`, pointer comparisons |
 | `ursa/theories/HWStubproof.v` | product semantics RTL ⊗ devices (deterministic tick schedule); `ursa_split_correct` stated | ✅ semantics; 🟡 `match_states`, simulation |
 | `ursa/theories/UrsaCorrectness.v` | end-to-end theorem `transf_c_program_hw_correct`, decomposition lemmas | 🟡 stated, proofs admitted |
 | `ursa/theories/KIRtoKoika.v` | KIR ⇔ Kôika | ⬜ |
