@@ -97,7 +97,7 @@ let const w v =
 let binop = function
   | "and" -> P.UBits2 P.UAnd | "or" -> P.UBits2 P.UOr | "xor" -> P.UBits2 P.UXor
   | "lsl" -> P.UBits2 P.ULsl | "lsr" -> P.UBits2 P.ULsr | "asr" -> P.UBits2 P.UAsr
-  | "plus" -> P.UBits2 P.UPlus | "minus" -> P.UBits2 P.UMinus | "mul" -> P.UBits2 P.UMul
+  | "plus" -> P.UBits2 P.UPlus | "minus" -> P.UBits2 P.UMinus | "mulfull" -> P.UBits2 P.UMul
   | "concat" -> P.UBits2 P.UConcat
   | "eq" -> P.UEq false | "ne" -> P.UEq true
   | "lts" -> P.UBits2 (P.UCompare (true, E.CLt)) | "ltu" -> P.UBits2 (P.UCompare (false, E.CLt))
@@ -106,7 +106,24 @@ let binop = function
   | "ges" -> P.UBits2 (P.UCompare (true, E.CGe)) | "geu" -> P.UBits2 (P.UCompare (false, E.CGe))
   | op -> fail "unknown binop %s" op
 
-let rec expr ur (s: S.t) =
+(* Width of a KIR expression (KIR is explicitly sized). *)
+let rec width ur (s: S.t) : int =
+  match s with
+  | S.List [S.Atom "const"; w; _] -> int_of w
+  | S.List [S.Atom "read"; r] ->
+      (match typ_of_value (reg ur r).reg_init with Bits_t n -> n | _ -> fail "non-bits register")
+  | S.List [S.Atom "not"; e] -> width ur e
+  | S.List [S.Atom ("sext" | "zext"); w; e] -> max (int_of w) (width ur e)
+  | S.List [S.Atom "slice"; _; w; _] -> int_of w
+  | S.List [S.Atom "mux"; _; a; _] -> width ur a
+  | S.List [S.Atom ("eq" | "ne" | "lts" | "ltu" | "les" | "leu" | "gts" | "gtu" | "ges" | "geu"); _; _] -> 1
+  | S.List [S.Atom "concat"; a; b] -> width ur a + width ur b
+  | S.List [S.Atom "mulfull"; a; b] -> width ur a + width ur b
+  | S.List [S.Atom _; a; _] -> width ur a
+  | s -> fail "bad expression %s" (S.to_string s)
+
+let rec expr ur (s: S.t) = E.UAPos (Pos.StrPos (S.to_string s), expr' ur s)
+and expr' ur (s: S.t) =
   match s with
   | S.List [S.Atom "const"; w; v] -> const (int_of w) (Z.of_string (atom v))
   | S.List [S.Atom "read"; r] -> E.URead (E.P0, reg ur r)
@@ -116,10 +133,27 @@ let rec expr ur (s: S.t) =
   | S.List [S.Atom "slice"; o; w; e] ->
       E.UUnop (P.UBits1 (P.USlice (int_of o, int_of w)), expr ur e)
   | S.List [S.Atom "mux"; c; a; b] -> E.UIf (expr ur c, expr ur a, expr ur b)
+  | S.List [S.Atom "mul"; a; b] when width ur a = 64 ->
+      (* 64-bit modular product from three 32x32->64 multipliers:
+         a*b mod 2^64 = lo(a)lo(b) + ((lo(a)hi(b) + hi(a)lo(b)) mod 2^32) << 32 *)
+      let sl o w e = E.UUnop (P.UBits1 (P.USlice (o, w)), e) in
+      let mul x y = E.UBinop (P.UBits2 P.UMul, x, y) in
+      let add x y = E.UBinop (P.UBits2 P.UPlus, x, y) in
+      let ea = expr ur a and eb = expr ur b in
+      let la = sl 0 32 ea and ha = sl 32 32 ea and lb = sl 0 32 eb and hb = sl 32 32 eb in
+      let cross = add (sl 0 32 (mul la hb)) (sl 0 32 (mul ha lb)) in
+      add (mul la lb) (E.UBinop (P.UBits2 P.UConcat, cross, const 32 Z.zero))
+  | S.List [S.Atom "mul"; a; b] ->
+      (* KIR's modular product = low half of Koika's full product *)
+      E.UUnop (P.UBits1 (P.USlice (0, width ur a)),
+               E.UBinop (P.UBits2 P.UMul, expr ur a, expr ur b))
   | S.List [S.Atom op; a; b] -> E.UBinop (binop op, expr ur a, expr ur b)
   | s -> fail "bad expression %s" (S.to_string s)
 
 let rec action ur (s: S.t) =
+  let short = let t = S.to_string s in if String.length t > 300 then String.sub t 0 300 ^ "..." else t in
+  E.UAPos (Pos.StrPos short, action' ur s)
+and action' ur (s: S.t) =
   match s with
   | S.List [S.Atom "skip"] -> E.USugar E.USkip
   | S.List [S.Atom "write"; r; e] -> E.UWrite (E.P0, reg ur r, expr ur e)
@@ -135,12 +169,15 @@ let compile_unit d : Pos.t Cuttlebone.Compilation.compile_unit =
   let typed =
     match Cuttlebone.Compilation.typecheck_rule Pos.Unknown ast with
     | Ok a -> a
-    | Error (_, err) ->
+    | Error (pos, err) ->
         let what = match err with
           | Cuttlebone.Util.UnboundVariable _ -> "unbound variable"
-          | Cuttlebone.Util.TypeMismatch _ -> "type mismatch"
+          | Cuttlebone.Util.TypeMismatch { expected; actual } ->
+              Printf.sprintf "type mismatch: expected %s, got %s"
+                (typ_to_string expected) (typ_to_string actual)
           | _ -> "ill-typed rule" in
-        fail "Koika rejected the rule of %s: %s" d.name what in
+        let where = match pos with Pos.StrPos s -> s | _ -> "?" in
+        fail "Koika rejected the rule of %s: %s\n  in: %s" d.name what where in
   { c_modname = modname d;
     c_registers = all_regs ur;
     c_rules = [("step", (`InternalRule, typed))];

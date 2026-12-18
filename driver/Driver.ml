@@ -58,7 +58,7 @@ let ursa_process_designs sourcename designs =
   if rc <> 0 then command_error "ursa-hwgen" rc;
   if not (nolink ()) then begin
     let obj = tmp_file ".o" in
-    let rc = command ["g++"; "-std=c++17"; "-O1"; "-w"; "-I"; hwdir; "-c";
+    let rc = command ["g++"; "-std=c++17"; "-O1"; "-w"; "-DNEEDS_BOOST_MULTIPRECISION"; "-I"; hwdir; "-c";
                       Filename.concat hwdir "ursa_sim.cpp"; "-o"; obj] in
     if rc <> 0 then command_error "g++ (hardware simulator)" rc;
     ursa_extra_link := !ursa_extra_link @ [obj; "-lstdc++"]

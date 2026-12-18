@@ -36,7 +36,7 @@ LIB=libcompcert.a
 
 INCLUDES=include/float.h include/stdarg.h include/stdbool.h \
   include/stddef.h include/varargs.h include/stdalign.h \
-  include/stdnoreturn.h
+  include/stdnoreturn.h include/ursa.h
 
 VPATH=$(ARCH)
 

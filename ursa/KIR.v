@@ -67,6 +67,7 @@ Inductive kbinop : Type :=
   | KAnd | KOr | KXor
   | KLsl | KLsr | KAsr          (**r shift amount: second operand, any width *)
   | KPlus | KMinus | KMul       (**r modular, same width *)
+  | KMulFull                    (**r full product: width w1 + w2 (Koika's [Mul]) *)
   | KConcat                     (**r [KConcat hi lo] *)
   | KEq | KNe                   (**r result: 1 bit *)
   | KLt (signed: bool) | KLe (signed: bool)
@@ -152,6 +153,7 @@ Definition eval_binop (op: kbinop) (v1 v2: kval) : kval :=
   | KPlus => (w, mask w (x + y))
   | KMinus => (w, mask w (x - y))
   | KMul => (w, mask w (x * y))
+  | KMulFull => ((w + w2)%nat, x * y)
   | KConcat => ((w + w2)%nat, Z.lor (Z.shiftl x (Z.of_nat w2)) y)
   | KEq => bool_val (Z.eqb x y)
   | KNe => bool_val (negb (Z.eqb x y))

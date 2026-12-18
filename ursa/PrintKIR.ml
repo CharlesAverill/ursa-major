@@ -24,7 +24,7 @@ let reg oc = function
 let binop = function
   | KAnd -> "and" | KOr -> "or" | KXor -> "xor"
   | KLsl -> "lsl" | KLsr -> "lsr" | KAsr -> "asr"
-  | KPlus -> "plus" | KMinus -> "minus" | KMul -> "mul"
+  | KPlus -> "plus" | KMinus -> "minus" | KMul -> "mul" | KMulFull -> "mulfull"
   | KConcat -> "concat" | KEq -> "eq" | KNe -> "ne"
   | KLt s -> if s then "lts" else "ltu"
   | KLe s -> if s then "les" else "leu"

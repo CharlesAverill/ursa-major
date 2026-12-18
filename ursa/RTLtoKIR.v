@@ -150,7 +150,7 @@ Definition tr_operation (op: operation) (args: list reg) : option kexpr :=
   | Omulhs, a1 :: a2 :: nil =>
       Some (z64 (hi32 (bin KMul (s64 (lo32 (rd a1))) (s64 (lo32 (rd a2))))))
   | Omulhu, a1 :: a2 :: nil =>
-      Some (z64 (hi32 (bin KMul (z64 (lo32 (rd a1))) (z64 (lo32 (rd a2))))))
+      Some (z64 (hi32 (bin KMulFull (lo32 (rd a1)) (lo32 (rd a2)))))
   | Oand, a1 :: a2 :: nil => Some (op32 KAnd (rd a1) (rd a2))
   | Oandimm n, a1 :: nil => Some (op32i KAnd (rd a1) n)
   | Oor, a1 :: a2 :: nil => Some (op32 KOr (rd a1) (rd a2))
@@ -184,11 +184,14 @@ Definition tr_operation (op: operation) (args: list reg) : option kexpr :=
   | Omull, a1 :: a2 :: nil => Some (bin KMul (rd a1) (rd a2))
   | Omullimm n, a1 :: nil => Some (op64i KMul (rd a1) n)
   | Omullhs, a1 :: a2 :: nil =>
-      Some (KEunop (KSlice 64 64) (bin KMul (KEunop (KSExt 128) (rd a1))
-                                            (KEunop (KSExt 128) (rd a2))))
+      (* signed high part = unsigned high part
+                            - (a1 < 0 ? a2 : 0) - (a2 < 0 ? a1 : 0)  (mod 2^64) *)
+      let hu := KEunop (KSlice 64 64) (bin KMulFull (rd a1) (rd a2)) in
+      let neg (r: reg) := bin (KLt true) (rd r) (KEconst 64 0) in
+      Some (bin KMinus (bin KMinus hu (KEmux (neg a1) (rd a2) (KEconst 64 0)))
+                       (KEmux (neg a2) (rd a1) (KEconst 64 0)))
   | Omullhu, a1 :: a2 :: nil =>
-      Some (KEunop (KSlice 64 64) (bin KMul (KEunop (KZExt 128) (rd a1))
-                                            (KEunop (KZExt 128) (rd a2))))
+      Some (KEunop (KSlice 64 64) (bin KMulFull (rd a1) (rd a2)))
   | Oandl, a1 :: a2 :: nil => Some (bin KAnd (rd a1) (rd a2))
   | Oandlimm n, a1 :: nil => Some (op64i KAnd (rd a1) n)
   | Oorl, a1 :: a2 :: nil => Some (bin KOr (rd a1) (rd a2))
