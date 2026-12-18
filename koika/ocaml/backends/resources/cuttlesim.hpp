@@ -1077,7 +1077,7 @@ namespace cuttlesim {
   /// # Randomization
 
   namespace internal {
-    std::size_t gen_seed() {
+    inline std::size_t gen_seed() { // Ursa Major: inline, for multi-file programs
       if (char* seed = std::getenv("SIM_RANDOMIZED")) {
         return std::hash<std::string>{}(seed);
       }

@@ -21,3 +21,5 @@ koika/examples/rv/dune.inc
 koika/koika.opam
 ursa/ocaml/*.cm*
 ursa/ocaml/*.o
+ursa/tests/fuzz/corpora/
+__pycache__/

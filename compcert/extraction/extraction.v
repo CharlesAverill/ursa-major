@@ -120,6 +120,8 @@ Extract Constant Compiler.time  => "Timing.time_coq".
 (* Ursa Major *)
 Extract Constant UrsaCompiler.is_hardware_function => "Ursaaux.is_hardware_function".
 Extract Constant HWStub.mmio_read_ident => "fun k -> Camlcoq.intern_string (mmio_read_name k)".
+Extract Constant HWStub.unit_id_of =>
+  "fun id -> Camlcoq.Z.of_sint (Ursaaux.unit_id_of (Camlcoq.extern_atom id))".
 Extract Constant HWStub.mmio_write_ident => "fun k -> Camlcoq.intern_string (mmio_write_name k)".
 
 (* Cabs *)

@@ -90,6 +90,12 @@ Definition mmio_write_name (k: mmio_kind) : String.string :=
 Parameter mmio_read_ident : mmio_kind -> ident.
 Parameter mmio_write_ident : mmio_kind -> ident.
 
+(** The MMIO unit number of the hardware function [id].  Implemented
+    outside Rocq as a hash of the source file and function name, so that
+    units compiled separately do not collide (the simulated bus also
+    checks this at start-up). *)
+Parameter unit_id_of : ident -> Z.
+
 Definition all_mmio_kinds := MK_i32 :: MK_i64 :: MK_f32 :: MK_f64 :: nil.
 
 Definition mmio_decls : list (ident * globdef fundef unit) :=
@@ -184,9 +190,17 @@ Definition ret_kind (sg: signature) : option mmio_kind :=
   end.
 
 (** Service the upcall for instruction [i] at node [n]. Returns the entry
-    node of the service code. *)
-Definition service (sg: signature) (i: instruction) (loop: node) : bm node :=
-  let uses := nodup_regs (instr_uses i) in
+    node of the service code.
+
+    Calls may re-enter the unit: directly (recursion), or indirectly
+    (through other functions, callbacks, ...).  The unit has a single
+    register file, so around a call the stub keeps the unit's context
+    [saved] (all its registers) in its own pseudo-registers -- which
+    have the same numbers -- i.e. on the CPU stack, and writes it back
+    afterwards. *)
+Definition service (sg: signature) (saved: list reg) (i: instruction) (loop: node) : bm node :=
+  let uses := nodup_regs (instr_uses i ++
+                          match i with Icall _ _ _ _ _ => saved | _ => nil end) in
   bdo exec <-
     match i with
     | Iop op args res s =>
@@ -196,7 +210,8 @@ Definition service (sg: signature) (i: instruction) (loop: node) : bm node :=
     | Istore chunk addr args src s =>
         bdo k <- writeback nil s loop; emit (Istore chunk addr args src k)
     | Icall sig ros args res s =>
-        bdo k <- writeback (res :: nil) s loop; emit (Icall sig ros args res k)
+        bdo k <- writeback (res :: List.filter (fun r => negb (Pos.eqb r res)) saved) s loop;
+        emit (Icall sig ros args res k)
     | Ibuiltin ef args res s =>
         bdo k <- writeback (params_of_builtin_res res) s loop; emit (Ibuiltin ef args res k)
     | Icond c args s1 s2 =>
@@ -213,12 +228,12 @@ Definition service (sg: signature) (i: instruction) (loop: node) : bm node :=
     end;
   bfold_right read_reg uses exec.
 
-Definition dispatch (sg: signature) (c: code) (upcalls: list node) (loop: node) : bm node :=
+Definition dispatch (sg: signature) (saved: list reg) (c: code) (upcalls: list node) (loop: node) : bm node :=
   bfold_right
     (fun n next =>
        match c!n with
        | Some i =>
-           bdo site <- service sg i loop;
+           bdo site <- service sg saved i loop;
            emit (Icond (Ccompluimm Ceq (Int64.repr (Zpos n))) (r_pc :: nil) site next)
        | None => bret next
        end)
@@ -233,7 +248,7 @@ Definition stub_code (f: function) (upcalls: list node) : bm node :=
     | Some k => bdo n <- emit (Ireturn (Some r_ret)); mmio_read k (kreg_index KRret) r_ret n
     end;
   (* UPCALL: read [pc] and dispatch *)
-  bdo n_disp <- dispatch f.(fn_sig) f.(fn_code) upcalls loop;
+  bdo n_disp <- dispatch f.(fn_sig) (used_regs f) f.(fn_code) upcalls loop;
   bdo n_upcall <- mmio_read MK_i64 (kreg_index KRpc) r_pc n_disp;
   bdo n_isup <- emit (Icond (Ccompluimm Ceq (Int64.repr st_upcall)) (r_status :: nil) n_upcall loop);
   bdo n_isdone <- emit (Icond (Ccompluimm Ceq (Int64.repr st_done)) (r_status :: nil) n_done n_isup);
@@ -257,6 +272,6 @@ Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res func
   let r5 := Pos.succ r4 in
   let r6 := Pos.succ r5 in
   let r7 := Pos.succ r6 in
-  let (entry, s) := stub_code (Zpos id) env r1 r2 r3 r4 r5 r6 r7 f upcalls
+  let (entry, s) := stub_code (unit_id_of id) env r1 r2 r3 r4 r5 r6 r7 f upcalls
                               (mkbstate 1%positive (PTree.empty instruction)) in
   OK (mkfunction f.(fn_sig) f.(fn_params) f.(fn_stacksize) s.(b_code) entry).

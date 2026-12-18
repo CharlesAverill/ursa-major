@@ -62,7 +62,7 @@ let instr_text pc i =
 let design oc ((d: kdesign), (f: RTL.coq_function)) =
   let name = extern_atom d.kd_name in
   fprintf oc "(design\n (name %s)\n (unit %ld)\n (pcwidth %d)\n (entry %ld)\n"
-    name (P.to_int32 d.kd_name) (Nat.to_int d.kd_pc_width) (P.to_int32 d.kd_entry);
+    name (Int32.of_int (Ursaaux.unit_id_of name)) (Nat.to_int d.kd_pc_width) (P.to_int32 d.kd_entry);
   fprintf oc " (regs";
   List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) d.kd_regs;
   fprintf oc ")\n (upcalls";

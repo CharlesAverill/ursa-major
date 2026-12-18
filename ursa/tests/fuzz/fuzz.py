@@ -1,0 +1,284 @@
+#!/usr/bin/env python3
+"""Differential fuzzing of Ursa Major on real C code.
+
+For every program of the corpus (crypto, flight / space software, signal
+processing, ... -- see corpus.py) that the unmodified CompCert compiles:
+
+  1. build the all-software reference  (ccomp -fno-hardware)
+  2. list the functions it defines      (nm)
+  3. for each *configuration* -- a set of functions moved to hardware with
+     -fhardware-functions=f,g,... -- build the HW/SW program (hardware
+     functions run on the Cuttlesim model of their Koika unit), run it, and
+     compare stdout and exit status with the reference.
+
+Configurations (--mode):
+  each    one configuration per function (localizes bugs)          [default]
+  all     every eligible function in hardware at once
+  random  --samples random subsets (seeded with --seed)
+
+Outcomes: PASS; MISMATCH (a bug: different output/exit status);
+HWFAIL (Ursa Major could not build the configuration: an unsupported
+feature, reported with the reason); HWTIMEOUT / CRASH; SKIP (CompCert itself
+cannot compile or run the program).
+
+usage: fuzz.py [--fetch] [--mode each|all|random] [--only NAME,...]
+               [--domain D,...] [-j N] [--report FILE.json] [--max-funcs N]
+"""
+
+import argparse
+import concurrent.futures as cf
+import json
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+sys.path.insert(0, HERE)
+import corpus  # noqa: E402
+
+CCOMP = os.environ.get("CCOMP", os.path.join(ROOT, "compcert", "ccomp"))
+STDLIB = os.environ.get("STDLIB", os.path.join(ROOT, "compcert", "runtime"))
+HWGEN = os.environ.get("URSA_HWGEN",
+                       os.path.join(ROOT, "_build", "default", "ursa", "hwgen", "hwgen.exe"))
+CORPORA = os.environ.get("URSA_CORPORA", os.path.join(HERE, "corpora"))
+
+
+# ---------------------------------------------------------------- fetching
+
+def fetch(repos, verbose=True):
+    os.makedirs(CORPORA, exist_ok=True)
+    for name, (url, sha) in repos.items():
+        d = os.path.join(CORPORA, name)
+        if os.path.isdir(os.path.join(d, ".git")):
+            cur = subprocess.run(["git", "-C", d, "rev-parse", "HEAD"],
+                                 capture_output=True, text=True).stdout.strip()
+            if cur == sha:
+                continue
+        if verbose:
+            print(f"fetching {name} @ {sha[:10]}", flush=True)
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        for cmd in (["git", "init", "-q"],
+                    ["git", "remote", "add", "origin", url],
+                    ["git", "fetch", "-q", "--depth", "1", "origin", sha],
+                    ["git", "checkout", "-q", "FETCH_HEAD"]):
+            subprocess.run(cmd, cwd=d, check=True)
+
+
+# ---------------------------------------------------------------- building
+
+def run(cmd, cwd, timeout, env=None):
+    try:
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=timeout, env=env)
+        return p.returncode, p.stdout, p.stderr
+    except subprocess.TimeoutExpired as e:
+        return "timeout", e.stdout or b"", e.stderr or b""
+
+
+def sources(prog):
+    base = os.path.join(CORPORA, prog.repo)
+    return [os.path.join(base, s) for s in prog.srcs]
+
+
+def ccomp_cmd(prog, extra):
+    base = os.path.join(CORPORA, prog.repo)
+    incs = []
+    for i in prog.incs:
+        incs += ["-I", os.path.join(base, i)]
+    return [CCOMP, "-stdlib", STDLIB] + incs + prog.cflags + extra
+
+
+def build(prog, work, hw, timeout):
+    """hw: None (software) or a list of function names."""
+    os.makedirs(work, exist_ok=True)
+    flag = ["-fno-hardware"] if hw is None else ["-fhardware-functions=" + ",".join(hw)]
+    env = dict(os.environ, URSA_HWGEN=HWGEN)
+    rc, out, err = run(ccomp_cmd(prog, flag) + sources(prog) + ["-o", "prog"] + prog.ldflags,
+                       work, timeout, env)
+    return rc, (out + err).decode(errors="replace")
+
+
+def execute(prog, work, timeout):
+    cwd = os.path.join(CORPORA, prog.repo, prog.rundir) if prog.rundir else work
+    rc, out, err = run([os.path.join(work, "prog")] + prog.args, cwd, timeout)
+    return rc, out, err.decode(errors="replace")
+
+
+def defined_functions(prog, work):
+    """Names of the functions defined by the program (except main)."""
+    names = []
+    os.makedirs(work, exist_ok=True)
+    for src in sources(prog):
+        obj = os.path.join(work, os.path.basename(src) + ".o")
+        rc, _, _ = run(ccomp_cmd(prog, ["-fno-hardware", "-c"]) + [src, "-o", obj], work, 300)
+        if rc != 0:
+            continue
+        p = subprocess.run(["nm", "--defined-only", obj], capture_output=True, text=True)
+        for line in p.stdout.splitlines():
+            parts = line.split()
+            if len(parts) == 3 and parts[1] in ("T", "t") and parts[2] != "main" \
+                    and not parts[2].startswith("__ursa"):
+                names.append(parts[2])
+    return sorted(set(names))
+
+
+def hw_failure_reason(log):
+    for line in log.splitlines():
+        if "error" in line.lower() or "rejected" in line.lower() or "unsupported" in line.lower():
+            return line.strip()[:300]
+    return log.strip().splitlines()[-1][:300] if log.strip() else "?"
+
+
+# ---------------------------------------------------------------- one program
+
+def test_config(prog, ref, hw, work, args):
+    rc, log = build(prog, work, hw, args.build_timeout)
+    if rc == "timeout":
+        return {"hw": hw, "outcome": "HWFAIL", "reason": "build timeout"}
+    if rc != 0:
+        return {"hw": hw, "outcome": "HWFAIL", "reason": hw_failure_reason(log)}
+    t0 = time.time()
+    erc, out, err = execute(prog, work, args.run_timeout)
+    dt = time.time() - t0
+    nunits = sum(open(os.path.join(work, f)).read().count("(design")
+                 for f in os.listdir(work) if f.endswith(".kir"))
+    res = {"hw": hw, "units": nunits, "time": round(dt, 2)}
+    if erc == "timeout":
+        res.update(outcome="HWTIMEOUT")
+    elif erc == ref["rc"] and out == ref["out"]:
+        res.update(outcome="PASS")
+    elif isinstance(erc, int) and erc < 0:
+        res.update(outcome="CRASH", reason=f"signal {-erc}; " + err.strip()[-300:])
+    else:
+        res.update(outcome="MISMATCH",
+                   reason=f"exit {erc} vs {ref['rc']}; stdout {len(out)} vs {len(ref['out'])} bytes; "
+                   + err.strip()[-300:])
+    if res["outcome"] != "PASS" and args.keep:
+        res["work"] = work
+    else:
+        shutil.rmtree(work, ignore_errors=True)
+    return res
+
+
+def test_program(prog, args, pool):
+    tmp = tempfile.mkdtemp(prefix="ursa-fuzz-" + prog.name.replace("/", "-") + "-")
+    result = {"name": prog.name, "domain": prog.domain, "desc": prog.desc, "configs": []}
+    rc, log = build(prog, os.path.join(tmp, "sw"), None, args.build_timeout)
+    if rc != 0:
+        result.update(status="SKIP", reason="CompCert: " + hw_failure_reason(log))
+        return result, tmp
+    erc, out, err = execute(prog, os.path.join(tmp, "sw"), args.run_timeout)
+    if erc == "timeout" or (isinstance(erc, int) and erc < 0):
+        result.update(status="SKIP", reason=f"software run: {erc}")
+        return result, tmp
+    ref = {"rc": erc, "out": out}
+    funcs = defined_functions(prog, os.path.join(tmp, "nm"))
+    if args.max_funcs and len(funcs) > args.max_funcs:
+        funcs = random.Random(prog.name).sample(funcs, args.max_funcs)
+    result.update(status="RUN", functions=len(funcs), ref_exit=erc, ref_bytes=len(out))
+    if args.mode == "each":
+        configs = [[f] for f in funcs]
+    elif args.mode == "all":
+        configs = [["*"]]
+    else:
+        rnd = random.Random(args.seed ^ hash(prog.name) & 0xffff)
+        configs = [sorted(rnd.sample(funcs, rnd.randint(1, len(funcs))))
+                   for _ in range(args.samples)] if funcs else []
+    futs = [pool.submit(test_config, prog, ref, hw, os.path.join(tmp, f"hw{i}"), args)
+            for i, hw in enumerate(configs)]
+    result["configs"] = [f.result() for f in futs]
+    return result, tmp
+
+
+# ---------------------------------------------------------------- reporting
+
+def summarize(results):
+    tot = {}
+    for r in results:
+        if r["status"] == "SKIP":
+            tot["SKIP"] = tot.get("SKIP", 0) + 1
+            continue
+        for c in r["configs"]:
+            tot[c["outcome"]] = tot.get(c["outcome"], 0) + 1
+    return tot
+
+
+def print_program(r):
+    if r["status"] == "SKIP":
+        print(f"  SKIP  {r['name']:<28} {r['reason'][:100]}", flush=True)
+        return
+    counts = {}
+    for c in r["configs"]:
+        counts[c["outcome"]] = counts.get(c["outcome"], 0) + 1
+    s = " ".join(f"{k}={v}" for k, v in sorted(counts.items()))
+    print(f"  {'OK  ' if not counts.get('MISMATCH') and not counts.get('CRASH') else 'BUG '}"
+          f"  {r['name']:<28} [{r['domain']}] {r['functions']} functions: {s}", flush=True)
+    for c in r["configs"]:
+        if c["outcome"] in ("MISMATCH", "CRASH", "HWTIMEOUT"):
+            print(f"        {c['outcome']} hw={','.join(c['hw'])}: {c.get('reason', '')[:200]}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--fetch", action="store_true", help="download the corpus (pinned commits)")
+    ap.add_argument("--fetch-only", action="store_true")
+    ap.add_argument("--mode", choices=["each", "all", "random"], default="each")
+    ap.add_argument("--samples", type=int, default=5)
+    ap.add_argument("--seed", type=int, default=2026)
+    ap.add_argument("--only", default="", help="comma-separated program names (prefix match)")
+    ap.add_argument("--domain", default="", help="comma-separated domains")
+    ap.add_argument("--smoke", action="store_true", help="the small subset used by `dune test`")
+    ap.add_argument("--max-funcs", type=int, default=0)
+    ap.add_argument("-j", type=int, default=os.cpu_count() or 4)
+    ap.add_argument("--build-timeout", type=int, default=600)
+    ap.add_argument("--run-timeout", type=int, default=300)
+    ap.add_argument("--keep", action="store_true", help="keep work dirs of failing configurations")
+    ap.add_argument("--report", default="")
+    args = ap.parse_args()
+
+    if args.fetch or args.fetch_only:
+        fetch(corpus.REPOS)
+        if args.fetch_only:
+            return 0
+    progs = corpus.programs()
+    if args.smoke:
+        progs = [p for p in progs if p.name in corpus.SMOKE]
+    if args.only:
+        pre = args.only.split(",")
+        progs = [p for p in progs if any(p.name.startswith(x) for x in pre)]
+    if args.domain:
+        ds = args.domain.split(",")
+        progs = [p for p in progs if p.domain in ds]
+    missing = sorted({p.repo for p in progs if not os.path.isdir(os.path.join(CORPORA, p.repo))})
+    if missing:
+        print(f"corpus not downloaded ({', '.join(missing)}): run fuzz.py --fetch", file=sys.stderr)
+        return 2
+
+    print(f"Ursa Major differential fuzzing: {len(progs)} programs, mode {args.mode}", flush=True)
+    results = []
+    t0 = time.time()
+    with cf.ThreadPoolExecutor(max_workers=args.j) as pool, \
+         cf.ThreadPoolExecutor(max_workers=max(1, args.j // 2)) as outer:
+        futs = [outer.submit(test_program, p, args, pool) for p in progs]
+        for f in futs:
+            r, tmp = f.result()
+            if not args.keep:
+                shutil.rmtree(tmp, ignore_errors=True)
+            results.append(r)
+            print_program(r)
+    tot = summarize(results)
+    print(f"\nTotal ({time.time() - t0:.0f}s): " + ", ".join(f"{k} {v}" for k, v in sorted(tot.items())))
+    if args.report:
+        with open(args.report, "w") as fh:
+            json.dump({"mode": args.mode, "totals": tot, "programs": results}, fh, indent=1)
+    return 1 if tot.get("MISMATCH") or tot.get("CRASH") else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

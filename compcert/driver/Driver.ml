@@ -38,7 +38,7 @@ let object_filename sourcename =
 
 (* Ursa Major: hardware generation and simulation linking *)
 
-let ursa_extra_link : string list ref = ref []
+let ursa_pending_bus : string option ref = ref None
 
 let ursa_hwgen () =
   match Sys.getenv_opt "URSA_HWGEN" with
@@ -56,17 +56,34 @@ let ursa_process_designs sourcename designs =
       (List.length designs) hwdir;
   let rc = command [ursa_hwgen (); kirfile; "-o"; hwdir] in
   if rc <> 0 then command_error "ursa-hwgen" rc;
-  if not (nolink ()) then begin
+  if not !option_S then begin
     let obj = tmp_file ".o" in
     let rc = command ["g++"; "-std=c++17"; "-O1"; "-w"; "-DNEEDS_BOOST_MULTIPRECISION"; "-I"; hwdir; "-c";
                       Filename.concat hwdir "ursa_sim.cpp"; "-o"; obj] in
     if rc <> 0 then command_error "g++ (hardware simulator)" rc;
-    ursa_extra_link := !ursa_extra_link @ [obj; "-lstdc++"]
+    ursa_pending_bus := Some obj
   end
+
+(* The simulation model of the hardware units of a C file is merged into
+   the file's object (ld -r), so that separately compiled objects link. *)
+let ursa_merge_bus objname =
+  match !ursa_pending_bus with
+  | None -> ()
+  | Some bus ->
+      ursa_pending_bus := None;
+      let tmp = tmp_file ".o" in
+      let rc = command ["ld"; "-r"; "-o"; tmp; objname; bus] in
+      if rc <> 0 then command_error "ld -r (hardware simulator)" rc;
+      let rc = command ["cp"; tmp; objname] in
+      if rc <> 0 then command_error "cp" rc
+
+(* The models are C++: link libstdc++ when (and only when) needed. *)
+let ursa_link_args = ["-Wl,--push-state,--as-needed"; "-lstdc++"; "-Wl,--pop-state"]
 
 (* From CompCert C AST to asm *)
 
 let compile_c_file sourcename ifile ofile =
+  Ursaaux.current_source := sourcename;
   (* Prepare to dump Clight, RTL, etc, if requested *)
   let set_dest dst opt ext =
     dst := if !opt then Some (output_filename sourcename ~suffix:ext)
@@ -121,6 +138,7 @@ let compile_i_file sourcename preproname =
     compile_c_file sourcename preproname asmname;
     let objname = object_filename sourcename  in
     assemble asmname objname;
+    ursa_merge_bus objname;
     objname
   end
 
@@ -429,7 +447,9 @@ let cmdline_actions =
   @ f_opt "inline-functions-called-once" option_finline_functions_called_once
 (* Code generation options *)
   @ [ Exact "-fhardware", Unset Ursaaux.option_hardware_off;
-      Exact "-fno-hardware", Set Ursaaux.option_hardware_off ]
+      Exact "-fno-hardware", Set Ursaaux.option_hardware_off;
+      Prefix "-fhardware-functions=", Self (fun s ->
+        Ursaaux.add_hw_names (String.sub s 21 (String.length s - 21))) ]
   @ f_opt "fpu" option_ffpu
   @ f_opt "sse" option_ffpu (* backward compatibility *)
   @ [
@@ -478,7 +498,7 @@ let _ =
       fatal_error no_loc "option '-main' requires option '-interp'";
     let linker_args = time "Total compilation time" perform_actions () in
     if not (nolink ()) && linker_args <> [] then begin
-      linker (output_filename_default "a.out") (linker_args @ !ursa_extra_link)
+      linker (output_filename_default "a.out") (linker_args @ ursa_link_args)
     end;
     check_errors ()
   with

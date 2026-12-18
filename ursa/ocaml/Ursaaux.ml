@@ -7,3 +7,25 @@ let is_hardware_function (id: AST.ident) : bool = Hashtbl.mem hw_functions id
 
 (* -fno-hardware: ignore the attribute (all-software reference build). *)
 let option_hardware_off = ref false
+
+(* -fhardware-functions=f,g,...: also treat these functions as hardware,
+   without editing the source ("*" = every function except main and
+   variadic functions).  Used by the differential fuzzer. *)
+let hw_names : (string, unit) Hashtbl.t = Hashtbl.create 7
+let hw_all = ref false
+
+let add_hw_names (s: string) =
+  List.iter (fun n -> if n = "*" then hw_all := true
+                      else if n <> "" then Hashtbl.replace hw_names n ())
+    (String.split_on_char ',' s)
+
+let selected_by_name (name: string) (vararg: bool) : bool =
+  not vararg && name <> "main" && (!hw_all || Hashtbl.mem hw_names name)
+
+(* MMIO unit numbers: a hash of the source file and the function name,
+   in [1, 2^30).  Unit numbers of separately compiled files must differ;
+   the simulated bus aborts at start-up on a collision. *)
+let current_source = ref ""
+
+let unit_id_of (name: string) : int =
+  1 + (Hashtbl.hash (!current_source ^ "\000" ^ name) mod 0x3fff_ffff)

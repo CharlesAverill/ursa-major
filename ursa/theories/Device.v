@@ -103,7 +103,7 @@ Proof. reflexivity. Qed.
 Definition units := Z -> option kdesign.
 
 Definition units_of (ds: list kdesign) : units :=
-  fun u => List.find (fun d => Z.eqb (Zpos d.(kd_name)) u) ds.
+  fun u => List.find (fun d => Z.eqb (unit_id_of d.(kd_name)) u) ds.
 
 (** State of all devices: one register valuation per unit. *)
 Definition dstate := Z -> kstate.
