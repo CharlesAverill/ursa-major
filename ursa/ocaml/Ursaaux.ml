@@ -29,3 +29,6 @@ let current_source = ref ""
 
 let unit_id_of (name: string) : int =
   1 + (Hashtbl.hash (!current_source ^ "\000" ^ name) mod 0x3fff_ffff)
+
+(* -fno-hardware-verilog: generate only the simulation model (faster). *)
+let option_no_verilog = ref false

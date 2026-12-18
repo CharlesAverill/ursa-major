@@ -126,7 +126,7 @@ def programs():
         ps.append(Program(f"flight/rosace-th{t}", "flight", "tacle-bench",
                           c_sources("tacle-bench", rel), incs=[rel], ldflags=["-lm"],
                           # tentative definitions in headers; wcclibm.h #defines int32_t
-                          cflags=["-fcommon", "-Wp,-include,stdint.h"],
+                          cflags=["-fcommon"] + (["-Wp,-include,stdint.h"] if t == 1 else []),
                           desc=f"ROSACE flight controller (ONERA), thread {t}"))
     # Space: DEBIE-1 (ESA/SSF) instrument software, x86 harness
     rel = "bench/parallel/DEBIE/code"

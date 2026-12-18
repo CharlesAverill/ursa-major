@@ -54,7 +54,8 @@ let ursa_process_designs sourcename designs =
   if !option_v then
     eprintf "Ursa Major: %d hardware function(s) -> %s\n"
       (List.length designs) hwdir;
-  let rc = command [ursa_hwgen (); kirfile; "-o"; hwdir] in
+  let rc = command ([ursa_hwgen (); kirfile; "-o"; hwdir]
+                    @ (if !Ursaaux.option_no_verilog then ["-no-verilog"] else [])) in
   if rc <> 0 then command_error "ursa-hwgen" rc;
   if not !option_S then begin
     let obj = tmp_file ".o" in
@@ -260,6 +261,14 @@ Code generation options: (use -fno-<opt> to turn off -f<opt>)
   -falign-branch-targets <n>  Set alignment (in bytes) of branch targets
   -falign-cond-branches <n>  Set alignment (in bytes) of conditional branches
   -fcommon       Put uninitialized globals in the common section [off].
+Ursa Major (heterogeneous compilation) options:
+  -fhardware     Compile functions marked __attribute((hardware)) to hardware [on]
+  -fno-hardware  Ignore the hardware attribute (all-software reference build)
+  -fhardware-functions=<f>,<g>,...  Also compile these functions to hardware
+                 ("*" = every function except main and variadic functions)
+  -fno-hardware-verilog  Generate only the simulation model, not Verilog
+  Environment: URSA_HWGEN (path of ursa-hwgen), URSA_TRACE=1 (trace the
+                 CPU <-> hardware MMIO protocol when the program runs)
 |} ^
  target_help ^
  toolchain_help ^
@@ -448,6 +457,8 @@ let cmdline_actions =
 (* Code generation options *)
   @ [ Exact "-fhardware", Unset Ursaaux.option_hardware_off;
       Exact "-fno-hardware", Set Ursaaux.option_hardware_off;
+      Exact "-fno-hardware-verilog", Set Ursaaux.option_no_verilog;
+      Exact "-fhardware-verilog", Unset Ursaaux.option_no_verilog;
       Prefix "-fhardware-functions=", Self (fun s ->
         Ursaaux.add_hw_names (String.sub s 21 (String.length s - 21))) ]
   @ f_opt "fpu" option_ffpu

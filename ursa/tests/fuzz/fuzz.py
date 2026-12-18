@@ -97,7 +97,8 @@ def ccomp_cmd(prog, extra):
 def build(prog, work, hw, timeout):
     """hw: None (software) or a list of function names."""
     os.makedirs(work, exist_ok=True)
-    flag = ["-fno-hardware"] if hw is None else ["-fhardware-functions=" + ",".join(hw)]
+    flag = ["-fno-hardware"] if hw is None else \
+        ["-fhardware-functions=" + ",".join(hw), "-fno-hardware-verilog"]
     env = dict(os.environ, URSA_HWGEN=HWGEN)
     rc, out, err = run(ccomp_cmd(prog, flag) + sources(prog) + ["-o", "prog"] + prog.ldflags,
                        work, timeout, env)

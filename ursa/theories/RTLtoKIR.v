@@ -275,10 +275,32 @@ Definition tr_instr (i: instruction) : kaction :=
   | _ => set_status st_upcall
   end.
 
+(** Dispatch on [pc]: a balanced decision tree (binary search on the
+    range [lo, hi) of [pc] values), so the depth -- and the mux depth of
+    the circuit -- is logarithmic in the number of RTL nodes.  [fuel] is
+    the number of range halvings left; with [fuel = pcw + 1] and the range
+    [0, 2^pcw) a leaf holds at most one node, so the fallback (a linear
+    chain) is not reached. *)
+Definition tr_leaf (n: node) (i: instruction) (rest: kaction) : kaction :=
+  KAif (bin KEq (KEread KRpc) (pc_const n)) (tr_instr i) rest.
+
+Fixpoint tr_range (fuel: nat) (lo hi: Z) (l: list (node * instruction)) : kaction :=
+  match l with
+  | nil => KAskip
+  | (n, i) :: nil => tr_leaf n i KAskip
+  | _ =>
+      match fuel with
+      | O => List.fold_right (fun ni acc => tr_leaf (fst ni) (snd ni) acc) KAskip l
+      | S fuel' =>
+          let mid := (lo + hi) / 2 in
+          KAif (bin (KLt false) (KEread KRpc) (KEconst pcw mid))
+               (tr_range fuel' lo mid (List.filter (fun ni => Z.ltb (Zpos (fst ni)) mid) l))
+               (tr_range fuel' mid hi (List.filter (fun ni => negb (Z.ltb (Zpos (fst ni)) mid)) l))
+      end
+  end.
+
 Definition tr_code (c: code) : kaction :=
-  PTree.fold
-    (fun acc n i => KAif (bin KEq (KEread KRpc) (pc_const n)) (tr_instr i) acc)
-    c KAskip.
+  tr_range (S pcw) 0 (two_power_nat pcw) (PTree.elements c).
 
 Definition cmd_is (c: Z) : kexpr := bin KEq (KEread KRcmd) (KEconst ctl_width c).
 Definition clear_cmd : kaction := KAwrite KRcmd (KEconst ctl_width cmd_none).

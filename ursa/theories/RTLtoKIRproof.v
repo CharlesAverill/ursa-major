@@ -284,10 +284,30 @@ Proof.
 - destruct o; solve_write_once.
 Qed.
 
+Lemma tr_chain_write_once:
+  forall pcw l,
+  write_once (List.fold_right (fun ni acc => tr_leaf pcw (fst ni) (snd ni) acc) KAskip l).
+Proof.
+  induction l; simpl; auto. split; auto. apply tr_instr_write_once.
+Qed.
+
+Lemma tr_range_write_once:
+  forall pcw fuel lo hi l, write_once (tr_range pcw fuel lo hi l).
+Proof.
+  induction fuel; intros; simpl.
+- destruct l as [|[n i] [|ni l]]; simpl; auto.
+  + split; auto. apply tr_instr_write_once.
+  + split. apply tr_instr_write_once.
+    change (write_once (List.fold_right (fun ni acc => tr_leaf pcw (fst ni) (snd ni) acc)
+                                         KAskip (ni :: l))).
+    apply tr_chain_write_once.
+- destruct l as [|[n i] [|ni l]]; simpl; auto.
+  split; auto. apply tr_instr_write_once.
+Qed.
+
 Lemma tr_code_write_once: forall pcw c, write_once (tr_code pcw c).
 Proof.
-  intros. unfold tr_code. apply PTree_Properties.fold_rec; simpl; auto.
-  intros. split; auto. apply tr_instr_write_once.
+  intros. apply tr_range_write_once.
 Qed.
 
 Theorem unit_rule_write_once:
