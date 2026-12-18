@@ -1,6 +1,7 @@
 (*! Utilities | Show typeclass (α → string) !*)
 Require Export Coq.Strings.String.
 Require Import Coq.Arith.PeanoNat.
+Require Import Coq.Arith.Compare_dec.
 
 Class Show (A: Type) :=
   { show: A -> string }.

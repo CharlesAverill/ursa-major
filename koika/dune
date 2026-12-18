@@ -1,6 +1,5 @@
-(dirs :standard _objects)
+(dirs :standard _objects \ examples tests)
 
 (env
  (dev
   (flags (:standard -warn-error -A \ -short-paths))))
-

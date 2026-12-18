@@ -1,5 +1,5 @@
 (*! Utilities | Functions on Vect.index elements !*)
-Require Coq.Logic.FinFun.
+Require Stdlib.Vectors.FinFun Stdlib.Lists.Finite.
 Require Import Koika.Common Koika.Member.
 Require Export Koika.Vect.
 
@@ -28,7 +28,7 @@ Proof.
     apply vect_map_In_ex in H.
     destruct H as [t (? & ?)]; discriminate.
   - setoid_rewrite vect_to_list_map.
-    apply FinFun.Injective_map_NoDup.
+    apply Finite.Injective_map_NoDup.
     + red; inversion 1; reflexivity.
     + eassumption.
 Qed.
@@ -48,7 +48,7 @@ Proof.
   refine {| finite_index := index_to_nat;
             finite_elements := vect_to_list (all_indices n) |}.
   - intros; rewrite vect_to_list_nth, all_indices_eqn; reflexivity.
-  - apply FinFun.Injective_map_NoDup.
+  - apply Finite.Injective_map_NoDup.
     red; apply index_to_nat_injective.
     apply all_indices_NoDup.
 Defined.

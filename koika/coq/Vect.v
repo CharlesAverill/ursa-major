@@ -1503,9 +1503,11 @@ End Bits.
 Declare Scope bits.
 
 Notation bits n := (Bits.bits n).
-Notation "bs '~' b" := (Bits.cons b bs) (at level 7, left associativity, format "bs '~' b") : bits.
-Notation "bs '~' 0" := (Bits.cons false bs) (at level 7, left associativity, format "bs '~' 0") : bits.
-Notation "bs '~' 1" := (Bits.cons true bs) (at level 7, left associativity, format "bs '~' 1") : bits.
+(* Ursa Major port to Rocq 9.3: Corelib now declares [p ~ 0] and [p ~ 1]
+   at the default level (1); notations sharing that prefix must agree. *)
+Notation "bs '~' b" := (Bits.cons b bs) (at level 1, left associativity, format "bs '~' b") : bits.
+Notation "bs '~' 0" := (Bits.cons false bs) (format "bs '~' 0") : bits.
+Notation "bs '~' 1" := (Bits.cons true bs) (format "bs '~' 1") : bits.
 Notation "'Ob'" := Bits.nil (at level 7) : bits. (* https://github.com/coq/coq/issues/12370 *)
 
 Infix "+b" := Bits.plus (at level 50, left associativity): bits.

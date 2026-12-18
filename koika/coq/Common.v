@@ -359,7 +359,7 @@ Section Lists.
   Qed.
 End Lists.
 
-Require Lists.Streams.
+Require Stdlib.Streams.Streams.
 
 Declare Scope stream_scope.
 Open Scope stream_scope.
@@ -369,7 +369,7 @@ Module StreamNotations.
 End StreamNotations.
 
 Module Streams.
-  Include Coq.Lists.Streams.
+  Include Stdlib.Streams.Streams.
 
   Import StreamNotations.
 

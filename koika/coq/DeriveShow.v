@@ -16,6 +16,7 @@ Module Internals.
 
   Ltac2 eval_simpl c :=
     Std.eval_simpl {
+        Std.rStrength := Std.Norm;
         Std.rBeta := true;
         Std.rMatch := true;
         Std.rFix := true;
@@ -103,7 +104,7 @@ Module Internals.
   Ltac2 rec derive_show () :=
     Control.enter derive_show_begin; Control.enter derive_show_app.
 
-  #[global] Hint Extern 2 (Show _) => ltac2:(derive_show ()) : typeclass_instances.
+  #[global] Hint Extern 2 (Show _) => derive_show () : typeclass_instances.
 End Internals.
 
 Ltac derive_show :=

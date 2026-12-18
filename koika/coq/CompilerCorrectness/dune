@@ -1,4 +1,4 @@
-(coq.theory
+(rocq.theory
  ;; (package koika) ;; Not packaged, to make dune build @install faster
  (name Koika.CompilerCorrectness)
  (modules :standard)

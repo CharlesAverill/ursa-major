@@ -312,6 +312,7 @@ let attributes = [
   (* function-related *)
   ("noreturn", Cutil.Attr_function);
   ("noinline",Cutil.Attr_function);
+  ("hardware",Cutil.Attr_function);   (* Ursa Major *)
   (* name-related *)
   ("aligned", Cutil.Attr_name);
   (* object-related *)
@@ -1194,7 +1195,12 @@ let convertFundef loc env fd =
       fd.fd_locals in
   let body' = convertStmt env fd.fd_body in
   let id' = intern_string fd.fd_name.name in
-  let noinline =  Cutil.find_custom_attributes ["noinline";"__noinline__"] fd.fd_attrib <> [] in
+  let hardware =
+    !Ursaaux.option_hardware &&
+    Cutil.find_custom_attributes ["hardware";"__hardware__"] fd.fd_attrib <> [] in
+  if hardware then Hashtbl.replace Ursaaux.hw_functions id' ();
+  let noinline = hardware ||
+    Cutil.find_custom_attributes ["noinline";"__noinline__"] fd.fd_attrib <> [] in
   let inline = if noinline || fd.fd_vararg then (* PR#15 *)
       Noinline
     else if fd.fd_inline then

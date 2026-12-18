@@ -75,11 +75,6 @@ Definition mmio_read_sig (k: mmio_kind) : signature :=
 Definition mmio_write_sig (k: mmio_kind) : signature :=
   mksignature (Xint :: Xint :: xtype_of_kind k :: nil) Xvoid cc_default.
 
-(** Identifiers of the MMIO functions; realized at extraction by interning
-    the names below. *)
-Parameter mmio_read_ident : mmio_kind -> ident.
-Parameter mmio_write_ident : mmio_kind -> ident.
-
 Definition mmio_kind_suffix (k: mmio_kind) : String.string :=
   match k with
   | MK_i32 => "i32" | MK_i64 => "i64" | MK_f32 => "f32" | MK_f64 => "f64"
@@ -89,6 +84,11 @@ Definition mmio_read_name (k: mmio_kind) : String.string :=
   String.append "__ursa_mmio_read_" (mmio_kind_suffix k).
 Definition mmio_write_name (k: mmio_kind) : String.string :=
   String.append "__ursa_mmio_write_" (mmio_kind_suffix k).
+
+(** Identifiers of the MMIO functions; realized at extraction by interning
+    the names above. *)
+Parameter mmio_read_ident : mmio_kind -> ident.
+Parameter mmio_write_ident : mmio_kind -> ident.
 
 Definition all_mmio_kinds := MK_i32 :: MK_i64 :: MK_f32 :: MK_f64 :: nil.
 
@@ -114,9 +114,9 @@ Definition bbind {A B: Type} (m: bm A) (k: A -> bm B) : bm B :=
   fun s => let (x, s') := m s in k x s'.
 
 Declare Scope bm_scope.
-Notation "'do' X <- A ; B" := (bbind A (fun X => B))
-   (at level 200, X name, A at level 100, B at level 200) : bm_scope.
-Local Open Scope bm_scope.
+Notation "'bdo' X <- A ; B" := (bbind A (fun X => B))
+   (at level 10, X name, A at level 100, B at level 200) : bm_scope.
+
 
 Definition emit (i: instruction) : bm node :=
   fun s => (s.(b_nextnode),
@@ -128,10 +128,12 @@ Definition reserve : bm node :=
 Definition fill (n: node) (i: instruction) : bm unit :=
   fun s => (tt, mkbstate s.(b_nextnode) (PTree.set n i s.(b_code))).
 
+Local Open Scope bm_scope.
+
 Fixpoint bfold_right {A: Type} (f: A -> node -> bm node) (l: list A) (k: node) : bm node :=
   match l with
   | nil => bret k
-  | x :: l' => do k' <- bfold_right f l' k; f x k'
+  | x :: l' => bdo k' <- bfold_right f l' k; f x k'
   end.
 
 (** * Stub generation *)
@@ -144,17 +146,17 @@ Variable env: regenv.         (**r register types of [f] *)
 Variables r_unit r_idx r_tmp r_status r_pc r_ret: reg.
 
 Definition mmio_read (k: mmio_kind) (idx: Z) (dst: reg) (succ: node) : bm node :=
-  do n2 <- emit (Icall (mmio_read_sig k) (inr (mmio_read_ident k)) (r_unit :: r_idx :: nil) dst succ);
-  do n1 <- emit (Iop (Ointconst (Int.repr idx)) nil r_idx n2);
+  bdo n2 <- emit (Icall (mmio_read_sig k) (inr (mmio_read_ident k)) (r_unit :: r_idx :: nil) dst succ);
+  bdo n1 <- emit (Iop (Ointconst (Int.repr idx)) nil r_idx n2);
   emit (Iop (Ointconst (Int.repr unit_id)) nil r_unit n1).
 
 Definition mmio_write (k: mmio_kind) (idx: Z) (src: reg) (succ: node) : bm node :=
-  do n2 <- emit (Icall (mmio_write_sig k) (inr (mmio_write_ident k)) (r_unit :: r_idx :: src :: nil) r_tmp succ);
-  do n1 <- emit (Iop (Ointconst (Int.repr idx)) nil r_idx n2);
+  bdo n2 <- emit (Icall (mmio_write_sig k) (inr (mmio_write_ident k)) (r_unit :: r_idx :: src :: nil) r_tmp succ);
+  bdo n1 <- emit (Iop (Ointconst (Int.repr idx)) nil r_idx n2);
   emit (Iop (Ointconst (Int.repr unit_id)) nil r_unit n1).
 
 Definition mmio_write_const (idx: Z) (v: Z) (succ: node) : bm node :=
-  do n1 <- mmio_write MK_i64 idx r_tmp succ;
+  bdo n1 <- mmio_write MK_i64 idx r_tmp succ;
   emit (Iop (Olongconst (Int64.repr v)) nil r_tmp n1).
 
 Definition read_reg (r: reg) (succ: node) : bm node :=
@@ -164,7 +166,7 @@ Definition write_reg (r: reg) (succ: node) : bm node :=
   mmio_write (mmio_kind_of_typ (env r)) (kreg_index (KRpseudo r)) r succ.
 
 Definition resume_at (pc: node) (loop: node) : bm node :=
-  do n1 <- mmio_write_const (kreg_index KRcmd) cmd_resume loop;
+  bdo n1 <- mmio_write_const (kreg_index KRcmd) cmd_resume loop;
   mmio_write_const (kreg_index KRpc) (Zpos pc) n1.
 
 Definition nodup_regs (l: list reg) : list reg := nodup peq l.
@@ -172,7 +174,7 @@ Definition nodup_regs (l: list reg) : list reg := nodup peq l.
 (** After executing instruction [i] on the CPU: write back its results,
     set the unit's [pc] to [succ], resume. *)
 Definition writeback (defs: list reg) (succ: node) (loop: node) : bm node :=
-  do k <- resume_at succ loop;
+  bdo k <- resume_at succ loop;
   bfold_right write_reg defs k.
 
 Definition ret_kind (sg: signature) : option mmio_kind :=
@@ -185,25 +187,25 @@ Definition ret_kind (sg: signature) : option mmio_kind :=
     node of the service code. *)
 Definition service (sg: signature) (i: instruction) (loop: node) : bm node :=
   let uses := nodup_regs (instr_uses i) in
-  do exec <-
+  bdo exec <-
     match i with
     | Iop op args res s =>
-        do k <- writeback (res :: nil) s loop; emit (Iop op args res k)
+        bdo k <- writeback (res :: nil) s loop; emit (Iop op args res k)
     | Iload chunk addr args dst s =>
-        do k <- writeback (dst :: nil) s loop; emit (Iload chunk addr args dst k)
+        bdo k <- writeback (dst :: nil) s loop; emit (Iload chunk addr args dst k)
     | Istore chunk addr args src s =>
-        do k <- writeback nil s loop; emit (Istore chunk addr args src k)
+        bdo k <- writeback nil s loop; emit (Istore chunk addr args src k)
     | Icall sig ros args res s =>
-        do k <- writeback (res :: nil) s loop; emit (Icall sig ros args res k)
+        bdo k <- writeback (res :: nil) s loop; emit (Icall sig ros args res k)
     | Ibuiltin ef args res s =>
-        do k <- writeback (params_of_builtin_res res) s loop; emit (Ibuiltin ef args res k)
+        bdo k <- writeback (params_of_builtin_res res) s loop; emit (Ibuiltin ef args res k)
     | Icond c args s1 s2 =>
-        do k1 <- writeback nil s1 loop;
-        do k2 <- writeback nil s2 loop;
+        bdo k1 <- writeback nil s1 loop;
+        bdo k2 <- writeback nil s2 loop;
         emit (Icond c args k1 k2)
     | Itailcall sig ros args =>
         (* run the call on the CPU and return its result directly *)
-        do k <- emit (Ireturn (match sig.(sig_res) with Xvoid => None | _ => Some r_ret end));
+        bdo k <- emit (Ireturn (match sig.(sig_res) with Xvoid => None | _ => Some r_ret end));
         emit (Icall sig ros args r_ret k)
     | Inop s => resume_at s loop
     | Ijumptable r tbl => emit (Ijumptable r tbl)  (* not reached: native *)
@@ -216,32 +218,34 @@ Definition dispatch (sg: signature) (c: code) (upcalls: list node) (loop: node) 
     (fun n next =>
        match c!n with
        | Some i =>
-           do site <- service sg i loop;
+           bdo site <- service sg i loop;
            emit (Icond (Ccompluimm Ceq (Int64.repr (Zpos n))) (r_pc :: nil) site next)
        | None => bret next
        end)
     upcalls loop.
 
 Definition stub_code (f: function) (upcalls: list node) : bm node :=
-  do loop <- reserve;
+  bdo loop <- reserve;
   (* DONE: read [ret] and return *)
-  do n_done <-
+  bdo n_done <-
     match ret_kind f.(fn_sig) with
     | None => emit (Ireturn None)
-    | Some k => do n <- emit (Ireturn (Some r_ret)); mmio_read k (kreg_index KRret) r_ret n
+    | Some k => bdo n <- emit (Ireturn (Some r_ret)); mmio_read k (kreg_index KRret) r_ret n
     end;
   (* UPCALL: read [pc] and dispatch *)
-  do n_disp <- dispatch f.(fn_sig) f.(fn_code) upcalls loop;
-  do n_upcall <- mmio_read MK_i64 (kreg_index KRpc) r_pc n_disp;
-  do n_isup <- emit (Icond (Ccompluimm Ceq (Int64.repr st_upcall)) (r_status :: nil) n_upcall loop);
-  do n_isdone <- emit (Icond (Ccompluimm Ceq (Int64.repr st_done)) (r_status :: nil) n_done n_isup);
-  do n_poll <- mmio_read MK_i64 (kreg_index KRstatus) r_status n_isdone;
-  do _ <- fill loop (Inop n_poll);
+  bdo n_disp <- dispatch f.(fn_sig) f.(fn_code) upcalls loop;
+  bdo n_upcall <- mmio_read MK_i64 (kreg_index KRpc) r_pc n_disp;
+  bdo n_isup <- emit (Icond (Ccompluimm Ceq (Int64.repr st_upcall)) (r_status :: nil) n_upcall loop);
+  bdo n_isdone <- emit (Icond (Ccompluimm Ceq (Int64.repr st_done)) (r_status :: nil) n_done n_isup);
+  bdo n_poll <- mmio_read MK_i64 (kreg_index KRstatus) r_status n_isdone;
+  bdo _ <- fill loop (Inop n_poll);
   (* entry: send parameters, START *)
-  do n_start <- mmio_write_const (kreg_index KRcmd) cmd_start loop;
+  bdo n_start <- mmio_write_const (kreg_index KRcmd) cmd_start loop;
   bfold_right write_reg f.(fn_params) n_start.
 
 End STUB.
+
+Local Close Scope bm_scope.
 
 Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res function :=
   do env <- RTLtyping.type_function f;

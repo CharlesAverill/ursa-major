@@ -6,7 +6,7 @@
  ;; -deprecated when we drop support for OCaml 4.07.
  (flags (:standard -w -39 -w -3)))
 
-(coq.extraction
+(rocq.extraction
  (prelude Extraction)
  (extracted_modules extr)
- (theories Koika))
+ (theories Koika Stdlib))

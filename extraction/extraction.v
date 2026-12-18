@@ -23,6 +23,7 @@ Require Ctypes Csyntax Ctyping Clight.
 Require Compiler.
 Require Parser.
 Require Initializers.
+Require UrsaCompiler.
 
 (* Standard lib *)
 From Coq Require Import ExtrOcamlBasic ExtrOcamlNativeString.
@@ -116,6 +117,11 @@ Extract Constant Compiler.time  => "Timing.time_coq".
 
 (*Extraction Inline Compiler.apply_total Compiler.apply_partial.*)
 
+(* Ursa Major *)
+Extract Constant UrsaCompiler.is_hardware_function => "Ursaaux.is_hardware_function".
+Extract Constant HWStub.mmio_read_ident => "fun k -> Camlcoq.intern_string (mmio_read_name k)".
+Extract Constant HWStub.mmio_write_ident => "fun k -> Camlcoq.intern_string (mmio_write_name k)".
+
 (* Cabs *)
 Extract Constant Cabs.loc =>
 "{ lineno : int;
@@ -142,6 +148,7 @@ Cd "extraction".
 
 Separate Extraction
    Compiler.transf_c_program Compiler.transf_cminor_program
+   UrsaCompiler.transf_c_program_hw
    Cexec.do_initial_state Cexec.do_step Cexec.at_final_state
    Ctypes.build_composite_env Ctypes.layout_struct
    Initializers.transl_init Initializers.constval

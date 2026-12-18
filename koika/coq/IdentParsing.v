@@ -325,7 +325,8 @@ Module TC.
            end).
 
   Class __IdentToString := __identToString: string.
-  Hint Extern 1 __IdentToString => serialize_ident_in_context : typeclass_instances.
+  (* Ursa Major port: under Ltac2 mode, Hint Extern bodies are Ltac2 in Rocq 9.3. *)
+  Hint Extern 1 __IdentToString => ltac1:(serialize_ident_in_context) : typeclass_instances.
 
   Notation ident_to_string a :=
     (match __ltac2_marker return __IdentToString with a => _ end).

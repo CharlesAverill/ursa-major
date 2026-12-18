@@ -1,6 +1,7 @@
-(coq.theory
+(rocq.theory
  (package koika)
  (name Koika)
  (modules :standard)
  (mode vo)
- (theories Ltac2))
+ (flags :standard -w -deprecated -w -notation-overridden -w -stdlib-vector -w -ltac2-unused-variable -w -postfix-notation-not-level-1 -w -non-reversible-notation)
+ (theories Ltac2 Stdlib))
