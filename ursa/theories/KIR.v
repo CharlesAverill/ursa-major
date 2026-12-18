@@ -144,11 +144,11 @@ Definition eval_binop (op: kbinop) (v1 v2: kval) : kval :=
   let (w, x) := v1 in
   let (w2, y) := v2 in
   match op with
-  | KAnd => (w, Z.land x y)
-  | KOr => (w, Z.lor x y)
-  | KXor => (w, Z.lxor x y)
+  | KAnd => (w, mask w (Z.land x y))
+  | KOr => (w, mask w (Z.lor x y))
+  | KXor => (w, mask w (Z.lxor x y))
   | KLsl => (w, mask w (Z.shiftl x y))
-  | KLsr => (w, Z.shiftr x y)
+  | KLsr => (w, mask w (Z.shiftr x y))
   | KAsr => (w, mask w (Z.shiftr (signed_of w x) y))
   | KPlus => (w, mask w (x + y))
   | KMinus => (w, mask w (x - y))

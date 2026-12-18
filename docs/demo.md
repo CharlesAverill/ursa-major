@@ -5,11 +5,11 @@ Source: [`ursa/examples/example.c`](../ursa/examples/example.c) (the repository'
 
 ```sh
 eval $(opam env)                 # the ursa-major switch is linked to the repo
-make -j8 && dune build ursa/hwgen  # (soon: just `dune build`)
+(cd compcert && ./configure -ignore-rocq-version x86_64-linux && make -j8) && dune build ursa/hwgen
 export URSA_HWGEN=$PWD/_build/default/ursa/hwgen/hwgen.exe
 cd ursa/examples
-../../ccomp -stdlib ../../runtime example.c -o example     # HW/SW build
-../../ccomp -stdlib ../../runtime -fno-hardware example.c -o example_sw  # reference
+../../compcert/ccomp -stdlib ../../compcert/runtime example.c -o example     # HW/SW build
+../../compcert/ccomp -stdlib ../../compcert/runtime -fno-hardware example.c -o example_sw  # reference
 URSA_TRACE=1 ./example a
 ```
 

@@ -1,0 +1,79 @@
+# Ursa Major — heterogeneous CompCert
+
+Ursa Major is a fork of [CompCert](https://github.com/AbsInt/CompCert) that
+compiles selected C functions to hardware described in
+[Kôika](https://github.com/mit-plv/koika) (a Bluespec-like rule-based HDL
+with a formally verified compiler), and the rest of the program to x86-64,
+connected by memory-mapped I/O:
+
+```c
+#include <stdio.h>
+#include <stdint.h>
+
+__attribute((hardware))          // or HARDWARE, from <ursa.h>
+uint32_t is_even_and_print_hello(uint32_t x) {
+    printf("Hello, %d!\n", x);   // forwarded to the CPU as an "upcall"
+    return x % 2 == 0;           // computed by the hardware unit
+}
+
+int main(int argc, char *argv[]) {
+    printf("Hello, World!\n");
+    printf("is_even(%d) = %u\n", argc, is_even_and_print_hello(argc));
+    return 0;
+}
+```
+
+The goal is an end-to-end correctness theorem: the observable behavior
+(CompCert event trace) of the CPU + hardware system equals that of the
+source program. See [`docs/correctness.md`](docs/correctness.md).
+
+## Repository layout
+
+| directory | what |
+|---|---|
+| [`compcert/`](compcert/) | the CompCert fork (upstream history preserved). Ursa Major changes to CompCert itself are small: the `hardware` attribute (`cfrontend/C2C.ml`), the driver (`driver/Driver.ml`), build/extraction glue. |
+| [`koika/`](koika/) | vendored Kôika (mit-plv/koika `8921e30`), ported to Rocq 9.3 / OCaml 5.5 |
+| [`ursa/`](ursa/) | Ursa Major proper |
+| `ursa/theories/` | Rocq: KIR hardware IR, RTL→KIR translation, RTL driver stubs, the heterogeneous pipeline, proofs (built as `compcert.ursa.*`) |
+| `ursa/ocaml/` | OCaml glue linked into `ccomp` (attribute table, KIR printer) |
+| `ursa/hwgen/` | `ursa-hwgen`: KIR → Kôika → Cuttlesim C++ / Verilog, and the simulated MMIO bus |
+| `ursa/include/` | `ursa.h` |
+| `ursa/tests/` | differential tests (all-software vs. HW/SW), fuzzing harness |
+| `ursa/examples/` | examples (`example.c`) |
+| [`docs/`](docs/) | [design](docs/design.md), [correctness plan](docs/correctness.md), [related work](docs/related-work.md), [demo](docs/demo.md) |
+
+## Building
+
+```sh
+opam switch create ursa-major ocaml-base-compiler.5.5.2
+opam install --switch=ursa-major rocq-core.9.3.1 rocq-stdlib menhir dune zarith \
+    base core core_unix hashcons parsexp ppx_jane stdio
+eval $(opam env --switch=ursa-major)
+# Boost (for Cuttlesim's wide integers) and g++ are needed for simulation.
+
+(cd compcert && ./configure -ignore-rocq-version x86_64-linux && make -j8)
+dune build ursa/hwgen
+```
+
+## Running on the simulator
+
+```sh
+export URSA_HWGEN=$PWD/_build/default/ursa/hwgen/hwgen.exe
+cd ursa/examples
+../../compcert/ccomp -stdlib ../../compcert/runtime example.c -o example
+URSA_TRACE=1 ./example a b     # URSA_TRACE shows the CPU <-> hardware MMIO protocol
+```
+
+`-fno-hardware` ignores the attribute (all-software reference build).
+
+## Merging upstream CompCert
+
+```sh
+git fetch compcert master
+git merge -X subtree=compcert compcert/master
+```
+
+## Licenses
+
+CompCert: INRIA Non-Commercial License / GPL (see `compcert/LICENSE`).
+Kôika: GPL-3.0 (`koika/LICENSE`). Ursa Major additions: GPL-3.0-or-later.

@@ -39,7 +39,7 @@ That is the correctness theorem we are working towards (`docs/correctness.md`).
                          ┌────────────────────────────────────────────┤
                          │ hardware functions                         │ software functions
                          ▼                                            ▼
-        RTLtoKIR (Coq, ursa/RTLtoKIR.v):                 HWStub (ursa/HWStub.v):
+        RTLtoKIR (Coq, ursa/theories/RTLtoKIR.v):                 HWStub (ursa/theories/HWStub.v):
         RTL CFG → FSMD expressed as one Kôika rule        hardware fn body := MMIO driver loop
         + an *upcall table*                              (calls Ursa runtime; services upcalls)
                          │                                            │

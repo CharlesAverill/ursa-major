@@ -9,11 +9,11 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-CCOMP=${CCOMP:-$root/ccomp}
-STDLIB=${STDLIB:-$root/runtime}
+CCOMP=${CCOMP:-$root/compcert/ccomp}
+STDLIB=${STDLIB:-$root/compcert/runtime}
 export URSA_HWGEN=${URSA_HWGEN:-$root/_build/default/ursa/hwgen/hwgen.exe}
 keep=0; if [ "${1:-}" = "-k" ]; then keep=1; shift; fi
-src=$1; shift
+src=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); shift
 name=$(basename "$src" .c)
 work=$(mktemp -d "${TMPDIR:-/tmp}/ursa-diff-$name.XXXXXX")
 cleanup() { [ $keep = 1 ] && echo "  (kept $work)" || rm -rf "$work"; }

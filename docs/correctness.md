@@ -50,7 +50,7 @@ the level of traces**, not by building one big operational semantics.
    semantics are receptive). We do not re-prove or modify anything below
    RTL.
 
-3. A **device model** (`ursa/Device.v`) is a labeled transition system
+3. A **device model** (`ursa/theories/Device.v`) is a labeled transition system
    whose labels are MMIO operations:
    * `write idx v`: the CPU stores `v` into register `idx` of the unit;
    * `read idx v`: the CPU loads register `idx` and obtains `v`;
@@ -74,7 +74,7 @@ the level of traces**, not by building one big operational semantics.
    events, and of CompComp's interaction semantics (Stewart et al.,
    POPL'15) where a module suspends at external calls.
 
-5. **The main theorem** (`ursa/UrsaCorrectness.v`, 🟡):
+5. **The main theorem** (`ursa/theories/UrsaCorrectness.v`, 🟡):
 
    ```
    transf_c_program_hw p = OK (asm, D) →
@@ -111,8 +111,8 @@ the level of traces**, not by building one big operational semantics.
 
    * the **product semantics** `RTL p2 ⊗ D` runs the RTL program and, at
      every call to an MMIO function, performs the corresponding device
-     operation *silently* (`ursa/Device.v`: `mmio_step`);
-   * the simulation relation `match_states` (`ursa/HWStubproof.v`)
+     operation *silently* (`ursa/theories/HWStubproof.v`: `pstep_mmio_*`);
+   * the simulation relation `match_states` (`ursa/theories/HWStubproof.v`)
      relates a source `State s f sp pc rs m` inside a hardware function to
      a target where the stub is in its polling loop, its stack frame is
      `sp`, memory is `m`, and the device is `BUSY` at `pc` with register
@@ -159,7 +159,7 @@ the level of traces**, not by building one big operational semantics.
 
 CompCert values are abstract (`Vint`, `Vlong`, `Vfloat`, `Vsingle`,
 `Vptr b ofs`, `Vundef`); hardware registers hold 64-bit vectors. The
-relation `encodes v z` (`ursa/RTLtoKIRproof.v`) is:
+relation `encodes v z` (`ursa/theories/RTLtoKIRproof.v`) is:
 
 | CompCert value | hardware register (64 bits) |
 |---|---|
@@ -208,7 +208,7 @@ the main known gap between the implementation and the proof.
 
 ## 5. Joining the *time*: Kôika cycles vs. RTL steps
 
-KIR (`ursa/KIR.v`) is given a cycle semantics `kcycle rule st = Some st'`
+KIR (`ursa/theories/KIR.v`) is given a cycle semantics `kcycle rule st = Some st'`
 mirroring Kôika's one-rule-at-a-time semantics for a design with **one
 rule** and **only port-0 reads/writes**: reads see the beginning-of-cycle
 state, writes are applied at the end of the cycle, a register is written at
@@ -218,7 +218,7 @@ coincide (Kôika's own theorem, `Koika.CompilerCorrectness`).
 
 Remaining obligations on this side:
 
-* **KIR → Kôika** (`ursa/koika-bridge/KIRtoKoika.v`, 🟡): define the
+* **KIR → Kôika** (`ursa/theories/KIRtoKoika.v`, 🟡): define the
   conversion in Rocq (the OCaml converter in `ursa/hwgen` mirrors it) and
   prove `kcycle rule st = Some st'` ⇔ Kôika's `interp_cycle` of the
   converted rule maps `st` to `st'`. Needs: KIR's modular `KMul` = slice of
@@ -247,12 +247,12 @@ Remaining obligations on this side:
 
 | file | content | status |
 |---|---|---|
-| `ursa/KIR.v` | KIR syntax, cycle semantics `kcycle` | ✅ (definitions) |
-| `ursa/RTLtoKIR.v` | translation | ✅ (definitions) |
-| `ursa/HWStub.v` | stub generation | ✅ (definitions) |
-| `ursa/UrsaCompiler.v` | pipeline | ✅ (definitions) |
-| `ursa/Device.v` | device LTS, MMIO events, erasure, consistency | ✅ defs, lemmas 🟡 |
-| `ursa/RTLtoKIRproof.v` | value encoding; datapath lemmas; write-once | partly ✅ |
-| `ursa/HWStubproof.v` | split simulation (`match_states`, step cases) | 🟡 |
-| `ursa/UrsaCorrectness.v` | end-to-end theorem | 🟡 |
-| `ursa/koika-bridge/KIRtoKoika.v` | KIR ⇔ Kôika | ⬜ |
+| `ursa/theories/KIR.v` | KIR syntax, cycle semantics `kcycle` | ✅ (definitions) |
+| `ursa/theories/RTLtoKIR.v` | translation | ✅ (definitions) |
+| `ursa/theories/HWStub.v` | stub generation | ✅ (definitions) |
+| `ursa/theories/UrsaCompiler.v` | pipeline | ✅ (definitions) |
+| `ursa/theories/Device.v` | MMIO events, device LTS, erasure, device-consistency, system behaviors | ✅ definitions, basic lemmas proved |
+| `ursa/theories/RTLtoKIRproof.v` | value encoding; datapath lemmas; write-once | ✅ write-once (units never abort), int/long consts, Omove, Osub/Omul/Oand/Oor/Oxor; 🟡 general `tr_operation_correct`, `tr_condition_correct` |
+| `ursa/theories/HWStubproof.v` | product semantics RTL ⊗ devices (deterministic tick schedule); `ursa_split_correct` stated | ✅ semantics; 🟡 `match_states`, simulation |
+| `ursa/theories/UrsaCorrectness.v` | end-to-end theorem `transf_c_program_hw_correct`, decomposition lemmas | 🟡 stated, proofs admitted |
+| `ursa/theories/KIRtoKoika.v` | KIR ⇔ Kôika | ⬜ |
