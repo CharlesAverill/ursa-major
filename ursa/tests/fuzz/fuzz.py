@@ -21,8 +21,14 @@ HWFAIL (Ursa Major could not build the configuration: an unsupported
 feature, reported with the reason); HWTIMEOUT / CRASH; SKIP (CompCert itself
 cannot compile or run the program).
 
+OpenSSL (--openssl): OpenSSL 3.6 is built once with ccomp (ccomp-gcc.sh);
+each configuration moves one libcrypto function to hardware, recompiles
+only its object, relinks one of OpenSSL's self-test programs and compares
+its output (see openssl.py).
+
 usage: fuzz.py [--fetch] [--mode each|all|random] [--only NAME,...]
                [--domain D,...] [-j N] [--report FILE.json] [--max-funcs N]
+               [--openssl]
 """
 
 import argparse
@@ -41,6 +47,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 sys.path.insert(0, HERE)
 import corpus  # noqa: E402
+import openssl  # noqa: E402
 
 CCOMP = os.environ.get("CCOMP", os.path.join(ROOT, "compcert", "ccomp"))
 STDLIB = os.environ.get("STDLIB", os.path.join(ROOT, "compcert", "runtime"))
@@ -197,6 +204,27 @@ def test_program(prog, args, pool):
     return result, tmp
 
 
+def test_openssl(target, args, pool):
+    domain, test, srcs = target
+    name = "openssl/" + test
+    tmp = tempfile.mkdtemp(prefix="ursa-fuzz-openssl-" + test + "-")
+    result = {"name": name, "domain": domain, "desc": "OpenSSL 3.6 libcrypto, checked by test/" + test,
+              "configs": []}
+    ref = openssl.reference(test)
+    if ref is None or ref["rc"] != 0:
+        result.update(status="SKIP", reason="software self-test fails or is nondeterministic")
+        return result, tmp
+    jobs = [(src, fn) for src in srcs for fn in openssl.functions_of(src)]
+    if args.max_funcs and len(jobs) > args.max_funcs:
+        jobs = random.Random(name).sample(jobs, args.max_funcs)
+    result.update(status="RUN", functions=len(jobs), ref_exit=ref["rc"], ref_bytes=len(ref["out"]))
+    futs = [pool.submit(openssl.test_config, test, src, fn, ref, os.path.join(tmp, f"hw{i}"),
+                        args.build_timeout)
+            for i, (src, fn) in enumerate(jobs)]
+    result["configs"] = [f.result() for f in futs]
+    return result, tmp
+
+
 # ---------------------------------------------------------------- reporting
 
 def summarize(results):
@@ -241,12 +269,16 @@ def main():
     ap.add_argument("--run-timeout", type=int, default=300)
     ap.add_argument("--keep", action="store_true", help="keep work dirs of failing configurations")
     ap.add_argument("--report", default="")
+    ap.add_argument("--openssl", action="store_true",
+                    help="fuzz OpenSSL's libcrypto against its self-tests instead of the corpus")
     args = ap.parse_args()
 
     if args.fetch or args.fetch_only:
-        fetch(corpus.REPOS)
+        fetch({"openssl": openssl.REPO} if args.openssl else corpus.REPOS)
         if args.fetch_only:
             return 0
+    if args.openssl:
+        return main_openssl(args)
     progs = corpus.programs()
     if args.smoke:
         progs = [p for p in progs if p.name in corpus.SMOKE]
@@ -278,6 +310,35 @@ def main():
     if args.report:
         with open(args.report, "w") as fh:
             json.dump({"mode": args.mode, "totals": tot, "programs": results}, fh, indent=1)
+    return 1 if tot.get("MISMATCH") or tot.get("CRASH") else 0
+
+
+def main_openssl(args):
+    os.environ.setdefault("CCOMP", CCOMP)
+    os.environ.setdefault("URSA_HWGEN", HWGEN)
+    if CCOMP != os.path.join(ROOT, "compcert", "ccomp"):
+        os.environ["CCOMP_ARGS"] = (os.environ.get("CCOMP_ARGS", "") + " -stdlib " + STDLIB).strip()
+    if not openssl.ensure_built():
+        print("OpenSSL not available: run fuzz.py --openssl --fetch", file=sys.stderr)
+        return 2
+    targets = openssl.TARGETS
+    if args.only:
+        pre = args.only.split(",")
+        targets = [t for t in targets if any(("openssl/" + t[1]).startswith(x) for x in pre)]
+    print(f"Ursa Major differential fuzzing: OpenSSL, {len(targets)} self-tests, mode each", flush=True)
+    results, t0 = [], time.time()
+    with cf.ThreadPoolExecutor(max_workers=args.j) as pool:
+        for t in targets:
+            r, tmp = test_openssl(t, args, pool)
+            if not args.keep:
+                shutil.rmtree(tmp, ignore_errors=True)
+            results.append(r)
+            print_program(r)
+    tot = summarize(results)
+    print(f"\nTotal ({time.time() - t0:.0f}s): " + ", ".join(f"{k} {v}" for k, v in sorted(tot.items())))
+    if args.report:
+        with open(args.report, "w") as fh:
+            json.dump({"mode": "openssl", "totals": tot, "programs": results}, fh, indent=1)
     return 1 if tot.get("MISMATCH") or tot.get("CRASH") else 0
 
 

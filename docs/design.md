@@ -223,14 +223,35 @@ collide. The buses of all files register their units in one registry
 collision is detected at start-up. Kôika module names include the unit
 number, so `static` functions with the same name in two files coexist.
 
+## 5b. Hardware register allocation
+
+CompCert's RTL uses a fresh pseudo-register for every temporary, so a
+unit with one 64-bit Kôika register per pseudo-register is large and slow
+to generate. `ursa-hwgen` colors the interference graph of the function
+(the KIR file carries each RTL node's uses, defs and successors):
+
+* liveness is *strict*: every instruction reads its arguments and writes
+  its result, even a dead one, because the unit executes all of them;
+* a definition interferes with every register live after it;
+* the parameters (written by the CPU before START) interfere with each
+  other and with everything live at the entry.
+
+The MMIO interface does not change: register index `16 + r` still names
+pseudo-register `r`, and the bus maps it to its physical register. The
+stubs therefore only read and write pseudo-registers that are live at
+the upcall (the instruction's uses, and the live set saved around
+calls), and these never share a physical register. The allocation is
+unverified (see correctness.md §6). `ursa-hwgen -no-regalloc` turns it
+off, and `URSA_HWGEN_STATS=1` prints the register counts.
+
 ## 6. Limitations (current)
 
-* `ursa-hwgen` time grows quickly with the size of a function (Kôika's
+* `ursa-hwgen` time grows quickly with the number of registers (Kôika's
   extracted typechecker and Cuttlesim analyses look up registers in
-  association lists). A 1500-node function with hundreds of registers
-  takes minutes. Planned: hardware register allocation, i.e. coloring
-  pseudo-registers onto few physical registers, which also shrinks the
-  circuit.
+  association lists). **Hardware register allocation** (§5b) keeps this
+  small: OpenSSL's unrolled `sha256_block_data_order` (1539 RTL nodes,
+  1166 pseudo-registers) gets 24 physical registers, and `ursa-hwgen`
+  takes 3 s instead of more than 10 minutes.
 * Values are 64-bit registers; all memory goes through upcalls (slow, but
   correct). Planned: keep non-escaping stack slots in on-chip registers
   (Vericert does this for the whole stack frame).

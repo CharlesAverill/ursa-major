@@ -32,6 +32,9 @@ type design = {
   upcalls: int list;
   descs: (int * string) list;
   rule: S.t;
+  params: int list;
+  nodes: (int * int list * int list * int list) list;   (* node, uses, defs, succs *)
+  mutable slot: (int, int) Hashtbl.t;   (* pseudo-register -> physical register *)
 }
 
 let atom = function S.Atom a -> a | s -> fail "expected atom, got %s" (S.to_string s)
@@ -41,7 +44,8 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; upcalls = [];
-                    descs = []; rule = S.List [] } in
+                    descs = []; rule = S.List []; params = []; nodes = [];
+                    slot = Hashtbl.create 1 } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -52,10 +56,76 @@ let parse_design (s: S.t) : design =
           | S.List [S.Atom "upcall-desc"; n; txt] ->
               d := { !d with descs = (int_of n, atom txt) :: !d.descs }
           | S.List [S.Atom "rule"; r] -> d := { !d with rule = r }
+          | S.List (S.Atom "params" :: rs) -> d := { !d with params = List.map int_of rs }
+          | S.List [S.Atom "node"; n; S.List (S.Atom "uses" :: u); S.List (S.Atom "defs" :: df);
+                    S.List (S.Atom "succs" :: sc)] ->
+              d := { !d with nodes = (int_of n, List.map int_of u, List.map int_of df,
+                                      List.map int_of sc) :: !d.nodes }
           | s -> fail "unexpected design field %s" (S.to_string s))
         fields;
       !d
   | s -> fail "expected (design ...), got %s" (S.to_string s)
+
+(* ---------- Hardware register allocation ----------
+
+   CompCert's RTL has one pseudo-register per temporary: an unrolled
+   SHA-256 round function has >1000.  Pseudo-registers that are never
+   live at the same time share a physical register (graph coloring on
+   *strict* liveness: an instruction reads its arguments even when its
+   result is dead, because the hardware executes it).  The MMIO register
+   indices stay those of the pseudo-registers -- the bus maps them to
+   physical registers -- so the stubs are unchanged.  Interference:
+   - a definition interferes with every register live after it (also
+     when the definition itself is dead: the hardware still writes it);
+   - parameters (all written by the CPU before START) interfere with each
+     other and with everything live at the entry.
+   Unverified optimization (correctness.md section 6); disable with
+   -no-regalloc. *)
+
+module IS = Set.Make (Int)
+
+let allocate d =
+  let tbl = Hashtbl.create 97 in
+  if d.nodes = [] then List.iter (fun r -> Hashtbl.replace tbl r r) d.regs
+  else begin
+    let info = Hashtbl.create 97 in
+    List.iter (fun (n, u, df, sc) -> Hashtbl.replace info n (IS.of_list u, IS.of_list df, sc)) d.nodes;
+    let live_in = Hashtbl.create 97 and live_out = Hashtbl.create 97 in
+    let get h n = Option.value (Hashtbl.find_opt h n) ~default:IS.empty in
+    let changed = ref true in
+    while !changed do
+      changed := false;
+      List.iter (fun (n, _, _, _) ->
+          let (u, df, sc) = Hashtbl.find info n in
+          let out = List.fold_left (fun acc s -> IS.union acc (get live_in s)) IS.empty sc in
+          let inn = IS.union u (IS.diff out df) in
+          if not (IS.equal inn (get live_in n)) || not (IS.equal out (get live_out n)) then begin
+            Hashtbl.replace live_in n inn; Hashtbl.replace live_out n out; changed := true
+          end) d.nodes
+    done;
+    let adj = Hashtbl.create 97 in
+    let neighbours r = Option.value (Hashtbl.find_opt adj r) ~default:IS.empty in
+    let edge a b = if a <> b then begin
+        Hashtbl.replace adj a (IS.add b (neighbours a));
+        Hashtbl.replace adj b (IS.add a (neighbours b)) end in
+    List.iter (fun (n, _, _, _) ->
+        let (_, df, _) = Hashtbl.find info n in
+        IS.iter (fun x -> IS.iter (fun y -> edge x y) (get live_out n)) df) d.nodes;
+    let ps = IS.union (IS.of_list d.params) (get live_in d.entry) in
+    IS.iter (fun x -> IS.iter (fun y -> edge x y) ps) ps;
+    (* greedy coloring, most constrained registers first *)
+    let order = List.sort (fun a b -> compare (IS.cardinal (neighbours b)) (IS.cardinal (neighbours a)))
+        (List.sort_uniq compare d.regs) in
+    List.iter (fun r ->
+        let used = IS.fold (fun x acc -> match Hashtbl.find_opt tbl x with
+            | Some c -> IS.add c acc | None -> acc) (neighbours r) IS.empty in
+        let rec pick c = if IS.mem c used then pick (c + 1) else c in
+        Hashtbl.replace tbl r (pick 0)) order
+  end;
+  d.slot <- tbl
+
+let slot d r = match Hashtbl.find_opt d.slot r with Some s -> s | None -> r
+let slot_name d r = Printf.sprintf "x%d" (slot d r)
 
 (* ---------- KIR -> Koika untyped syntax ---------- *)
 
@@ -69,15 +139,19 @@ type unit_regs = {
 }
 
 let make_regs d =
-  let tbl = Hashtbl.create 17 in
-  List.iter (fun r -> Hashtbl.replace tbl r (mkreg (Printf.sprintf "r%d" r) 64)) d.regs;
+  let tbl = Hashtbl.create 17 and phys = Hashtbl.create 17 in
+  List.iter (fun r ->
+      let n = slot_name d r in
+      let sg = match Hashtbl.find_opt phys n with
+        | Some sg -> sg | None -> let sg = mkreg n 64 in Hashtbl.replace phys n sg; sg in
+      Hashtbl.replace tbl r sg) d.regs;
   { r_cmd = mkreg "cmd" 2; r_status = mkreg "status" 2; r_pc = mkreg "pc" d.pcw;
     r_ret = mkreg "ret" 64; r_pseudo = tbl }
 
 let all_regs ur =
   [ur.r_cmd; ur.r_status; ur.r_pc; ur.r_ret]
-  @ (Hashtbl.fold (fun k v acc -> (k, v) :: acc) ur.r_pseudo []
-     |> List.sort compare |> List.map snd)
+  @ (Hashtbl.fold (fun _ v acc -> v :: acc) ur.r_pseudo []
+     |> List.sort_uniq (fun a b -> compare a.reg_name b.reg_name))
 
 let reg ur = function
   | S.Atom "cmd" -> ur.r_cmd
@@ -210,14 +284,15 @@ let bus_unit buf d =
   p "    case %d: return (std::uint64_t) s.status.v;\n" idx_status;
   p "    case %d: return (std::uint64_t) s.pc.v;\n" idx_pc;
   p "    case %d: return (std::uint64_t) s.ret.v;\n" idx_ret;
-  List.iter (fun r -> p "    case %d: return (std::uint64_t) s.r%d.v;\n" (idx_pseudo r) r) d.regs;
+  List.iter (fun r -> p "    case %d: return (std::uint64_t) s.%s.v;\n" (idx_pseudo r) (slot_name d r)) d.regs;
   p "    default: ursa_bad_index(\"%s\", idx); return 0;\n    }\n  }\n" d.name;
   p "  template <typename S> static void set_in(S& s, int idx, std::uint64_t v) {\n    switch (idx) {\n";
   p "    case %d: s.cmd = decltype(s.cmd)::mk(v & 3); break;\n" idx_cmd;
   p "    case %d: s.status = decltype(s.status)::mk(v & 3); break;\n" idx_status;
   p "    case %d: s.pc = decltype(s.pc)::mk(v & ((1ull << %d) - 1)); break;\n" idx_pc d.pcw;
   p "    case %d: s.ret = decltype(s.ret)::mk(v); break;\n" idx_ret;
-  List.iter (fun r -> p "    case %d: s.r%d = decltype(s.r%d)::mk(v); break;\n" (idx_pseudo r) r r) d.regs;
+  List.iter (fun r -> let n = slot_name d r in
+               p "    case %d: s.%s = decltype(s.%s)::mk(v); break;\n" (idx_pseudo r) n n) d.regs;
   p "    default: ursa_bad_index(\"%s\", idx);\n    }\n  }\n" d.name;
   p "  void set(int idx, std::uint64_t v) { set_in(this->Log.state, idx, v); set_in(this->log.state, idx, v); }\n";
   p "  void step() { this->cycle(); cycles++; }\n";
@@ -323,16 +398,24 @@ static const char* ursa_status_name(std::uint64_t s) {
 (* ---------- main ---------- *)
 
 let () =
-  let input = ref "" and outdir = ref "" and verilog = ref true in
+  let input = ref "" and outdir = ref "" and verilog = ref true and regalloc = ref true in
   Arg.parse
     [ "-o", Arg.Set_string outdir, "DIR output directory";
-      "-no-verilog", Arg.Clear verilog, " do not generate Verilog" ]
+      "-no-verilog", Arg.Clear verilog, " do not generate Verilog";
+      "-no-regalloc", Arg.Clear regalloc, " one physical register per pseudo-register" ]
     (fun s -> input := s) "ursa-hwgen prog.kir -o DIR";
   if !input = "" || !outdir = "" then fail "usage: ursa-hwgen prog.kir -o DIR";
   let text = In_channel.with_open_text !input In_channel.input_all in
   let sexps = match Parsexp.Many.parse_string text with
     | Ok l -> l | Error e -> fail "parse error: %s" (Parsexp.Parse_error.message e) in
   let designs = List.map parse_design sexps in
+  List.iter (fun d -> if !regalloc then allocate d
+              else List.iter (fun r -> Hashtbl.replace d.slot r r) d.regs) designs;
+  if Sys.getenv_opt "URSA_HWGEN_STATS" <> None then
+    List.iter (fun d ->
+        let phys = List.sort_uniq compare (List.map (slot d) d.regs) in
+        Printf.eprintf "ursa-hwgen: %s: %d pseudo-registers -> %d physical, %d nodes\n"
+          d.name (List.length d.regs) (List.length phys) (List.length d.nodes)) designs;
   (try Sys.mkdir !outdir 0o755 with Sys_error _ -> ());
   List.iter (fun d ->
       let cu = compile_unit d in

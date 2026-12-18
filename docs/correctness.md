@@ -253,7 +253,13 @@ Remaining obligations on this side:
   assembler, linker, the OCaml extraction).
 * `C2C` recognizes the `hardware` attribute (unverified OCaml, trivial).
 * KIR → Kôika conversion in OCaml (`ursa/hwgen`) — to be replaced by the
-  extraction of `KIRtoKoika` (or validated against it).
+  extraction of `KIRtoKoika` (or validated against it). This includes the
+  hardware register allocation (design.md §5b). Its proof obligation is
+  the standard one: two pseudo-registers that share a physical register
+  are never both live (strictly) at the same node, and every register the
+  stub reads at an upcall is live there. This suits translation
+  validation, as for CompCert's own register allocator (an unverified
+  coloring with a verified checker).
 * Kôika's Verilog/Cuttlesim backends; the MMIO bus (`ursa_sim.cpp`) in
   simulation, or the bus fabric on a real SoC.
 * The MMIO external functions are assumed to behave as the device LTS of

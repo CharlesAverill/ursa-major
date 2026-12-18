@@ -29,10 +29,10 @@ generated HW/SW systems and optimize it as much as possible.**
    store. This is the dominant cost today.
 2. **DMA / shared memory.** Let units access CPU memory directly (a
    memory port with a coherence story) instead of upcalls for memory.
-3. **Hardware register allocation.** Color pseudo-registers onto few
-   physical registers: smaller circuits, fewer MMIO saves around calls,
-   and much faster `ursa-hwgen`, whose time grows quickly with register
-   count today.
+3. **Hardware register allocation.** *Done (unverified; design.md §5b):*
+   graph coloring in `ursa-hwgen`, e.g. 1166 → 24 registers for OpenSSL's
+   SHA-256. Remaining: a verified checker (translation validation), and
+   using the coloring to also reduce MMIO saves around calls.
 4. **More than one RTL instruction per cycle.** Schedule independent
    operations in the same state (chaining, the HLS scheduling problem;
    see Vericert's hyperblock work) and pipeline loops.
