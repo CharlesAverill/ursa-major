@@ -1,0 +1,79 @@
+# Roadmap
+
+## Phase 1: correctness (current)
+
+Proof of concept, differential testing and fuzzing on real code, and the
+mechanized correctness proof ([correctness.md](correctness.md)).
+
+## Phase 2: performance (after correctness)
+
+**Goal: once the compiler is correct, measure the performance of the
+generated HW/SW systems and optimize it as much as possible.**
+
+### Measurement
+
+* Cost model per hardware call: cycles in the unit, number of upcalls,
+  MMIO transactions per upcall, CPU time in the stub. Cuttlesim already
+  counts cycles (`URSA_TRACE`), so extend it into a summary report.
+* Hardware cost from the Verilog: synthesize with Yosys (+ nextpnr for an
+  FPGA target) for area (LUTs/FFs) and maximum clock frequency.
+* End-to-end speedup versus the all-software build, on the fuzzing corpus
+  (crypto, flight, DSP), with a realistic MMIO latency model (bus
+  transaction ≈ 10s–100s of CPU cycles), not the free calls of the
+  simulator.
+
+### Optimizations, roughly by expected payoff
+
+1. **Local memory.** Keep non-escaping stack slots and arrays in on-chip
+   registers/BRAM (as Vericert does), instead of an upcall per load and
+   store. This is the dominant cost today.
+2. **DMA / shared memory.** Let units access CPU memory directly (a
+   memory port with a coherence story) instead of upcalls for memory.
+3. **Hardware register allocation.** Color pseudo-registers onto few
+   physical registers: smaller circuits, fewer MMIO saves around calls,
+   and much faster `ursa-hwgen`, whose time grows quickly with register
+   count today.
+4. **More than one RTL instruction per cycle.** Schedule independent
+   operations in the same state (chaining, the HLS scheduling problem;
+   see Vericert's hyperblock work) and pipeline loops.
+5. **Native datapaths for division and floating point** (multi-cycle units)
+   instead of upcalls.
+6. **Posted upcalls / event queue** for output-only calls such as `printf`
+   (design.md §4): the unit continues while the CPU drains the queue.
+7. **Fewer MMIO transactions per upcall:** batch register reads/writes,
+   transfer only live registers (done for calls), and use an MMIO
+   "argument block".
+
+Every optimization must keep the differential tests and fuzzing green
+and, as far as possible, come with its proof obligation in
+correctness.md.
+
+## Phase 2b: hot-path analysis (suggesting hardware functions)
+
+**Goal: profile a program and suggest which functions would be sped up
+by moving them to hardware.**
+
+* **Profile.** Function-level time (`perf` or gprof-style sampling) and
+  call counts from a representative run of the all-software build.
+* **Static analysis of each candidate**, on its RTL (the same
+  representation Ursa Major compiles):
+  * fraction of *native* instructions (computable in hardware) versus
+    upcalls (memory, calls, division, floating point), weighted by
+    estimated execution frequency (loop nesting / profile counts);
+  * memory behaviour: loads/stores per iteration, whether the data is
+    local (could live on-chip after optimization 1);
+  * calls out of the function (each one is an upcall round trip);
+  * parallelism available (independent operations per basic block).
+* **Cost model:** predicted cycles in hardware + upcall/MMIO overhead
+  versus measured CPU time; rank functions by predicted saved time
+  (Amdahl: hot × speedup).
+* **Output:** `ccomp -fhardware-suggest` (or a separate `ursa-profile`
+  tool) printing a ranked list with reasons ("hot loop, 94% native,
+  no calls"), and optionally emitting the `-fhardware-functions=` list.
+* **Validation:** compare predictions with measured speedups (phase 2
+  measurement) on the corpus, and use the fuzzer's `--mode each` runs
+  as ground truth for which functions are *supported* in hardware.
+
+Related work to review for this phase: HLS partitioning and HW/SW
+co-design (e.g. LegUp's profiling-driven hybrid flow, COSYMA,
+Vulcan), profile-guided accelerator selection.

@@ -41,7 +41,7 @@ source program. See [`docs/correctness.md`](docs/correctness.md).
 | `ursa/tests/` | differential tests (all-software vs. HW/SW), fuzzing harness and corpus definition |
 | `ursa/build/` | the dune ↔ CompCert-Makefile bridge |
 | `ursa/examples/` | examples (`example.c`) |
-| [`docs/`](docs/) | [design](docs/design.md), [correctness plan](docs/correctness.md), [related work](docs/related-work.md), [demo](docs/demo.md), [fuzzing results](docs/fuzzing.md), [venues](docs/venues.md) |
+| [`docs/`](docs/) | [design](docs/design.md), [correctness plan](docs/correctness.md), [related work](docs/related-work.md), [demo](docs/demo.md), [fuzzing results](docs/fuzzing.md), [venues](docs/venues.md), [roadmap](docs/roadmap.md) |
 
 ## Building
 
