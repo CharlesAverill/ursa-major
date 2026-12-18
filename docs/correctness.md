@@ -133,6 +133,22 @@ the level of traces**, not by building one big operational semantics.
      the stub is generated *in RTL* and with the *same register numbering*
      as `f`: the instruction executed by the CPU is syntactically the
      source instruction. 🟡
+   * **re-entrant call upcall**: the callee may enter `f` again (recursion,
+     callbacks), which reuses the unit and overwrites its registers.
+     Before the call, the stub reads the registers live after the call
+     into its own pseudo-registers. This is the same numbering, so the
+     stub frame now holds `rs` restricted to those registers. After the
+     call, the stub writes them back.
+
+     Hence `match_states` must relate a *stack* of source frames inside
+     `f` to stub frames. The innermost active frame matches the device as
+     above. Every suspended frame's stub registers agree with its source
+     frame `rs` on the registers live at its return point. Liveness
+     (CompCert's `Liveness`, strict variant) makes the registers that are
+     not saved irrelevant: they are dead, so overwriting them is
+     unobservable. This is the standard "dead registers can hold
+     garbage" argument of `Allocproof`. The invariant generalizes
+     CompCert's `match_stackframes`. 🟡
    * **call into f** (`Callstate` for `f`): the stub allocates the same
      stack frame (`fn_stacksize` unchanged), writes the parameters,
      `START`s. 🟡
@@ -242,6 +258,10 @@ Remaining obligations on this side:
   simulation, or the bus fabric on a real SoC.
 * The MMIO external functions are assumed to behave as the device LTS of
   §2.3 (this is the *specification* of the bus).
+* Unit numbers (`HWStub.unit_id_of`, a hash) are assumed injective on
+  the hardware functions of the program. The bus checks this at start-up
+  and aborts on a collision, so a collision is a refused program, never
+  a wrong result.
 
 ## 7. Files
 

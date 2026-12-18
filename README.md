@@ -38,9 +38,10 @@ source program. See [`docs/correctness.md`](docs/correctness.md).
 | `ursa/ocaml/` | OCaml glue linked into `ccomp` (attribute table, KIR printer) |
 | `ursa/hwgen/` | `ursa-hwgen`: KIR → Kôika → Cuttlesim C++ / Verilog, and the simulated MMIO bus |
 | `ursa/include/` | `ursa.h` |
-| `ursa/tests/` | differential tests (all-software vs. HW/SW), fuzzing harness |
+| `ursa/tests/` | differential tests (all-software vs. HW/SW), fuzzing harness and corpus definition |
+| `ursa/build/` | the dune ↔ CompCert-Makefile bridge |
 | `ursa/examples/` | examples (`example.c`) |
-| [`docs/`](docs/) | [design](docs/design.md), [correctness plan](docs/correctness.md), [related work](docs/related-work.md), [demo](docs/demo.md) |
+| [`docs/`](docs/) | [design](docs/design.md), [correctness plan](docs/correctness.md), [related work](docs/related-work.md), [demo](docs/demo.md), [fuzzing results](docs/fuzzing.md), [venues](docs/venues.md) |
 
 ## Building
 
@@ -49,22 +50,52 @@ opam switch create ursa-major ocaml-base-compiler.5.5.2
 opam install --switch=ursa-major rocq-core.9.3.1 rocq-stdlib menhir dune zarith \
     base core core_unix hashcons parsexp ppx_jane stdio
 eval $(opam env --switch=ursa-major)
-# Boost (for Cuttlesim's wide integers) and g++ are needed for simulation.
+# also needed: g++ and Boost (Cuttlesim's wide integers), rsync, git
 
-(cd compcert && ./configure -ignore-rocq-version x86_64-linux && make -j8)
-dune build ursa/hwgen
+dune build          # Kôika, ursa-hwgen, and CompCert + Ursa Major (via its Makefile)
+dune test           # differential tests (see below)
 ```
+
+`dune build` installs the compiler in `_build/default/dist`:
+`dist/bin/ccomp` (with `ursa-hwgen` next to it) and its runtime in
+`dist/lib/compcert`. CompCert's own Makefile does the CompCert part, in an
+incremental work tree (`_build/ursa-compcert`). Developers can also use
+`cd compcert && ./configure -ignore-rocq-version x86_64-linux && make -j8`
+in place (then pass `-stdlib compcert/runtime` and set `URSA_HWGEN`).
 
 ## Running on the simulator
 
 ```sh
-export URSA_HWGEN=$PWD/_build/default/ursa/hwgen/hwgen.exe
+export PATH=$PWD/_build/default/dist/bin:$PATH
 cd ursa/examples
-../../compcert/ccomp -stdlib ../../compcert/runtime example.c -o example
+ccomp example.c -o example
 URSA_TRACE=1 ./example a b     # URSA_TRACE shows the CPU <-> hardware MMIO protocol
 ```
 
-`-fno-hardware` ignores the attribute (all-software reference build).
+Options (see `ccomp -help`):
+* `-fno-hardware` ignores the attribute (the all-software reference build).
+* `-fhardware-functions=f,g` (or `=*`) moves functions to hardware without
+  editing the source.
+* `-fno-hardware-verilog` generates only the simulation model.
+
+Multi-file programs and separate compilation (`ccomp -c`) work. Each
+object carries the simulation model of its units.
+
+## Testing and fuzzing
+
+Every test builds a program twice, all-software and HW/SW, and requires
+identical output and exit status.
+
+* `dune test` runs the hand-written tests (`ursa/tests/unit`: arithmetic,
+  loops, memory, calls, re-entrancy), the multi-file separate-compilation
+  test, and a fuzzing smoke test with one program per domain.
+* `dune build @fuzz` (or `ursa/tests/fuzz/fuzz.py`) runs the full campaign
+  over real code: crypto (Brad Conte's crypto-algorithms, tiny-AES-c,
+  Monocypher), flight control (ROSACE), space (DEBIE-1), automotive, DSP
+  and multimedia kernels (TACLeBench), and CompCert's benchmarks. Each
+  function is moved to hardware in turn (`--mode each`), all at once
+  (`--mode all`), or in random subsets (`--mode random`). The corpus is
+  fetched at pinned commits. Results: [`docs/fuzzing.md`](docs/fuzzing.md).
 
 ## Merging upstream CompCert
 

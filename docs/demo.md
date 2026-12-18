@@ -5,11 +5,11 @@ Source: [`ursa/examples/example.c`](../ursa/examples/example.c) (the repository'
 
 ```sh
 eval $(opam env)                 # the ursa-major switch is linked to the repo
-(cd compcert && ./configure -ignore-rocq-version x86_64-linux && make -j8) && dune build ursa/hwgen
-export URSA_HWGEN=$PWD/_build/default/ursa/hwgen/hwgen.exe
+dune build                       # builds Kôika, ursa-hwgen and ccomp (_build/default/dist)
+export PATH=$PWD/_build/default/dist/bin:$PATH
 cd ursa/examples
-../../compcert/ccomp -stdlib ../../compcert/runtime example.c -o example     # HW/SW build
-../../compcert/ccomp -stdlib ../../compcert/runtime -fno-hardware example.c -o example_sw  # reference
+ccomp example.c -o example                     # HW/SW build
+ccomp -fno-hardware example.c -o example_sw    # all-software reference
 URSA_TRACE=1 ./example a
 ```
 
@@ -54,8 +54,8 @@ URSA_TRACE=1 ./example a
   call to `printf` and taking the address of the format string literal are
   *upcalls* (RTL nodes 3 and 4) that the CPU executes on the unit's behalf.
 
-* `example.ursa/ursa_is_even_and_print_hello.hpp` — Cuttlesim C++ model (Kôika);
-* `example.ursa/ursa_is_even_and_print_hello.v` — Verilog (Kôika's verified circuit compiler), excerpt:
+* `example.ursa/ursa_is_even_and_print_hello_<unit>.hpp` — Cuttlesim C++ model (Kôika);
+* `example.ursa/ursa_is_even_and_print_hello_<unit>.v` — Verilog (Kôika's verified circuit compiler), excerpt:
 
 ```verilog
 // -*- mode: verilog -*-
@@ -102,6 +102,9 @@ module ursa_is_even_and_print_hello(input wire[0:0] CLK, input wire[0:0] RST_N);
 ```
 
 * `example.ursa/ursa_sim.cpp` — the MMIO bus linking the software to the model.
+
+(`<unit>` is the unit number in hex, a hash of the source file name and the
+function name.)
 
 ## Execution with `URSA_TRACE=1` (argc = 2)
 

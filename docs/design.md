@@ -81,11 +81,14 @@ their IEEE bits. A single Kôika rule runs every cycle:
 
 ```
 if status == BUSY then
-    if pc == n1 then <hardware for RTL instruction n1>    (one instruction per cycle)
-    else if pc == n2 then ...
+    <dispatch on pc>: <hardware for RTL instruction pc>   (one instruction per cycle)
 else if cmd == START  then pc := entry; status := BUSY; cmd := 0
 else if cmd == RESUME then status := BUSY; cmd := 0
 ```
+
+The dispatch is a balanced decision tree, a binary search on `pc` value
+ranges (`tr_range`). Its depth, and the mux depth of the circuit, is
+logarithmic in the number of RTL nodes.
 
 Hardware for an RTL instruction (Vericert-style):
 
@@ -137,6 +140,17 @@ T f(T1 a1, ..., Tn an) {               // same RTL params as f; same frame (sp)
 }
 ```
 
+**Re-entrancy.** A call upcall may re-enter the unit: by recursion,
+through other functions, or through callbacks (`qsort` calling a
+hardware comparator from inside a hardware function). The unit has one
+register file. So around a call, the stub reads the unit's registers
+that are live after the call into its own pseudo-registers, which have
+the same numbers. That context lives on the CPU stack. After the call
+returns, the stub writes it back. Liveness is CompCert's `Liveness`
+analysis, made *strict* (dead operations still read their arguments,
+because the hardware executes them). The fuzzer found this bug on
+CompCert's own `fib.c`.
+
 Re-executing the *same RTL instruction* on the CPU (with the stub's own
 `sp`, so `Oaddrstack`/stack loads and stores address the real frame) is
 what makes the split easy to prove: the source and target perform the
@@ -185,25 +199,38 @@ program order because all side effects are serialized through the same
 FIFO. This gives the "don't wait" behavior without losing the properties
 above (the FIFO is bounded; when it is full the hardware stalls).
 
-## 5. Simulation
+## 5. Simulation and separate compilation
 
-`ccomp -fhardware-sim` (Ursa Major option) produces:
+For a C file `x.c` with hardware functions, `ccomp` writes `x.kir`
+(KIR, as S-expressions) and runs `ursa-hwgen`, which writes `x.ursa/`:
 
-* `prog.s` / executable: the software, with `__ursa_mmio_read/write`
-  external functions;
-* `ursa_hw_<f>.hpp`: the Cuttlesim model of `f` (Kôika `cpp` backend);
-* `ursa_bus.cpp`: the shim mapping (unit, register-offset) → Cuttlesim
-  register; on reading `status` while BUSY it advances the model clock until
-  the status changes (equivalently: the CPU spins; we skip the spinning).
+* `ursa_<f>_<unit>.hpp`: the Cuttlesim model of `f` (Kôika `cpp` backend);
+* `ursa_<f>_<unit>.v`: Verilog (Kôika's verified RTL backend; skipped with
+  `-fno-hardware-verilog`);
+* `ursa_sim.cpp`: the bus. It maps (unit, register index) to a
+  Cuttlesim register. A read of `status` while the unit is BUSY advances
+  the model's clock until the status changes (the CPU would spin; the
+  simulator skips the spinning).
 
-Everything links into one native executable, whose stdout is compared with
-the all-software CompCert build (`test/ursa/`).
+The bus is compiled with `g++` and merged into `x.o` (`ld -r`), so
+separately compiled objects link normally; libstdc++ is linked as needed.
+
+**Unit numbers** are a hash of the source file name and the function
+name (`HWStub.unit_id_of`), so units from different files do not
+collide. The buses of all files register their units in one registry
+(an `inline` C++ function: one instance per program). The
+`__ursa_mmio_*` entry points are weak, identical definitions. A
+collision is detected at start-up. Kôika module names include the unit
+number, so `static` functions with the same name in two files coexist.
 
 ## 6. Limitations (current)
 
-* No recursion of a hardware function into itself (it would re-enter the
-  same unit). Calls *from* hardware to other functions (software or
-  hardware) are fine: they are upcalls.
+* `ursa-hwgen` time grows quickly with the size of a function (Kôika's
+  extracted typechecker and Cuttlesim analyses look up registers in
+  association lists). A 1500-node function with hundreds of registers
+  takes minutes. Planned: hardware register allocation, i.e. coloring
+  pseudo-registers onto few physical registers, which also shrinks the
+  circuit.
 * Values are 64-bit registers; all memory goes through upcalls (slow, but
   correct). Planned: keep non-escaping stack slots in on-chip registers
   (Vericert does this for the whole stack frame).
