@@ -60,93 +60,93 @@ That is the correctness theorem we are working towards (`docs/correctness.md`).
   `uaction`**, defined inside the CompCert tree so it can be extracted
   together with CompCert. The conversion KIR → Kôika is a one-to-one
   constructor mapping (done in OCaml for the binary; mirrored in Coq in
-  `ursa/proofs` for the proofs, where both CompCert and Kôika are loaded).
+  `ursa/theories/KIRtoKoika.v` (planned) for the proofs, where both CompCert and Kôika are loaded).
 
 ## 2. Hardware architecture (one unit per hardware function)
 
-The Kôika design for `f` has these registers (all 64 bits unless noted):
+The Kôika design for `f` (`ursa/theories/RTLtoKIR.v`) has these registers.
+The *index* is the register's MMIO address within the unit's window
+(`kreg_index`); the unit number is the identifier of `f`.
 
-| register      | written by | meaning |
-|---------------|-----------|---------|
-| `cmd` (2b)    | CPU       | `1` = START, `2` = RESUME (after servicing an upcall); hardware clears it |
-| `status` (2b) | HW        | `0` IDLE, `1` BUSY, `2` UPCALL (waiting for CPU), `3` DONE |
-| `pc`          | HW        | current RTL node (FSM state) |
-| `resumed` (1b)| HW        | set on RESUME, consumed by the upcall node |
-| `r<n>`        | HW (+CPU) | RTL pseudo-register `n`. Parameters are written by the CPU before START. |
-| `sp`          | CPU       | base address of the stack frame the stub allocated for this call |
-| `sym<k>`      | CPU       | address of the k-th global symbol used by `f` |
-| `ucall` (16b) | HW        | upcall site id |
-| `uarg<i>`     | HW        | upcall arguments |
-| `uret`        | CPU       | upcall result |
-| `ret`         | HW        | return value |
+| register | index | width | written by | meaning |
+|----------|-------|-------|-----------|---------|
+| `cmd`    | 0     | 2     | CPU       | `1` START, `2` RESUME; the hardware clears it |
+| `status` | 1     | 2     | HW        | `0` IDLE, `1` BUSY, `2` UPCALL (waiting for the CPU), `3` DONE |
+| `pc`     | 2     | ⌈log₂ max node⌉ | HW (+CPU on resume) | current RTL node (FSM state) |
+| `ret`    | 3     | 64    | HW        | return value |
+| `r<n>`   | 16+n  | 64    | HW (+CPU) | RTL pseudo-register `n` (only those used by `f`) |
 
-A single Kôika rule `step` runs every cycle:
+32-bit values are held zero-extended in the 64-bit registers; floats as
+their IEEE bits. A single Kôika rule runs every cycle:
 
 ```
 if status == BUSY then
-    case pc of
-    | n  => <hardware for RTL instruction n>      (one instruction per cycle)
+    if pc == n1 then <hardware for RTL instruction n1>    (one instruction per cycle)
+    else if pc == n2 then ...
 else if cmd == START  then pc := entry; status := BUSY; cmd := 0
-else if cmd == RESUME then resumed := 1; status := BUSY; cmd := 0
+else if cmd == RESUME then status := BUSY; cmd := 0
 ```
 
-Hardware for an RTL instruction (Vericert-style, one per cycle):
+Hardware for an RTL instruction (Vericert-style):
 
-* `Iop`: combinational datapath, write `r<dst>`, `pc := succ`. Integer
-  ops are native; 32-bit values are held zero-extended in 64-bit registers.
-  Addresses (`Olea`/`Oleal`, addressing modes) use `sp` and `sym<k>`.
-* `Icond`, `Ijumptable`, `Inop`: next-state logic.
+* `Iop` with a hardware datapath (`tr_operation`: integer/long
+  arithmetic and logic, shifts, multiplication, comparisons, `Osel`,
+  float constants and sign operations as bit manipulation, addressing
+  modes that do not involve symbols or the stack): write `r<dst>`,
+  `pc := succ`.
+* `Icond` (integer/long conditions), `Ijumptable`, `Inop`: next-state logic.
 * `Ireturn r`: `ret := r`, `status := DONE`.
-* **Everything that touches the outside world becomes an *upcall*:**
-  `Icall`/`Itailcall` (to software functions, external functions such as
-  `printf`, function pointers), `Ibuiltin` (volatile accesses, memcpy …),
-  `Iload`/`Istore` (CPU memory is not visible to the device), and — for
-  now — operations without a hardware implementation (division, floating
-  point arithmetic). An upcall node does:
+* **Everything else is an *upcall*:** `status := UPCALL`, `pc` unchanged.
+  This covers loads and stores (CPU memory is not visible to the
+  device), calls and tail calls (to software, external functions such as
+  `printf`, function pointers), builtins, and — for now — operations with
+  no datapath (division, floating-point arithmetic, `Oaddrsymbol`,
+  `Oaddrstack`, float conditions).
 
-  ```
-  if !resumed then  uarg<i> := args; ucall := site; status := UPCALL   (pc unchanged)
-  else              r<dst> := uret; resumed := 0; pc := succ
-  ```
-
-  The *upcall table* (site id → what to do, with the C types of the
-  arguments) is produced by the compiler and used to generate the stub.
+The generated rule writes each register at most once per cycle on every
+path, so a cycle never aborts (proved: `transl_function_never_aborts` in
+`ursa/theories/RTLtoKIRproof.v`).
 
 ## 3. Software stub (driver)
 
-For hardware function `f`, the stub that replaces its body is
-(pseudo-C; it is generated as Clight):
+The body of `f` in the software program is replaced by an RTL stub
+(`ursa/theories/HWStub.v`) with the same signature, parameters, stack frame
+size and register numbering. In pseudo-C:
 
 ```c
-T f(T1 a1, ..., Tn an) {
-    char frame[STACKSIZE_f];                         // the RTL stack frame
-    MMIO_W(F, r_param1, a1); ... MMIO_W(F, sp, frame);
-    MMIO_W(F, sym0, &g0); ...                        // globals used by f
+T f(T1 a1, ..., Tn an) {               // same RTL params as f; same frame (sp)
+    MMIO_W(F, r_param1, a1); ...       // write parameters
     MMIO_W(F, cmd, START);
     for (;;) {
         switch (MMIO_R(F, status)) {
         case DONE:   return (T) MMIO_R(F, ret);
-        case UPCALL: {
-            uint64_t r = 0;
-            switch (MMIO_R(F, ucall)) {             // generated from the upcall table
-            case 0: r = printf((const char*)MMIO_R(F,uarg0), (int)MMIO_R(F,uarg1)); break;
-            case 1: r = *(int32_t*)MMIO_R(F,uarg0); break;          // Iload Mint32
-            case 2: *(int64_t*)MMIO_R(F,uarg0) = MMIO_R(F,uarg1); break;  // Istore
-            case 3: r = (int)MMIO_R(F,uarg0) / (int)MMIO_R(F,uarg1); break; // Odiv assist
+        case UPCALL:
+            switch (MMIO_R(F, pc)) {   // generated: one case per upcall node n
+            case n:                    // e.g. n: r5 = call printf(r3, r4) -> m
+                r3 = MMIO_R(F, r3); r4 = MMIO_R(F, r4);   // registers used by n
+                <instruction n itself, verbatim, on the CPU>
+                MMIO_W(F, r5, r5);                        // registers defined by n
+                MMIO_W(F, pc, m);                         // successor
+                MMIO_W(F, cmd, RESUME);
+                break;
             ...
             }
-            MMIO_W(F, uret, r); MMIO_W(F, cmd, RESUME);
-        }
-        default: ;                                   // BUSY: keep polling
+        default: ;                     // BUSY: keep polling
         }
     }
 }
 ```
 
+Re-executing the *same RTL instruction* on the CPU (with the stub's own
+`sp`, so `Oaddrstack`/stack loads and stores address the real frame) is
+what makes the split easy to prove: the source and target perform the
+same step on the same values (`docs/correctness.md` §3). An `Itailcall`
+upcall performs the call and returns its result directly from the stub.
+
 `MMIO_R`/`MMIO_W` are, on real hardware, `volatile` loads/stores to the
 unit's MMIO window (CompCert turns these into `Event_vload`/`Event_vstore`
 trace events), and in simulation calls into the Cuttlesim bus shim
-(`__ursa_mmio_read`/`__ursa_mmio_write`, which are CompCert external
+(`__ursa_mmio_read_<k>`/`__ursa_mmio_write_<k>(unit, index, ...)`, `k` ∈ i32/i64/f32/f64, which are CompCert external
 calls). Either way, the MMIO traffic is visible in the CompCert trace of the
 *compiled* program, which is what lets us state the theorem (correctness.md).
 
