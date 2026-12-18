@@ -1196,7 +1196,7 @@ let convertFundef loc env fd =
   let body' = convertStmt env fd.fd_body in
   let id' = intern_string fd.fd_name.name in
   let hardware =
-    !Ursaaux.option_hardware &&
+    not !Ursaaux.option_hardware_off &&
     Cutil.find_custom_attributes ["hardware";"__hardware__"] fd.fd_attrib <> [] in
   if hardware then Hashtbl.replace Ursaaux.hw_functions id' ();
   let noinline = hardware ||

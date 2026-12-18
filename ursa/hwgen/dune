@@ -1,0 +1,5 @@
+(executable
+ (name hwgen)
+ (public_name ursa-hwgen)
+ (package ursa-major)
+ (libraries koika.common koika.cuttlebone koika.backends parsexp sexplib0 zarith))

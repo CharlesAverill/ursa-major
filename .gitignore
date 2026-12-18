@@ -93,3 +93,9 @@ _build/
 *.install
 .vscode
 _opam
+# Ursa Major generated files
+*.kir
+*.ursa/
+ursa/examples/*
+!ursa/examples/*.c
+!ursa/examples/README.md

@@ -143,7 +143,7 @@ Section STUB.
 Variable unit_id: Z.          (**r the hardware unit (we use the ident of [f]) *)
 Variable env: regenv.         (**r register types of [f] *)
 (** Scratch registers, all above [max_reg_function f]. *)
-Variables r_unit r_idx r_tmp r_status r_pc r_ret: reg.
+Variables r_unit r_idx r_tmp r_status r_pc r_ret r_void: reg.
 
 Definition mmio_read (k: mmio_kind) (idx: Z) (dst: reg) (succ: node) : bm node :=
   bdo n2 <- emit (Icall (mmio_read_sig k) (inr (mmio_read_ident k)) (r_unit :: r_idx :: nil) dst succ);
@@ -151,7 +151,7 @@ Definition mmio_read (k: mmio_kind) (idx: Z) (dst: reg) (succ: node) : bm node :
   emit (Iop (Ointconst (Int.repr unit_id)) nil r_unit n1).
 
 Definition mmio_write (k: mmio_kind) (idx: Z) (src: reg) (succ: node) : bm node :=
-  bdo n2 <- emit (Icall (mmio_write_sig k) (inr (mmio_write_ident k)) (r_unit :: r_idx :: src :: nil) r_tmp succ);
+  bdo n2 <- emit (Icall (mmio_write_sig k) (inr (mmio_write_ident k)) (r_unit :: r_idx :: src :: nil) r_void succ);
   bdo n1 <- emit (Iop (Ointconst (Int.repr idx)) nil r_idx n2);
   emit (Iop (Ointconst (Int.repr unit_id)) nil r_unit n1).
 
@@ -256,6 +256,7 @@ Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res func
   let r4 := Pos.succ r3 in
   let r5 := Pos.succ r4 in
   let r6 := Pos.succ r5 in
-  let (entry, s) := stub_code (Zpos id) env r1 r2 r3 r4 r5 r6 f upcalls
+  let r7 := Pos.succ r6 in
+  let (entry, s) := stub_code (Zpos id) env r1 r2 r3 r4 r5 r6 r7 f upcalls
                               (mkbstate 1%positive (PTree.empty instruction)) in
   OK (mkfunction f.(fn_sig) f.(fn_params) f.(fn_stacksize) s.(b_code) entry).

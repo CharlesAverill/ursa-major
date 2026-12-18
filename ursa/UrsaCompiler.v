@@ -38,20 +38,20 @@ Local Open Scope error_monad_scope.
 Parameter is_hardware_function : ident -> bool.
 
 Definition split_def (d: ident * globdef RTL.fundef unit)
-  : res ((ident * globdef RTL.fundef unit) * list kdesign) :=
+  : res ((ident * globdef RTL.fundef unit) * list (kdesign * RTL.function)) :=
   match d with
   | (id, Gfun (Internal f)) =>
       if is_hardware_function id then
         let kd := transl_function id f in
         match transl_stub id f kd.(kd_upcalls) with
-        | OK stub => OK ((id, Gfun (Internal stub)), kd :: nil)
+        | OK stub => OK ((id, Gfun (Internal stub)), (kd, f) :: nil)
         | Error msg => Error (MSG "hardware function " :: CTX id :: MSG ": " :: msg)
         end
       else OK (d, nil)
   | _ => OK (d, nil)
   end.
 
-Definition ursa_split (p: RTL.program) : res (RTL.program * list kdesign) :=
+Definition ursa_split (p: RTL.program) : res (RTL.program * list (kdesign * RTL.function)) :=
   do l <- mmap split_def p.(prog_defs);
   let designs := List.concat (List.map snd l) in
   let defs := List.map fst l in
@@ -91,13 +91,13 @@ Definition transf_rtl_backend (f: RTL.program) : res Asm.program :=
    @@ print print_Mach
   @@@ time "Asm generation" Asmgen.transf_program.
 
-Definition transf_rtl_program_hw (p: RTL.program) : res (Asm.program * list kdesign) :=
+Definition transf_rtl_program_hw (p: RTL.program) : res (Asm.program * list (kdesign * RTL.function)) :=
   do p1 <- transf_rtl_opt p;
   do (p2, designs) <- ursa_split p1;
   do asm <- transf_rtl_backend p2;
   OK (asm, designs).
 
-Definition transf_c_program_hw (p: Csyntax.program) : res (Asm.program * list kdesign) :=
+Definition transf_c_program_hw (p: Csyntax.program) : res (Asm.program * list (kdesign * RTL.function)) :=
   do p1 <- SimplExpr.transl_program p;
   let p1' := print print_Clight p1 in
   do p2 <- SimplLocals.transf_program p1';

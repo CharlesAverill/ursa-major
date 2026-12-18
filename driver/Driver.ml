@@ -36,6 +36,34 @@ let object_filename sourcename =
   else
     tmp_file ".o"
 
+(* Ursa Major: hardware generation and simulation linking *)
+
+let ursa_extra_link : string list ref = ref []
+
+let ursa_hwgen () =
+  match Sys.getenv_opt "URSA_HWGEN" with
+  | Some p -> p
+  | None ->
+      let here = Filename.concat (Filename.dirname Sys.executable_name) "ursa-hwgen" in
+      if Sys.file_exists here then here else "ursa-hwgen"
+
+let ursa_process_designs sourcename designs =
+  let kirfile = output_filename sourcename ~suffix:".kir" in
+  let hwdir = output_filename sourcename ~suffix:".ursa" in
+  PrintKIR.print_designs kirfile designs;
+  if !option_v then
+    eprintf "Ursa Major: %d hardware function(s) -> %s\n"
+      (List.length designs) hwdir;
+  let rc = command [ursa_hwgen (); kirfile; "-o"; hwdir] in
+  if rc <> 0 then command_error "ursa-hwgen" rc;
+  if not (nolink ()) then begin
+    let obj = tmp_file ".o" in
+    let rc = command ["g++"; "-std=c++17"; "-O1"; "-w"; "-I"; hwdir; "-c";
+                      Filename.concat hwdir "ursa_sim.cpp"; "-o"; obj] in
+    if rc <> 0 then command_error "g++ (hardware simulator)" rc;
+    ursa_extra_link := !ursa_extra_link @ [obj; "-lstdc++"]
+  end
+
 (* From CompCert C AST to asm *)
 
 let compile_c_file sourcename ifile ofile =
@@ -55,15 +83,17 @@ let compile_c_file sourcename ifile ofile =
   (* Parse the ast *)
   let csyntax = parse_c_file sourcename ifile in
   (* Convert to Asm *)
-  let asm =
-    match Compiler.apply_partial
-               (Compiler.transf_c_program csyntax)
-               Asmexpand.expand_program with
-    | Errors.OK asm ->
-        asm
+  let asm, designs =
+    match UrsaCompiler.transf_c_program_hw csyntax with
+    | Errors.OK (asm, designs) ->
+        begin match Asmexpand.expand_program asm with
+        | Errors.OK asm -> (asm, designs)
+        | Errors.Error msg -> fatal_error (file_loc sourcename) "%a" print_error msg
+        end
     | Errors.Error msg ->
       let loc = file_loc sourcename in
         fatal_error loc "%a"  print_error msg in
+  if designs <> [] then ursa_process_designs sourcename designs;
   (* Dump Asm in binary and JSON format *)
   AsmToJSON.print_if asm sourcename;
   (* Print Asm in text form *)
@@ -398,6 +428,8 @@ let cmdline_actions =
   @ f_opt "inline" option_finline
   @ f_opt "inline-functions-called-once" option_finline_functions_called_once
 (* Code generation options *)
+  @ [ Exact "-fhardware", Unset Ursaaux.option_hardware_off;
+      Exact "-fno-hardware", Set Ursaaux.option_hardware_off ]
   @ f_opt "fpu" option_ffpu
   @ f_opt "sse" option_ffpu (* backward compatibility *)
   @ [
@@ -446,7 +478,7 @@ let _ =
       fatal_error no_loc "option '-main' requires option '-interp'";
     let linker_args = time "Total compilation time" perform_actions () in
     if not (nolink ()) && linker_args <> [] then begin
-      linker (output_filename_default "a.out") linker_args
+      linker (output_filename_default "a.out") (linker_args @ !ursa_extra_link)
     end;
     check_errors ()
   with
