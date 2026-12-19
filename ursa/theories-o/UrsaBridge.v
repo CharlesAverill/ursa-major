@@ -680,7 +680,7 @@ Definition devrel_w (se: Genv.symtbl) (w: injp_world) (d: vdev) : Prop :=
 
 Inductive bmatch (se: Genv.symtbl) (wB: dworld) : RTL.state * vdev -> RTL.state * option mem -> Prop :=
   | bmatch_intro s1 d s2 mo w:
-      dw_ready wB -> se = dw_se wB ->
+      dw_ready wB ->
       injp_acc_mod (dw_area wB) (dw_w wB) w ->
       state_rel injp w s1 (cur_st s2 mo) ->
       devrel_w se w d ->
@@ -763,11 +763,120 @@ Qed.
 Lemma mmio_query_inv se vf sg args m:
   mmio_query se (cq vf sg args m) ->
   exists id b, Genv.find_symbol se id = Some b /\ vf = Vptr b Ptrofs.zero /\
-    (forall se' b', Genv.find_symbol se' id = Some b' -> mmio_query se' (cq (Vptr b' Ptrofs.zero) sg args m)).
+    (forall se' b' sg' args' m', Genv.find_symbol se' id = Some b' -> mmio_query se' (cq (Vptr b' Ptrofs.zero) sg' args' m')).
 Proof.
   intros Q. inv Q.
   - do 2 eexists. split; eauto. split; eauto. intros. eapply mmio_query_read; eauto.
   - do 2 eexists. split; eauto. split; eauto. intros. eapply mmio_query_write; eauto.
 Qed.
+
+(** ** The simulation *)
+
+Section SIM.
+
+Variables se1 se2: Genv.symtbl.
+Variable wB: dworld.
+Hypothesis Hse: match_senv cc_dev wB se1 se2.
+
+Let L1 := vproduct_t (RTL.semantics tp).
+Let L2 := mproduct (mdev_c H lay) (RTL.semantics tp).
+
+Lemma b_stbls w: injp_acc_mod (dw_area wB) (dw_w wB) w -> match_stbls injp w se1 se2.
+Proof. intros A. eapply injp_acc_mod_stbls; eauto. apply (proj1 Hse). Qed.
+
+Lemma b_valid q1 q2:
+  match_query cc_dev wB q1 q2 -> valid_query (L2 se2) q2 = valid_query (L1 se1) q1.
+Proof.
+  intros [Hq _]. cbn. eapply (Genv.is_internal_match (ctx := tp)).
+  - eapply (RTLrel.match_prog tp).
+  - eapply match_stbls_proj. apply (proj1 Hse).
+  - cbn. congruence.
+  - destruct Hq; cbn; auto.
+  - destruct Hq; cbn; auto.
+Qed.
+
+Lemma b_initial q1 q2 s1:
+  match_query cc_dev wB q1 q2 -> initial_state (L1 se1) q1 s1 ->
+  exists s2, initial_state (L2 se2) q2 s2 /\ bmatch se1 wB s1 s2.
+Proof.
+  intros [Hq RD] INIT. pose proof (proj1 Hse) as MS. pose proof (proj2 Hse) as ESE.
+  pose proof (match_stbls_proj injp _ _ _ MS) as GMS.
+  destruct INIT as [s ds IS VI]. inversion IS as [vf fn vargs m FF]; subst.
+  inversion Hq as [vf' vf2 sg vargs' vargs2 m' m2 V AL MM NU]; subst.
+  unfold dw_ready in RD. destruct (dw_w wB) as [f0 m10 m20 Hm0] eqn:EW.
+  inversion MM; subst. cbn in V, AL, GMS.
+  exists (Callstate nil vf2 vargs2 m2, None). split.
+  - econstructor.
+    + apply mreset_c_intro. cbn.
+      destruct RD as (bd1 & bd2 & S & F & U).
+      destruct (symbol_inject _ _ _ _ _ GMS S) as (bd2' & F' & S2).
+      rewrite F in F'. injection F' as <-.
+      exists bd2. split; auto. intros u fn' Hu.
+      destruct (U u fn' Hu) as ((x & UI & X) & RP & _). split; auto.
+      exists x. destruct X as [A B C _ _]. cbn in A, B, C. auto.
+    + econstructor. eapply find_funct_rel; eauto.
+  - econstructor.
+    + unfold dw_ready. rewrite EW. exact RD.
+    + rewrite EW. apply injp_acc_mod_refl.
+    + cbn. apply call_rel; auto. constructor.
+    + cbn. eapply devrel_ext; [|exact RD]. intros u. rewrite VI. reflexivity.
+    + intros C. congruence.
+Qed.
+
+Lemma b_final s1 s2 r1:
+  bmatch se1 wB s1 s2 -> final_state (L1 se1) s1 r1 ->
+  exists r2, final_state (L2 se2) s2 r2 /\ match_reply cc_dev wB r1 r2.
+Proof.
+  intros M FIN. destruct FIN as [s d r FS]. inversion FS as [v m]; subst.
+  inversion M as [? ? s2' mo w RD ACC REL DR INV]; subst.
+  destruct mo as [m'|].
+  { exfalso. destruct (INV ltac:(discriminate)) as [(q1 & A & _) _]. inversion A. }
+  cbn in REL. apply ret_rel_inv in REL as (f & m2 & Hm & stk2 & v2 & -> & -> & LR & V).
+  inversion LR; subst.
+  exists (cr v2 m2). split.
+  - constructor. constructor.
+  - exists (injpw f m m2 Hm). split; auto. constructor; auto. constructor.
+Qed.
+
+Lemma b_external s1 s2 q1:
+  bmatch se1 wB s1 s2 -> at_external (L1 se1) s1 q1 ->
+  exists wA q2, at_external (L2 se2) s2 q2 /\ match_query (cc_c injp) wA q1 q2 /\
+    match_senv (cc_c injp) wA se1 se2 /\
+    forall r1 r2 s1', match_reply (cc_c injp) wA r1 r2 -> after_external (L1 se1) s1 r1 s1' ->
+    exists s2', after_external (L2 se2) s2 r2 s2' /\ bmatch se1 wB s1' s2'.
+Proof.
+  intros M EXT. destruct EXT as [s d q A NQ].
+  inversion M as [? ? s2' mo w RD ACC REL DR INV]; subst.
+  destruct mo as [m'|].
+  { exfalso. destruct (INV ltac:(discriminate)) as [(q1' & A' & Q') _].
+    assert (q = q1') by (inversion A; inversion A'; subst; congruence). subst. contradiction. }
+  inversion A as [stk1 vf1 name sg a1 m FF]; subst.
+  cbn in REL. apply call_rel_inv in REL as (f & m2 & Hm & stk2 & vf2 & a2 & -> & -> & LR & V & AL).
+  pose proof (b_stbls _ ACC) as MSw.
+  pose proof (match_stbls_proj injp _ _ _ MSw) as GMS. cbn in GMS.
+  assert (FF2: Genv.find_funct (Genv.globalenv se2 tp) vf2 = Some (External (EF_external name sg)))
+    by (eapply find_funct_rel; eauto).
+  assert (NU: vf1 <> Vundef) by (intros ->; discriminate FF).
+  exists (injpw f m m2 Hm), (cq vf2 sg a2 m2). split; [|split; [|split]].
+  - constructor.
+    + econstructor; eauto.
+    + intros MQ. apply NQ.
+      apply mmio_query_inv in MQ as (id & b2 & S2 & -> & BACK).
+      destruct (symbol_inject_inv _ _ _ _ _ _ GMS S2 V NU) as (b1 & S1 & ->). eapply BACK; eauto.
+  - constructor; auto. constructor.
+  - exact MSw.
+  - intros r1 r2 s1' (w' & Hw' & Hr) AF.
+    inversion AF as [? ? ? ? AF1]; subst. inversion AF1; subst.
+    inversion Hr as [vres1 vres2 m1' m2' VR MM]; subst.
+    exists (Returnstate stk2 vres2 m2', None). split.
+    + constructor. constructor.
+    + apply bmatch_intro with (w := w'); auto.
+      * eapply injp_acc_mod_trans; eauto. apply injp_acc_mod_of_acc; auto.
+      * inversion MM; subst. cbn. apply ret_rel; auto. eapply (stack_incr f); [eapply injp_acc_incr; exact Hw' | exact LR].
+      * inversion MM; subst. cbn. eapply devrel_acc; eauto.
+      * congruence.
+Qed.
+
+End SIM.
 
 End BRIDGE.
