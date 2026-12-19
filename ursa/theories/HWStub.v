@@ -309,8 +309,15 @@ Definition stub_bounds_ok (f: function) : bool :=
   (* builtins whose result is split in two registers do not occur in RTL
      (they appear in later languages); RTL's semantics leaves those
      registers unchanged while liveness treats them as written *)
+  (* every successor is a node number of the function, so that it fits
+     the hardware program counter *)
   PTree_Properties.for_all f.(fn_code)
-    (fun _ i => match i with Ibuiltin _ _ (BR_splitlong _ _) _ => false | _ => true end).
+    (fun _ i => match i with
+                | Ibuiltin _ _ (BR_splitlong _ _) _ => false
+                | _ => forallb (fun s => Pos.leb s (max_pc_function f)) (successors_instr i)
+                end) &&
+  (* so does the entry point *)
+  Pos.leb f.(fn_entrypoint) (max_pc_function f).
 
 Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res function :=
   if negb (stub_bounds_ok f) then Error (msg "function too large for a hardware unit") else

@@ -102,8 +102,8 @@ Lemma vread_ret x:
   vread x (Int.unsigned (Int.repr (kreg_index KRret))) = x.(vu_ret).
 Proof. reflexivity. Qed.
 
-Lemma vwrite_pseudo x r v: Zpos r < two_p 30 ->
-  vwrite x (Int.unsigned (Int.repr (kreg_index (KRpseudo r)))) v =
+Lemma vwrite_pseudo f x r v: Zpos r < two_p 30 ->
+  vwrite f x (Int.unsigned (Int.repr (kreg_index (KRpseudo r)))) v =
   Some (mkvunit x.(vu_status) x.(vu_cmd) x.(vu_pc) x.(vu_ret) (x.(vu_regs) # r <- v)).
 Proof.
   intros. rewrite pseudo_index by auto. unfold vwrite, kreg_index.
@@ -111,15 +111,25 @@ Proof.
   replace (16 + Zpos r - 16) with (Zpos r) by lia. reflexivity.
 Qed.
 
-Lemma vwrite_cmd x n:
-  vwrite x (Int.unsigned (Int.repr (kreg_index KRcmd))) (Vlong n) =
+Lemma vwrite_cmd f x n: Int64.unsigned n < 4 ->
+  vwrite f x (Int.unsigned (Int.repr (kreg_index KRcmd))) (Vlong n) =
   Some (mkvunit x.(vu_status) (Int64.unsigned n) x.(vu_pc) x.(vu_ret) x.(vu_regs)).
+Proof.
+  intros L. unfold vwrite. change (Int.unsigned (Int.repr (kreg_index KRcmd))) with 0.
+  cbn [kreg_index]. destruct (zeq 0 0); [|congruence]. destruct (zlt _ 4); [reflexivity|lia].
+Qed.
+
+Lemma cmd_start_small: Int64.unsigned (Int64.repr cmd_start) < 4.
 Proof. reflexivity. Qed.
 
-Lemma vwrite_pc x n:
-  vwrite x (Int.unsigned (Int.repr (kreg_index KRpc))) (Vlong n) =
+Lemma vwrite_pc f x n: 1 <= Int64.unsigned n <= Zpos (max_pc_function f) ->
+  vwrite f x (Int.unsigned (Int.repr (kreg_index KRpc))) (Vlong n) =
   Some (mkvunit x.(vu_status) x.(vu_cmd) (Z.to_pos (Int64.unsigned n)) x.(vu_ret) x.(vu_regs)).
-Proof. reflexivity. Qed.
+Proof.
+  intros L. unfold vwrite. change (Int.unsigned (Int.repr (kreg_index KRpc))) with 2.
+  cbn [kreg_index]. destruct (zeq 2 0); [discriminate|]. destruct (zeq 2 2); [|congruence].
+  destruct (zle 1 _); [|lia]. destruct (zle _ _); [reflexivity|lia].
+Qed.
 
 Lemma vupd_same d u x: vupd d u x u = x.
 Proof. unfold vupd. destruct Int.eq_dec; congruence. Qed.
@@ -463,14 +473,14 @@ Let mr := max_reg_function f.
 Lemma max_reg_small: Zpos mr < two_p 30.
 Proof.
   generalize (hd_bounds _ _ _ _ _ _ _ HW). unfold stub_bounds_ok.
-  intros B. apply andb_prop in B. destruct B as [B _]. apply andb_prop in B. destruct B as [_ B].
+  intros B. apply andb_prop in B. destruct B as [B _]. apply andb_prop in B. destruct B as [B _]. apply andb_prop in B. destruct B as [_ B].
   apply Z.ltb_lt in B. exact B.
 Qed.
 
 Lemma max_pc_small: Zpos (max_pc_function f) < two_p 62.
 Proof.
   generalize (hd_bounds _ _ _ _ _ _ _ HW). unfold stub_bounds_ok.
-  intros B. apply andb_prop in B. destruct B as [B _]. apply andb_prop in B. destruct B as [B _].
+  intros B. apply andb_prop in B. destruct B as [B _]. apply andb_prop in B. destruct B as [B _]. apply andb_prop in B. destruct B as [B _].
   apply Z.ltb_lt in B. exact B.
 Qed.
 
@@ -479,7 +489,7 @@ Lemma no_splitlong pc ef args res s:
   match res with BR_splitlong _ _ => False | _ => True end.
 Proof.
   intros C. generalize (hd_bounds _ _ _ _ _ _ _ HW). unfold stub_bounds_ok.
-  intros B. apply andb_prop in B. destruct B as [_ B].
+  intros B. apply andb_prop in B. destruct B as [B _]. apply andb_prop in B. destruct B as [_ B].
   rewrite PTree_Properties.for_all_correct in B. specialize (B _ _ C). cbn in B.
   destruct res; auto. discriminate.
 Qed.
@@ -596,7 +606,7 @@ Qed.
 Lemma exec_write stk sp n k idx src succ rs m d x':
   write_at P c n k idx src succ ->
   src <> sr1 f -> src <> sr2 f ->
-  vwrite (d u) (Int.unsigned (Int.repr idx)) (rs # src) = Some x' ->
+  vwrite f (d u) (Int.unsigned (Int.repr idx)) (rs # src) = Some x' ->
   exists rs',
   Plus TL (State stk tf sp n rs m, d) E0 (State stk tf sp succ rs' m, vupd d u x')
   /\ below rs rs'.
@@ -629,7 +639,7 @@ Qed.
 
 Lemma exec_wconst stk sp n idx v succ rs m d x':
   wconst_at P c n idx v succ ->
-  vwrite (d u) (Int.unsigned (Int.repr idx)) (Vlong (Int64.repr v)) = Some x' ->
+  vwrite f (d u) (Int.unsigned (Int.repr idx)) (Vlong (Int64.repr v)) = Some x' ->
   exists rs',
   Plus TL (State stk tf sp n rs m, d) E0 (State stk tf sp succ rs' m, vupd d u x')
   /\ below rs rs'.
@@ -714,15 +724,18 @@ Proof.
 Qed.
 
 Lemma exec_resume stk sp n pc loop rs m d:
-  resume_spec P c n pc loop -> Zpos pc < two_p 62 ->
+  resume_spec P c n pc loop -> Zpos pc < two_p 62 -> Ple pc (max_pc_function f) ->
   exists rs' d',
      Plus TL (State stk tf sp n rs m, d) E0 (State stk tf sp loop rs' m, d')
   /\ below rs rs' /\ others_same d d'
   /\ d' u = mkvunit (vu_status (d u)) cmd_resume pc (vu_ret (d u)) (vu_regs (d u)).
 Proof.
-  intros (n1 & W1 & W2) PCS.
-  edestruct exec_wconst as (rs1 & S1 & B1). eexact W1. apply vwrite_pc.
-  edestruct exec_wconst as (rs2 & S2 & B2). eexact W2. apply vwrite_cmd.
+  intros (n1 & W1 & W2) PCS PCM.
+  edestruct exec_wconst as (rs1 & S1 & B1). eexact W1.
+  { apply vwrite_pc. rewrite int64_unsigned_small by lia. unfold Ple in PCM. lia. }
+  edestruct exec_wconst as (rs2 & S2 & B2). eexact W2.
+  { apply vwrite_cmd. rewrite int64_unsigned_small; unfold cmd_resume; [lia|].
+    change (two_p 62) with 4611686018427387904. lia. }
   exists rs2. eexists. split. { eapply plus_trans. exact S1. exact S2. reflexivity. }
   split. eapply below_trans; eauto.
   split. { intros u' N. rewrite !vupd_other; auto. }
@@ -770,7 +783,7 @@ Qed.
 
 Lemma exec_writeback_pending stk sp n defs succ rs m d:
   writeback_at P c n defs succ (sn_loop sn) ->
-  (forall r, In r defs -> Ple r mr) -> Zpos succ < two_p 62 ->
+  (forall r, In r defs -> Ple r mr) -> Zpos succ < two_p 62 -> Ple succ (max_pc_function f) ->
   exists rs' d',
      Plus TL (State stk tf sp n rs m, d) E0 (pending stk sp rs' m, d')
   /\ others_same d d'
@@ -778,10 +791,10 @@ Lemma exec_writeback_pending stk sp n defs succ rs m d:
   /\ (forall r, In r defs -> (vu_regs (d' u)) # r = rs # r)
   /\ (forall r, ~ In r defs -> (vu_regs (d' u)) # r = (vu_regs (d u)) # r).
 Proof.
-  intros (k & W & R) B S.
+  intros (k & W & R) B S SM.
   destruct (exec_writes stk sp defs n k rs m d W B)
     as (rs1 & d1 & S1 & B1 & O1 & ST1 & CM1 & PC1 & RT1 & IN1 & OUT1).
-  destruct (exec_resume stk sp k succ (sn_loop sn) rs1 m d1 R S) as (rs2 & d2 & S2 & B2 & O2 & E2).
+  destruct (exec_resume stk sp k succ (sn_loop sn) rs1 m d1 R S SM) as (rs2 & d2 & S2 & B2 & O2 & E2).
   destruct (exec_loop stk sp rs2 m d2) as (rs3 & S3).
   exists rs3, d2. split.
   { eapply star_plus_trans. exact S1. eapply plus_trans. exact S2. exact S3. reflexivity. reflexivity. }
@@ -989,6 +1002,13 @@ Proof.
   eapply pc_small; eauto.
 Qed.
 
+Lemma succ_le pc i s:
+  f.(fn_code)!pc = Some i -> In s (successors_instr i) -> Ple s (max_pc_function f).
+Proof.
+  intros C IN. destruct (valid_succ_wt _ _ _ _ _ WT C IN) as [i' C'].
+  eapply max_pc_function_sound; eauto.
+Qed.
+
 Lemma saved_bounded pc i r:
   f.(fn_code)!pc = Some i -> needs_upcall i = true -> In r (live_after live pc) -> Ple r mr.
 Proof.
@@ -1065,7 +1085,7 @@ Proof.
   intros WB B C SUCC MS OR NB IN OUT.
   destruct (exec_writeback_pending id f tf env live upcalls sn HW stk' sp n defs s rs3 m d2 WB B)
     as (rs4 & d3 & S & O3 & ST3 & CM3 & PC3 & IN3 & OUT3).
-  eapply succ_small; eauto.
+  eapply succ_small; eauto. eapply succ_le; eauto.
   exists (pending id f tf sn stk' sp rs4 m, d3). split; auto.
   eapply ms_hw; eauto.
   - eapply others_ready_same; eauto.
@@ -1320,7 +1340,7 @@ Proof.
     destruct IN as [IN|IN]. apply max_reg_function_params; auto.
     apply (hd_live_bounded _ _ _ _ _ _ _ HW). apply in_or_app; auto. }
   destruct (exec_wconst id f tf env live upcalls sn HW stk' (Vptr b Ptrofs.zero) (sn_start sn)
-              (kreg_index KRcmd) cmd_start (sn_loop sn) rs1 m' d1 _ STA (vwrite_cmd _ _))
+              (kreg_index KRcmd) cmd_start (sn_loop sn) rs1 m' d1 _ STA (vwrite_cmd _ _ (Int64.repr cmd_start) cmd_start_small))
     as (rs2 & S2 & B2).
   destruct (exec_loop id f tf env live upcalls sn HW stk' (Vptr b Ptrofs.zero) rs2 m'
               (vupd d1 (uid_of id) (mkvunit (vu_status (d1 u)) (Int64.unsigned (Int64.repr cmd_start))
@@ -1425,9 +1445,12 @@ End WITH_SE.
 
 (** ** The forward simulation *)
 
-Definition dev0 : vdev := fun _ => mkvunit st_idle cmd_none 1%positive Vundef (Regmap.init Vundef).
+Definition dev0 : vdev := fun _ => vreset.
 
 Lemma dev0_init: vinit dev0.
+Proof. intros u. reflexivity. Qed.
+
+Lemma dev0_ready: all_ready dev0.
 Proof. intros u. split; cbn; unfold st_idle, st_busy, cmd_none; congruence. Qed.
 
 Hypothesis SKEL: erase_program p = erase_program tp.
@@ -1453,7 +1476,7 @@ Proof.
       * constructor; [|apply dev0_init]. inv MF.
         -- constructor; auto.
         -- erewrite <- hd_sig; eauto. constructor; auto.
-      * constructor. constructor. auto. apply dev0_init.
+      * constructor. constructor. auto. apply dev0_ready.
     + (* final states *)
       intros i s1 s2 r1 MS FIN. cbn in FIN. inv FIN. inv MS. match goal with H: match_stackframes nil _ |- _ => inv H end.
       exists (cr r m). split. constructor. constructor. reflexivity.

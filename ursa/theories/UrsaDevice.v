@@ -328,15 +328,28 @@ Definition vread (x: vunit) (idx: Z) : val :=
   else if zlt 16 idx then x.(vu_regs) # (Z.to_pos (idx - 16))
   else Vundef.
 
-Definition vwrite (x: vunit) (idx: Z) (v: val) : option vunit :=
+(** A write must fit the register it targets: the command register is two
+    bits wide, and [pc] must name a node of the function ([1..max_pc], which
+    fits the hardware [pc] register).  Other writes are refused: the device
+    gets stuck, so they are not behaviors of the system (the stubs never
+    make them, see [UrsaSplitproof]). *)
+Definition vwrite (f: function) (x: vunit) (idx: Z) (v: val) : option vunit :=
   if zeq idx (kreg_index KRcmd) then
     match v with
-    | Vlong n => Some (mkvunit x.(vu_status) (Int64.unsigned n) x.(vu_pc) x.(vu_ret) x.(vu_regs))
+    | Vlong n =>
+        if zlt (Int64.unsigned n) 4
+        then Some (mkvunit x.(vu_status) (Int64.unsigned n) x.(vu_pc) x.(vu_ret) x.(vu_regs))
+        else None
     | _ => None
     end
   else if zeq idx (kreg_index KRpc) then
     match v with
-    | Vlong n => Some (mkvunit x.(vu_status) x.(vu_cmd) (Z.to_pos (Int64.unsigned n)) x.(vu_ret) x.(vu_regs))
+    | Vlong n =>
+        if zle 1 (Int64.unsigned n) then
+          if zle (Int64.unsigned n) (Zpos (max_pc_function f))
+          then Some (mkvunit x.(vu_status) x.(vu_cmd) (Z.to_pos (Int64.unsigned n)) x.(vu_ret) x.(vu_regs))
+          else None
+        else None
     | _ => None
     end
   else if zlt 16 idx then
@@ -348,7 +361,11 @@ Section VDEVICE.
 (** [H u]: the RTL function implemented by unit [u], if any. *)
 Variable H: int -> option function.
 
-Definition vinit (d: vdev) : Prop := forall u, vready (d u).
+(** At reset every unit is idle, with no command, [pc = 1] and undefined
+    registers: the reset state of the generated circuits (UrsaUnit.kinit). *)
+Definition vreset : vunit := mkvunit st_idle cmd_none 1%positive Vundef (Regmap.init Vundef).
+
+Definition vinit (d: vdev) : Prop := forall u, d u = vreset.
 
 Inductive vtick_q (se: symtbl) : vdev -> c_query -> vdev -> Prop :=
   | vtick_q_intro d k b sg u i m f x':
@@ -369,7 +386,7 @@ Inductive vanswer (se: symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
   | vanswer_write d k b sg u i v m f x':
       Senv.find_symbol se (mmio_write_ident k) = Some b ->
       H u = Some f ->
-      vwrite (d u) (Int.unsigned i) v = Some x' ->
+      vwrite f (d u) (Int.unsigned i) v = Some x' ->
       vanswer se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: v :: nil) m)
                    (cr Vundef m) (vupd d u x').
 

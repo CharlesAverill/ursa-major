@@ -115,17 +115,17 @@ Definition tr_addressing32 (addr: addressing) (args: list reg) : option kexpr :=
 (** * Operations (64-bit result, in the representation described above) *)
 
 Definition shrx32 (x: kexpr) (n: int) : kexpr :=
-  (* signed division by 2^n rounding towards zero *)
-  let bias := KEconst 32 (two_p (Int.unsigned n) - 1) in
-  z64 (KEmux (bin (KLt true) x (KEconst 32 0))
-             (bin KAsr (bin KPlus x bias) (c32 n))
-             (bin KAsr x (c32 n))).
+  (* signed division by 2^n rounding towards zero: add 2^n - 1 to
+     negative operands (the sign mask shifted right by 32 - n), then
+     shift arithmetically (Int.shrx_shr_2) *)
+  z64 (bin KAsr (bin KPlus x (bin KLsr (bin KAsr x (KEconst 32 31))
+                                       (z32c (32 - Int.unsigned n))))
+            (c32 n)).
 
 Definition shrx64 (x: kexpr) (n: int) : kexpr :=
-  let bias := KEconst 64 (two_p (Int.unsigned n) - 1) in
-  KEmux (bin (KLt true) x (KEconst 64 0))
-        (bin KAsr (bin KPlus x bias) (c32 n))
-        (bin KAsr x (c32 n)).
+  bin KAsr (bin KPlus x (bin KLsr (bin KAsr x (KEconst 64 63))
+                                  (z32c (64 - Int.unsigned n))))
+      (c32 n).
 
 Definition sign64 : Z := two_p 63.
 Definition sign32 : Z := two_p 31.
@@ -210,11 +210,6 @@ Definition tr_operation (op: operation) (args: list reg) : option kexpr :=
       let k := Int.unsigned n mod 64 in
       Some (bin KOr (bin KLsr (rd a1) (z32c k)) (bin KLsl (rd a1) (z32c (64 - k))))
   | Oleal addr, _ => tr_addressing64 addr args
-  (* sign-bit manipulations of IEEE floats are exact bit operations *)
-  | Onegf, a1 :: nil => Some (bin KXor (rd a1) (KEconst 64 sign64))
-  | Oabsf, a1 :: nil => Some (bin KAnd (rd a1) (KEconst 64 (sign64 - 1)))
-  | Onegfs, a1 :: nil => Some (z64 (bin KXor (lo32 (rd a1)) (KEconst 32 sign32)))
-  | Oabsfs, a1 :: nil => Some (z64 (bin KAnd (lo32 (rd a1)) (KEconst 32 (sign32 - 1))))
   | Ocmp c, _ =>
       match tr_condition c args with
       | Some e => Some (z64 e)
@@ -227,7 +222,8 @@ Definition tr_operation (op: operation) (args: list reg) : option kexpr :=
       end
   | _, _ => None
     (* Oindirectsymbol, Olea/Oleal with symbols or stack, division and
-       modulus, floating-point arithmetic and conversions: upcall. *)
+       modulus, floating-point arithmetic, negation, absolute value and
+       conversions: upcall. *)
   end.
 
 (** * Instructions *)

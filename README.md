@@ -28,9 +28,14 @@ The goal is an end-to-end correctness theorem: the observable behavior
 source program. The central lemma is proved in Rocq, with no admits
 (`ursa/theories/UrsaSplitproof.v`, `ursa_split_correct`). It is a
 CompCertO open simulation: the source RTL program is simulated by the
-split program running with value-level hardware units. See
-[`docs/correctness.md`](docs/correctness.md) for what remains (Kôika
-circuits refining those units, and the CPU-side back end).
+split program running with value-level hardware units. The second layer
+is also proved with no admits (`ursa/theories/UrsaLayer2.v`,
+`ursa_split_circuits_correct`): the generated circuits (KIR rules, one
+cycle per clock tick, 64-bit registers on the bus) refine those units,
+under a stated assumption that memory blocks sit at distinct non-null
+addresses. See [`docs/correctness.md`](docs/correctness.md) for what
+remains: the KIR → Kôika conversion, and the CPU-side back end and front
+end as open simulations.
 
 ## Repository layout
 

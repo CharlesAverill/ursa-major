@@ -72,12 +72,13 @@ The *index* is the register's MMIO address within the unit's window
 |----------|-------|-------|-----------|---------|
 | `cmd`    | 0     | 2     | CPU       | `1` START, `2` RESUME; the hardware clears it |
 | `status` | 1     | 2     | HW        | `0` IDLE, `1` BUSY, `2` UPCALL (waiting for the CPU), `3` DONE |
-| `pc`     | 2     | ⌈log₂ max node⌉ | HW (+CPU on resume) | current RTL node (FSM state) |
+| `pc`     | 2     | ⌊log₂ max node⌋+1 | HW (+CPU on resume) | current RTL node (FSM state); `1` at reset |
 | `ret`    | 3     | 64    | HW        | return value |
 | `r<n>`   | 16+n  | 64    | HW (+CPU) | RTL pseudo-register `n` (only those used by `f`) |
 
 32-bit values are held zero-extended in the 64-bit registers; floats as
-their IEEE bits. A single Kôika rule runs every cycle:
+their IEEE bits; pointers as addresses. All registers reset to 0, except
+`pc`, which resets to 1. A single Kôika rule runs every cycle:
 
 ```
 if status == BUSY then
@@ -93,18 +94,19 @@ logarithmic in the number of RTL nodes.
 Hardware for an RTL instruction (Vericert-style):
 
 * `Iop` with a hardware datapath (`tr_operation`: integer/long
-  arithmetic and logic, shifts, multiplication, comparisons, `Osel`,
-  float constants and sign operations as bit manipulation, addressing
-  modes that do not involve symbols or the stack): write `r<dst>`,
-  `pc := succ`.
+  arithmetic and logic, shifts, multiplication, signed division by a
+  power of two in the form of `Int.shrx_shr_2`, comparisons, `Osel`,
+  float constants, addressing modes that do not involve symbols or the
+  stack): write `r<dst>`, `pc := succ`. Each is proved correct against
+  `eval_operation` (`UrsaCircuit.tr_operation_correct`).
 * `Icond` (integer/long conditions), `Ijumptable`, `Inop`: next-state logic.
 * `Ireturn r`: `ret := r`, `status := DONE`.
 * **Everything else is an *upcall*:** `status := UPCALL`, `pc` unchanged.
   This covers loads and stores (CPU memory is not visible to the
   device), calls and tail calls (to software, external functions such as
   `printf`, function pointers), builtins, and — for now — operations with
-  no datapath (division, floating-point arithmetic, `Oaddrsymbol`,
-  `Oaddrstack`, float conditions).
+  no datapath (division, floating-point arithmetic including negation
+  and absolute value, `Oaddrsymbol`, `Oaddrstack`, float conditions).
 
 The generated rule writes each register at most once per cycle on every
 path, so a cycle never aborts (proved: `transl_function_never_aborts` in
@@ -166,7 +168,9 @@ source's on every live register, which the proof needs.
 
 **Compile-time checks.** `transl_stub` reports a compile error for a
 function whose liveness analysis fails, whose register or node numbers do
-not fit the MMIO index space, or that contains a builtin with a split-long
+not fit the MMIO index space, whose successor nodes or entry point exceed
+its largest node (`max_pc`, so that every `pc` the stub writes fits the
+hardware `pc` register), or that contains a builtin with a split-long
 result. On that last construct CompCert's liveness and RTL semantics
 disagree; x86-64 RTL does not produce it. `ursa_split` also checks that
 the C front end declared the MMIO functions (it declares them whenever a

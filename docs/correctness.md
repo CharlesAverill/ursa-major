@@ -39,9 +39,13 @@ The proof is structured in **two layers**:
   instructions of the original RTL function on a register file of
   CompCert values, one instruction per clock cycle. This is the central
   lemma. It is a CompCertO open simulation, with no admitted lemmas.
-* **Layer 2: the circuits (open, §3–§5).** The Kôika circuits that Ursa
-  Major generates refine the value-level units cycle by cycle. This joins
+* **Layer 2: the circuits (proved, §2b).** The circuits that Ursa Major
+  generates, as KIR rules run once per clock cycle with their MMIO
+  register map, refine the value-level units cycle by cycle. This joins
   CompCert values to bit vectors (§4) and RTL steps to clock cycles (§5).
+  Together with Layer 1: `UrsaLayer2.ursa_split_circuits_correct`, with no
+  admitted lemmas. What is left between KIR and the Kôika designs that
+  are printed to Verilog is the KIR → Kôika conversion (§5).
 
 Everything is phrased in the open (CompCertO) form of §1b. The device
 product turns any open-simulation-verified compiler for the CPU side into
@@ -151,7 +155,15 @@ implements (`units_of designs`). One clock cycle (`vtick`) is:
 * `Ireturn`: stop with status DONE and the return value in `ret`.
 
 MMIO reads and writes (`vanswer`) access the status, `pc`, `ret` and
-pseudo-register `r` at index `16 + r`, as in the generated hardware.
+pseudo-register `r` at index `16 + r`, as in the generated hardware. A
+write must fit its register: commands below 4 (two bits), and `pc` a node
+of the function (`1..max_pc`, which fits the hardware `pc`). The device
+refuses other writes (it gets stuck), so they are not behaviors of the
+system. The stubs never make them: they write only START and RESUME, and
+successor nodes, and `ursa_split` checks that successors and the entry
+point are at most `max_pc`. At reset (`vinit`) every unit is idle, with
+no command, `pc = 1` and undefined registers, which is the reset state
+of the circuits.
 The device ticks only while the CPU polls the status of a unit that is
 not ready. That choice makes the product deterministic. Since a unit's
 state is observable only through MMIO, it is no loss of generality.
@@ -228,25 +240,110 @@ RTL → Asm, once ported) yields the end-to-end result for the CPU side
   liveness and RTL semantics disagree. Real programs never meet the
   first limit; x86-64 RTL never produces the second.
 * **Pointers in units.** Value-level units compute on CompCert values,
-  pointers included. Whether the *circuits* may do pointer arithmetic is a
-  Layer-2 question (§4).
+  pointers included. The circuits compute on concrete addresses; Layer 2
+  relates the two under the `realizes` assumption (§2b, §4).
 * **Concurrency.** The unit runs only while the CPU polls. On real
   hardware it runs concurrently with the CPU, but the stub does nothing
   else while the unit is busy, so the observable behavior is the same.
   This is part of the Layer-2/bus specification (§6).
+
+## 2b. Layer 2: the circuits refine the value-level units (proved, no admits)
+
+### 2b.1 Statement
+
+`ursa/theories/UrsaLayer2.v`:
+
+```coq
+Theorem circuit_fsim base designs L:
+  designs_ok designs ->
+  forward_simulation cc_id cc_id (vproduct (units_of designs) L) (cproduct base designs L).
+
+Theorem ursa_split_circuits_correct base p tp designs:
+  ursa_split p = OK (tp, designs) ->
+  forward_simulation (cc_id @ cc_id) (cc_id @ cc_id)
+    (reserve_mmio (RTLo.semantics p))
+    (cproduct base designs (RTLo.semantics tp)).
+```
+
+`cproduct` is the device product (the same `product` construction as in
+Layer 1) whose devices are the *generated circuits*:
+
+* the state of a unit is a KIR register state (`kstate`: `cmd`,
+  `status`, `pc`, `ret`, pseudo-registers as integers of their widths);
+  at reset every unit is in `kinit` (`pc = 1`, everything else 0), and
+  `hwgen` gives the Kôika registers these reset values;
+* a clock cycle is one execution of the unit's rule,
+  `kcycle (kreg_width kd) (kd_rule kd)`, where `kd` is the design the
+  compiler emitted for that unit;
+* a bus read of register index `idx` returns a value encoded by the
+  register's 64 bits (`kread`), and a bus write stores the bits of the
+  value written, masked to the register's width (`kwrite`).
+
+`designs_ok` (each design is `transl_function id f` for a function that
+passed `stub_bounds_ok`) holds for every output of `ursa_split`
+(`ursa_split_designs_ok`). `Print Assumptions ursa_split_circuits_correct`
+lists the same axioms and parameters as `ursa_split_correct` (§2.1),
+plus the classical axioms on the reals that CompCert's floats use.
+
+### 2b.2 Values and addresses
+
+A unit register holds a value `v` when `encodes (penc base) v z` holds
+(§4). Pointers are concrete addresses: `penc base b o z` says
+`z = (base b + Ptrofs.unsigned o) mod 2^64`, for a placement `base` of
+CompCert's memory blocks at addresses. Pointer arithmetic (`Olea`,
+`Oleal`, `Oaddl` with a pointer, pointer difference within a block) needs
+nothing more. Pointer *comparisons* do. CompCert defines them only for
+valid pointers, and the circuit compares addresses. They agree when the
+memory is **realized** by `base` (`UrsaCircuit.realizes`):
+
+* every weakly valid pointer (valid, or one past the end) lies strictly
+  between 0 and 2^64;
+* valid pointers into different blocks have different addresses.
+
+This is an assumption about the machine. The placement of blocks at
+addresses that the real system uses (stack frames, globals, heap) must
+realize every memory of the run. Accordingly, the circuit's cycle is
+specified only when the memory of the polling query is realized by
+`base`. Otherwise it is unconstrained (any next state), and no claim is
+made about the hardware. The theorem holds for every `base`.
+
+### 2b.3 Proof
+
+* **Datapath** (`UrsaCircuit.v`): for every operation that `RTLtoKIR`
+  translates, `tr_operation_correct` shows that if the argument registers
+  encode `rs##args`, the generated expression evaluates to bits that
+  encode `eval_operation op rs##args m` (in a realized memory, for the
+  comparisons). `tr_condition_correct` shows the same for conditions,
+  including unsigned 64-bit comparisons of pointers. These cover 32/64-bit
+  integer arithmetic, logic, shifts and rotations, high multiplications,
+  divisions by powers of two (`shrx`), extensions, address computations
+  and comparisons. Floating-point negation and absolute value are upcalls,
+  not native.
+* **Dispatch** (`UrsaUnit.tr_code_correct`): the balanced tree of `pc`
+  comparisons (and the linear chain at the leaves) selects exactly the
+  instruction at `pc`, because node numbers are distinct and fit the
+  `pc` register (`pc_width`).
+* **One cycle** (`UrsaUnit.unit_tick`): each `vtick` of a value-level
+  unit is matched by one `kcycle` of its circuit, preserving `unit_enc`.
+  `unit_enc` means status, command and `pc` are equal, `ret` and every
+  pseudo-register encode their values, and status, command and `pc` are
+  in range. The cases are START, RESUME, upcall, `Inop`, native `Iop`,
+  native `Icond`, `Ijumptable` (the mux chain over the table) and
+  `Ireturn`.
+* **Bus** (`UrsaUnit.kread_correct`, `kwrite_correct`): reads return
+  bits that encode `vread`; writes that `vwrite` accepts preserve
+  `unit_enc`.
+* **Product** (`UrsaLayer2.circuit_fsim`): lock-step simulation of the
+  two products. The CPU side is identical. Device ticks and bus answers
+  are matched by the lemmas above, and in unrealized memories by the
+  canonical encoding of the next value-level state.
 
 ## 3. What remains for the end-to-end theorem
 
 None of the following is stated as an admitted lemma. They are open
 obligations, listed here:
 
-1. **Layer 2, circuits refine value-level units.** Each `vtick` is
-   implemented by one cycle of the generated KIR rule on encoded
-   registers, and each MMIO access by the corresponding register access.
-   The per-operation datapath lemmas are the building blocks (§4); the
-   integer cases are proved (`RTLtoKIRproof.v`). The general statement
-   needs the pointer encoding of §4. Write-once (units never abort) is
-   proved.
+1. ~~Layer 2, circuits refine value-level units~~: proved (§2b).
 2. **KIR → Kôika** (§5).
 3. **CPU-side back end as an open simulation.** CompCertO's per-pass
    proofs (RTL → Asm) must be ported to CompCert master. It is a large
@@ -312,11 +409,22 @@ preference:
    Large proof effort (re-proving the back end against such a model), not
    planned.
 
-The current implementation does pointer arithmetic natively (option 2
-behavior) — it is *tested* to be correct on the concrete machine but the
-proof will target option 1, with the pointer analysis making the
-translation fall back to upcalls when a value may be a pointer. This is
-the main known gap between the implementation and the proof.
+**What the proof does.** Neither: the circuits compute on concrete
+addresses, as implemented, and Layer 2 (§2b) assumes that the memories of
+the run are *realized* by a placement `base` of blocks at addresses
+(`UrsaCircuit.realizes`). Pointer arithmetic needs no assumption.
+Pointer comparisons need valid pointers to be non-null and pairwise
+distinct across blocks. This is weaker than a quasi-concrete memory
+model: the CPU side keeps CompCert's abstract memory. The assumption is
+stated about the machine, and option 1 remains a way to remove it, at the
+cost of upcalls for pointer comparisons.
+
+**Integers and floats.** The datapath lemmas now cover every operation
+and condition that `RTLtoKIR` translates (`UrsaCircuit.v`). To keep the
+proof within CompCert's existing lemmas, two translations were changed:
+signed division by a power of two (`shrx`) uses the sign-mask bias of
+`Int.shrx_shr_2` / `Int64.shrx'_shr_2`, and floating-point negation and
+absolute value became upcalls.
 
 ## 5. Joining the *time*: Kôika cycles vs. RTL steps
 
@@ -358,6 +466,12 @@ Remaining obligations on this side:
   coloring with a verified checker).
 * Kôika's Verilog/Cuttlesim backends; the MMIO bus (`ursa_sim.cpp`) in
   simulation, or the bus fabric on a real SoC.
+* **Realized memories** (§2b.2): the addresses at which the system
+  places stack frames, globals and heap blocks keep valid pointers
+  non-null and distinct across blocks, in every memory of the run.
+* The bus: a read returns the register's bits, which the CPU side
+  interprets as the value they encode (for pointers, through the same
+  placement); a write stores the bits of the value written.
 * The MMIO external functions are assumed to behave as the device of
   §2.2 (this is the *specification* of the bus). The specification
   includes that the CPU observes a unit only through MMIO, so running
@@ -382,6 +496,9 @@ Remaining obligations on this side:
 | `ursa/theories/UrsaStubspec.v` | structural specification of the generated stubs, proved for `transl_stub` | ✅ |
 | `ursa/theories/UrsaCompiler.v` | pipeline, `ursa_split` | ✅ (definitions) |
 | `ursa/theories/UrsaSplitproof.v` | **the central lemma** `ursa_split_correct`, composition corollaries | ✅ no admits |
-| `ursa/theories/RTLtoKIRproof.v` | value encoding; datapath lemmas; write-once (Layer 2 building blocks) | ✅ write-once, integer conditions, first batch of operations; ⬜ other operations, pointers |
+| `ursa/theories/RTLtoKIRproof.v` | value encoding; first datapath lemmas; write-once | ✅ |
+| `ursa/theories/UrsaCircuit.v` | pointer encoding, `realizes`; `tr_condition_correct`, `tr_operation_correct` for every translated condition and operation | ✅ no admits |
+| `ursa/theories/UrsaUnit.v` | dispatch tree; `unit_tick` (one `vtick` = one `kcycle`); bus register map (`kread`, `kwrite`), reset state | ✅ no admits |
+| `ursa/theories/UrsaLayer2.v` | circuit device product `cproduct`; `circuit_fsim`; **`ursa_split_circuits_correct`** (Layers 1 + 2) | ✅ no admits |
 | `ursa/theories/Device.v` | trace-level MMIO events, device LTS, erasure (closed form, §3b) | ✅ definitions, basic lemmas |
 | `ursa/theories/KIRtoKoika.v` | KIR ⇔ Kôika | ⬜ |

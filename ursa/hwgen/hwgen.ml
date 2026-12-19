@@ -145,7 +145,10 @@ let make_regs d =
       let sg = match Hashtbl.find_opt phys n with
         | Some sg -> sg | None -> let sg = mkreg n 64 in Hashtbl.replace phys n sg; sg in
       Hashtbl.replace tbl r sg) d.regs;
-  { r_cmd = mkreg "cmd" 2; r_status = mkreg "status" 2; r_pc = mkreg "pc" d.pcw;
+  (* reset values: IDLE, no command, pc = 1 (the value-level units of the
+     proof start there, UrsaCircuit.kinit) *)
+  { r_cmd = mkreg "cmd" 2; r_status = mkreg "status" 2;
+    r_pc = { reg_name = "pc"; reg_init = Bits (bits_of_z d.pcw Z.one) };
     r_ret = mkreg "ret" 64; r_pseudo = tbl }
 
 let all_regs ur =
