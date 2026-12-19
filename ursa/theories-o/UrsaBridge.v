@@ -476,4 +476,63 @@ Next Obligation.
   pose proof (match_stbls_proj injp _ _ _ H0) as MS. erewrite <- Genv.valid_for_match; eauto.
 Qed.
 
+(** ** Unit steps keep the fields in range *)
+
+Lemma bounds_facts f:
+  stub_bounds_ok f = true ->
+  Zpos (max_pc_function f) < two_p 62 /\ Zpos (max_reg_function f) < two_p 30 /\
+  (forall pc i s, f.(fn_code)!pc = Some i -> In s (successors_instr i) -> Ple s (max_pc_function f)) /\
+  Ple f.(fn_entrypoint) (max_pc_function f).
+Proof.
+  unfold stub_bounds_ok. intros B.
+  repeat rewrite andb_true_iff in B. destruct B as [[[B1 B2] B3] B4].
+  apply Z.ltb_lt in B1. apply Z.ltb_lt in B2. apply Pos.leb_le in B4.
+  split; auto. split; auto. split; auto.
+  intros pc i s C IN. rewrite PTree_Properties.for_all_correct in B3.
+  specialize (B3 pc i C). cbv beta in B3.
+  assert (F: forallb (fun s => Pos.leb s (max_pc_function f)) (successors_instr i) = true).
+  { destruct i; auto. destruct b; auto. discriminate. }
+  rewrite forallb_forall in F. apply Pos.leb_le. auto.
+Qed.
+
+Lemma two_p_62_modulus: two_p 62 < Int64.modulus.
+Proof. reflexivity. Qed.
+
+Lemma vtick_fits f m x x':
+  stub_bounds_ok f = true -> unit_fits f x -> vtick f m x x' -> unit_fits f x'.
+Proof.
+  intros B (F1 & F2 & F3 & F4) T.
+  destruct (bounds_facts f B) as (P1 & P2 & P3 & P4).
+  pose proof two_p_62_modulus as M.
+  assert (S: forall pc i s, f.(fn_code)!pc = Some i -> In s (successors_instr i) -> Zpos s < Int64.modulus).
+  { intros pc i s C IN. pose proof (P3 pc i s C IN) as Q. unfold Ple in Q. lia. }
+  unfold unit_fits; inv T; cbn; unfold st_busy, st_done, st_upcall, cmd_none in *;
+    repeat split; auto; try lia.
+  all: try (unfold Ple in P4; lia).
+  all: try (eapply S; eauto; cbn; auto; fail).
+  all: try (destruct b; eapply S; eauto; cbn; auto; fail).
+  all: try (eapply S; eauto; cbn; eapply list_nth_z_in; eauto; fail).
+  intros r R. rewrite Regmap.gso. auto.
+  intros ->. pose proof (max_reg_function_def f (vu_pc x) _ res H1 eq_refl) as Q.
+  exact (proj1 (Pos.lt_nle _ _) R Q).
+Qed.
+
+Lemma vwrite_fits f x idx v x':
+  stub_bounds_ok f = true -> unit_fits f x -> vwrite f x idx v = Some x' -> unit_fits f x'.
+Proof.
+  intros B (F1 & F2 & F3 & F4) W.
+  destruct (bounds_facts f B) as (P1 & P2 & P3 & P4).
+  pose proof two_p_62_modulus as M.
+  unfold vwrite in W.
+  destruct zeq.
+  { destruct v; try discriminate. destruct zlt; inv W.
+    unfold unit_fits; cbn. pose proof (Int64.unsigned_range i). repeat split; auto; lia. }
+  destruct zeq.
+  { destruct v; try discriminate. destruct zle; [|discriminate]. destruct zle; inv W.
+    unfold unit_fits; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs]. split; [lia|split; [lia|split; [|auto]]]. rewrite Z2Pos.id by lia. lia. }
+  destruct zlt; [|discriminate]. destruct zle; inv W.
+  unfold unit_fits; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs]. split; [lia|split; [lia|split; [lia|]]].
+  intros r R. rewrite Regmap.gso. auto. intros ->. unfold Plt in R. assert (A: Zpos (max_reg_function f) < Zpos (Z.to_pos (idx - 16))) by lia. rewrite Z2Pos.id in A by lia. lia.
+Qed.
+
 End BRIDGE.
