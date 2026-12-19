@@ -305,7 +305,12 @@ Local Close Scope bm_scope.
     integers. *)
 Definition stub_bounds_ok (f: function) : bool :=
   Z.ltb (Zpos (max_pc_function f)) (two_p 62) &&
-  Z.ltb (Zpos (max_reg_function f)) (two_p 30).
+  Z.ltb (Zpos (max_reg_function f)) (two_p 30) &&
+  (* builtins whose result is split in two registers do not occur in RTL
+     (they appear in later languages); RTL's semantics leaves those
+     registers unchanged while liveness treats them as written *)
+  PTree_Properties.for_all f.(fn_code)
+    (fun _ i => match i with Ibuiltin _ _ (BR_splitlong _ _) _ => false | _ => true end).
 
 Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res function :=
   if negb (stub_bounds_ok f) then Error (msg "function too large for a hardware unit") else
