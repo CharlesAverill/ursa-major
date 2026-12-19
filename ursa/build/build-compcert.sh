@@ -27,7 +27,12 @@ if [ ! -f Makefile.config ] || [ configure -nt Makefile.config ]; then
   ./configure -ignore-rocq-version -prefix "$work/dist" x86_64-linux
 fi
 jobs=$(nproc 2>/dev/null || echo 4)
-make -j"$jobs" all >"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
+# CompCert's Makefile builds .depend only when it is missing: refresh it
+# when a Rocq source is newer (e.g. a new file in ursa/theories).
+if [ ! -f .depend ] || [ -n "$(find . ../ursa/theories -name '*.v' -newer .depend | head -1)" ]; then
+  make depend >"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
+fi
+make -j"$jobs" all >>"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
 make install >>"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
 
 # 3. Install into the dune target: bin/ccomp (+ ursa-hwgen next to it,

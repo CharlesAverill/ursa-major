@@ -31,6 +31,93 @@ As in CompCert, this is phrased as *behavior inclusion* (backward
 simulation), with the usual allowance that a source program that goes
 wrong may be refined by anything.
 
+The proof is developed in two complementary forms:
+
+* **Open (CompCertO) form, §1b — the primary framing.** A hardware unit
+  is a *private component* linked to the compiled program, and the
+  correctness theorem is an open simulation between components. This is
+  compositional: it is independent of the rest of the program and of the
+  compiler used for the CPU side.
+* **Closed (whole-program) form, §2–§3.** The system is the CPU program
+  plus its devices, and its behaviors are compared with the source
+  program's through erasure of the MMIO trace (as in the Lightbulb
+  theorem). This form reuses CompCert master's back-end theorem unchanged.
+
+## 1b. The open form: Ursa Major in CompCertO
+
+Ursa Major builds on **CompCertO** (Koenig & Shao, PLDI 2021), the
+maintained successor of Compositional CompCert (Stewart et al., POPL 2015).
+In CompCertO a program component is an *open semantics*
+`L : semantics liA liB`. It answers incoming queries of language
+interface `liB` and may suspend on outgoing queries of interface `liA`.
+For C-level components both are `li_c`: a query is (function pointer,
+signature, arguments, memory), and a reply is (return value, memory).
+Compiler correctness is a forward simulation `L1 ≤ L2` between such
+components, parameterized by simulation conventions on both interfaces.
+Simulations compose vertically (pass after pass) and horizontally
+(component with component).
+
+**Port.** The latest CompCertO (SJTU-PLV/CompCert, branch
+`Direct-CompCertv3.13`) is based on CompCert 3.13 and Coq ≤ 8.16, while
+Ursa Major uses CompCert master and Rocq 9.3. Its framework is therefore
+ported into `ursa/theories`, without modifying CompCert's own files:
+
+| file | from CompCertO | content |
+|---|---|---|
+| `LanguageInterface.v` | `common/LanguageInterface.v` | language interfaces (`li_c`, `li_null`, `li_wp`), calling conventions, `cc_id`, `cc_compose` |
+| `OpenSmallstep.v` | `common/Smallstep.v` | open LTS and semantics, forward simulations with conventions, simulation diagrams, identity, vertical composition, receptiveness and determinacy |
+| `OpenLinking.v` | `common/SmallstepLinking.v` | horizontal composition of open semantics |
+
+CompCertO's symbol tables (`Genv.symtbl`, from its modified Globalenvs)
+become CompCert master's `Senv.t`. The CKLR-indexed conventions (memory
+injections such as `injp`) are not ported yet: they need CompCertO's
+`cklr/` library and the coqrel library (coqrel itself builds on Rocq 9.3
+unchanged).
+
+**Ursa Major's open theorem** (`ursa/theories/UrsaOpen.v`):
+
+1. `RTLo.semantics p : semantics li_c li_c` is RTL as an open component.
+   Calls to external functions become outgoing queries instead of being
+   executed.
+2. `product U L` is the **device product**, a hardware-encapsulation
+   operator. Outgoing MMIO calls of `L` (`__ursa_mmio_*`) are answered by
+   the device LTS of `Device.v` (the Kôika units' registers, with clock
+   ticks between bus operations) and never leave the product. Every
+   other outgoing call (`printf`, library functions, other components)
+   remains an outgoing call. The device state is private to the product.
+3. ✅ `product_fsim`: the device product is **monotone**.
+   `L1 ≤ L2` implies `product U L1 ≤ product U L2`. Proved, with no
+   admitted lemmas.
+4. 🟡 `ursa_split_open_correct`, the main obligation:
+   `RTLo p ≤ product U (RTLo p')`, where `p'` is the program with stubs
+   and `U` the generated units. It is admitted, with the proof plan in
+   the file. It is the open counterpart of `HWStubproof.ursa_split_correct`.
+5. ✅ `ursa_compose`: from 4 and *any* open-simulation-verified back end
+   `RTLo p' ≤ Asm tp`, we get `RTLo p ≤ product U (Asm tp)`. Proved, with
+   no admitted lemmas.
+
+What this gives, academically: **hardware units are CompCertO components
+with private state**, linked to the CPU-side program by an operator that
+preserves open simulations. The split is verified once, at RTL, and
+composes with a verified compiler for the CPU side, with separately
+compiled C components (CompCertO horizontal composition) and, in
+principle, with other languages that have CompCertO semantics.
+
+Simplifications of this first version, to be lifted:
+
+* The conventions are the identity `cc_id`. That fits the split, because
+  stubs keep the original frames and memory layout. Composing with
+  CompCertO's back end, whose conventions involve memory injections
+  (`injp`), additionally needs `product_fsim` for those conventions. That
+  holds when MMIO queries and replies carry only integers and leave
+  memory unchanged, which they do.
+* Global environments are built from the program alone, since master has
+  no symbol-table-indexed environments. Symbol tables only locate the
+  MMIO functions.
+* The CPU-side back end used by the closed form is CompCert master's. An
+  open RTL → Asm theorem needs CompCertO's back-end proofs ported to
+  master. That's a large but mechanical port.
+
 ## 2. How the semantics are joined: MMIO traces
 
 The central design decision of the proof is to **join CompCert and Kôika at
@@ -281,4 +368,6 @@ Remaining obligations on this side:
 | `ursa/theories/RTLtoKIRproof.v` | value encoding; datapath lemmas; write-once | ✅ write-once (units never abort), int/long consts, Omove, Osub/Omul/Oand/Oor/Oxor, `tr_condition_correct_int` (all integer comparisons and mask tests); 🟡 general `tr_operation_correct`, pointer comparisons |
 | `ursa/theories/HWStubproof.v` | product semantics RTL ⊗ devices (deterministic tick schedule); `ursa_split_correct` stated | ✅ semantics; 🟡 `match_states`, simulation |
 | `ursa/theories/UrsaCorrectness.v` | end-to-end theorem `transf_c_program_hw_correct`, decomposition lemmas | 🟡 stated, proofs admitted |
+| `ursa/theories/LanguageInterface.v`, `OpenSmallstep.v`, `OpenLinking.v` | CompCertO framework, ported to CompCert master and Rocq 9.3 (§1b) | ✅ compiles, CompCertO's proofs carried over |
+| `ursa/theories/UrsaOpen.v` | open RTL, device product, `product_fsim`, `ursa_split_open_correct`, `ursa_compose` | ✅ `product_fsim`, `ursa_compose`; 🟡 `ursa_split_open_correct` |
 | `ursa/theories/KIRtoKoika.v` | KIR ⇔ Kôika | ⬜ |

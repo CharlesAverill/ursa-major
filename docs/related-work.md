@@ -44,6 +44,11 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
   "memory" is a set of Kôika registers and which reaches CPU memory only via
   the software stub. We also need a *time-level* bridge (cycles of a rule
   scheduler ↔ steps of a small-step semantics), which CompComp doesn't have.
+* **What is reused, concretely.** The interaction-semantics *ideas*:
+  the upcall protocol and the shape of the theorem. Compositional
+  CompCert's Coq development is not reused: it targets CompCert 2.x and
+  Coq 8.4 and is unmaintained. Instead, its maintained successor
+  **CompCertO** (below) is ported and built upon.
 * *Note:* the goal statement mentions Gordon Stewart's work on composing
   CompCert compilations — this is that line of work. If there is a more
   recent Stewart paper you had in mind (e.g. from Ohio University) please
@@ -94,14 +99,20 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
   + memory, `Asm` = register file + memory), and the correctness theorem is a
   **simulation convention** between source and target interfaces. Based on
   game semantics.
-* **Reuse:** We adopt CompCertO's vocabulary for the theorem statement: the
-  hardware device + its stub is an open module with the **C language
-  interface** (`li_c`): a question is `(function, args, memory)`, an answer
-  is `(retval, memory)`, and *outgoing* questions are the upcalls. The
-  stub+device must *refine* the original RTL/Clight function at `li_c`, and
-  then CompCertO-style horizontal composition gives whole-program
-  correctness. CompCertO itself is a fork of an older CompCert; we port the
-  *ideas*, not the code (see `docs/correctness.md` §3).
+* **Reuse: Ursa Major builds on CompCertO.** Its framework (language
+  interfaces, open semantics, forward simulations with conventions,
+  vertical and horizontal composition) is ported from the maintained fork
+  (SJTU-PLV/CompCert, branch `Direct-CompCertv3.13`, CompCert 3.13 / Coq
+  ≤ 8.16) to CompCert master and Rocq 9.3, in `ursa/theories/
+  {LanguageInterface,OpenSmallstep,OpenLinking}.v`.
+  - The program with stubs, together with its hardware units, is an open
+    component at the C interface `li_c`. Ursa Major adds a *device
+    product* operator that encapsulates the units' private state and
+    answers MMIO calls. It is proved to preserve open simulations, so the
+    split, verified once at RTL, composes with any CompCertO-style
+    verified back end.
+  - The main simulation is stated (admitted, with a plan).
+  - Details are in `docs/correctness.md` §1b.
 
 ### Fully Composable and Adequate Verified Compilation with Direct Refinements between Open Modules — Zhang, Wang, Wu, Koenig, Shao (POPL 2024)
 <https://arxiv.org/pdf/2302.12990>
