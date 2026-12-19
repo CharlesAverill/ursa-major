@@ -406,19 +406,74 @@ design passing it converts.
 
 ## 3. What remains for the end-to-end theorem
 
-None of the following is stated as an admitted lemma. They are open
-obligations, listed here:
+Status (all in `ursa/theories-o`, on CompCertO, no admits):
 
-1. ~~Layer 2, circuits refine value-level units~~: proved (§2b).
-2. ~~KIR → Kôika~~: proved (§2c). The OCaml `ursa/hwgen` still prints
-   the Kôika design itself (§6).
-3. **CPU-side back end as an open simulation.** CompCertO's per-pass
-   proofs (RTL → Asm) must be ported to CompCert master. It is a large
-   but mechanical port. Then MMIO-transparency of their conventions
-   (`injp` and the like) has to be shown: MMIO calls carry only integers,
-   and the device does not touch memory.
-4. **Front end.** C → RTL as open simulations (also in CompCertO), so
-   that the source is a C component.
+* **Front end, composed** (`UrsaFront.ursa_rtl_system_correct`). From the
+  Clight program (the output of `SimplExpr`) to the software RTL program
+  composed with the Kôika devices:
+  `forward_simulation cc_c_level cc_c_level (reserve_mmio (Clight p1))
+  (kproduct base designs (RTL tp))`, where `cc_c_level = ro @ wt_c @ injp`.
+  The proof reuses CompCertO's front-end and RTL-optimization proofs and
+  its convention algebra. One extra lemma, `reserve_fsim`, carries
+  `reserve_mmio` through conventions that *reflect* MMIO calls.
+  Every CKLR convention and every invariant reflects MMIO calls, because
+  CKLRs map global symbols to themselves.
+* **Back end with the devices: open.** CompCertO proves the back end
+  (RTL → Asm) for the software program alone. What is still missing is
+  carrying the *device product* through it.
+
+### 3.1 Why the device product does not commute with the back end directly
+
+The device state persists between MMIO calls, and it can hold pointers:
+registers of a hardware function hold addresses that the CPU later
+dereferences in upcalls. The back-end conventions relate source and
+target values through a memory injection. The injection belongs to the
+world of each external call (Stacking's `cc_locset injp`, and the
+`inj` self-simulations used by the convention algebra). CompCertO's
+simulation interface does not say that the injection of one external
+call extends that of the previous one. So two problems arise:
+
+* a pointer written into a unit at one MMIO call cannot be related to
+  its target counterpart at a later MMIO call;
+* for the same reason, the bit-level (Kôika) state cannot be related,
+  because the encoding of a pointer (`base`) is not preserved by a
+  renaming of blocks.
+
+In CompCertO, state that persists across external calls must live in
+memory. Then the memory relation of each call carries it.
+
+### 3.2 Plan: memory-resident device
+
+1. *Memory-resident device.* The units' register files live in a global
+   block `D`, accessed by MMIO calls only. The device decodes a unit
+   from `D`, applies the existing `vtick`/`vread`/`vwrite`, and stores
+   the result back (`Mem.store`). It is reset at each incoming call, as
+   in the ghost model.
+2. *Bridge* (RTL): ghost device ⊑ memory-resident device, on the same
+   program `tp`, under `injp`. The source sees `D` with no permissions,
+   so the target's `D` is out of reach of the environment (`injp`
+   protects it). The bridge proof uses a custom RTL simulation under
+   injection, with the device relation in its invariant.
+3. *Back end*: the memory-resident product commutes with
+   `cc_compcert_dom` (C query vs. Asm query, through `cc_c_locset`,
+   `cc_locset_mach`, `cc_mach_asm`). The device's reads and writes go
+   through the memory relation, so persistence is automatic. Device
+   replies must be well-typed (`wt_c`). This uses RTL typing of the stub
+   program (it passes `Allocation`) and of the hardware functions
+   (`type_function` succeeds in `transl_stub`).
+4. *Kôika at the Asm level*: Layers 2–3 rest on per-step device lemmas
+   (`tick_sim`, `answer_sim`), generic in the memory. They are reused on
+   the Asm-level device, where `base` stands for the concrete addresses
+   of the Asm program.
+5. *Algebra*: assemble the pieces into `cc_compcert`, extended with
+   invariants on `D`. On the source side, `D` has no permissions. On
+   the target side, `D` is writable.
+
+Assumption made explicit by step 2: the environment does not touch the
+device block. Re-entering the system through a callback that uses
+hardware while a unit is suspended in an outgoing call is therefore not
+covered. Recursion inside the system is covered: stubs save live
+registers.
 
 ## 3b. The closed (whole-program) form
 
