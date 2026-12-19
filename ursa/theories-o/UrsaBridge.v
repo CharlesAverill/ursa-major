@@ -37,6 +37,7 @@ Require Import UrsaMDevRel.
 Require Import UrsaMTransp.
 Require Import UrsaMStruct.
 Require Import UrsaCompiler.
+Require UrsaSplitproof.
 
 Local Open Scope Z_scope.
 
@@ -534,5 +535,136 @@ Proof.
   unfold unit_fits; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs]. split; [lia|split; [lia|split; [lia|]]].
   intros r R. rewrite Regmap.gso. auto. intros ->. unfold Plt in R. assert (A: Zpos (max_reg_function f) < Zpos (Z.to_pos (idx - 16))) by lia. rewrite Z2Pos.id in A by lia. lia.
 Qed.
+
+Lemma unit_in_valid_access' m bd o f x y o' v':
+  unit_in m bd o f x ->
+  Mem.range_perm m bd o (o + unit_size f) Cur Writable ->
+  In (o', v') (unit_cells o f y) ->
+  Mem.valid_access m Many64 bd o' Writable.
+Proof.
+  intros U RP IN. pose proof (unit_cells_range _ _ _ _ _ IN) as [R1 R2].
+  assert (A4: (4 | o)).
+  { destruct U as [A _ _ _ _ _ _ _ _]. apply Mem.load_valid_access in A. destruct A as [_ A].
+    change (align_chunk Many64) with 4 in A. unfold cell in A.
+    replace (o + 8 * 0) with o in A by lia. auto. }
+  assert (K: exists k, o' = o + 8 * k).
+  { unfold unit_cells in IN.
+    destruct IN as [E|[E|[E|[E|IN]]]]; try (inv E; unfold cell; eexists; reflexivity).
+    apply in_map_iff in IN. destruct IN as (r & E & _). inv E. unfold reg_cell, cell.
+    eexists; reflexivity. }
+  destruct K as (k & ->).
+  assert (AL: (align_chunk Many64 | o + 8 * k)).
+  { change (align_chunk Many64) with 4. apply Z.divide_add_r; auto. exists (2 * k). lia. }
+  split; auto. intros i Ri. apply RP. change (size_chunk Many64) with 8 in Ri. lia.
+Qed.
+
+(** ** Storing an updated unit *)
+
+Lemma devrel_store se f m1 m2 (Hm: Mem.inject f m1 m2) d u fn x' x2' bd1 bd2:
+  devrel se f m1 m2 d ->
+  Genv.find_symbol se ursa_dev_ident = Some bd1 -> f bd1 = Some (bd2, 0) ->
+  H u = Some fn -> unit_fits fn x2' -> vunit_inject f x' x2' ->
+  exists m2' (Hm': Mem.inject f m1 m2'),
+    store_cells m2 bd2 (unit_cells (lay u) fn x2') = Some m2' /\
+    devrel se f m1 m2' (vupd d u x') /\
+    forall (P: block -> Z -> Prop),
+      (forall i, lay u <= i < lay u + unit_size fn -> P bd2 i) ->
+      injp_acc_mod P (injpw f m1 m2 Hm) (injpw f m1 m2' Hm').
+Proof.
+  intros (bd1' & bd2' & S' & F' & U) S F Hu FIT X'.
+  rewrite S in S'. injection S' as E1. subst bd1'. rewrite F in F'. injection F' as E2. subst bd2'.
+  destruct (U u fn Hu) as ((x & UI & X) & RP & OR).
+  destruct (store_cells_exists m2 bd2 (unit_cells (lay u) fn x2')) as (m2' & ST).
+  { intros o v IN. eapply unit_in_valid_access'; eauto. }
+  assert (INJ: Mem.inject f m1 m2').
+  { eapply store_cells_outside_inject; eauto.
+    intros o v b' delta ofs' IN Fb PM R.
+    pose proof (unit_cells_range _ _ _ _ _ IN) as [R1 R2].
+    eapply (OR (ofs' + delta)); [lia|exact Fb|].
+    replace (ofs' + delta - delta) with ofs' by lia.
+    eapply Mem.perm_cur_max. eapply Mem.perm_implies; eauto. constructor. }
+  exists m2', INJ. split; auto. split.
+  - exists bd1, bd2. split; auto. split; auto. intros u' fn' Hu'.
+    destruct (U u' fn' Hu') as ((y & UY & Y) & RP' & OR').
+    split; [|split].
+    + destruct (Int.eq_dec u' u) as [->|NE].
+      * rewrite Hu in Hu'. inv Hu'. exists x2'. split.
+        -- eapply unit_in_store; eauto.
+        -- unfold vupd. destruct Int.eq_dec; [auto|congruence].
+      * exists y. split.
+        -- eapply unit_in_other; eauto. intros o' v' IN.
+           pose proof (unit_cells_range _ _ _ _ _ IN) as [R1 R2].
+           destruct (LAY_DISJ u u' fn fn') as [D|D]; auto; lia.
+        -- unfold vupd. destruct Int.eq_dec; [congruence|auto].
+    + intros ofs R. apply (store_cells_perm _ _ _ _ bd2 ofs Cur Writable ST). auto.
+    + auto.
+  - intros P INP. eapply injp_acc_mod_store_cells; eauto.
+    intros o v i IN R. pose proof (unit_cells_range _ _ _ _ _ IN) as [R1 R2]. apply INP. lia.
+Qed.
+
+(** ** RTL facts *)
+
+Lemma tp_mmio_read_sig se b k name sg:
+  Genv.find_symbol se (mmio_read_ident k) = Some b ->
+  Genv.find_funct (Genv.globalenv se tp) (Vptr b Ptrofs.zero) = Some (External (EF_external name sg)) ->
+  sg = mmio_read_sig k.
+Proof.
+  intros S F. rewrite Genv.find_funct_find_funct_ptr in F. apply Genv.find_funct_ptr_iff in F.
+  rewrite Genv.find_def_spec in F. erewrite Genv.find_invert_symbol in F by eauto.
+  destruct (UrsaSplitproof.mmio_declared_spec tp k MMIO) as [D _]. rewrite D in F. inv F. auto.
+Qed.
+
+Lemma tp_mmio_write_sig se b k name sg:
+  Genv.find_symbol se (mmio_write_ident k) = Some b ->
+  Genv.find_funct (Genv.globalenv se tp) (Vptr b Ptrofs.zero) = Some (External (EF_external name sg)) ->
+  sg = mmio_write_sig k.
+Proof.
+  intros S F. rewrite Genv.find_funct_find_funct_ptr in F. apply Genv.find_funct_ptr_iff in F.
+  rewrite Genv.find_def_spec in F. erewrite Genv.find_invert_symbol in F by eauto.
+  destruct (UrsaSplitproof.mmio_declared_spec tp k MMIO) as [_ D]. rewrite D in F. inv F. auto.
+Qed.
+
+Lemma find_funct_rel w se1 se2 vf1 vf2 fd:
+  match_stbls injp w se1 se2 -> Val.inject (mi injp w) vf1 vf2 ->
+  Genv.find_funct (Genv.globalenv se1 tp) vf1 = Some fd ->
+  Genv.find_funct (Genv.globalenv se2 tp) vf2 = Some fd.
+Proof.
+  intros MS V F.
+  assert (G: RTLrel.genv_match tp injp w (Genv.globalenv se1 tp) (Genv.globalenv se2 tp)).
+  { exact (@rel_push_rintro _ _ _ _ (fun se => Genv.globalenv se tp) (fun se => Genv.globalenv se tp)
+             (match_stbls injp w) se1 se2 MS). }
+  exact (RTLrel.find_funct_inject tp injp w _ _ _ _ fd (conj G V) F).
+Qed.
+
+Lemma stack_incr f f' stk1 stk2:
+  inject_incr f f' -> list_rel (stackframe_inject f) stk1 stk2 -> list_rel (stackframe_inject f') stk1 stk2.
+Proof.
+  intros I L. induction L; constructor; auto. eapply stackframe_inject_incr; eauto.
+Qed.
+
+Lemma state_rel_world w s1 s2:
+  state_rel injp w s1 s2 ->
+  exists f m1 m2 Hm, w = injpw f m1 m2 Hm /\
+    match s1, s2 with
+    | State _ _ _ _ _ a, State _ _ _ _ _ b
+    | Callstate _ _ _ a, Callstate _ _ _ b
+    | Returnstate _ _ a, Returnstate _ _ b => a = m1 /\ b = m2
+    | _, _ => False
+    end.
+Proof.
+  intros R. inv R;
+  match goal with M: match_mem injp w _ _ |- _ => inv M end; eauto 10.
+Qed.
+
+Lemma rtl_external_nostep se s q t s':
+  RTL.at_external (Genv.globalenv se tp) s q -> ~ RTL.step (Genv.globalenv se tp) s t s'.
+Proof.
+  intros A ST. inv A. inv ST; try congruence.
+  match goal with F1: Genv.find_funct _ _ = Some (External (EF_external _ _)),
+                  F2: Genv.find_funct _ _ = Some (External ?ef) |- _ =>
+    rewrite F1 in F2; inv F2 end.
+  contradiction.
+Qed.
+
 
 End BRIDGE.
