@@ -104,3 +104,25 @@ Proof.
     eapply Asmgenproof.transf_program_correct; eassumption.
   apply semantics_asm_rel.
 Qed.
+
+(** ** With the memory-resident device *)
+
+Require Import UrsaMProduct UrsaMDev UrsaMTransp UrsaMStruct.
+
+Lemma rtl_at_external_determ p: at_external_determ (RTL.semantics p).
+Proof.
+  intros se s q q' A1 A2. inv A1; inv A2. congruence.
+Qed.
+
+Theorem backend_mfsim H lay tp asm:
+  transf_rtl_backend tp = OK asm ->
+  forward_simulation cc_compcert_dom cc_compcert_cod
+    (mproduct (mdev_c H lay) (RTL.semantics tp))
+    (mproduct (mdev_asm H lay) (Asm.semantics asm)).
+Proof.
+  intros T. apply mproduct_fsim.
+  - apply cc_compcert_dom_transparent.
+  - apply cc_compcert_cod_reset_transparent.
+  - apply rtl_at_external_determ.
+  - apply backend_fsim; auto.
+Qed.
