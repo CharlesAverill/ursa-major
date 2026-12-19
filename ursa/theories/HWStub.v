@@ -314,6 +314,9 @@ Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res func
   | None => Error (msg "liveness analysis failed")
   | Some live =>
   let m := max_reg_function f in
+  if negb (List.forallb (fun r => Pos.leb r m)
+             (live_at_entry f live ++ List.concat (List.map (live_after live) upcalls)))
+  then Error (msg "liveness: register out of range") else
   let r1 := Pos.succ m in
   let r2 := Pos.succ r1 in
   let r3 := Pos.succ r2 in
