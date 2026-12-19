@@ -1,0 +1,1834 @@
+{
+ "mode": "all",
+ "totals": {
+  "PASS": 95,
+  "CRASH": 1
+ },
+ "programs": [
+  {
+   "name": "crypto/aes",
+   "domain": "crypto",
+   "desc": "Brad Conte's crypto-algorithms: aes (with its test vectors)",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 30,
+     "time": 0.04,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 30,
+   "ref_exit": 0,
+   "ref_bytes": 21
+  },
+  {
+   "name": "crypto/arcfour",
+   "domain": "crypto",
+   "desc": "Brad Conte's crypto-algorithms: arcfour (with its test vectors)",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 3,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 3,
+   "ref_exit": 0,
+   "ref_bytes": 25
+  },
+  {
+   "name": "crypto/base64",
+   "domain": "crypto",
+   "desc": "Brad Conte's crypto-algorithms: base64 (with its test vectors)",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 0.04,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 21
+  },
+  {
+   "name": "crypto/blowfish",
+   "domain": "crypto",
+   "desc": "Brad Conte's crypto-algorithms: blowfish (with its test vectors)",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 0.03,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 26
+  },
+  {
+   "name": "crypto/des",
+   "domain": "crypto",
+   "desc": "Brad Conte's crypto-algorithms: des (with its test vectors)",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 8,
+     "time": 0.02,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 8,
+   "ref_exit": 0,
+   "ref_bytes": 20
+  },
+  {
+   "name": "crypto/md2",
+   "domain": "crypto",
+   "desc": "Brad Conte's crypto-algorithms: md2 (with its test vectors)",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 5,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 5,
+   "ref_exit": 0,
+   "ref_bytes": 21
+  },
+  {
+   "name": "crypto/md5",
+   "domain": "crypto",
+   "desc": "Brad Conte's crypto-algorithms: md5 (with its test vectors)",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 5,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 5,
+   "ref_exit": 0,
+   "ref_bytes": 21
+  },
+  {
+   "name": "crypto/rot-13",
+   "domain": "crypto",
+   "desc": "Brad Conte's crypto-algorithms: rot-13 (with its test vectors)",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 2,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 2,
+   "ref_exit": 0,
+   "ref_bytes": 24
+  },
+  {
+   "name": "crypto/sha1",
+   "domain": "crypto",
+   "desc": "Brad Conte's crypto-algorithms: sha1 (with its test vectors)",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 5,
+     "time": 2.27,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 5,
+   "ref_exit": 0,
+   "ref_bytes": 22
+  },
+  {
+   "name": "crypto/sha256",
+   "domain": "crypto",
+   "desc": "Brad Conte's crypto-algorithms: sha256 (with its test vectors)",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 5,
+     "time": 2.25,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 5,
+   "ref_exit": 0,
+   "ref_bytes": 25
+  },
+  {
+   "name": "crypto/tiny-aes",
+   "domain": "crypto",
+   "desc": "tiny-AES-c: AES-128 ECB/CBC/CTR test vectors",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 29,
+     "time": 0.03,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 16,
+   "ref_exit": 0,
+   "ref_bytes": 500
+  },
+  {
+   "name": "crypto/monocypher",
+   "domain": "crypto",
+   "desc": "Monocypher: ChaCha20, Poly1305, BLAKE2b, X25519, EdDSA, Argon2 (TIS-CI vectors)",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 201,
+     "time": 1.66,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 183,
+   "ref_exit": 0,
+   "ref_bytes": 309
+  },
+  {
+   "name": "kernel/binarysearch",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/binarysearch",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 6,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 6,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/bitcount",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/bitcount",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 14,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 14,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/bitonic",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/bitonic",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 6,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 6,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/bsort",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/bsort",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 5,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 5,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/complex_updates",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/complex_updates",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/cosf",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/cosf",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 14,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 14,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/countnegative",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/countnegative",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 7,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 7,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/cubic",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/cubic",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 15,
+     "time": 0.04,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 15,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/deg2rad",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/deg2rad",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 3,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 3,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/fac",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/fac",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/fft",
+   "domain": "dsp",
+   "desc": "TACLeBench kernel/fft",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 9,
+     "time": 0.02,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 9,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/filterbank",
+   "domain": "dsp",
+   "desc": "TACLeBench kernel/filterbank",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 0.22,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/fir2dim",
+   "domain": "dsp",
+   "desc": "TACLeBench kernel/fir2dim",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/iir",
+   "domain": "dsp",
+   "desc": "TACLeBench kernel/iir",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 3,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 3,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/insertsort",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/insertsort",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/isqrt",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/isqrt",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 16,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 16,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "multimedia/jfdctint",
+   "domain": "multimedia",
+   "desc": "TACLeBench kernel/jfdctint",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/lms",
+   "domain": "dsp",
+   "desc": "TACLeBench kernel/lms",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 5,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 5,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/ludcmp",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/ludcmp",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 5,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 5,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/matrix1",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/matrix1",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "crypto/md5",
+   "domain": "crypto",
+   "desc": "TACLeBench kernel/md5",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 17,
+     "time": 0.35,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 17,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/minver",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/minver",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 6,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 6,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/pm",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/pm",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 16,
+     "time": 0.38,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 16,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/prime",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/prime",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 9,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 9,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/quicksort",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/quicksort",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 23,
+     "time": 0.07,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 23,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/rad2deg",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/rad2deg",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 3,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 3,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/recursion",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/recursion",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "crypto/sha",
+   "domain": "crypto",
+   "desc": "TACLeBench kernel/sha",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 12,
+     "time": 0.07,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 12,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/st",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/st",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 12,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 12,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/adpcm_dec",
+   "domain": "dsp",
+   "desc": "TACLeBench sequential/adpcm_dec",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 16,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 16,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/adpcm_enc",
+   "domain": "dsp",
+   "desc": "TACLeBench sequential/adpcm_enc",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 18,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 18,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "general/ammunition",
+   "domain": "general",
+   "desc": "TACLeBench sequential/ammunition",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 73,
+     "time": 3.71,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 73,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "general/anagram",
+   "domain": "general",
+   "desc": "TACLeBench sequential/anagram",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 25,
+     "time": 0.08,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 25,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/audiobeam",
+   "domain": "dsp",
+   "desc": "TACLeBench sequential/audiobeam",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 35,
+     "time": 0.02,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 35,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "multimedia/cjpeg_transupp",
+   "domain": "multimedia",
+   "desc": "TACLeBench sequential/cjpeg_transupp",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 10,
+     "time": 0.07,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 10,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "multimedia/cjpeg_wrbmp",
+   "domain": "multimedia",
+   "desc": "TACLeBench sequential/cjpeg_wrbmp",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 7,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 7,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "networking/dijkstra",
+   "domain": "networking",
+   "desc": "TACLeBench sequential/dijkstra",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 7,
+     "time": 1.11,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 7,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "multimedia/epic",
+   "domain": "multimedia",
+   "desc": "TACLeBench sequential/epic",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 8,
+     "time": 0.1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 8,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/fmref",
+   "domain": "dsp",
+   "desc": "TACLeBench sequential/fmref",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 18,
+     "time": 0.02,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 18,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/g723_enc",
+   "domain": "dsp",
+   "desc": "TACLeBench sequential/g723_enc",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 17,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 17,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/gsm_dec",
+   "domain": "dsp",
+   "desc": "TACLeBench sequential/gsm_dec",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 23,
+     "time": 0.03,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 23,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/gsm_enc",
+   "domain": "dsp",
+   "desc": "TACLeBench sequential/gsm_enc",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 35,
+     "time": 0.15,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 35,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "multimedia/h264_dec",
+   "domain": "multimedia",
+   "desc": "TACLeBench sequential/h264_dec",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "multimedia/huff_dec",
+   "domain": "multimedia",
+   "desc": "TACLeBench sequential/huff_dec",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 10,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 10,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "multimedia/huff_enc",
+   "domain": "multimedia",
+   "desc": "TACLeBench sequential/huff_enc",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 17,
+     "time": 0.02,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 17,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "multimedia/mpeg2",
+   "domain": "multimedia",
+   "desc": "TACLeBench sequential/mpeg2",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 16,
+     "time": 5.23,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 16,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "crypto/ndes",
+   "domain": "crypto",
+   "desc": "TACLeBench sequential/ndes",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 7,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 7,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "control/petrinet",
+   "domain": "control",
+   "desc": "TACLeBench sequential/petrinet",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 3,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 3,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "crypto/rijndael_dec",
+   "domain": "crypto",
+   "desc": "TACLeBench sequential/rijndael_dec",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 12,
+     "time": 0.57,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 12,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "crypto/rijndael_enc",
+   "domain": "crypto",
+   "desc": "TACLeBench sequential/rijndael_enc",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 13,
+     "time": 0.59,
+     "outcome": "CRASH",
+     "reason": "signal 11; "
+    }
+   ],
+   "status": "RUN",
+   "functions": 13,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "automotive/statemate",
+   "domain": "automotive",
+   "desc": "TACLeBench sequential/statemate",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 9,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 9,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "multimedia/susan",
+   "domain": "multimedia",
+   "desc": "TACLeBench sequential/susan",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 40,
+     "time": 0.79,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 40,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "automotive/lift",
+   "domain": "automotive",
+   "desc": "TACLeBench app/lift",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 15,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 15,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "automotive/powerwindow",
+   "domain": "automotive",
+   "desc": "TACLeBench app/powerwindow",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 50,
+     "time": 0.1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 50,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "flight/rosace-th1",
+   "domain": "flight",
+   "desc": "ROSACE flight controller (ONERA), thread 1",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 86,
+     "time": 0.8,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 84,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "flight/rosace-th2",
+   "domain": "flight",
+   "desc": "ROSACE flight controller (ONERA), thread 2",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 86,
+     "time": 12.52,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 84,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "flight/rosace-th3",
+   "domain": "flight",
+   "desc": "ROSACE flight controller (ONERA), thread 3",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 86,
+     "time": 0.21,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 84,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "flight/rosace-th4",
+   "domain": "flight",
+   "desc": "ROSACE flight controller (ONERA), thread 4",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 86,
+     "time": 0.17,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 84,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "flight/rosace-th5",
+   "domain": "flight",
+   "desc": "ROSACE flight controller (ONERA), thread 5",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 86,
+     "time": 0.15,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 84,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "space/debie",
+   "domain": "space",
+   "desc": "DEBIE-1 space debris detector on-board software (ESA), test harness",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 191,
+     "time": 11.42,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 185,
+   "ref_exit": 0,
+   "ref_bytes": 168
+  },
+  {
+   "name": "compcert/fib",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/fib.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 1,
+     "time": 4.04,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 1,
+   "ref_exit": 0,
+   "ref_bytes": 19
+  },
+  {
+   "name": "compcert/integr",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/integr.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 3,
+     "time": 3.74,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 2,
+   "ref_exit": 0,
+   "ref_bytes": 46
+  },
+  {
+   "name": "compcert/qsort",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/qsort.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 2,
+     "time": 5.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 2,
+   "ref_exit": 0,
+   "ref_bytes": 3
+  },
+  {
+   "name": "compcert/fft",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/fft.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 1,
+     "time": 7.84,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 1,
+   "ref_exit": 0,
+   "ref_bytes": 25
+  },
+  {
+   "name": "compcert/fftsp",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/fftsp.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 1,
+     "time": 13.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 1,
+   "ref_exit": 0,
+   "ref_bytes": 23
+  },
+  {
+   "name": "compcert/fftw",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/fftw.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 1,
+     "time": 49.62,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 1,
+   "ref_exit": 0,
+   "ref_bytes": 334
+  },
+  {
+   "name": "compcert/sha1",
+   "domain": "crypto",
+   "desc": "CompCert test suite: c/sha1.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 7,
+     "time": 18.67,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 6,
+   "ref_exit": 0,
+   "ref_bytes": 91
+  },
+  {
+   "name": "compcert/sha3",
+   "domain": "crypto",
+   "desc": "CompCert test suite: c/sha3.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 31.24,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 2,
+   "ref_exit": 0,
+   "ref_bytes": 68
+  },
+  {
+   "name": "compcert/aes",
+   "domain": "crypto",
+   "desc": "CompCert test suite: c/aes.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 6,
+     "time": 58.78,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 5,
+   "ref_exit": 0,
+   "ref_bytes": 150
+  },
+  {
+   "name": "compcert/almabench",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/almabench.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 5,
+     "time": 36.4,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 3,
+   "ref_exit": 0,
+   "ref_bytes": 423
+  },
+  {
+   "name": "compcert/lists",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/lists.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 4.98,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 6
+  },
+  {
+   "name": "compcert/binarytrees",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/binarytrees.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 1.48,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 254
+  },
+  {
+   "name": "compcert/fannkuch",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/fannkuch.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 1,
+     "time": 33.81,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 0,
+   "ref_exit": 0,
+   "ref_bytes": 381
+  },
+  {
+   "name": "compcert/knucleotide",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/knucleotide.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 12,
+     "time": 7.43,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 11,
+   "ref_exit": 0,
+   "ref_bytes": 245
+  },
+  {
+   "name": "compcert/mandelbrot",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/mandelbrot.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 0,
+     "time": 0.07,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 0,
+   "ref_exit": 0,
+   "ref_bytes": 125013
+  },
+  {
+   "name": "compcert/nbody",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/nbody.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 70.51,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 26
+  },
+  {
+   "name": "compcert/nsieve",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/nsieve.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 1,
+     "time": 7.58,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 0,
+   "ref_exit": 0,
+   "ref_bytes": 93
+  },
+  {
+   "name": "compcert/nsievebits",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/nsievebits.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 2,
+     "time": 15.65,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 1,
+   "ref_exit": 0,
+   "ref_bytes": 93
+  },
+  {
+   "name": "compcert/spectral",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/spectral.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 4,
+     "time": 32.43,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 3,
+   "ref_exit": 0,
+   "ref_bytes": 12
+  },
+  {
+   "name": "compcert/vmach",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/vmach.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 1,
+     "time": 8.09,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 1,
+   "ref_exit": 0,
+   "ref_bytes": 37
+  },
+  {
+   "name": "compcert/bisect",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/bisect.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 5,
+     "time": 6.58,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 5,
+   "ref_exit": 0,
+   "ref_bytes": 373
+  },
+  {
+   "name": "compcert/chomp",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/chomp.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 21,
+     "time": 18.42,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 21,
+   "ref_exit": 0,
+   "ref_bytes": 351
+  },
+  {
+   "name": "compcert/perlin",
+   "domain": "compcert",
+   "desc": "CompCert test suite: c/perlin.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 5,
+     "time": 21.77,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 1,
+   "ref_exit": 0,
+   "ref_bytes": 12
+  },
+  {
+   "name": "compcert/siphash24",
+   "domain": "crypto",
+   "desc": "CompCert test suite: c/siphash24.c",
+   "configs": [
+    {
+     "hw": [
+      "*"
+     ],
+     "units": 3,
+     "time": 18.47,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 3,
+   "ref_exit": 0,
+   "ref_bytes": 16
+  }
+ ]
+}

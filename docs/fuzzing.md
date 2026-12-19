@@ -94,8 +94,19 @@ the end of the caller's 16-byte `outbuf`. In the software build those
 bytes land in unused frame space. In the hardware build the stub's frame
 places them over the return address. Both frame layouts are legitimate.
 
-## Fuzzing modes still to run
+## Mode `all`: every function of a program in hardware at once
 
-`--mode all` (every function of a program in hardware at once) and
-`--mode random` (random subsets) exercise calls *between* units and nested
-upcalls. They have only been run on the smoke subset.
+This mode exercises calls *between* hardware units and nested upcalls
+(unit A calls unit B, which calls back into software, and so on).
+`main` and variadic functions stay in software. Results are in
+`ursa/tests/fuzz/results/all.json`.
+
+| programs | PASS | CRASH | MISMATCH |
+|---|---|---|---|
+| 96 | 95 | 1 (`rijndael_enc`, the benchmark overflow above) | 0 |
+
+These include DEBIE (185 hardware units in one program), Monocypher
+(183) and all five ROSACE configurations (84 each).
+
+`--mode random` (random subsets of functions) has only been run on the
+smoke subset so far.
