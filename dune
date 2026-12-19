@@ -16,6 +16,7 @@
  (deps
   ursa/build/build-compcerto.sh
   ursa/build/compcerto-Makefile.config
+  (glob_files koika/coq/*.vo)
   (glob_files_rec compcerto/*.v)
   (glob_files_rec compcerto/*.vp)
   (glob_files_rec compcerto/*Makefile*)
