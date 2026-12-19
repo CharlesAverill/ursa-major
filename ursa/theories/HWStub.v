@@ -169,11 +169,17 @@ Definition strict_function (f: function) : function :=
   mkfunction f.(fn_sig) f.(fn_params) f.(fn_stacksize)
              (PTree.map1 strictify f.(fn_code)) f.(fn_entrypoint).
 
-Definition live_after (f: function) : node -> list reg :=
-  match Liveness.analyze (strict_function f) with
-  | Some live => fun n => Regset.elements live!!n
-  | None => fun _ => used_regs f
-  end.
+(** Registers live after node [n] (saved around a call at [n]). *)
+Definition live_after (live: PMap.t Regset.t) (n: node) : list reg :=
+  Regset.elements live!!n.
+
+(** Registers live at the entry of the function: the stub sends them all
+    (not only the parameters) before START, so that the unit's registers
+    agree with the function's initial registers -- including registers
+    that are read before being written, which hold [Vundef]. *)
+Definition live_at_entry (f: function) (live: PMap.t Regset.t) : list reg :=
+  Regset.elements (Liveness.transfer (strict_function f) f.(fn_entrypoint)
+                     live!!(f.(fn_entrypoint))).
 
 Section STUB.
 
@@ -271,7 +277,7 @@ Definition dispatch (sg: signature) (saved: node -> list reg) (c: code) (upcalls
        end)
     upcalls loop.
 
-Definition stub_code (f: function) (upcalls: list node) : bm node :=
+Definition stub_code (f: function) (live: PMap.t Regset.t) (upcalls: list node) : bm node :=
   bdo loop <- reserve;
   (* DONE: read [ret] and return *)
   bdo n_done <-
@@ -280,15 +286,15 @@ Definition stub_code (f: function) (upcalls: list node) : bm node :=
     | Some k => bdo n <- emit (Ireturn (Some r_ret)); mmio_read k (kreg_index KRret) r_ret n
     end;
   (* UPCALL: read [pc] and dispatch *)
-  bdo n_disp <- dispatch f.(fn_sig) (live_after f) f.(fn_code) upcalls loop;
+  bdo n_disp <- dispatch f.(fn_sig) (live_after live) f.(fn_code) upcalls loop;
   bdo n_upcall <- mmio_read MK_i64 (kreg_index KRpc) r_pc n_disp;
   bdo n_isup <- emit (Icond (Ccompluimm Ceq (Int64.repr st_upcall)) (r_status :: nil) n_upcall loop);
   bdo n_isdone <- emit (Icond (Ccompluimm Ceq (Int64.repr st_done)) (r_status :: nil) n_done n_isup);
   bdo n_poll <- mmio_read MK_i64 (kreg_index KRstatus) r_status n_isdone;
   bdo _ <- fill loop (Inop n_poll);
-  (* entry: send parameters, START *)
+  (* entry: send the parameters and every register live at entry, START *)
   bdo n_start <- mmio_write_const (kreg_index KRcmd) cmd_start loop;
-  bfold_right write_reg f.(fn_params) n_start.
+  bfold_right write_reg (nodup_regs (f.(fn_params) ++ live_at_entry f live)) n_start.
 
 End STUB.
 
@@ -304,6 +310,9 @@ Definition stub_bounds_ok (f: function) : bool :=
 Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res function :=
   if negb (stub_bounds_ok f) then Error (msg "function too large for a hardware unit") else
   do env <- RTLtyping.type_function f;
+  match Liveness.analyze (strict_function f) with
+  | None => Error (msg "liveness analysis failed")
+  | Some live =>
   let m := max_reg_function f in
   let r1 := Pos.succ m in
   let r2 := Pos.succ r1 in
@@ -312,6 +321,7 @@ Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res func
   let r5 := Pos.succ r4 in
   let r6 := Pos.succ r5 in
   let r7 := Pos.succ r6 in
-  let (entry, s) := stub_code (unit_id_of id) env r1 r2 r3 r4 r5 r6 r7 f upcalls
+  let (entry, s) := stub_code (unit_id_of id) env r1 r2 r3 r4 r5 r6 r7 f live upcalls
                               (mkbstate 1%positive (PTree.empty instruction)) in
-  OK (mkfunction f.(fn_sig) f.(fn_params) f.(fn_stacksize) s.(b_code) entry).
+  OK (mkfunction f.(fn_sig) f.(fn_params) f.(fn_stacksize) s.(b_code) entry)
+  end.
