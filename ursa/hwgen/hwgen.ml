@@ -237,7 +237,11 @@ and action' ur (s: S.t) =
 
 (* Unique per unit, so that the C++ models of same-named (static)
    functions of different files do not clash at link time. *)
-let modname d = Printf.sprintf "ursa_%s_%x" d.name d.unit_id
+(* C++ reserves identifiers containing "__" and Koika renames them, so
+   runs of underscores are collapsed (the unit id keeps names unique). *)
+let modname d =
+  let parts = List.filter (( <> ) "") (String.split_on_char '_' d.name) in
+  Printf.sprintf "ursa_%s_%x" (String.concat "_" parts) d.unit_id
 
 let compile_unit d : Pos.t Cuttlebone.Compilation.compile_unit =
   let ur = make_regs d in
