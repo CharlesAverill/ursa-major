@@ -10,7 +10,8 @@
 
     A unit's clock cycle and bus accesses are those of [UrsaDevice]
     ([vtick], [vread], [vwrite]) on the unit decoded from [D]; the new
-    unit is stored back.  The device is reset at each incoming call.
+    unit is stored back.  At each incoming call the units must be idle
+    ([dev_ready]).
 
     Two instances of [UrsaMProduct.mdevice]: at the C interface
     ([mdev_c]) and at the Asm interface ([mdev_asm]), where the
@@ -108,19 +109,17 @@ Record unit_in (m: mem) (b: block) (o: Z) (f: function) (x: vunit) : Prop := {
 Section DEV.
 
 (** The units: unit number -> function, and the offset of each unit's
-    area in [D]; [ulist] lists the units (for the reset). *)
+    area in [D]. *)
 Variable H: int -> option function.
 Variable lay: int -> Z.
-Variable ulist: list int.
 
-Definition reset_units (m: mem) (b: block) : option mem :=
-  List.fold_left
-    (fun om u => match om, H u with
-                 | Some m, Some f => store_cells m b (unit_cells (lay u) f vreset)
-                 | Some m, None => Some m
-                 | None, _ => None
-                 end)
-    ulist (Some m).
+(** At an incoming call every unit is idle: its area in [D] holds a
+    unit that is not running (its other contents are arbitrary).  The
+    caller guarantees this; the program's own activations leave the units
+    idle when they return. *)
+Definition dev_ready (se: Genv.symtbl) (m: mem) : Prop :=
+  exists bd, Genv.find_symbol se ursa_dev_ident = Some bd /\
+    forall u f, H u = Some f -> exists x, unit_in m bd (lay u) f x /\ vready x.
 
 (** *** Clock cycles and bus accesses, on a memory *)
 
@@ -178,10 +177,9 @@ Inductive manswer_c (se: Genv.symtbl) : c_query -> c_reply -> Prop :=
       manswer_c se (cq (Vptr b Ptrofs.zero) (mmio_write_sig k) (Vint u :: Vint i :: v :: nil) m) (cr Vundef m').
 
 Inductive mreset_c (se: Genv.symtbl) : c_query -> c_query -> Prop :=
-  | mreset_c_intro vf sg args m bd m':
-      Genv.find_symbol se ursa_dev_ident = Some bd ->
-      reset_units m bd = Some m' ->
-      mreset_c se (cq vf sg args m) (cq vf sg args m').
+  | mreset_c_intro q:
+      dev_ready se (cq_mem q) ->
+      mreset_c se q q.
 
 Program Definition mdev_c : mdevice li_c li_c := {|
   md_mem := cq_mem;
@@ -243,10 +241,9 @@ Inductive manswer_asm (se: Genv.symtbl) : query Asm.li_asm -> reply Asm.li_asm -
       manswer_asm se (rs, m) (asm_ret (mmio_write_sig k) Vundef rs, m').
 
 Inductive mreset_asm (se: Genv.symtbl) : query Asm.li_asm -> query Asm.li_asm -> Prop :=
-  | mreset_asm_intro rs m bd m':
-      Genv.find_symbol se ursa_dev_ident = Some bd ->
-      reset_units m bd = Some m' ->
-      mreset_asm se (rs, m) (rs, m').
+  | mreset_asm_intro rs m:
+      dev_ready se m ->
+      mreset_asm se (rs, m) (rs, m).
 
 Program Definition mdev_asm : mdevice Asm.li_asm Asm.li_asm := {|
   md_mem := snd;

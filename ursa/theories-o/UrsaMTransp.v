@@ -80,9 +80,9 @@ Ltac inv_args :=
 
 Section CKLR.
 
-Context (R: cklr) (H: int -> option function) (lay: int -> Z) (ulist: list int).
+Context (R: cklr) (H: int -> option function) (lay: int -> Z).
 
-Let D := mdev_c H lay ulist.
+Let D := mdev_c H lay.
 
 Lemma dtick_rel w se1 se2 m1 m2 u i m1':
   match_stbls R w se1 se2 -> match_mem R w m1 m2 ->
@@ -176,6 +176,25 @@ Proof.
       exists w'. split; auto. constructor; auto.
 Qed.
 
+Lemma dev_ready_rel w se1 se2 m1 m2:
+  match_stbls R w se1 se2 -> match_mem R w m1 m2 ->
+  dev_ready H lay se1 m1 -> dev_ready H lay se2 m2.
+Proof.
+  intros MS M (bd & S1 & RD). apply match_stbls_proj in MS.
+  edestruct symbol_inject as (bd2 & F & S2); eauto.
+  exists bd2. split; auto. intros u fn Hu.
+  destruct (RD u fn Hu) as (x & U & RX).
+  edestruct rel_unit_in as (x2 & U2 & X); eauto.
+  exists x2. split; auto. rewrite <- vready_inject; eauto.
+Qed.
+
+Lemma cc_c_reset_transparent: reset_transparent (cc_c R) D D.
+Proof.
+  intros w se1 se2 q1 q2 q1' Hse Hq Rs. inv Rs.
+  exists q2, w. split; [|split; [auto|split; [auto|intros r1 r2 Hr; exact Hr]]].
+  constructor. inv Hq. eapply dev_ready_rel; eauto.
+Qed.
+
 End CKLR.
 
 (** ** Device steps only store *)
@@ -191,8 +210,8 @@ Qed.
 
 Section INV.
 
-Context (H: int -> option function) (lay: int -> Z) (ulist: list int).
-Let D := mdev_c H lay ulist.
+Context (H: int -> option function) (lay: int -> Z).
+Let D := mdev_c H lay.
 
 Lemma dtick_ro_acc se u i m m': dtick H lay se u i m m' -> ro_acc m m'.
 Proof. intros T. inv T. eapply ro_acc_store_cells; eauto. Qed.
@@ -231,6 +250,20 @@ Proof.
     inv A; cbn in *; subst.
     + apply Val.ensure_has_type.
     + constructor.
+Qed.
+
+Lemma ro_reset_transparent: reset_transparent ro D D.
+Proof.
+  intros w se1 se2 q1 q2 q1' Hse Hq Rs. destruct Hse as [HS], Hq as [HQ].
+  exists q1', w. inv Rs. split; [constructor; auto|].
+  split; [constructor; auto|]. split; [constructor; auto|]. intros r1 r2 Hr; exact Hr.
+Qed.
+
+Lemma wt_c_reset_transparent: reset_transparent wt_c D D.
+Proof.
+  intros w se1 se2 q1 q2 q1' Hse Hq Rs. destruct Hse as [HS], Hq as [HQ].
+  exists q1', w. inv Rs. split; [constructor; auto|].
+  split; [constructor; auto|]. split; [constructor; auto|]. intros r1 r2 Hr; exact Hr.
 Qed.
 
 End INV.
