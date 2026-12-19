@@ -667,4 +667,107 @@ Proof.
 Qed.
 
 
+(** ** The simulation invariant *)
+
+Definition set_mem (s: RTL.state) (m: mem) : RTL.state :=
+  match s with Callstate stk vf args _ => Callstate stk vf args m | _ => s end.
+
+Definition cur_st (s: RTL.state) (mo: option mem) : RTL.state :=
+  match mo with None => s | Some m => set_mem s m end.
+
+Definition devrel_w (se: Genv.symtbl) (w: injp_world) (d: vdev) : Prop :=
+  match w with injpw f m1 m2 _ => devrel se f m1 m2 d end.
+
+Inductive bmatch (se: Genv.symtbl) (wB: dworld) : RTL.state * vdev -> RTL.state * option mem -> Prop :=
+  | bmatch_intro s1 d s2 mo w:
+      dw_ready wB -> se = dw_se wB ->
+      injp_acc_mod (dw_area wB) (dw_w wB) w ->
+      state_rel injp w s1 (cur_st s2 mo) ->
+      devrel_w se w d ->
+      (mo <> None ->
+         (exists q1, RTL.at_external (Genv.globalenv se tp) s1 q1 /\ mmio_query se q1) /\
+         (exists stk vf args m, s2 = Callstate stk vf args m)) ->
+      bmatch se wB (s1, d) (s2, mo).
+
+Lemma injp_acc_mod_refl P w: injp_acc_mod P w w.
+Proof. apply injp_acc_mod_of_acc. reflexivity. Qed.
+
+Lemma injp_acc_incr f m1 m2 Hm f' m1' m2' Hm':
+  injp_acc (injpw f m1 m2 Hm) (injpw f' m1' m2' Hm') -> inject_incr f f'.
+Proof. intros A. inv A. auto. Qed.
+
+Lemma injp_acc_mod_incr P f m1 m2 Hm f' m1' m2' Hm':
+  injp_acc_mod P (injpw f m1 m2 Hm) (injpw f' m1' m2' Hm') -> inject_incr f f'.
+Proof. intros A. inv A. auto. Qed.
+
+Lemma devrel_ext se f m1 m2 d d':
+  (forall u, d u = d' u) -> devrel se f m1 m2 d -> devrel se f m1 m2 d'.
+Proof.
+  intros E (bd1 & bd2 & S & F & U). exists bd1, bd2. split; auto. split; auto.
+  intros u fn Hu. rewrite <- E. auto.
+Qed.
+
+Lemma call_rel_inv w stk1 vf1 a1 m1 s2:
+  state_rel injp w (Callstate stk1 vf1 a1 m1) s2 ->
+  exists f m2 Hm stk2 vf2 a2, w = injpw f m1 m2 Hm /\ s2 = Callstate stk2 vf2 a2 m2 /\
+    list_rel (stackframe_inject f) stk1 stk2 /\ Val.inject f vf1 vf2 /\ Val.inject_list f a1 a2.
+Proof.
+  intros R. inv R. match goal with M: match_mem injp w _ _ |- _ => inv M end.
+  do 6 eexists. split; [reflexivity|]. split; [reflexivity|]. auto.
+Qed.
+
+Lemma ret_rel_inv w stk1 v1 m1 s2:
+  state_rel injp w (Returnstate stk1 v1 m1) s2 ->
+  exists f m2 Hm stk2 v2, w = injpw f m1 m2 Hm /\ s2 = Returnstate stk2 v2 m2 /\
+    list_rel (stackframe_inject f) stk1 stk2 /\ Val.inject f v1 v2.
+Proof.
+  intros R. inv R. match goal with M: match_mem injp w _ _ |- _ => inv M end.
+  do 5 eexists. split; [reflexivity|]. split; [reflexivity|]. auto.
+Qed.
+
+Lemma call_rel f m1 m2 Hm stk1 stk2 vf1 vf2 a1 a2:
+  list_rel (stackframe_inject f) stk1 stk2 -> Val.inject f vf1 vf2 -> Val.inject_list f a1 a2 ->
+  state_rel injp (injpw f m1 m2 Hm) (Callstate stk1 vf1 a1 m1) (Callstate stk2 vf2 a2 m2).
+Proof. intros. apply Callstate_rel; auto. constructor. Qed.
+
+Lemma ret_rel f m1 m2 Hm stk1 stk2 v1 v2:
+  list_rel (stackframe_inject f) stk1 stk2 -> Val.inject f v1 v2 ->
+  state_rel injp (injpw f m1 m2 Hm) (Returnstate stk1 v1 m1) (Returnstate stk2 v2 m2).
+Proof. intros. apply Returnstate_rel; auto. constructor. Qed.
+
+Lemma cur_st_call s2 mo stk vf a m:
+  cur_st s2 mo = Callstate stk vf a m ->
+  exists m0, s2 = Callstate stk vf a m0 /\
+    forall sg, cur (mdev_c H lay) (cq vf sg a m0) mo = cq vf sg a m.
+Proof.
+  destruct mo as [m'|]; cbn; intros E.
+  - destruct s2; cbn in E; try discriminate. inv E. eexists; split; [reflexivity|]. reflexivity.
+  - subst. eexists; split; [reflexivity|]. reflexivity.
+Qed.
+
+Lemma dw_area_dev wB se1 f m1 m2 Hm bd1 bd2 u fn ofs:
+  dw_ready wB -> se1 = dw_se wB ->
+  injp_acc_mod (dw_area wB) (dw_w wB) (injpw f m1 m2 Hm) ->
+  Genv.find_symbol se1 ursa_dev_ident = Some bd1 -> f bd1 = Some (bd2, 0) ->
+  H u = Some fn -> lay u <= ofs < lay u + unit_size fn -> dw_area wB bd2 ofs.
+Proof.
+  intros RD -> ACC S F Hu R. unfold dw_ready, dw_area in *.
+  destruct (dw_w wB) as [f0 m10 m20 Hm0].
+  destruct RD as (bd1' & bd2' & S' & F' & _).
+  rewrite S in S'. injection S' as <-.
+  pose proof (injp_acc_mod_incr _ _ _ _ _ _ _ _ _ ACC _ _ _ F') as F2.
+  rewrite F in F2. injection F2 as <-.
+  exists bd1. split; auto. split; auto. exists u, fn. auto.
+Qed.
+
+Lemma mmio_query_inv se vf sg args m:
+  mmio_query se (cq vf sg args m) ->
+  exists id b, Genv.find_symbol se id = Some b /\ vf = Vptr b Ptrofs.zero /\
+    (forall se' b', Genv.find_symbol se' id = Some b' -> mmio_query se' (cq (Vptr b' Ptrofs.zero) sg args m)).
+Proof.
+  intros Q. inv Q.
+  - do 2 eexists. split; eauto. split; eauto. intros. eapply mmio_query_read; eauto.
+  - do 2 eexists. split; eauto. split; eauto. intros. eapply mmio_query_write; eauto.
+Qed.
+
 End BRIDGE.
