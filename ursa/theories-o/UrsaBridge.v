@@ -258,3 +258,93 @@ Proof.
   { change (align_chunk Many64) with 4. apply Z.divide_add_r; auto. exists (2 * k). lia. }
   split; auto. intros i Ri. apply RP. change (size_chunk Many64) with 8 in Ri. lia.
 Qed.
+
+(** ** [injp] accessibility, except on some target locations *)
+
+Inductive injp_acc_mod (P: block -> Z -> Prop) : relation injp_world :=
+  injp_acc_mod_intro f m1 m2 Hm f' m1' m2' Hm':
+    Mem.ro_unchanged m1 m1' -> Mem.ro_unchanged m2 m2' ->
+    injp_max_perm_decrease m1 m1' ->
+    injp_max_perm_decrease m2 m2' ->
+    Mem.unchanged_on (loc_unmapped f) m1 m1' ->
+    Mem.unchanged_on (fun b ofs => loc_out_of_reach f m1 b ofs /\ ~ P b ofs) m2 m2' ->
+    inject_incr f f' ->
+    inject_separated f f' m1 m2 ->
+    injp_acc_mod P (injpw f m1 m2 Hm) (injpw f' m1' m2' Hm').
+
+Lemma injp_acc_mod_of_acc P w w': injp_acc w w' -> injp_acc_mod P w w'.
+Proof.
+  intros A. inv A. constructor; auto.
+  eapply Mem.unchanged_on_implies; eauto. intros b ofs [X _] _. auto.
+Qed.
+
+Lemma injp_acc_mod_trans P w1 w2 w3:
+  injp_acc_mod P w1 w2 -> injp_acc_mod P w2 w3 -> injp_acc_mod P w1 w3.
+Proof.
+  intros H12 H23.
+  destruct H12 as [f m1 m2 Hm f' m1' m2' Hm' Hr1 Hr2 Hp1 Hp2 H1 H2 Hf Hs].
+  inversion H23 as [? ? ? ? f'' m1'' m2'' Hm'' Hr1' Hr2' Hp1' Hp2' H1' H2' Hf' Hs']; subst.
+  constructor.
+  - red. intros. eapply Hr1; eauto. eapply Hr1'; eauto.
+    inversion H1. apply unchanged_on_support; eauto.
+    intros. intro. eapply H3; eauto.
+  - red. intros. eapply Hr2; eauto. eapply Hr2'; eauto.
+    inversion H2. apply unchanged_on_support; eauto.
+    intros. intro. eapply H3; eauto.
+  - intros b ofs p Hb ?.
+    eapply Hp1, Hp1'; eauto using Mem.valid_block_unchanged_on.
+  - intros b ofs p Hb ?.
+    eapply Hp2, Hp2'; eauto using Mem.valid_block_unchanged_on.
+  - eapply mem_unchanged_on_trans_implies_valid; eauto.
+    unfold loc_unmapped.
+    intros b1 _ Hb Hb1.
+    destruct (f' b1) as [[b2 delta] | ] eqn:Hb'; eauto.
+    edestruct Hs; eauto. contradiction.
+  - eapply mem_unchanged_on_trans_implies_valid; eauto.
+    intros b2 ofs2 [Hptr2 NP] Hb2. split; auto.
+    intros b1 delta Hb' Hperm.
+    destruct (f b1) as [[xb2 xdelta] | ] eqn:Hb.
+    + assert (xb2 = b2 /\ xdelta = delta) as [? ?]
+        by (eapply Hf in Hb; split; congruence); subst.
+      eapply Hptr2; eauto.
+      eapply Hp1; eauto. eapply Mem.valid_block_inject_1; eauto.
+    + edestruct Hs; eauto.
+  - eapply inject_incr_trans; eauto.
+  - intros b1 b2 delta Hb Hb''.
+    destruct (f' b1) as [[xb2 xdelta] | ] eqn:Hb'.
+    + assert (xb2 = b2 /\ xdelta = delta) as [? ?]
+        by (eapply Hf' in Hb'; split; congruence); subst.
+      eapply Hs; eauto.
+    + edestruct Hs'; eauto.
+      intuition eauto using Mem.valid_block_unchanged_on.
+Qed.
+
+Lemma injp_acc_mod_stbls P w w' se1 se2:
+  injp_acc_mod P w w' -> match_stbls injp w se1 se2 -> match_stbls injp w' se1 se2.
+Proof.
+  intros Hw' Hse.
+  destruct Hse as [f m1 m2 se1 se2 Hse Hnb1 Hnb2]. inv Hw'.
+  constructor.
+  - eapply Genv.match_stbls_incr; eauto.
+    intros b1 b2 delta Hb Hb'. specialize (H11 b1 b2 delta Hb Hb').
+    unfold Mem.valid_block in H11. split; inv H11; eauto.
+  - apply Mem.unchanged_on_support in H7. eauto.
+  - apply Mem.unchanged_on_support in H8. eauto.
+Qed.
+
+(** A target-only store into [P]. *)
+Lemma injp_acc_mod_store_cells P f m1 m2 Hm b l m2' Hm':
+  store_cells m2 b l = Some m2' ->
+  (forall o v i, In (o, v) l -> o <= i < o + 8 -> P b i) ->
+  injp_acc_mod P (injpw f m1 m2 Hm) (injpw f m1 m2' Hm').
+Proof.
+  intros S IN. constructor.
+  - red. auto.
+  - eapply store_cells_ro_unchanged; eauto.
+  - red. auto.
+  - intros b' ofs p VB PM. apply (store_cells_perm _ _ _ _ b' ofs Max p S). auto.
+  - apply Mem.unchanged_on_refl.
+  - eapply store_cells_unchanged_on; eauto. intros o v i I R [_ NP]. apply NP. eauto.
+  - apply inject_incr_refl.
+  - red. congruence.
+Qed.
