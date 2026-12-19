@@ -943,6 +943,99 @@ Proof.
       * do 4 eexists; reflexivity.
 Qed.
 
+Lemma b_answer s d q1 r1 d' s' s2:
+  bmatch se1 wB (s, d) s2 ->
+  RTL.at_external (Genv.globalenv se1 tp) s q1 -> mmio_query se1 q1 ->
+  vanswer_t se1 d q1 r1 d' -> RTL.after_external s r1 s' ->
+  exists s2', Plus (L2 se2) s2 E0 s2' /\ bmatch se1 wB (s', d') s2'.
+Proof.
+  intros M A Q AN AF.
+  inversion A as [stk1 vf name sg a1 m FF]; subst.
+  inversion M as [? ? s2' mo w RD ACC REL DR INV]; subst.
+  apply call_rel_inv in REL as (f & m2 & Hm & stk2 & vf2 & a2 & -> & E & LR & V & AL).
+  apply cur_st_call in E as (m0 & -> & CUR).
+  pose proof (b_stbls _ ACC) as MSw.
+  pose proof (match_stbls_proj injp _ _ _ MSw) as GMS. cbn in GMS.
+  cbn in DR. pose proof DR as (bd1 & bd2 & SD & FD & U).
+  destruct (symbol_inject _ _ _ _ _ GMS SD) as (bd2' & FD' & SD2).
+  rewrite FD in FD'. injection FD' as <-.
+  inversion AN as [? k b sg0 u i m' fn SB Hu RDY TY | ? k b sg0 u i v m' fn x' SB Hu VW]; subst.
+  - (* read *)
+    inversion AF; subst.
+    destruct (symbol_ptr_inject _ _ _ _ _ _ GMS SB V) as (b2 & SB2 & -> & Fb).
+    inversion AL as [|? ? ? ? V1 AL1]; subst. inversion AL1 as [|? ? ? ? V2 AL2]; subst.
+    inversion AL2; subst. inversion V1; subst. inversion V2; subst.
+    pose proof (find_funct_rel _ _ _ _ _ _ MSw V FF) as FF2.
+    pose proof (tp_mmio_read_sig _ _ _ _ _ SB2 FF2) as ESG. subst.
+    destruct (U u fn Hu) as ((x2 & UI & X) & RP & OR).
+    exists (Returnstate stk2 (Val.ensure_type (vread x2 (Int.unsigned i)) (xtype_of_kind k)) m2, None). split.
+    + apply plus_one.
+      eapply (mpstep_answer (mdev_c H lay) (RTL.semantics tp) se2 _
+                (cq (Vptr b2 Ptrofs.zero) (mmio_read_sig k) (Vint u :: Vint i :: nil) m0)).
+      * econstructor. exact FF2.
+      * eapply mmio_query_read; eauto.
+      * cbn [md_answer mdev_c]. rewrite CUR. econstructor; eauto.
+        eapply dread_intro with (x := x2); eauto.
+        intros EI. rewrite <- (vready_inject _ _ _ X). auto.
+      * constructor.
+    + apply bmatch_intro with (w := injpw f m m2 Hm); auto.
+      * cbn. apply ret_rel; auto.
+        pose proof (vread_inject injp (injpw f m m2 Hm) _ _ (Int.unsigned i) X) as VV.
+        apply (ensure_type_inject _ _ _ (xtype_of_kind k)) in VV.
+        rewrite Val.has_type_ensure in VV by exact TY. exact VV.
+      * congruence.
+  - (* write *)
+    inversion AF; subst.
+    destruct (symbol_ptr_inject _ _ _ _ _ _ GMS SB V) as (b2 & SB2 & -> & Fb).
+    inversion AL as [|? ? ? ? V1 AL1]; subst. inversion AL1 as [|? ? ? ? V2 AL2]; subst.
+    inversion AL2 as [|? v2 ? ? V3 AL3]; subst. inversion AL3; subst.
+    inversion V1; subst. inversion V2; subst.
+    pose proof (find_funct_rel _ _ _ _ _ _ MSw V FF) as FF2.
+    pose proof (tp_mmio_write_sig _ _ _ _ _ SB2 FF2) as ESG. subst.
+    destruct (U u fn Hu) as ((x2 & UI & X) & RP & OR).
+    edestruct (vwrite_inject injp (injpw f m m2 Hm) fn) as (x2' & VW2 & X'); [exact X | exact V3 | exact VW |].
+    assert (FIT: unit_fits fn x2') by (eapply vwrite_fits; eauto; eapply unit_in_fits; eauto).
+    destruct (devrel_store se1 f m m2 Hm d u fn x' x2' bd1 bd2 DR SD FD Hu FIT X')
+      as (m2'' & Hm'' & ST & DR'' & ACCS).
+    exists (Returnstate stk2 Vundef m2'', None). split.
+    + apply plus_one.
+      eapply (mpstep_answer (mdev_c H lay) (RTL.semantics tp) se2 _
+                (cq (Vptr b2 Ptrofs.zero) (mmio_write_sig k) (Vint u :: Vint i :: v2 :: nil) m0)).
+      * econstructor. exact FF2.
+      * eapply mmio_query_write; eauto.
+      * cbn [md_answer mdev_c]. rewrite CUR. econstructor; eauto.
+        eapply dwrite_intro with (x := x2); eauto.
+      * constructor.
+    + apply bmatch_intro with (w := injpw f m m2'' Hm''); auto.
+      * eapply injp_acc_mod_trans; [exact ACC|]. apply ACCS.
+        intros ofs R. eapply (dw_area_dev wB se1); eauto; apply (proj2 Hse).
+      * cbn. apply ret_rel; auto.
+      * congruence.
+Qed.
+
 End SIM.
+
+Theorem bridge_fsim:
+  forward_simulation (cc_c injp) cc_dev (vproduct_t (RTL.semantics tp)) (mproduct (mdev_c H lay) (RTL.semantics tp)).
+Proof.
+  constructor.
+  eapply Forward_simulation with (fsim_order := fun (_ _: unit) => False)
+                                 (fsim_match_states := fun se1 _ wB (_: unit) s1 s2 => bmatch se1 wB s1 s2).
+  - reflexivity.
+  - intros se1 se2 wB Hse VALID. constructor.
+    + intros q1 q2 Hq. eapply b_valid; eauto.
+    + intros q1 q2 s1 Hq INIT. edestruct b_initial as (s2 & A & B); eauto. exists tt, s2. auto.
+    + intros i s1 s2 r1 M F. eapply b_final; eauto.
+    + intros i s1 s2 q1 M A.
+      edestruct b_external as (wA & q2 & A2 & MQ & MS & AFT); eauto.
+      exists wA, q2. split; auto. split; auto. split; auto.
+      intros r1 r2 s1' Hr AF. edestruct AFT as (s2' & AF2 & M'); eauto.
+    + intros s1 t s1' STEP i s2 M. destruct s1 as [s d]. cbn in STEP.
+      inversion STEP as [? ? ? ? ST | ? q ? ds' A Q T | ? q r s' ? ds' A Q AN AF]; subst.
+      * edestruct b_internal as (s2' & P & M'); eauto.
+      * edestruct b_tick as (s2' & P & M'); eauto.
+      * edestruct b_answer as (s2' & P & M'); eauto.
+  - intros i. destruct i. constructor. intros y Hy. contradiction.
+Qed.
 
 End BRIDGE.
