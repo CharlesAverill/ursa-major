@@ -36,6 +36,7 @@ Require Import UrsaMDev.
 Require Import UrsaMDevRel.
 Require Import UrsaMTransp.
 Require Import UrsaMStruct.
+Require Import UrsaCompiler.
 
 Local Open Scope Z_scope.
 
@@ -348,3 +349,131 @@ Proof.
   - apply inject_incr_refl.
   - red. congruence.
 Qed.
+
+(** ** Decoding is preserved where memory is unchanged *)
+
+Lemma unit_in_unchanged (P: block -> Z -> Prop) m m' b o f x:
+  Mem.unchanged_on P m m' ->
+  (forall ofs, o <= ofs < o + unit_size f -> P b ofs) ->
+  unit_in m b o f x -> unit_in m' b o f x.
+Proof.
+  intros UC IN [A B C D E F G I J].
+  assert (L: forall k v, 0 <= k -> cell o k + 8 <= o + unit_size f ->
+             Mem.load Many64 m b (cell o k) = Some v -> Mem.load Many64 m' b (cell o k) = Some v).
+  { intros k v K1 K2 LD. eapply Mem.load_unchanged_on; eauto.
+    intros i R. apply IN. change (size_chunk Many64) with 8 in R. unfold cell in *. lia. }
+  unfold unit_size in L.
+  constructor; auto.
+  - apply L; auto; unfold cell; lia.
+  - apply L; auto; unfold cell; lia.
+  - apply L; auto; unfold cell; lia.
+  - apply L; auto; unfold cell; lia.
+  - intros r R. unfold reg_cell. apply L. lia. unfold cell, Ple in *. lia. apply I; auto.
+Qed.
+
+Lemma unit_in_valid_block m b o f x: unit_in m b o f x -> Mem.valid_block m b.
+Proof.
+  intros [A _ _ _ _ _ _ _ _]. eapply Mem.valid_access_valid_block.
+  eapply Mem.valid_access_implies. eapply Mem.load_valid_access; eauto. constructor.
+Qed.
+
+(** ** The ghost device with well-typed reads *)
+
+Section BRIDGE.
+
+Variable tp: RTL.program.
+Variable H: int -> option function.
+Variable lay: int -> Z.
+
+(** The units' areas are disjoint. *)
+Hypothesis LAY_DISJ: forall u u' f f', u <> u' -> H u = Some f -> H u' = Some f' ->
+  lay u + unit_size f <= lay u' \/ lay u' + unit_size f' <= lay u.
+(** The units' functions fit the hardware ([pc] and register numbers). *)
+Hypothesis BOUNDS: forall u f, H u = Some f -> stub_bounds_ok f = true.
+(** The MMIO functions are declared in [tp]. *)
+Hypothesis MMIO: mmio_decls_ok tp = true.
+
+Inductive vanswer_t (se: Genv.symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
+  | vanswer_t_read d k b sg u i m f:
+      Genv.find_symbol se (mmio_read_ident k) = Some b ->
+      H u = Some f ->
+      (Int.unsigned i = kreg_index KRstatus -> vready (d u)) ->
+      Val.has_type (vread (d u) (Int.unsigned i)) (xtype_of_kind k) ->
+      vanswer_t se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
+                     (cr (vread (d u) (Int.unsigned i)) m) d
+  | vanswer_t_write d k b sg u i v m f x':
+      Genv.find_symbol se (mmio_write_ident k) = Some b ->
+      H u = Some f ->
+      vwrite f (d u) (Int.unsigned i) v = Some x' ->
+      vanswer_t se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: v :: nil) m)
+                     (cr Vundef m) (vupd d u x').
+
+Definition vproduct_t {liB} (L: semantics li_c liB) : semantics li_c liB :=
+  product vdev vinit (vtick_q H) vanswer_t L.
+
+(** ** The device relation *)
+
+Definition in_area (ofs: Z) : Prop :=
+  exists u f, H u = Some f /\ lay u <= ofs < lay u + unit_size f.
+
+Definition devrel (se: Genv.symtbl) (f: meminj) (m1 m2: mem) (d: vdev) : Prop :=
+  exists bd1 bd2, Genv.find_symbol se ursa_dev_ident = Some bd1 /\ f bd1 = Some (bd2, 0) /\
+    forall u fn, H u = Some fn ->
+      (exists x, unit_in m2 bd2 (lay u) fn x /\ vunit_inject f (d u) x) /\
+      Mem.range_perm m2 bd2 (lay u) (lay u + unit_size fn) Cur Writable /\
+      (forall ofs, lay u <= ofs < lay u + unit_size fn -> loc_out_of_reach f m1 bd2 ofs).
+
+Lemma devrel_acc se f m1 m2 Hm f' m1' m2' Hm' d:
+  injp_acc (injpw f m1 m2 Hm) (injpw f' m1' m2' Hm') ->
+  devrel se f m1 m2 d -> devrel se f' m1' m2' d.
+Proof.
+  intros A (bd1 & bd2 & S & F & U). inv A.
+  exists bd1, bd2. split; auto. split; auto. intros u fn Hu.
+  destruct (U u fn Hu) as ((x & UI & X) & RP & OR).
+  assert (VB: Mem.valid_block m2 bd2) by (eapply unit_in_valid_block; eauto).
+  split; [|split].
+  - exists x. split.
+    + eapply unit_in_unchanged; eauto.
+    + eapply vunit_inject_incr; eauto.
+  - intros ofs R.
+    match goal with UC: Mem.unchanged_on (loc_out_of_reach f m1) m2 m2' |- _ =>
+      apply (proj1 (Mem.unchanged_on_perm _ _ _ UC bd2 ofs Cur Writable (OR ofs R) VB)) end.
+    apply RP; auto.
+  - intros ofs R b1 delta Fb P.
+    destruct (f b1) as [[b2' delta']|] eqn:Fb1.
+    + pose proof (H12 _ _ _ Fb1) as E. rewrite Fb in E. injection E as E1 E2. subst b2' delta'.
+      eapply (OR ofs R b1 delta Fb1).
+      eapply H8; eauto. eapply Mem.valid_block_inject_1; eauto.
+    + destruct (H13 _ _ _ Fb1 Fb) as [_ NV]. contradiction.
+Qed.
+
+(** ** The incoming convention *)
+
+Record dworld := dw { dw_se: Genv.symtbl; dw_w: injp_world }.
+
+Definition dw_area (w: dworld) (b: block) (ofs: Z) : Prop :=
+  match dw_w w with
+  | injpw f _ _ _ =>
+      exists bd1, Genv.find_symbol (dw_se w) ursa_dev_ident = Some bd1 /\
+                  f bd1 = Some (b, 0) /\ in_area ofs
+  end.
+
+Definition dw_ready (w: dworld) : Prop :=
+  match dw_w w with
+  | injpw f m1 m2 _ => devrel (dw_se w) f m1 m2 (fun _ => vreset)
+  end.
+
+Program Definition cc_dev : callconv li_c li_c := {|
+  ccworld := dworld;
+  match_senv w se1 se2 := match_stbls injp (dw_w w) se1 se2 /\ se1 = dw_se w;
+  match_query w q1 q2 := cc_c_query injp (dw_w w) q1 q2 /\ dw_ready w;
+  match_reply w r1 r2 := exists w', injp_acc_mod (dw_area w) (dw_w w) w' /\ cc_c_reply injp w' r1 r2;
+|}.
+Next Obligation.
+  pose proof (match_stbls_proj injp _ _ _ H0) as MS. eapply Genv.mge_public; eauto.
+Qed.
+Next Obligation.
+  pose proof (match_stbls_proj injp _ _ _ H0) as MS. erewrite <- Genv.valid_for_match; eauto.
+Qed.
+
+End BRIDGE.
