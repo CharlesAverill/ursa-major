@@ -25,7 +25,12 @@ int main(int argc, char *argv[]) {
 
 The goal is an end-to-end correctness theorem: the observable behavior
 (CompCert event trace) of the CPU + hardware system equals that of the
-source program. See [`docs/correctness.md`](docs/correctness.md).
+source program. The central lemma is proved in Rocq, with no admits
+(`ursa/theories/UrsaSplitproof.v`, `ursa_split_correct`). It is a
+CompCertO open simulation: the source RTL program is simulated by the
+split program running with value-level hardware units. See
+[`docs/correctness.md`](docs/correctness.md) for what remains (Kôika
+circuits refining those units, and the CPU-side back end).
 
 ## Repository layout
 

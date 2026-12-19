@@ -6,7 +6,7 @@
     as coroutines: an outgoing call of one component that the other
     accepts ([valid_query]) is pushed on a stack of activations instead of
     leaving the composite. This is how Ursa Major composes the CPU-side
-    program with its hardware units (UrsaOpen.v).
+    program with its hardware units (UrsaDevice.v, UrsaSplitproof.v).
 
     Port changes: [symtbl] is [Senv.t]; [Smallstep] is
     [OpenSmallstep]. *)

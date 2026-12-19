@@ -2,8 +2,8 @@
 
 This document explains, plainly, *what* we want to prove, *how* the
 semantics of CompCert and Kôika are joined, and *where* each piece of the
-proof lives. Status markers: ✅ proved (Qed), 🟡 stated (Admitted, plan
-written), ⬜ not yet stated.
+proof lives. Status markers: ✅ proved (Qed), 🟡 in progress, ⬜ not yet stated.
+There are **no admitted lemmas** in `ursa/theories`.
 
 ## 1. The theorem we want
 
@@ -31,17 +31,21 @@ As in CompCert, this is phrased as *behavior inclusion* (backward
 simulation), with the usual allowance that a source program that goes
 wrong may be refined by anything.
 
-The proof is developed in two complementary forms:
+The proof is structured in **two layers**:
 
-* **Open (CompCertO) form, §1b — the primary framing.** A hardware unit
-  is a *private component* linked to the compiled program, and the
-  correctness theorem is an open simulation between components. This is
-  compositional: it is independent of the rest of the program and of the
-  compiler used for the CPU side.
-* **Closed (whole-program) form, §2–§3.** The system is the CPU program
-  plus its devices, and its behaviors are compared with the source
-  program's through erasure of the MMIO trace (as in the Lightbulb
-  theorem). This form reuses CompCert master's back-end theorem unchanged.
+* **Layer 1: the split (proved, §2).** The split, from an RTL program to
+  RTL stubs plus hardware units, is correct with respect to
+  *value-level* units: abstract machines that run the native
+  instructions of the original RTL function on a register file of
+  CompCert values, one instruction per clock cycle. This is the central
+  lemma. It is a CompCertO open simulation, with no admitted lemmas.
+* **Layer 2: the circuits (open, §3–§5).** The Kôika circuits that Ursa
+  Major generates refine the value-level units cycle by cycle. This joins
+  CompCert values to bit vectors (§4) and RTL steps to clock cycles (§5).
+
+Everything is phrased in the open (CompCertO) form of §1b. The device
+product turns any open-simulation-verified compiler for the CPU side into
+an end-to-end result (§2.5).
 
 ## 1b. The open form: Ursa Major in CompCertO
 
@@ -69,40 +73,28 @@ ported into `ursa/theories`, without modifying CompCert's own files:
 | `OpenLinking.v` | `common/SmallstepLinking.v` | horizontal composition of open semantics |
 
 CompCertO's symbol tables (`Genv.symtbl`, from its modified Globalenvs)
-become CompCert master's `Senv.t`. The CKLR-indexed conventions (memory
-injections such as `injp`) are not ported yet: they need CompCertO's
-`cklr/` library and the coqrel library (coqrel itself builds on Rocq 9.3
-unchanged).
+become CompCert master's `Senv.t`. A CompCertO-style global environment
+is rebuilt from a symbol table and a program (`OpenGenv.v`). The
+CKLR-indexed conventions (memory injections such as `injp`) are not ported
+yet: they need CompCertO's `cklr/` library and the coqrel library (coqrel
+itself builds on Rocq 9.3 unchanged).
 
-**Ursa Major's open theorem** (`ursa/theories/UrsaOpen.v`):
+The open components used by the central lemma:
 
-1. `RTLo.semantics p : semantics li_c li_c` is RTL as an open component.
-   Calls to external functions become outgoing queries instead of being
-   executed.
-2. `product U L` is the **device product**, a hardware-encapsulation
-   operator. Outgoing MMIO calls of `L` (`__ursa_mmio_*`) are answered by
-   the device LTS of `Device.v` (the Kôika units' registers, with clock
-   ticks between bus operations) and never leave the product. Every
-   other outgoing call (`printf`, library functions, other components)
-   remains an outgoing call. The device state is private to the product.
-3. ✅ `product_fsim`: the device product is **monotone**.
-   `L1 ≤ L2` implies `product U L1 ≤ product U L2`. Proved, with no
-   admitted lemmas.
-4. 🟡 `ursa_split_open_correct`, the main obligation:
-   `RTLo p ≤ product U (RTLo p')`, where `p'` is the program with stubs
-   and `U` the generated units. It is admitted, with the proof plan in
-   the file. It is the open counterpart of `HWStubproof.ursa_split_correct`.
-5. ✅ `ursa_compose`: from 4 and *any* open-simulation-verified back end
-   `RTLo p' ≤ Asm tp`, we get `RTLo p ≤ product U (Asm tp)`. Proved, with
-   no admitted lemmas.
-6. ✅ `product_fsim_cc` / `ursa_compose_cc`: the same for **any**
-   simulation conventions `ccA` (outgoing) and `ccB` (incoming), provided
-   `ccA` is *MMIO-transparent*: it relates MMIO calls only to MMIO calls,
-   and the devices answer related MMIO calls with related replies.
-   Proved, with no admitted lemmas; `cc_id` is MMIO-transparent. Showing
-   that CompCertO's injection conventions are MMIO-transparent (MMIO calls
-   carry only integers and leave memory unchanged) is what remains for
-   composing with CompCertO's back end.
+1. `RTLo.semantics p : semantics li_c li_c` (`RTLopen.v`) is RTL as an
+   open component. Calls to external functions become outgoing queries
+   instead of being executed.
+2. `product … L` (`UrsaDevice.v`) is the **device product**, a
+   hardware-encapsulation operator. Outgoing MMIO calls of `L`
+   (`__ursa_mmio_*`) never leave the product. While the device is not
+   ready to answer, it takes internal steps (clock ticks); then it
+   answers. Every other outgoing call (`printf`, library functions, other
+   components) remains an outgoing call. The device state is private.
+3. ✅ `product_fsim_cc`: the device product preserves open simulations
+   for any conventions `ccA` (outgoing) and `ccB` (incoming), provided
+   `ccA` is *MMIO-transparent*. That means it relates MMIO calls only to
+   MMIO calls, and the device answers related MMIO calls with related
+   replies. `cc_id` is MMIO-transparent (`cc_id_mmio_transparent`).
 
 What this gives, academically: **hardware units are CompCertO components
 with private state**, linked to the CPU-side program by an operator that
@@ -111,157 +103,168 @@ composes with a verified compiler for the CPU side, with separately
 compiled C components (CompCertO horizontal composition) and, in
 principle, with other languages that have CompCertO semantics.
 
-Simplifications of this first version, to be lifted:
+## 2. The central lemma (proved, no admits)
 
-* The split itself is stated with the identity convention `cc_id`. That
-  fits the split, because stubs keep the original frames and memory
-  layout. The back end may use any MMIO-transparent convention (item 6).
-* Global environments are built from the program alone, since master has
-  no symbol-table-indexed environments. Symbol tables only locate the
-  MMIO functions.
-* The CPU-side back end used by the closed form is CompCert master's. An
-  open RTL → Asm theorem needs CompCertO's back-end proofs ported to
-  master. That's a large but mechanical port.
+### 2.1 Statement
 
-## 2. How the semantics are joined: MMIO traces
+`ursa/theories/UrsaSplitproof.v`:
 
-The central design decision of the proof is to **join CompCert and Kôika at
-the level of traces**, not by building one big operational semantics.
-
-1. The stubs talk to the units only through calls to the external
-   functions `__ursa_mmio_read_<k>(unit, index)` and
-   `__ursa_mmio_write_<k>(unit, index, value)`. In CompCert's semantics,
-   an external call *is an event*: the call appears in the trace together
-   with its arguments and its result. So the trace of the compiled software
-   contains the complete MMIO conversation, interleaved, in order, with the
-   real I/O events.
-
-2. **CompCert's back end is reused unchanged.** Its correctness theorem
-   says the Asm program has exactly the traces of the RTL program it came
-   from (for *any* results returned by external calls — CompCert
-   semantics are receptive). We do not re-prove or modify anything below
-   RTL.
-
-3. A **device model** (`ursa/theories/Device.v`) is a labeled transition system
-   whose labels are MMIO operations:
-   * `write idx v`: the CPU stores `v` into register `idx` of the unit;
-   * `read idx v`: the CPU loads register `idx` and obtains `v`;
-   * silent clock ticks: one cycle of the unit's Kôika rule.
-
-   A trace `t` of the software is **device-consistent** for `D` if the
-   subsequence of its MMIO events is a trace of the device LTS (for some
-   choice of when the clock ticks). `erase(t)` removes the MMIO events.
-
-4. **System behaviors** are then defined *from* CompCert's Asm behaviors:
-
-   ```
-   sys_behaves(asm, D, beh) :=
-     ∃ beh', program_behaves (Asm.semantics asm) beh'
-           ∧ device_consistent D (trace_of beh')
-           ∧ beh = erase_behavior beh'
-   ```
-
-   This is exactly the shape of the Lightbulb theorem (Erbsen et al.,
-   PLDI'21), where the software and the processor agree on a trace of MMIO
-   events, and of CompComp's interaction semantics (Stewart et al.,
-   POPL'15) where a module suspends at external calls.
-
-5. **The main theorem** (`ursa/theories/UrsaCorrectness.v`, 🟡):
-
-   ```
-   transf_c_program_hw p = OK (asm, D) →
-   ∀ beh, sys_behaves asm D beh →
-     ∃ beh0, program_behaves (Csem.semantics p) beh0 ∧ behavior_improves beh0 beh
-   ```
-
-## 3. Proof decomposition
-
-```
- C (Csem)                         ── CompCert front/middle end ─────────▶ RTL p1
-                                                                          │
-   [new] split correctness: RTL p1  ⊒  (RTL p2 ⊗ D) / MMIO                │ ursa_split
-                                                                          ▼
-                                                                         RTL p2 (with stubs)
-                                                                          │
-                                  ── CompCert back end (unchanged) ─────▶ Asm asm
+```coq
+Theorem ursa_split_correct p tp designs:
+  ursa_split p = OK (tp, designs) ->
+  forward_simulation cc_id cc_id
+    (reserve_mmio (RTLo.semantics p))
+    (vproduct (units_of designs) (RTLo.semantics tp)).
 ```
 
-1. **Front/middle end (C → RTL `p1`).** These are exactly CompCert's
-   passes up to `Deadcode`, each with its CompCert proof. ✅ (CompCert)
-   *Engineering task:* expose the composed `match_prog` for this prefix;
-   CompCert's `Compiler.v` composes the full chain, and the prefix is
-   obtained the same way. 🟡 (`UrsaCorrectness.front_correct`)
+In words: if the split turns the RTL program `p` into the program `tp`,
+in which each hardware function is replaced by its stub, and into the
+hardware `designs`, then every behavior of `p` as an open component is a
+behavior of `tp` running together with one value-level unit per hardware
+function. All MMIO traffic is internal to the product and invisible.
 
-2. **Back end (RTL `p2` → Asm).** CompCert's `transf_rtl_program`
-   *without* the passes already applied: `Unusedglob` … `Asmgen`, each
-   proved. Trace equality includes the MMIO events. ✅ (CompCert) +
-   🟡 composition (`UrsaCorrectness.back_correct`).
+`Print Assumptions ursa_split_correct` lists only CompCert's standard
+axioms (functional extensionality, excluded middle, the external-function
+and inline-assembly semantics, `Archi.win64`) and four *uninterpreted*
+OCaml-side parameters. These are the choice of hardware functions
+(`is_hardware_function`), unit numbering (`unit_id_of`) and the two MMIO
+symbol names. The theorem holds for every choice of them. The checks that
+make it hold, such as distinct unit numbers and declared MMIO functions,
+are performed by `ursa_split` itself.
 
-3. **Split correctness** (the new part). For each hardware function `f`,
-   one step of the source RTL inside `f` is simulated by the target
-   (stub + device):
+### 2.2 The device: value-level units
 
-   * the **product semantics** `RTL p2 ⊗ D` runs the RTL program and, at
-     every call to an MMIO function, performs the corresponding device
-     operation *silently* (`ursa/theories/HWStubproof.v`: `pstep_mmio_*`);
-   * the simulation relation `match_states` (`ursa/theories/HWStubproof.v`)
-     relates a source `State s f sp pc rs m` inside a hardware function to
-     a target where the stub is in its polling loop, its stack frame is
-     `sp`, memory is `m`, and the device is `BUSY` at `pc` with register
-     file `regs` such that `∀ r ∈ used_regs f, encodes (rs r) (regs r)`.
+`UrsaDevice.v`. A unit (`vunit`) has a status (IDLE, BUSY, UPCALL, DONE),
+a command register (START, RESUME), a program counter, a return value and
+a register file `regset` of CompCert values. The device is `int -> vunit`
+(unit number to unit), and each unit is bound to the RTL function it
+implements (`units_of designs`). One clock cycle (`vtick`) is:
 
-   Cases:
-   * **native instruction** (`Iop` with a hardware datapath, `Icond`,
-     `Ijumptable`, `Inop`): the source takes one step, the device takes
-     one clock tick (`kcycle`), the stub takes zero steps. Needs the
-     *datapath lemmas* (§4). 🟡/✅
-   * **upcall instruction** (memory access, call, builtin, division,
-     floating point): the source takes one step; the target device stops
-     (`UPCALL`), the stub reads `pc` and the used registers (MMIO reads —
-     by the matching invariant it obtains exactly `rs r` for each used
-     `r`), executes *the same RTL instruction* in its own frame `sp`
-     (so the same addresses, the same callee, the same events!), writes
-     the defined registers and `pc` back, and resumes. This is the reason
-     the stub is generated *in RTL* and with the *same register numbering*
-     as `f`: the instruction executed by the CPU is syntactically the
-     source instruction. 🟡
-   * **re-entrant call upcall**: the callee may enter `f` again (recursion,
-     callbacks), which reuses the unit and overwrites its registers.
-     Before the call, the stub reads the registers live after the call
-     into its own pseudo-registers. This is the same numbering, so the
-     stub frame now holds `rs` restricted to those registers. After the
-     call, the stub writes them back.
+* START or RESUME: become BUSY (at the entry point for START, at `pc` for
+  RESUME);
+* a **native** instruction (`Inop`, `Iop` that `RTLtoKIR` translates,
+  `Icond` and `Ijumptable` with translatable conditions): execute it, with
+  CompCert's own `eval_operation`/`eval_condition`, and move to its
+  successor;
+* an **upcall** instruction (memory access, call, tail call, builtin,
+  untranslatable operation): stop with status UPCALL at that `pc`;
+* `Ireturn`: stop with status DONE and the return value in `ret`.
 
-     Hence `match_states` must relate a *stack* of source frames inside
-     `f` to stub frames. The innermost active frame matches the device as
-     above. Every suspended frame's stub registers agree with its source
-     frame `rs` on the registers live at its return point. Liveness
-     (CompCert's `Liveness`, strict variant) makes the registers that are
-     not saved irrelevant: they are dead, so overwriting them is
-     unobservable. This is the standard "dead registers can hold
-     garbage" argument of `Allocproof`. The invariant generalizes
-     CompCert's `match_stackframes`. 🟡
-   * **call into f** (`Callstate` for `f`): the stub allocates the same
-     stack frame (`fn_stacksize` unchanged), writes the parameters,
-     `START`s. 🟡
-   * **return** (`Ireturn`): device becomes `DONE`; the stub reads `ret`
-     and returns it. 🟡
-   * **tail call** from `f`: the stub performs the call itself and returns
-     its result. 🟡
+MMIO reads and writes (`vanswer`) access the status, `pc`, `ret` and
+pseudo-register `r` at index `16 + r`, as in the generated hardware.
+The device ticks only while the CPU polls the status of a unit that is
+not ready. That choice makes the product deterministic. Since a unit's
+state is observable only through MMIO, it is no loss of generality.
 
-   The simulation is a *forward* simulation with stuttering (the device
-   cycles and stub polling are silent steps; a measure is needed for the
-   polling loop: the number of cycles until the device leaves `BUSY` — at
-   most 1 for upcall/return nodes, since every node takes one cycle). We
-   turn it into a backward simulation using the determinism of
-   `RTL p2 ⊗ D` (RTL is deterministic up to external-call results, and the
-   product resolves MMIO results deterministically). 🟡
+### 2.3 The simulation invariant
 
-4. **Linking the trace-level product with CompCert's back end** (§2.4):
-   because the back end preserves traces exactly, a behavior of `Asm asm`
-   that is device-consistent has the same trace as some behavior of
-   `RTL p2`, which is then a behavior of the product; erasing MMIO events
-   gives a behavior of `RTL p1`. 🟡 (`UrsaCorrectness.lift_product`)
+Software functions run in lock step (same code in `p` and `tp`). A
+source activation of a hardware function `f` at `pc` with registers `rs`
+is matched by a target where:
+
+* the stub of `f` is pending on a status read of its unit, in a frame
+  with the same stack block and memory;
+* the unit is at `pc`: either BUSY there, or not BUSY with RESUME at `pc`,
+  or not BUSY with START, before the entry point;
+* the unit's registers agree with `rs` on the registers **live at `pc`**
+  (CompCert's strict liveness analysis), and dead registers may hold
+  anything;
+* every other unit is ready (idle, no command pending).
+
+Suspended frames of `f`, which made a call through the stub, are matched
+by stub frames whose pseudo-registers agree with the source on the
+registers live after the call. The stub saves exactly these (via MMIO
+reads) before the call and restores them after. This is how
+**re-entrance** (recursion, callbacks into `f`) is handled with a single
+unit per function: `match_stackframes` generalizes CompCert's.
+
+### 2.4 Proof cases
+
+* **native instruction**: the source takes one step. The target takes
+  one tick of the unit plus the polling loop of the stub. Liveness gives
+  the invariant at the successor.
+* **upcall instruction**: the unit stops. The stub reads `pc` and, in its
+  dispatch tree, the registers used by the instruction (MMIO reads return
+  exactly `rs r` for live `r`). It executes *the same RTL instruction*,
+  with the same register numbering, frame, addresses, callee and events.
+  It writes the defined register back and RESUMEs the unit at the
+  successor.
+* **call made by `f`**: as an upcall, but the stub first saves the
+  registers live after the call into its own frame (`msf_hw`). When the
+  callee returns, it writes them back with the result and resumes.
+* **tail call made by `f`**: the stub performs the tail call itself, after
+  freeing the same frame.
+* **call into `f`**: the stub allocates the same frame, writes the
+  parameters and every register live at entry, then STARTs the unit.
+* **return of `f`**: the unit goes DONE; the stub reads `ret`, frees the
+  frame and returns.
+
+The diagram is a plus-diagram (`fsim_order` empty): every source step is
+matched by at least one target step, so no measure is needed.
+
+### 2.5 Composition with a CPU-side compiler
+
+```coq
+Corollary ursa_split_compose_cc p tp designs Ltp ccA ccB:
+  ursa_split p = OK (tp, designs) ->
+  mmio_transparent (vtick_q (units_of designs)) (vanswer (units_of designs)) ccA ->
+  forward_simulation ccA ccB (RTLo.semantics tp) Ltp ->
+  forward_simulation (cc_id @ ccA) (cc_id @ ccB)
+    (reserve_mmio (RTLo.semantics p)) (vproduct (units_of designs) Ltp).
+```
+
+Any verified back end for the stubs' program (for instance CompCertO's
+RTL → Asm, once ported) yields the end-to-end result for the CPU side
+(`ursa_split_compose` for `cc_id`), and the units stay as they are.
+
+### 2.6 Modelling decisions and what they assume
+
+* **MMIO functions are reserved.** `reserve_mmio` makes a source call to
+  `__ursa_mmio_*` undefined behavior (the source gets stuck). The C front
+  end declares these functions only for the stubs' benefit.
+* **Compiler-side checks.** `transl_stub` refuses functions whose
+  register or node numbers do not fit the MMIO index space (`stub_bounds_ok`),
+  and builtins with split-long results (`BR_splitlong`), on which CompCert's
+  liveness and RTL semantics disagree. Real programs never meet the
+  first limit; x86-64 RTL never produces the second.
+* **Pointers in units.** Value-level units compute on CompCert values,
+  pointers included. Whether the *circuits* may do pointer arithmetic is a
+  Layer-2 question (§4).
+* **Concurrency.** The unit runs only while the CPU polls. On real
+  hardware it runs concurrently with the CPU, but the stub does nothing
+  else while the unit is busy, so the observable behavior is the same.
+  This is part of the Layer-2/bus specification (§6).
+
+## 3. What remains for the end-to-end theorem
+
+None of the following is stated as an admitted lemma. They are open
+obligations, listed here:
+
+1. **Layer 2, circuits refine value-level units.** Each `vtick` is
+   implemented by one cycle of the generated KIR rule on encoded
+   registers, and each MMIO access by the corresponding register access.
+   The per-operation datapath lemmas are the building blocks (§4); the
+   integer cases are proved (`RTLtoKIRproof.v`). The general statement
+   needs the pointer encoding of §4. Write-once (units never abort) is
+   proved.
+2. **KIR → Kôika** (§5).
+3. **CPU-side back end as an open simulation.** CompCertO's per-pass
+   proofs (RTL → Asm) must be ported to CompCert master. It is a large
+   but mechanical port. Then MMIO-transparency of their conventions
+   (`injp` and the like) has to be shown: MMIO calls carry only integers,
+   and the device does not touch memory.
+4. **Front end.** C → RTL as open simulations (also in CompCertO), so
+   that the source is a C component.
+
+## 3b. The closed (whole-program) form
+
+An earlier draft phrased correctness as whole-program behavior inclusion,
+erasing MMIO events from CompCert traces (Lightbulb-style; see
+`Device.v`, which keeps the trace-level device LTS and erasure). The open
+form above supersedes it: it is compositional and reuses CompCertO's
+framework. The admitted statements of that draft (`HWStubproof.v`,
+`UrsaCorrectness.v`, `UrsaOpen.v`) were removed when the central lemma
+was proved.
 
 ## 4. Joining the *values*: CompCert `val` vs. hardware bits
 
@@ -282,8 +285,9 @@ relation `encodes v z` (`ursa/theories/RTLtoKIRproof.v`) is:
 "if the argument registers encode `v1, v2` then one KIR evaluation of the
 generated expression encodes `eval_operation op [v1; v2]`". Proved for a
 first batch of operations (`Omove`, `Ointconst`, `Olongconst`, `Osub`,
-`Oand`, `Oor`, `Oxor`, `Oandimm`, …) ✅; the remaining integer
-operations follow the same pattern 🟡.
+`Omul`, `Oand`, `Oor`, `Oxor`) and for every integer comparison and mask
+test (`tr_condition_correct_int`) ✅. The remaining integer operations
+follow the same pattern ⬜.
 
 **Pointers are the hard part.** The hardware computes with concrete
 addresses (it adds offsets to pointers, compares them, copies them).
@@ -326,13 +330,13 @@ coincide (Kôika's own theorem, `Koika.CompilerCorrectness`).
 
 Remaining obligations on this side:
 
-* **KIR → Kôika** (`ursa/theories/KIRtoKoika.v`, 🟡): define the
+* ⬜ **KIR → Kôika** (`ursa/theories/KIRtoKoika.v`): define the
   conversion in Rocq (the OCaml converter in `ursa/hwgen` mirrors it) and
   prove `kcycle rule st = Some st'` ⇔ Kôika's `interp_cycle` of the
   converted rule maps `st` to `st'`. Needs: KIR's modular `KMul` = slice of
   Kôika's full `Mul`; `KZExt` = Kôika `ZExtL`; shifts by amounts wider
   than the operand.
-* **Write-once** (`RTLtoKIRproof.unit_rule_write_once`, 🟡→✅ planned): the
+* ✅ **Write-once** (`RTLtoKIRproof.unit_rule_write_once`): the
   generated rule never writes a register twice on any path, so `kcycle`
   never fails.
 * **Kôika circuits → Verilog:** Kôika's compiler to circuits is verified;
@@ -354,25 +358,30 @@ Remaining obligations on this side:
   coloring with a verified checker).
 * Kôika's Verilog/Cuttlesim backends; the MMIO bus (`ursa_sim.cpp`) in
   simulation, or the bus fabric on a real SoC.
-* The MMIO external functions are assumed to behave as the device LTS of
-  §2.3 (this is the *specification* of the bus).
-* Unit numbers (`HWStub.unit_id_of`, a hash) are assumed injective on
-  the hardware functions of the program. The bus checks this at start-up
-  and aborts on a collision, so a collision is a refused program, never
-  a wrong result.
+* The MMIO external functions are assumed to behave as the device of
+  §2.2 (this is the *specification* of the bus). The specification
+  includes that the CPU observes a unit only through MMIO, so running
+  the unit concurrently with the polling stub is equivalent to ticking
+  it during the polls.
+* Unit numbers (`HWStub.unit_id_of`, a hash) must be distinct on the
+  hardware functions of a program. `ursa_split` checks this and refuses
+  the program otherwise, so the central lemma assumes nothing about the
+  hash.
 
 ## 7. Files
 
 | file | content | status |
 |---|---|---|
+| `ursa/theories/LanguageInterface.v`, `OpenSmallstep.v`, `OpenLinking.v` | CompCertO framework, ported to CompCert master and Rocq 9.3 (§1b) | ✅ CompCertO's proofs carried over |
+| `ursa/theories/OpenGenv.v` | CompCertO-style global environment from a symbol table | ✅ |
+| `ursa/theories/RTLopen.v` | RTL as an open component | ✅ (definitions) |
+| `ursa/theories/UrsaDevice.v` | device product, `product_fsim_cc`, value-level units | ✅ |
 | `ursa/theories/KIR.v` | KIR syntax, cycle semantics `kcycle` | ✅ (definitions) |
-| `ursa/theories/RTLtoKIR.v` | translation | ✅ (definitions) |
+| `ursa/theories/RTLtoKIR.v` | translation to KIR | ✅ (definitions) |
 | `ursa/theories/HWStub.v` | stub generation | ✅ (definitions) |
-| `ursa/theories/UrsaCompiler.v` | pipeline | ✅ (definitions) |
-| `ursa/theories/Device.v` | MMIO events, device LTS, erasure, device-consistency, system behaviors | ✅ definitions, basic lemmas proved |
-| `ursa/theories/RTLtoKIRproof.v` | value encoding; datapath lemmas; write-once | ✅ write-once (units never abort), int/long consts, Omove, Osub/Omul/Oand/Oor/Oxor, `tr_condition_correct_int` (all integer comparisons and mask tests); 🟡 general `tr_operation_correct`, pointer comparisons |
-| `ursa/theories/HWStubproof.v` | product semantics RTL ⊗ devices (deterministic tick schedule); `ursa_split_correct` stated | ✅ semantics; 🟡 `match_states`, simulation |
-| `ursa/theories/UrsaCorrectness.v` | end-to-end theorem `transf_c_program_hw_correct`, decomposition lemmas | 🟡 stated, proofs admitted |
-| `ursa/theories/LanguageInterface.v`, `OpenSmallstep.v`, `OpenLinking.v` | CompCertO framework, ported to CompCert master and Rocq 9.3 (§1b) | ✅ compiles, CompCertO's proofs carried over |
-| `ursa/theories/UrsaOpen.v` | open RTL, device product, `product_fsim`, `ursa_split_open_correct`, `ursa_compose` | ✅ `product_fsim`, `ursa_compose`; 🟡 `ursa_split_open_correct` |
+| `ursa/theories/UrsaStubspec.v` | structural specification of the generated stubs, proved for `transl_stub` | ✅ |
+| `ursa/theories/UrsaCompiler.v` | pipeline, `ursa_split` | ✅ (definitions) |
+| `ursa/theories/UrsaSplitproof.v` | **the central lemma** `ursa_split_correct`, composition corollaries | ✅ no admits |
+| `ursa/theories/RTLtoKIRproof.v` | value encoding; datapath lemmas; write-once (Layer 2 building blocks) | ✅ write-once, integer conditions, first batch of operations; ⬜ other operations, pointers |
+| `ursa/theories/Device.v` | trace-level MMIO events, device LTS, erasure (closed form, §3b) | ✅ definitions, basic lemmas |
 | `ursa/theories/KIRtoKoika.v` | KIR ⇔ Kôika | ⬜ |

@@ -1478,3 +1478,210 @@ Proof.
 Qed.
 
 End PRESERVATION.
+
+(** * From [ursa_split] to the simulation *)
+
+(** The hardware units of a split program: unit number -> function. *)
+Definition units_of (designs: list (kdesign * function)) (u: int) : option function :=
+  match List.find (fun d => Int.eq (Int.repr (unit_id_of (kd_name (fst d)))) u) designs with
+  | Some (_, f) => Some f
+  | None => None
+  end.
+
+Lemma units_of_spec designs kd f:
+  In (kd, f) designs -> uids_distinct (List.map (fun d => kd_name (fst d)) designs) = true ->
+  units_of designs (uid_of (kd_name kd)) = Some f.
+Proof.
+  induction designs as [|[kd0 f0] ds IH]; intros IN D; [contradiction|].
+  cbn in D. apply andb_prop in D. destruct D as [D1 D2]. unfold units_of; cbn.
+  destruct (Int.eq (Int.repr (unit_id_of (kd_name kd0))) (uid_of (kd_name kd))) eqn:E.
+  - destruct IN as [EQ | IN]. inv EQ; auto. exfalso. rewrite forallb_forall in D1.
+    specialize (D1 (kd_name kd) (in_map (fun d => kd_name (fst d)) ds (kd, f) IN)).
+    unfold uid_of in E. rewrite E in D1. discriminate.
+  - destruct IN as [EQ | IN].
+    + inv EQ. unfold uid_of in E. rewrite Int.eq_true in E. discriminate.
+    + apply IH; auto.
+Qed.
+
+Lemma upcall_nodes_complete f n i:
+  f.(fn_code)!n = Some i -> needs_upcall i = true -> In n (upcall_nodes f).
+Proof.
+  intros C NU. unfold upcall_nodes. rewrite PTree.fold_spec.
+  apply PTree.elements_correct in C.
+  assert (KEEP: forall l acc, In n acc ->
+            In n (fold_left (fun a p => if needs_upcall (snd p) then fst p :: a else a) l acc)).
+  { induction l as [|[n0 i0] l IH]; intros acc IN; cbn; auto.
+    apply IH. destruct (needs_upcall i0); auto with coqlib. }
+  assert (GEN: forall l acc, In (n, i) l ->
+            In n (fold_left (fun a p => if needs_upcall (snd p) then fst p :: a else a) l acc)).
+  { induction l as [|[n0 i0] l IH]; intros acc IN; [contradiction|].
+    cbn. destruct IN as [E | IN].
+    - inv E. apply KEEP. rewrite NU. auto with coqlib.
+    - apply IH; auto. }
+  apply GEN; auto.
+Qed.
+
+(** How [ursa_split] relates definitions. *)
+Inductive gsplit (designs: list (kdesign * function)) (id: ident) :
+          globdef fundef unit -> globdef fundef unit -> Prop :=
+  | gsplit_same g: gsplit designs id g g
+  | gsplit_hw f stub:
+      In (transl_function id f, f) designs ->
+      transl_stub id f (upcall_nodes f) = OK stub ->
+      gsplit designs id (Gfun (Internal f)) (Gfun (Internal stub)).
+
+Definition dsplit designs (a b: ident * globdef fundef unit) : Prop :=
+  fst a = fst b /\ gsplit designs (fst a) (snd a) (snd b).
+
+Lemma split_def_rel designs d d' ds:
+  split_def d = OK (d', ds) -> List.incl ds designs -> dsplit designs d d'.
+Proof.
+  unfold split_def. intros S INC. destruct d as [id g].
+  destruct g as [[f|ef]|v]; try (inv S; split; auto; constructor; fail).
+  destruct (is_hardware_function id).
+  - destruct (transl_stub id f (kd_upcalls (transl_function id f))) as [stub|msg] eqn:T; inv S.
+    split; auto. cbn. apply gsplit_hw; auto. apply INC; auto with coqlib.
+  - inv S. split; auto. constructor.
+Qed.
+
+Lemma of_list_rel {A B: Type} (R: positive -> A -> B -> Prop) l1 l2:
+  list_forall2 (fun a b => fst a = fst b /\ R (fst a) (snd a) (snd b)) l1 l2 ->
+  forall id, option_rel (R id) (PTree_Properties.of_list l1)!id (PTree_Properties.of_list l2)!id.
+Proof.
+  unfold PTree_Properties.of_list.
+  assert (G: forall l1 l2 m1 m2,
+    list_forall2 (fun a b => fst a = fst b /\ R (fst a) (snd a) (snd b)) l1 l2 ->
+    (forall id, option_rel (R id) m1!id m2!id) ->
+    forall id, option_rel (R id)
+      (fold_left (fun m k_v => PTree.set (fst k_v) (snd k_v) m) l1 m1)!id
+      (fold_left (fun m k_v => PTree.set (fst k_v) (snd k_v) m) l2 m2)!id).
+  { intros l1' l2' m1 m2 F. revert m1 m2.
+    induction F as [|a1 al b1 bl [E R1] F IH]; intros m1 m2 M; cbn; auto.
+    apply IH. intros id. rewrite !PTree.gsspec. rewrite <- E.
+    destruct (peq id (fst a1)); auto. subst. constructor; auto. }
+  intros F id. apply G; auto. intros. rewrite !PTree.gempty. constructor.
+Qed.
+
+Section SPLIT.
+
+Variables (p tp: RTL.program) (designs: list (kdesign * function)).
+Hypothesis DEFS: list_forall2 (dsplit designs) (prog_defs p) (prog_defs tp).
+Hypothesis PUB: prog_public tp = prog_public p.
+Hypothesis MAIN: prog_main tp = prog_main p.
+Hypothesis MMIO_P: designs <> nil -> mmio_decls_ok p = true.
+Hypothesis DISTINCT: uids_distinct (List.map (fun d => kd_name (fst d)) designs) = true.
+
+Lemma split_defmap id: option_rel (gsplit designs id) ((prog_defmap p)!id) ((prog_defmap tp)!id).
+Proof. apply (of_list_rel (gsplit designs)). exact DEFS. Qed.
+
+Lemma split_ext id ef:
+  (prog_defmap p)!id = Some (Gfun (External ef)) -> (prog_defmap tp)!id = Some (Gfun (External ef)).
+Proof.
+  intros E. generalize (split_defmap id). rewrite E. intros R. inv R.
+  match goal with H: gsplit _ _ _ _ |- _ => inv H end; auto.
+Qed.
+
+Lemma split_mmio: designs <> nil -> mmio_decls_ok tp = true.
+Proof.
+  intros NE. generalize (MMIO_P NE). unfold mmio_decls_ok. rewrite !forallb_forall.
+  intros OK k IN. specialize (OK k IN). unfold mmio_declared in *. cbv zeta in *.
+  apply andb_prop in OK. destruct OK as [A B]. apply andb_true_intro. split.
+  - destruct ((prog_defmap p)!(mmio_read_ident k)) as [[[f0|ef]|v]|] eqn:E; try discriminate.
+    rewrite (split_ext _ _ E). exact A.
+  - destruct ((prog_defmap p)!(mmio_write_ident k)) as [[[f0|ef]|v]|] eqn:E; try discriminate.
+    rewrite (split_ext _ _ E). exact B.
+Qed.
+
+Lemma split_match_defmap id:
+  option_rel (match_globdef tp (units_of designs)) ((prog_defmap p)!id) ((prog_defmap tp)!id).
+Proof.
+  generalize (split_defmap id). intros R. inv R; constructor.
+  match goal with H: gsplit _ _ _ _ |- _ => destruct H as [g | f stub IN T] end.
+  - destruct g; constructor. apply match_fundef_same.
+  - constructor.
+    destruct (transl_stub_shape id f (upcall_nodes f) stub T)
+      as (env & live & WT & LV & BD & LB & SG & PR & SS & sn & SH).
+    apply match_fundef_hw with id env live (upcall_nodes f) sn. constructor; auto.
+    + exact (units_of_spec designs (transl_function id f) f IN DISTINCT).
+    + intros; eapply upcall_nodes_complete; eauto.
+    + apply split_mmio. intro E; rewrite E in IN; contradiction.
+Qed.
+
+Lemma split_skel: erase_program p = erase_program tp.
+Proof.
+  unfold erase_program. rewrite PUB, MAIN. f_equal.
+  induction DEFS as [|[id g] l [id' g'] l' [E G] F IH]; cbn; auto.
+  cbn in E, G. subst id'. f_equal; auto. f_equal.
+  destruct G; auto.
+Qed.
+
+End SPLIT.
+
+Lemma split_defs_rel ds l1 l:
+  list_forall2 (fun x y => split_def x = OK y) l1 l ->
+  (forall r, In r l -> List.incl (snd r) ds) ->
+  list_forall2 (dsplit ds) l1 (List.map fst l).
+Proof.
+  induction 1 as [|d al [d' dds] bl S F IH]; intros INCL; cbn; constructor.
+  - eapply split_def_rel; eauto. apply (INCL (d', dds)); auto with coqlib.
+  - apply IH. intros; apply INCL; auto with coqlib.
+Qed.
+
+(** ** The central lemma *)
+
+Theorem ursa_split_correct p tp designs:
+  ursa_split p = OK (tp, designs) ->
+  forward_simulation cc_id cc_id
+    (reserve_mmio (RTLo.semantics p))
+    (vproduct (units_of designs) (RTLo.semantics tp)).
+Proof.
+  unfold ursa_split. intros H.
+  destruct (mmap split_def (prog_defs p)) as [l|] eqn:M; cbn [bind] in H; [|discriminate].
+  cbv zeta in H.
+  apply mmap_inversion in M.
+  assert (DEFS: list_forall2 (dsplit (List.concat (List.map snd l))) (prog_defs p) (List.map fst l)).
+  { apply split_defs_rel; auto.
+    intros r IN x IX. apply in_concat. exists (snd r). split; auto. apply in_map; auto. }
+  destruct (List.concat (List.map snd l)) as [|d ds] eqn:DS.
+  - inv H. apply split_fsim.
+    + intros id. destruct ((prog_defmap tp)!id) as [g|]; constructor.
+      destruct g; constructor. apply match_fundef_same.
+    + auto.
+    + auto.
+  - destruct (negb (mmio_decls_ok p)) eqn:MP; [discriminate|].
+    destruct (negb (uids_distinct (List.map (fun d0 => kd_name (fst d0)) (d :: ds)))) eqn:UD; [discriminate|].
+    inv H. apply negb_false_iff in MP. apply negb_false_iff in UD.
+    apply split_fsim.
+    + apply split_match_defmap with (p := p); auto. all: try (rewrite <- DS; auto); try congruence.
+    + auto.
+    + apply split_skel with (designs := d :: ds); auto. all: try (rewrite <- DS; auto).
+Qed.
+
+(** ** Composition with a CPU-side compiler *)
+
+(** If the RTL program produced by the split is compiled further by a back
+    end verified with an open simulation whose convention is transparent
+    for MMIO calls (such as CompCertO's RTL -> Asm passes, or [cc_id]),
+    the source program is simulated by the compiled program together with
+    the hardware units. *)
+
+Corollary ursa_split_compose_cc p tp designs (Ltp: semantics li_c li_c) ccA ccB:
+  ursa_split p = OK (tp, designs) ->
+  mmio_transparent (vtick_q (units_of designs)) (vanswer (units_of designs)) ccA ->
+  forward_simulation ccA ccB (RTLo.semantics tp) Ltp ->
+  forward_simulation (cc_id @ ccA) (cc_id @ ccB)
+    (reserve_mmio (RTLo.semantics p)) (vproduct (units_of designs) Ltp).
+Proof.
+  intros S HT F. eapply compose_forward_simulations.
+  - apply ursa_split_correct; eauto.
+  - apply product_fsim_cc; auto.
+Qed.
+
+Corollary ursa_split_compose p tp designs (Ltp: semantics li_c li_c):
+  ursa_split p = OK (tp, designs) ->
+  forward_simulation cc_id cc_id (RTLo.semantics tp) Ltp ->
+  forward_simulation (cc_id @ cc_id) (cc_id @ cc_id)
+    (reserve_mmio (RTLo.semantics p)) (vproduct (units_of designs) Ltp).
+Proof.
+  intros S F. apply ursa_split_compose_cc with tp; auto. apply cc_id_mmio_transparent.
+Qed.

@@ -83,7 +83,7 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
   mutual C/asm recursion with module-local state).
 * For us: a hardware function's stub + device is a foreign module of
   exactly this kind. RUSC gives a more modular statement of split
-  correctness than our whole-program simulation (HWStubproof.v): prove
+  correctness than our earlier whole-program draft (now replaced by the open simulation of UrsaSplitproof.v): prove
   `stub_f ⊗ D_f ≽_R f` once per function, with a memory relation
   saying the unit's register file holds the function's frame, then
   compose with CompCert's passes. The UB discipline for illegal

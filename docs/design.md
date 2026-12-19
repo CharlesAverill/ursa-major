@@ -118,7 +118,8 @@ size and register numbering. In pseudo-C:
 
 ```c
 T f(T1 a1, ..., Tn an) {               // same RTL params as f; same frame (sp)
-    MMIO_W(F, r_param1, a1); ...       // write parameters
+    MMIO_W(F, r_param1, a1); ...       // write parameters and every other
+                                       // register live at entry
     MMIO_W(F, cmd, START);
     for (;;) {
         switch (MMIO_R(F, status)) {
@@ -154,8 +155,23 @@ CompCert's own `fib.c`.
 Re-executing the *same RTL instruction* on the CPU (with the stub's own
 `sp`, so `Oaddrstack`/stack loads and stores address the real frame) is
 what makes the split easy to prove: the source and target perform the
-same step on the same values (`docs/correctness.md` §3). An `Itailcall`
-upcall performs the call and returns its result directly from the stub.
+same step on the same values (`docs/correctness.md` §2). An `Itailcall`
+upcall is a real tail call from the stub, after it frees the frame.
+
+**Registers live at entry.** Besides the parameters, the stub sends every
+register that is (strictly) live at the entry point. Such registers are
+read before they are written on some path, and CompCert's semantics gives
+them `Vundef`. Sending them keeps the unit's register file equal to the
+source's on every live register, which the proof needs.
+
+**Compile-time checks.** `transl_stub` reports a compile error for a
+function whose liveness analysis fails, whose register or node numbers do
+not fit the MMIO index space, or that contains a builtin with a split-long
+result. On that last construct CompCert's liveness and RTL semantics
+disagree; x86-64 RTL does not produce it. `ursa_split` also checks that
+the C front end declared the MMIO functions (it declares them whenever a
+hardware function exists, so the symbols are the same before and after
+the split) and that unit numbers are distinct.
 
 `MMIO_R`/`MMIO_W` are, on real hardware, `volatile` loads/stores to the
 unit's MMIO window (CompCert turns these into `Event_vload`/`Event_vstore`

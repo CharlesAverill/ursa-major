@@ -180,36 +180,6 @@ Lemma tr_Omove_correct:
   encodes ptr_enc rs#r (snd (eval_kexpr width_of st (rd r))).
 Proof. intros. exact H. Qed.
 
-(** * The general datapath theorem (to be completed operation by operation) *)
-
-Theorem tr_operation_correct:
-  forall ptr_enc width_of (ge: genv) sp m op args e (rs: regset) st v,
-  pseudo_64 width_of ->
-  tr_operation op args = Some e ->
-  regs_encode ptr_enc rs st args ->
-  (forall r, 0 <= st (KRpseudo r) < two_power_nat 64) ->
-  eval_operation ge sp op rs##args m = Some v ->
-  encodes ptr_enc v (snd (eval_kexpr width_of st e)).
-Proof.
-  (* Done above for: Omove, Ointconst, Olongconst, Osub, Omul, Oand, Oor,
-     Oxor (integer cases).  Remaining: case analysis over the other
-     operations of [tr_operation] (same pattern, using Int/Int64 lemmas),
-     and the pointer cases, which depend on the instantiation of
-     [ptr_enc] (correctness.md §4). *)
-Admitted.
-
-(** General case: unsigned comparisons may compare pointers, which
-    depends on the pointer encoding [ptr_enc] (correctness.md §4). *)
-Theorem tr_condition_correct:
-  forall ptr_enc width_of cond args e (rs: regset) st m b,
-  pseudo_64 width_of ->
-  tr_condition cond args = Some e ->
-  regs_encode ptr_enc rs st args ->
-  eval_condition cond rs##args m = Some b ->
-  snd (eval_kexpr width_of st e) = (if b then 1 else 0).
-Proof.
-Admitted.
-
 (** * Conditions: all integer comparisons and mask tests (no pointers) *)
 
 Lemma signed_of_32: forall x, signed_of 32 (Int.unsigned x) = Int.signed x.
