@@ -877,6 +877,72 @@ Proof.
       * congruence.
 Qed.
 
+Lemma b_internal s1 d t s1' s2:
+  bmatch se1 wB (s1, d) s2 -> Step (RTL.semantics tp se1) s1 t s1' ->
+  exists s2', Plus (L2 se2) s2 t s2' /\ bmatch se1 wB (s1', d) s2'.
+Proof.
+  intros M STEP.
+  inversion M as [? ? s2' mo w RD ACC REL DR INV]; subst.
+  destruct mo as [m'|].
+  { exfalso. destruct (INV ltac:(discriminate)) as [(q1 & A & _) _]. eapply rtl_external_nostep; eauto. }
+  cbn in REL.
+  pose proof (b_stbls _ ACC) as MSw.
+  assert (Hge: RTLrel.genv_match tp injp w (Genv.globalenv se1 tp) (Genv.globalenv se2 tp))
+    by exact (@rel_push_rintro _ _ _ _ (fun se => Genv.globalenv se tp) (fun se => Genv.globalenv se tp)
+                (match_stbls injp w) se1 se2 MSw).
+  edestruct (RTLrel.step_rel tp injp w _ _ Hge _ _ REL t s1' STEP) as (s2'' & STEP2 & w' & Hw' & REL').
+  exists (s2'', None). split.
+  - apply plus_one. constructor. exact STEP2.
+  - apply bmatch_intro with (w := w'); auto.
+    + eapply injp_acc_mod_trans; eauto. apply injp_acc_mod_of_acc; auto.
+    + destruct w as [f m1 m2 Hm], w' as [f' m1' m2' Hm']. cbn in DR |- *. eapply devrel_acc; eauto.
+    + congruence.
+Qed.
+
+Lemma b_tick s d q1 d' s2:
+  bmatch se1 wB (s, d) s2 ->
+  RTL.at_external (Genv.globalenv se1 tp) s q1 -> mmio_query se1 q1 -> vtick_q H se1 d q1 d' ->
+  exists s2', Plus (L2 se2) s2 E0 s2' /\ bmatch se1 wB (s, d') s2'.
+Proof.
+  intros M A Q T.
+  inversion T as [? k b sg0 u i m fn x' SB Hu Hi NR VT]; subst.
+  inversion A as [stk1 vf name sg a1 m' FF]; subst.
+  inversion M as [? ? s2' mo w RD ACC REL DR INV]; subst.
+  apply call_rel_inv in REL as (f & m2 & Hm & stk2 & vf2 & a2 & -> & E & LR & V & AL).
+  apply cur_st_call in E as (m0 & -> & CUR).
+  pose proof (b_stbls _ ACC) as MSw.
+  pose proof (match_stbls_proj injp _ _ _ MSw) as GMS. cbn in GMS.
+  destruct (symbol_ptr_inject _ _ _ _ _ _ GMS SB V) as (b2 & SB2 & -> & Fb).
+  inversion AL as [|? ? ? ? V1 AL1]; subst. inversion AL1 as [|? ? ? ? V2 AL2]; subst.
+  inversion AL2; subst. inversion V1; subst. inversion V2; subst.
+  pose proof (find_funct_rel _ _ _ _ _ _ MSw V FF) as FF2.
+  pose proof (tp_mmio_read_sig _ _ _ _ _ SB2 FF2) as ESG. subst.
+  cbn in DR. pose proof DR as (bd1 & bd2 & SD & FD & U).
+  destruct (symbol_inject _ _ _ _ _ GMS SD) as (bd2' & FD' & SD2).
+  rewrite FD in FD'. injection FD' as <-.
+  destruct (U u fn Hu) as ((x2 & UI & X) & RP & OR).
+  edestruct (vtick_inject injp (injpw f m m2 Hm) fn) as (x2' & VT2 & X'); [constructor | exact X | exact VT |].
+  assert (FIT: unit_fits fn x2') by (eapply vtick_fits; eauto; eapply unit_in_fits; eauto).
+  destruct (devrel_store se1 f m m2 Hm d u fn x' x2' bd1 bd2 DR SD FD Hu FIT X')
+    as (m2'' & Hm'' & ST & DR'' & ACCS).
+  exists (Callstate stk2 (Vptr b2 Ptrofs.zero) (Vint u :: Vint i :: nil) m0, Some m2''). split.
+  - apply plus_one.
+    eapply (mpstep_tick (mdev_c H lay) (RTL.semantics tp) se2 _
+              (cq (Vptr b2 Ptrofs.zero) (mmio_read_sig k) (Vint u :: Vint i :: nil) m0)).
+    + econstructor. exact FF2.
+    + eapply mmio_query_read; eauto.
+    + cbn [md_tick mdev_c]. rewrite CUR. econstructor; eauto.
+      eapply dtick_intro with (x := x2); eauto.
+      rewrite <- (vready_inject _ _ _ X). auto.
+  - apply bmatch_intro with (w := injpw f m m2'' Hm''); auto.
+    + eapply injp_acc_mod_trans; [exact ACC|]. apply ACCS.
+      intros ofs R. eapply (dw_area_dev wB se1); eauto; apply (proj2 Hse).
+    + cbn. apply call_rel; auto.
+    + intros _. split.
+      * eexists; split; [|exact Q]. econstructor; exact FF.
+      * do 4 eexists; reflexivity.
+Qed.
+
 End SIM.
 
 End BRIDGE.
