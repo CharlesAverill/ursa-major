@@ -13,6 +13,7 @@ set -eu
 hwgen=$(realpath "$1")
 dist=$2
 src=$(cd ../.. && pwd)                  # the source tree (dune runs us in _build/default)
+koika=$(realpath koika/coq)             # the vendored Koika, compiled by dune
 work=$src/_build/ursa-compcert
 mkdir -p "$work"
 
@@ -30,10 +31,10 @@ jobs=$(nproc 2>/dev/null || echo 4)
 # CompCert's Makefile builds .depend only when it is missing: refresh it
 # when a Rocq source is newer (e.g. a new file in ursa/theories).
 if [ ! -f .depend ] || [ -n "$(find . ../ursa/theories -name '*.v' -newer .depend | head -1)" ]; then
-  make depend >"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
+  make KOIKADIR="$koika" depend >"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
 fi
-make -j"$jobs" all >>"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
-make install >>"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
+make -j"$jobs" KOIKADIR="$koika" all >>"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
+make KOIKADIR="$koika" install >>"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
 
 # 3. Install into the dune target: bin/ccomp (+ ursa-hwgen next to it,
 #    where ccomp looks for it), share/compcert.ini, lib/compcert.

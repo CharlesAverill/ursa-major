@@ -14,6 +14,7 @@
   (dir dist))
  (deps
   ursa/build/build-compcert.sh
+  (glob_files koika/coq/*.vo)
   (glob_files_rec compcert/*.v)
   (glob_files_rec compcert/*.vp)
   (glob_files_rec compcert/*.vy)

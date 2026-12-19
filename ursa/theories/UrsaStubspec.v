@@ -536,6 +536,7 @@ Lemma transl_stub_shape id f upcalls tf:
 Proof.
   unfold transl_stub. intros H.
   destruct (stub_bounds_ok f) eqn:B; cbn [negb] in H; [|discriminate].
+  destruct (KIRwf.kd_wf (transl_function id f)); cbn [negb] in H; [|discriminate].
   destruct (type_function f) as [env|] eqn:T; cbn [bind] in H; [|discriminate].
   destruct (analyze (strict_function f)) as [live|] eqn:A; [|discriminate].
   match type of H with

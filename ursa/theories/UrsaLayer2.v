@@ -60,6 +60,12 @@ Definition designs_ok (designs: list (kdesign * function)) : Prop :=
 Lemma transl_stub_bounds id f ups stub: transl_stub id f ups = OK stub -> stub_bounds_ok f = true.
 Proof. unfold transl_stub. destruct (stub_bounds_ok f); auto. discriminate. Qed.
 
+Lemma transl_stub_wf id f ups stub: transl_stub id f ups = OK stub -> KIRwf.kd_wf (transl_function id f) = true.
+Proof.
+  unfold transl_stub. destruct (stub_bounds_ok f); [|discriminate].
+  destruct (KIRwf.kd_wf (transl_function id f)); auto. discriminate.
+Qed.
+
 Lemma split_def_designs d d' ds kd f:
   split_def d = OK (d', ds) -> In (kd, f) ds -> kd = transl_function (kd_name kd) f /\ stub_bounds_ok f = true.
 Proof.

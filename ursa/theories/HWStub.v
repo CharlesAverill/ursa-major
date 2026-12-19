@@ -45,6 +45,7 @@ Require Import RTL.
 Require Import RTLtyping.
 Require Import KIR.
 Require Import RTLtoKIR.
+Require Import KIRwf.
 Require Import Liveness.
 
 Local Open Scope Z_scope.
@@ -321,6 +322,7 @@ Definition stub_bounds_ok (f: function) : bool :=
 
 Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res function :=
   if negb (stub_bounds_ok f) then Error (msg "function too large for a hardware unit") else
+  if negb (kd_wf (transl_function id f)) then Error (msg "ill-sized hardware design (internal error)") else
   do env <- RTLtyping.type_function f;
   match Liveness.analyze (strict_function f) with
   | None => Error (msg "liveness analysis failed")
