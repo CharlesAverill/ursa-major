@@ -100,13 +100,14 @@ Lemma vread_ret x:
   vread x (Int.unsigned (Int.repr (kreg_index KRret))) = x.(vu_ret).
 Proof. reflexivity. Qed.
 
-Lemma vwrite_pseudo f x r v: Zpos r < two_p 30 ->
+Lemma vwrite_pseudo f x r v: Zpos r < two_p 30 -> Ple r (max_reg_function f) ->
   vwrite f x (Int.unsigned (Int.repr (kreg_index (KRpseudo r)))) v =
   Some (mkvunit x.(vu_status) x.(vu_cmd) x.(vu_pc) x.(vu_ret) (x.(vu_regs) # r <- v)).
 Proof.
-  intros. rewrite pseudo_index by auto. unfold vwrite, kreg_index.
+  intros S L. rewrite pseudo_index by auto. unfold vwrite, kreg_index.
   repeat (destruct zeq; [lia|]). destruct zlt; [|lia].
-  replace (16 + Zpos r - 16) with (Zpos r) by lia. reflexivity.
+  replace (16 + Zpos r - 16) with (Zpos r) by lia.
+  destruct zle; [reflexivity|]. unfold Ple in L. lia.
 Qed.
 
 Lemma vwrite_cmd f x n: Int64.unsigned n < 4 ->
@@ -665,7 +666,7 @@ Proof.
     assert (Br: Ple r mr) by (apply B; auto with coqlib).
     destruct (sr_above r Br) as (A1 & A2 & _).
     edestruct exec_write as (rs1 & S1 & B1); eauto.
-    apply vwrite_pseudo. apply reg_small; auto.
+    apply vwrite_pseudo. apply reg_small; auto. exact Br.
     destruct (IH n' rs1 (vupd d u (mkvunit (vu_status (d u)) (vu_cmd (d u)) (vu_pc (d u)) (vu_ret (d u))
                                           (vu_regs (d u)) # r <- (rs # r))))
       as (rs2 & d2 & S2 & B2 & O2 & ST & CM & PC & RT & IN & OUT); auto with coqlib.

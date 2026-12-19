@@ -331,8 +331,9 @@ Definition vread (x: vunit) (idx: Z) : val :=
   else Vundef.
 
 (** A write must fit the register it targets: the command register is two
-    bits wide, and [pc] must name a node of the function ([1..max_pc], which
-    fits the hardware [pc] register).  Other writes are refused: the device
+    bits wide, [pc] must name a node of the function ([1..max_pc], which
+    fits the hardware [pc] register), and a pseudo-register must be one of
+    the function's ([1..max_reg]): the unit has no others.  Other writes are refused: the device
     gets stuck, so they are not behaviors of the system (the stubs never
     make them, see [UrsaSplitproof]). *)
 Definition vwrite (f: function) (x: vunit) (idx: Z) (v: val) : option vunit :=
@@ -355,7 +356,9 @@ Definition vwrite (f: function) (x: vunit) (idx: Z) (v: val) : option vunit :=
     | _ => None
     end
   else if zlt 16 idx then
-    Some (mkvunit x.(vu_status) x.(vu_cmd) x.(vu_pc) x.(vu_ret) (x.(vu_regs) # (Z.to_pos (idx - 16)) <- v))
+    if zle (idx - 16) (Zpos (max_reg_function f)) then
+      Some (mkvunit x.(vu_status) x.(vu_cmd) x.(vu_pc) x.(vu_ret) (x.(vu_regs) # (Z.to_pos (idx - 16)) <- v))
+    else None
   else None.
 
 Section VDEVICE.

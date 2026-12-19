@@ -539,7 +539,7 @@ Proof.
     - apply (ue_status_rng _ _ _ _ E).
     - apply (ue_cmd_rng _ _ _ _ E).
     - auto. }
-  destruct (zlt 16 idx); [|discriminate]. inv WR.
+  destruct (zlt 16 idx); [|discriminate]. destruct zle; [|discriminate]. inv WR.
   constructor; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs].
   - rewrite kset_other by discriminate. apply (ue_status _ _ _ _ E).
   - rewrite kset_other by discriminate. apply (ue_cmd _ _ _ _ E).
