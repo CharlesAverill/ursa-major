@@ -250,9 +250,10 @@ Definition service (sg: signature) (saved: list reg) (i: instruction) (loop: nod
         bdo k2 <- writeback nil s2 loop;
         emit (Icond c args k1 k2)
     | Itailcall sig ros args =>
-        (* run the call on the CPU and return its result directly *)
-        bdo k <- emit (Ireturn (match sig.(sig_res) with Xvoid => None | _ => Some r_ret end));
-        emit (Icall sig ros args r_ret k)
+        (* the stub makes the tail call itself: its frame is released and
+           the callee returns directly to the stub's caller, exactly as in
+           the original function (the unit is left in state UPCALL) *)
+        emit (Itailcall sig ros args)
     | Inop s => resume_at s loop
     | Ijumptable r tbl => emit (Ijumptable r tbl)  (* not reached: native *)
     | Ireturn o => emit (Ireturn o)                (* not reached: native *)
@@ -293,7 +294,15 @@ End STUB.
 
 Local Close Scope bm_scope.
 
+(** Encodings used by the stub must be exact: program points travel as
+    64-bit integers ([pc]) and register indices [16 + r] as 32-bit
+    integers. *)
+Definition stub_bounds_ok (f: function) : bool :=
+  Z.ltb (Zpos (max_pc_function f)) (two_p 62) &&
+  Z.ltb (Zpos (max_reg_function f)) (two_p 30).
+
 Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res function :=
+  if negb (stub_bounds_ok f) then Error (msg "function too large for a hardware unit") else
   do env <- RTLtyping.type_function f;
   let m := max_reg_function f in
   let r1 := Pos.succ m in

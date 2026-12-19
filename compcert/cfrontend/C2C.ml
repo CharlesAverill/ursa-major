@@ -1438,6 +1438,29 @@ let helper_function_declaration (name, tyres, tyargs) =
 let add_helper_functions globs =
   List.map helper_function_declaration (helper_functions()) @ globs
 
+(* Ursa Major: when the program has hardware functions, declare the MMIO
+   functions that their stubs call, so that the program before and after
+   the hardware split has the same global symbols (the split checks that
+   these declarations are present). *)
+let ursa_mmio_declarations () =
+  let int = Tint(I32, Signed, noattr) in
+  let kinds = [ "i32", Tint(I32, Signed, noattr); "i64", Tlong(Signed, noattr);
+                "f32", Tfloat(F32, noattr); "f64", Tfloat(F64, noattr) ] in
+  List.concat_map (fun (sfx, ty) ->
+      let decl name tyres tyargs =
+        let ef = AST.EF_external(name,
+                                 signature_of_type tyargs tyres AST.cc_default) in
+        (intern_string name, AST.Gfun (Ctypes.External(ef, tyargs, tyres, AST.cc_default))) in
+      [ decl ("__ursa_mmio_read_" ^ sfx) ty [int; int];
+        decl ("__ursa_mmio_write_" ^ sfx) Tvoid [int; int; ty] ])
+    kinds
+
+let add_ursa_mmio_declarations globs =
+  if Hashtbl.length Ursaaux.hw_functions = 0 then globs
+  else
+    let have = List.map fst globs in
+    List.filter (fun (id, _) -> not (List.mem id have)) (ursa_mmio_declarations ()) @ globs
+
 (** Build environment of typedefs, structs, unions and enums *)
 
 let rec translEnv env = function
@@ -1570,7 +1593,7 @@ let convertProgram p =
         comp_env := ce;
         let gl1 = convertGlobdecls env [] p in
         let gl2 = globals_for_strings gl1 in
-        let gl3 = add_helper_functions gl2 in
+        let gl3 = add_ursa_mmio_declarations (add_helper_functions gl2) in
         comp_env := Maps.PTree.empty;
         let p' =
           { prog_defs = gl3;

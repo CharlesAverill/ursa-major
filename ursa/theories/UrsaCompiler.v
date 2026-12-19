@@ -18,6 +18,8 @@
 (* *********************************************************************)
 
 Require Import Coqlib.
+Require Import Maps.
+Require Import Integers.
 Require Import Errors.
 Require Import AST.
 Require Import Linking.
@@ -51,13 +53,47 @@ Definition split_def (d: ident * globdef RTL.fundef unit)
   | _ => OK (d, nil)
   end.
 
+(** The MMIO functions must already be declared in the program (the C
+    front end adds the declarations), so that the program keeps the same
+    global symbols across the split. *)
+Definition mmio_declared (p: RTL.program) (k: mmio_kind) : bool :=
+  let check id name sg :=
+    match PTree.get id (prog_defmap p) with
+    | Some (Gfun (External (EF_external name' sg'))) =>
+        String.eqb name name' && (if signature_eq sg sg' then true else false)
+    | _ => false
+    end in
+  check (mmio_read_ident k) (mmio_read_name k) (mmio_read_sig k) &&
+  check (mmio_write_ident k) (mmio_write_name k) (mmio_write_sig k).
+
+Definition mmio_decls_ok (p: RTL.program) : bool :=
+  List.forallb (mmio_declared p) all_mmio_kinds.
+
+(** Unit numbers travel as 32-bit integers: they must be distinct modulo
+    2^32 (and differ from the MMIO functions' own identifiers). *)
+Fixpoint uids_distinct (l: list ident) : bool :=
+  match l with
+  | nil => true
+  | id :: l' =>
+      List.forallb (fun id' => negb (Int.eq (Int.repr (unit_id_of id)) (Int.repr (unit_id_of id')))) l'
+      && uids_distinct l'
+  end.
+
 Definition ursa_split (p: RTL.program) : res (RTL.program * list (kdesign * RTL.function)) :=
   do l <- mmap split_def p.(prog_defs);
   let designs := List.concat (List.map snd l) in
   let defs := List.map fst l in
-  let defs' := match designs with nil => defs | _ => List.app mmio_decls defs end in
-  OK ({| prog_defs := defs'; prog_public := p.(prog_public); prog_main := p.(prog_main) |},
-      designs).
+  match designs with
+  | nil => OK (p, nil)
+  | _ =>
+      if negb (mmio_decls_ok p) then
+        Error (msg "hardware functions: the MMIO functions are not declared")
+      else if negb (uids_distinct (List.map (fun d => kd_name (fst d)) designs)) then
+        Error (msg "hardware functions: unit numbers collide")
+      else
+        OK ({| prog_defs := defs; prog_public := p.(prog_public); prog_main := p.(prog_main) |},
+            designs)
+  end.
 
 Definition transf_rtl_opt (f: RTL.program) : res RTL.program :=
    OK f
