@@ -1,0 +1,15 @@
+Ursa Major differential fuzzing: OpenSSL, 12 self-tests, mode each
+  OK    openssl/sha_test             [crypto] 19 functions: PASS=19
+  OK    openssl/aesgcmtest           [crypto] 22 functions: PASS=22
+  OK    openssl/chacha_internal_test [crypto] 1 functions: PASS=1
+  OK    openssl/poly1305_internal_test [crypto] 7 functions: PASS=7
+  OK    openssl/siphash_internal_test [crypto] 7 functions: PASS=7
+  OK    openssl/destest              [crypto] 15 functions: PASS=15
+  OK    openssl/rc4test              [crypto] 3 functions: PASS=3
+  OK    openssl/modes_internal_test  [crypto] 15 functions: PASS=15
+  OK    openssl/sm3_internal_test    [crypto] 5 functions: PASS=5
+  OK    openssl/sm4_internal_test    [crypto] 3 functions: PASS=3
+  OK    openssl/curve448_internal_test [crypto] 20 functions: PASS=20
+  OK    openssl/bntest               [crypto] 32 functions: PASS=32
+
+Total (1038s): PASS 149
