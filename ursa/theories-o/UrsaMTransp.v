@@ -17,6 +17,8 @@ Require Import LanguageInterface.
 Require Import Invariant.
 Require Import CKLR.
 Require Import Smallstep.
+Require Import CallconvAlgebra.
+Require Import ValueAnalysis.
 Require Import KIR.
 Require Import HWStub.
 Require Import UrsaDevice.
@@ -175,3 +177,102 @@ Proof.
 Qed.
 
 End CKLR.
+
+(** ** Device steps only store *)
+
+Lemma ro_acc_store_cells m b l m':
+  store_cells m b l = Some m' -> ro_acc m m'.
+Proof.
+  revert m. induction l as [|[o v] l IH]; intros m S; cbn in S.
+  - inv S. apply ro_acc_refl.
+  - destruct Mem.store as [m1|] eqn:S1; [|discriminate].
+    eapply ro_acc_trans. eapply ro_acc_store; eauto. eauto.
+Qed.
+
+Section INV.
+
+Context (H: int -> option function) (lay: int -> Z) (ulist: list int).
+Let D := mdev_c H lay ulist.
+
+Lemma dtick_ro_acc se u i m m': dtick H lay se u i m m' -> ro_acc m m'.
+Proof. intros T. inv T. eapply ro_acc_store_cells; eauto. Qed.
+
+Lemma dwrite_ro_acc se u i v m m': dwrite H lay se u i v m m' -> ro_acc m m'.
+Proof. intros T. inv T. eapply ro_acc_store_cells; eauto. Qed.
+
+Lemma ro_transparent: transparent ro D D.
+Proof.
+  constructor.
+  - intros w se1 se2 q1 q2 Hse Hq. destruct Hse, Hq. tauto.
+  - intros [ge m] se1 se2 q1 q2 m1' Hse Hq _ T. destruct Hse as [HS], Hq as [HQ]. cbn in *.
+    subst. inv T. inv HQ. match goal with HT: dtick _ _ _ _ _ _ _ |- _ => pose proof (dtick_ro_acc _ _ _ _ _ HT) as A end.
+    exists m1', (row se1 m1'). split; [econstructor; eauto|].
+    split; [constructor; auto|].
+    split.
+    + constructor. constructor. eapply ro_acc_sound; eauto.
+    + intros r1 r2 Hr. destruct Hr as [HR]. inv HR. constructor. constructor.
+      eapply ro_acc_trans; eauto.
+  - intros [ge m] se1 se2 q1 q2 r1 Hse Hq _ A. destruct Hse as [HS], Hq as [HQ]. cbn in *.
+    inv HQ. exists r1. split; auto. constructor. inv A.
+    + constructor. apply ro_acc_refl.
+    + constructor. eapply dwrite_ro_acc; eauto.
+Qed.
+
+Lemma wt_c_transparent: transparent wt_c D D.
+Proof.
+  constructor.
+  - intros w se1 se2 q1 q2 Hse Hq. destruct Hse, Hq. tauto.
+  - intros [se sg] se1 se2 q1 q2 m1' Hse Hq _ T. destruct Hse, Hq. cbn in *.
+    exists m1', (se, sg). split; auto. split; [constructor; auto|].
+    split; [|intros r1 r2 Hr; exact Hr].
+    constructor. destruct q1; cbn in *. auto.
+  - intros [se sg] se1 se2 q1 q2 r1 Hse Hq _ A. destruct Hse, Hq. cbn in *.
+    destruct H1 as [Hsg _]. exists r1. split; auto. constructor.
+    inv A; cbn in *; subst.
+    + apply Val.ensure_has_type.
+    + constructor.
+Qed.
+
+End INV.
+
+(** ** Composition *)
+
+Section COMPOSE.
+
+Context {liA1 liA2 liA3 liB1 liB2 liB3: language_interface}.
+Context (cc12: callconv liA1 liA2) (cc23: callconv liA2 liA3).
+Context (D1: mdevice liA1 liB1) (D2: mdevice liA2 liB2) (D3: mdevice liA3 liB3).
+
+Lemma compose_transparent:
+  transparent cc12 D1 D2 -> transparent cc23 D2 D3 -> transparent (cc12 @ cc23) D1 D3.
+Proof.
+  intros T12 T23. constructor.
+  - intros [[sem w1] w2] se1 se3 q1 q3 [Hse1 Hse2] (q2 & Hq1 & Hq2).
+    rewrite (tr_mmio _ _ _ T12 w1 se1 sem q1 q2); auto.
+    eapply tr_mmio; eauto.
+  - intros [[sem w1] w2] se1 se3 q1 q3 m1' [Hse1 Hse2] (q2 & Hq1 & Hq2) M T.
+    assert (M2: md_mmio D2 sem q2) by (eapply (tr_mmio _ _ _ T12); eauto).
+    edestruct (tr_tick _ _ _ T12) as (m2' & w1' & T2 & Hse1' & Hq1' & S1); eauto.
+    edestruct (tr_tick _ _ _ T23) as (m3' & w2' & T3 & Hse2' & Hq2' & S2); eauto.
+    exists m3', (sem, w1', w2'). split; auto. split; [split; auto|].
+    split; [eexists; split; eauto|].
+    intros r1 r3 (r2 & Hr1 & Hr2). exists r2. split; [apply S1 | apply S2]; auto.
+  - intros [[sem w1] w2] se1 se3 q1 q3 r1 [Hse1 Hse2] (q2 & Hq1 & Hq2) M A.
+    assert (M2: md_mmio D2 sem q2) by (eapply (tr_mmio _ _ _ T12); eauto).
+    edestruct (tr_answer _ _ _ T12) as (r2 & A2 & Hr1); eauto.
+    edestruct (tr_answer _ _ _ T23) as (r3 & A3 & Hr2); eauto.
+    exists r3. split; auto. exists r2. auto.
+Qed.
+
+Lemma compose_reset_transparent (cb12: callconv liB1 liB2) (cb23: callconv liB2 liB3):
+  reset_transparent cb12 D1 D2 -> reset_transparent cb23 D2 D3 -> reset_transparent (cb12 @ cb23) D1 D3.
+Proof.
+  intros T12 T23 [[sem w1] w2] se1 se3 q1 q3 q1' [Hse1 Hse2] (q2 & Hq1 & Hq2) Rs.
+  edestruct T12 as (q2' & w1' & R2 & Hse1' & Hq1' & S1); eauto.
+  edestruct T23 as (q3' & w2' & R3 & Hse2' & Hq2' & S2); eauto.
+  exists q3', (sem, w1', w2'). split; auto. split; [split; auto|].
+  split; [eexists; split; eauto|].
+  intros r1 r3 (r2 & Hr1 & Hr2). exists r2. split; [apply S1 | apply S2]; auto.
+Qed.
+
+End COMPOSE.
