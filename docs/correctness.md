@@ -31,7 +31,7 @@ As in CompCert, this is phrased as *behavior inclusion* (backward
 simulation), with the usual allowance that a source program that goes
 wrong may be refined by anything.
 
-The proof is structured in **two layers**:
+The proof of the hardware side is structured in **three layers**:
 
 * **Layer 1: the split (proved, §2).** The split, from an RTL program to
   RTL stubs plus hardware units, is correct with respect to
@@ -44,8 +44,14 @@ The proof is structured in **two layers**:
   register map, refine the value-level units cycle by cycle. This joins
   CompCert values to bit vectors (§4) and RTL steps to clock cycles (§5).
   Together with Layer 1: `UrsaLayer2.ursa_split_circuits_correct`, with no
-  admitted lemmas. What is left between KIR and the Kôika designs that
-  are printed to Verilog is the KIR → Kôika conversion (§5).
+  admitted lemmas.
+* **Layer 3: Kôika (proved, §2c).** The KIR rules are converted, in
+  Rocq, to Kôika's typed syntax, and one Kôika `interp_cycle` of the
+  converted rule (Kôika's own semantics, on Kôika bit vectors) commits
+  the state of one KIR cycle. The device product of Kôika units
+  therefore simulates the source program:
+  `UrsaLayer3.ursa_split_koika_correct`, with no admitted lemmas and no
+  axioms beyond Layer 2's.
 
 Everything is phrased in the open (CompCertO) form of §1b. The device
 product turns any open-simulation-verified compiler for the CPU side into
@@ -338,13 +344,74 @@ made about the hardware. The theorem holds for every `base`.
   are matched by the lemmas above, and in unrealized memories by the
   canonical encoding of the next value-level state.
 
+## 2c. Layer 3: Kôika (proved, no admits)
+
+### 2c.1 Statement
+
+```coq
+Theorem ursa_split_koika_correct base p tp designs:
+  ursa_split p = OK (tp, designs) ->
+  forward_simulation (cc_id @ cc_id) (cc_id @ cc_id)
+    (reserve_mmio (RTLo.semantics p))
+    (kproduct base designs (RTLo.semantics tp)).
+```
+
+`kproduct` (`UrsaLayer3.v`) is the device product whose units are Kôika
+register files. A unit's state is a pair of its design and an
+`env_t ContextEnv` over Kôika registers `index n`: `cmd`, `status`, `pc`,
+`ret`, then one register per pseudo-register of the design (`kd_regs`),
+of widths 2, 2, `pc_width`, 64, 64… A tick runs Kôika's `interp_cycle`
+on the converted rule, under the scheduler `Try rule Done Done`, in a
+realized memory (as in Layer 2). Bus reads and writes go to the
+register the index names. A read of a register the unit lacks may return
+anything, and a write to it is dropped.
+
+### 2c.2 The conversion (`KIRtoKoika.v`)
+
+`conv`/`conva` map KIR to Kôika's typed actions, constructor for
+constructor: `KZExt` becomes a `Slice` (zero-extension or truncation);
+`KSExt w'` a `Slice` of `SExt`; KIR's modular `KMul` the low `Slice` of
+Kôika's full-width `Mul`; `KConcat` Kôika's `Concat` (width `w2 + w1`); a
+mux condition `c` becomes `c != 0`; a write `Write P0` of a `Slice` to the
+register's width. Operands whose widths Kôika requires to agree are cast
+by a decidable width test; the conversion fails if a test fails or a
+register is missing.
+
+`KIRwf.kd_wf` is the same test, done statically on KIR, without Kôika.
+`HWStub.transl_stub` runs it, so the compiler refuses a design that would
+not convert. No test program triggers this. `conva_wf` proves that a
+design passing it converts.
+
+### 2c.3 Proof
+
+* **Bits as integers** (`UrsaBits.v`): `bz` (unsigned) and `sv`
+  (two's-complement) values of Kôika bit vectors, and the value of every
+  primitive the conversion uses, in KIR's integer vocabulary.
+* **Expressions** (`KIRtoKoika.conv_ok`): Kôika's `interp_action` of a
+  converted expression returns the bits of KIR's `eval_kexpr` value,
+  reading registers at port 0, so from the start-of-cycle state, as KIR
+  does. It adds only port-0 reads to the log.
+* **Actions** (`conva_ok`): invariant on the rule log. For each
+  register, the log's writes are either none (KIR has not written it,
+  and its value is unchanged) or exactly one port-0 write of KIR's new
+  value. KIR's double write fails exactly when Kôika's `may_write`
+  refuses.
+* **Cycle** (`cycle_ok`): `commit_update` of the rule's log yields the
+  state of `kcycle`, on every register the unit has. It is closed under
+  the global context: no axioms.
+* **Product** (`UrsaLayer3.koika_fsim`): lock-step simulation of the
+  value-level product by the Kôika product. Layer 2's KIR states serve
+  as witnesses: `unit_tick`, the bus lemmas, and the canonical encoding
+  in unrealized memories.
+
 ## 3. What remains for the end-to-end theorem
 
 None of the following is stated as an admitted lemma. They are open
 obligations, listed here:
 
 1. ~~Layer 2, circuits refine value-level units~~: proved (§2b).
-2. **KIR → Kôika** (§5).
+2. ~~KIR → Kôika~~: proved (§2c). The OCaml `ursa/hwgen` still prints
+   the Kôika design itself (§6).
 3. **CPU-side back end as an open simulation.** CompCertO's per-pass
    proofs (RTL → Asm) must be ported to CompCert master. It is a large
    but mechanical port. Then MMIO-transparency of their conventions
@@ -438,12 +505,9 @@ coincide (Kôika's own theorem, `Koika.CompilerCorrectness`).
 
 Remaining obligations on this side:
 
-* ⬜ **KIR → Kôika** (`ursa/theories/KIRtoKoika.v`): define the
-  conversion in Rocq (the OCaml converter in `ursa/hwgen` mirrors it) and
-  prove `kcycle rule st = Some st'` ⇔ Kôika's `interp_cycle` of the
-  converted rule maps `st` to `st'`. Needs: KIR's modular `KMul` = slice of
-  Kôika's full `Mul`; `KZExt` = Kôika `ZExtL`; shifts by amounts wider
-  than the operand.
+* ✅ **KIR → Kôika** (`ursa/theories/KIRtoKoika.v`, §2c):
+  `kcycle rule st = Some st'` implies that Kôika's `interp_cycle` of the
+  converted rule maps the encoding of `st` to that of `st'`.
 * ✅ **Write-once** (`RTLtoKIRproof.unit_rule_write_once`): the
   generated rule never writes a register twice on any path, so `kcycle`
   never fails.
@@ -456,8 +520,9 @@ Remaining obligations on this side:
 * CompCert's TCB (parser before C AST? no — CompCert's elaborator, the
   assembler, linker, the OCaml extraction).
 * `C2C` recognizes the `hardware` attribute (unverified OCaml, trivial).
-* KIR → Kôika conversion in OCaml (`ursa/hwgen`) — to be replaced by the
-  extraction of `KIRtoKoika` (or validated against it). This includes the
+* The OCaml printer `ursa/hwgen` that emits the Kôika design. It mirrors
+  `KIRtoKoika.conv` constructor for constructor (Kôika's own type checker
+  re-checks its output), but it is not the extracted conversion. This includes the
   hardware register allocation (design.md §5b). Its proof obligation is
   the standard one: two pseudo-registers that share a physical register
   are never both live (strictly) at the same node, and every register the
@@ -501,4 +566,8 @@ Remaining obligations on this side:
 | `ursa/theories/UrsaUnit.v` | dispatch tree; `unit_tick` (one `vtick` = one `kcycle`); bus register map (`kread`, `kwrite`), reset state | ✅ no admits |
 | `ursa/theories/UrsaLayer2.v` | circuit device product `cproduct`; `circuit_fsim`; **`ursa_split_circuits_correct`** (Layers 1 + 2) | ✅ no admits |
 | `ursa/theories/Device.v` | trace-level MMIO events, device LTS, erasure (closed form, §3b) | ✅ definitions, basic lemmas |
-| `ursa/theories/KIRtoKoika.v` | KIR ⇔ Kôika | ⬜ |
+| `ursa/theories/KIRwf.v` | static width check `kd_wf`, run by the compiler | ✅ (definitions) |
+| `ursa/theories/UrsaBits.v` | Kôika bit-vector primitives as integers | ✅ no admits |
+| `ursa/theories/KIRtoKoika.v` | conversion to Kôika typed syntax; `conv_ok`, `conva_ok`, `cycle_ok` (against Kôika's `interp_cycle`), `conva_wf` | ✅ no admits, no axioms |
+| `ursa/theories/KoikaUnit.v` | a design's Kôika register file, reset, bus, `krel` | ✅ no admits |
+| `ursa/theories/UrsaLayer3.v` | Kôika device product `kproduct`; `koika_fsim`; **`ursa_split_koika_correct`** (Layers 1 + 2 + 3) | ✅ no admits |

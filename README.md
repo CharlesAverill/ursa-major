@@ -33,9 +33,12 @@ is also proved with no admits (`ursa/theories/UrsaLayer2.v`,
 `ursa_split_circuits_correct`): the generated circuits (KIR rules, one
 cycle per clock tick, 64-bit registers on the bus) refine those units,
 under a stated assumption that memory blocks sit at distinct non-null
-addresses. See [`docs/correctness.md`](docs/correctness.md) for what
-remains: the KIR → Kôika conversion, and the CPU-side back end and front
-end as open simulations.
+addresses. The third layer (`ursa/theories/UrsaLayer3.v`,
+`ursa_split_koika_correct`) converts the rules to Kôika's typed syntax in
+Rocq and proves the result against Kôika's own `interp_cycle`, so the
+source program is simulated by the split program running with Kôika
+units. See [`docs/correctness.md`](docs/correctness.md) for what
+remains: the CPU-side back end and front end as open simulations.
 
 ## Repository layout
 
