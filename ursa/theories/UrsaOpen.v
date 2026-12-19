@@ -313,6 +313,111 @@ Qed.
 
 End PRODUCT_FSIM.
 
+(** *** General simulation conventions
+
+    The device product preserves simulations under any convention on the
+    outgoing C interface that is *MMIO-transparent*: it relates MMIO calls
+    only to MMIO calls, and the devices answer related MMIO calls with
+    related replies, leaving them in the same state. MMIO calls pass only
+    integers and leave memory unchanged, which is why conventions such as
+    memory injections should satisfy this (to be shown once CompCertO's
+    CKLR conventions are ported). The identity convention satisfies it
+    trivially ([cc_id_mmio_transparent]). *)
+
+Definition mmio_transparent (U: units) (cc: callconv li_c li_c) : Prop :=
+  forall w se1 se2 q1 q2,
+  match_senv cc w se1 se2 ->
+  match_query cc w q1 q2 ->
+  (mmio_query se1 q1 <-> mmio_query se2 q2) /\
+  (forall ds r1 ds', dev_answer U se1 ds q1 r1 ds' ->
+   exists r2, dev_answer U se2 ds q2 r2 ds' /\ match_reply cc w r1 r2).
+
+Lemma cc_id_mmio_transparent U: mmio_transparent U cc_id.
+Proof.
+  intros w se1 se2 q1 q2 Hse Hq. cbn in Hse, Hq. subst. split. tauto.
+  intros. exists r1. split; auto. reflexivity.
+Qed.
+
+Section PRODUCT_FSIM_CC.
+
+Context (U: units).
+Context {liB1 liB2: language_interface} (ccA: callconv li_c li_c) (ccB: callconv liB1 liB2).
+Context (L1: OpenSmallstep.semantics li_c liB1) (L2: OpenSmallstep.semantics li_c liB2).
+
+Theorem product_fsim_cc:
+  mmio_transparent U ccA ->
+  forward_simulation ccA ccB L1 L2 ->
+  forward_simulation ccA ccB (product U L1) (product U L2).
+Proof.
+  intros HT [[index order ms Hsk props wf]].
+  constructor.
+  eapply Forward_simulation with
+    (fsim_match_states := fun se1 se2 w i (s1: state (product U L1)) (s2: state (product U L2)) =>
+       ms se1 se2 w i (fst s1) (fst s2) /\ snd s1 = snd s2); eauto.
+  intros se1 se2 w Hse Hse1.
+  specialize (props se1 se2 w Hse Hse1).
+  constructor.
+  - (* valid queries *)
+    intros q1 q2 Hq. cbn. eapply fsim_match_valid_query; eauto.
+  - (* initial states *)
+    intros q1 q2 [s1 ds] Hq Hs1. inv Hs1.
+    edestruct (@fsim_match_initial_states _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ props)
+      as (i & s2 & A & B); eauto.
+    exists i, (s2, ds). split. constructor; auto. split; auto.
+  - (* final states *)
+    intros i [s1 ds1] [s2 ds2] r1 [Hms Hds] Hf. cbn in *. inv Hf.
+    edestruct (@fsim_match_final_states _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ props)
+      as (r2 & A & B); eauto.
+    exists r2. split; auto. constructor; auto.
+  - (* outgoing calls (other than MMIO) *)
+    intros i [s1 ds1] [s2 ds2] q1 [Hms Hds] Hq. cbn in *. subst ds2. inv Hq.
+    edestruct (@fsim_match_external _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ props)
+      as (wA & q2 & A & B & C & D); eauto.
+    destruct (HT wA se1 se2 q1 q2 C B) as [Hiff _].
+    exists wA, q2. split; [constructor; auto; rewrite <- Hiff; auto|].
+    split; [exact B|]. split; [exact C|].
+    intros r1 r2 [s1' ds1'] Hr Haft. inv Haft.
+    edestruct D as (i' & s2' & E & F); eauto.
+    exists i', (s2', ds1'). split. constructor; auto. split; auto.
+  - (* steps *)
+    intros [s1 ds] t [s1' ds'] Hstep i [s2 ds2] [Hms Hds]. cbn in *. subst ds2.
+    inv Hstep.
+    + (* internal step of the CPU side *)
+      edestruct (@fsim_simulation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ props)
+        as (i' & s2' & A & B); eauto.
+      exists i', (s2', ds'). split; [|split; auto].
+      destruct A as [A | [A C]].
+      * left. apply product_plus; auto.
+      * right. split; auto. apply product_star; auto.
+    + (* an MMIO call answered by the devices *)
+      edestruct (@fsim_match_external _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ props)
+        as (wA & q2 & A & B & C & D); eauto.
+      destruct (HT wA se1 se2 q q2 C B) as [Hiff Hans].
+      edestruct Hans as (r2 & Hr2 & Hrr); eauto.
+      edestruct D as (i' & s2' & E & F); eauto.
+      exists i', (s2', ds'). split; [|split; auto].
+      left. apply plus_one. eapply pstep_mmio; eauto. apply Hiff; auto.
+Qed.
+
+End PRODUCT_FSIM_CC.
+
+(** The general composition theorem: the split composes with any back
+    end verified by an open simulation whose outgoing convention is
+    MMIO-transparent. *)
+
+Corollary ursa_compose_cc:
+  forall (Lp Lp' Ltp: OpenSmallstep.semantics li_c li_c) (U: units)
+         (ccA ccB: callconv li_c li_c),
+  mmio_transparent U ccA ->
+  forward_simulation cc_id cc_id Lp (product U Lp') ->
+  forward_simulation ccA ccB Lp' Ltp ->
+  forward_simulation (cc_id @ ccA) (cc_id @ ccB) Lp (product U Ltp).
+Proof.
+  intros Lp Lp' Ltp U ccA ccB HT H1 H2.
+  eapply compose_forward_simulations; eauto.
+  apply product_fsim_cc; auto.
+Qed.
+
 (** ** 4. Correctness of the split, in CompCertO form *)
 
 (** [ursa_split] (UrsaCompiler.v) turns the RTL program [p] into the RTL

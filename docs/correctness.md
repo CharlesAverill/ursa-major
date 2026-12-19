@@ -95,6 +95,14 @@ unchanged).
 5. ✅ `ursa_compose`: from 4 and *any* open-simulation-verified back end
    `RTLo p' ≤ Asm tp`, we get `RTLo p ≤ product U (Asm tp)`. Proved, with
    no admitted lemmas.
+6. ✅ `product_fsim_cc` / `ursa_compose_cc`: the same for **any**
+   simulation conventions `ccA` (outgoing) and `ccB` (incoming), provided
+   `ccA` is *MMIO-transparent*: it relates MMIO calls only to MMIO calls,
+   and the devices answer related MMIO calls with related replies.
+   Proved, with no admitted lemmas; `cc_id` is MMIO-transparent. Showing
+   that CompCertO's injection conventions are MMIO-transparent (MMIO calls
+   carry only integers and leave memory unchanged) is what remains for
+   composing with CompCertO's back end.
 
 What this gives, academically: **hardware units are CompCertO components
 with private state**, linked to the CPU-side program by an operator that
@@ -105,12 +113,9 @@ principle, with other languages that have CompCertO semantics.
 
 Simplifications of this first version, to be lifted:
 
-* The conventions are the identity `cc_id`. That fits the split, because
-  stubs keep the original frames and memory layout. Composing with
-  CompCertO's back end, whose conventions involve memory injections
-  (`injp`), additionally needs `product_fsim` for those conventions. That
-  holds when MMIO queries and replies carry only integers and leave
-  memory unchanged, which they do.
+* The split itself is stated with the identity convention `cc_id`. That
+  fits the split, because stubs keep the original frames and memory
+  layout. The back end may use any MMIO-transparent convention (item 6).
 * Global environments are built from the program alone, since master has
   no symbol-table-indexed environments. Symbol tables only locate the
   MMIO functions.
