@@ -113,13 +113,18 @@ Section DEV.
 Variable H: int -> option function.
 Variable lay: int -> Z.
 
-(** At an incoming call every unit is idle: its area in [D] holds a
-    unit that is not running (its other contents are arbitrary).  The
-    caller guarantees this; the program's own activations leave the units
-    idle when they return. *)
+(** The cells of a unit. *)
+Definition unit_size (f: function) : Z := 8 * (4 + Zpos (max_reg_function f)).
+
+(** At an incoming call every unit is in its reset control state (idle,
+    no command, [pc] 1, as [vreset]); its return value and registers are
+    arbitrary.  Its area in [D] is writable.  The caller guarantees this. *)
 Definition dev_ready (se: Genv.symtbl) (m: mem) : Prop :=
   exists bd, Genv.find_symbol se ursa_dev_ident = Some bd /\
-    forall u f, H u = Some f -> exists x, unit_in m bd (lay u) f x /\ vready x.
+    forall u f, H u = Some f ->
+      (exists x, unit_in m bd (lay u) f x /\
+                 vu_status x = st_idle /\ vu_cmd x = cmd_none /\ vu_pc x = 1%positive) /\
+      Mem.range_perm m bd (lay u) (lay u + unit_size f) Cur Writable.
 
 (** *** Clock cycles and bus accesses, on a memory *)
 

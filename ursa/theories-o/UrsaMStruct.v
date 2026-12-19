@@ -274,10 +274,13 @@ Qed.
 
 Lemma dev_ready_loads se m1 m2:
   (forall b ofs v, Mem.load Many64 m1 b ofs = Some v -> Mem.load Many64 m2 b ofs = Some v) ->
+  (forall b ofs, Mem.perm m1 b ofs Cur Writable -> Mem.perm m2 b ofs Cur Writable) ->
   dev_ready H lay se m1 -> dev_ready H lay se m2.
 Proof.
-  intros L (bd & S & RD). exists bd. split; auto. intros u f Hu.
-  destruct (RD u f Hu) as (x & U & RX). exists x. split; auto. eapply unit_in_loads; [|eauto]. intros; eauto.
+  intros L P (bd & S & RD). exists bd. split; auto. intros u f Hu.
+  destruct (RD u f Hu) as ((x & U & XS) & RP). split.
+  - exists x. split; auto. eapply unit_in_loads; [|eauto]. intros; eauto.
+  - intros ofs Hofs. auto.
 Qed.
 
 Lemma struct_reset_transparent: reset_transparent cc_struct DC DA.
@@ -288,9 +291,10 @@ Proof.
   destruct Hse as [E1 [E2 E3]]. cbn in E1, E2, E3. subst.
   destruct Hq as (ql & Q1 & (qm & Q2 & Q3)). cbn in Q1, Q2, Q3.
   inv Q1. inv Q2. inv Q3. cbn. constructor. cbn in *.
-  eapply dev_ready_loads; [|eassumption]. intros b ofs v L.
   match goal with AR: args_removed _ _ _ _ |- _ => inv AR end; auto.
-  eapply Mem.load_free_2; eauto.
+  eapply dev_ready_loads; [| |eassumption].
+  - intros b ofs v L. eapply Mem.load_free_2; eauto.
+  - intros b ofs PM. eapply Mem.perm_free_3; eauto.
 Qed.
 
 End STRUCT.

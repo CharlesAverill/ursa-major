@@ -183,9 +183,15 @@ Proof.
   intros MS M (bd & S1 & RD). apply match_stbls_proj in MS.
   edestruct symbol_inject as (bd2 & F & S2); eauto.
   exists bd2. split; auto. intros u fn Hu.
-  destruct (RD u fn Hu) as (x & U & RX).
+  destruct (RD u fn Hu) as ((x & U & XS & XC & XP) & RP).
   edestruct rel_unit_in as (x2 & U2 & X); eauto.
-  exists x2. split; auto. rewrite <- vready_inject; eauto.
+  split.
+  - exists x2. destruct X as [A B C _ _]. split; auto. split; [congruence|split; congruence].
+  - intros ofs Hofs. specialize (RP ofs Hofs).
+    assert (P: ptr_inject (mi R w) (bd, ofs) (bd2, ofs + 0)) by (constructor; auto).
+    rewrite Z.add_0_r in P.
+    pose proof (cklr_perm R w m1 m2 M (bd, ofs) (bd2, ofs) P Cur Writable) as Q.
+    apply Q. auto.
 Qed.
 
 Lemma cc_c_reset_transparent: reset_transparent (cc_c R) D D.
