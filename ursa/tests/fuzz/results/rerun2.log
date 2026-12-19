@@ -1,0 +1,7 @@
+Ursa Major differential fuzzing: 4 programs, mode each
+  OK    flight/rosace-th2            [flight] 84 functions: PASS=84
+  OK    flight/rosace-th3            [flight] 84 functions: PASS=84
+  OK    flight/rosace-th4            [flight] 84 functions: PASS=84
+  OK    flight/rosace-th5            [flight] 84 functions: PASS=84
+
+Total (167s): PASS 336

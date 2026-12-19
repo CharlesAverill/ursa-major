@@ -1,0 +1,18 @@
+Ursa Major differential fuzzing: 14 programs, mode each
+  OK    crypto/base64                [crypto] 4 functions: PASS=4
+  OK    crypto/monocypher            [crypto] 183 functions: PASS=183
+  OK    kernel/cosf                  [kernel] 14 functions: PASS=14
+  OK    kernel/cubic                 [kernel] 15 functions: PASS=15
+  OK    kernel/isqrt                 [kernel] 16 functions: PASS=16
+  OK    kernel/quicksort             [kernel] 23 functions: PASS=23
+  OK    general/ammunition           [general] 73 functions: PASS=73
+  OK    dsp/audiobeam                [dsp] 35 functions: PASS=35
+  OK    dsp/fmref                    [dsp] 18 functions: PASS=18
+  OK    crypto/rijndael_dec          [crypto] 12 functions: PASS=12
+  BUG   crypto/rijndael_enc          [crypto] 13 functions: CRASH=1 PASS=12
+        CRASH hw=rijndael_enc_encfile: signal 11; 
+  OK    multimedia/susan             [multimedia] 40 functions: PASS=40
+  OK    flight/rosace-th1            [flight] 84 functions: PASS=84
+  OK    space/debie                  [space] 185 functions: PASS=185
+
+Total (655s): CRASH 1, PASS 714

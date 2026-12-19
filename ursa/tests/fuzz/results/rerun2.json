@@ -1,0 +1,2740 @@
+{
+ "mode": "each",
+ "totals": {
+  "PASS": 336
+ },
+ "programs": [
+  {
+   "name": "flight/rosace-th2",
+   "domain": "flight",
+   "desc": "ROSACE flight controller (ONERA), thread 2",
+   "configs": [
+    {
+     "hw": [
+      "ROSACE_update_altitude_command"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ROSACE_write_outputs"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_10"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_25"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_33"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_50"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_50474_fun"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_100"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_100449_fun"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_25"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_33"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_50"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_10"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_25"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_33"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_50"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_50483_fun"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_100"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_100452_fun"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_25"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_33"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_50"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__copysignf"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__ieee754_rem_pio2f"
+     ],
+     "units": 1,
+     "time": 0.53,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__kernel_cosf"
+     ],
+     "units": 1,
+     "time": 0.68,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__kernel_sinf"
+     ],
+     "units": 1,
+     "time": 0.55,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__scalbnf"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "acosf"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "aircraft_dynamics"
+     ],
+     "units": 1,
+     "time": 1.82,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "aircraft_dynamics495_fun"
+     ],
+     "units": 1,
+     "time": 0.71,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_10"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_25"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_33"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_50"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_50464_fun"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "atanf"
+     ],
+     "units": 1,
+     "time": 0.2,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_100"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_100458_fun"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_25"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_33"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_50"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ceilf"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "copy_output_vars"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "cosf"
+     ],
+     "units": 1,
+     "time": 0.16,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "delta_e_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "delta_th_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "elevator"
+     ],
+     "units": 1,
+     "time": 0.13,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "elevator489_fun"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "engine"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "engine486_fun"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fabsf"
+     ],
+     "units": 1,
+     "time": 0.07,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "floorf"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "get_precedence_set"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "get_task_set"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_100"
+     ],
+     "units": 1,
+     "time": 0.07,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_100446_fun"
+     ],
+     "units": 1,
+     "time": 0.09,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_25"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_33"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_50"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "input_Va_c"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "input_h_c"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "isinff"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "log10f"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "logf"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "output_delta_e_c"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "output_delta_th_c"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "powf"
+     ],
+     "units": 1,
+     "time": 1.43,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_100"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_100455_fun"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_25"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_33"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_50"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "random"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th2_init"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th2_main"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th2_return"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th2_run_rosace"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th2_thread2"
+     ],
+     "units": 1,
+     "time": 0.11,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rosace_init"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sinf"
+     ],
+     "units": 1,
+     "time": 0.13,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sqrtf"
+     ],
+     "units": 1,
+     "time": 0.13,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "srandom"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 84,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "flight/rosace-th3",
+   "domain": "flight",
+   "desc": "ROSACE flight controller (ONERA), thread 3",
+   "configs": [
+    {
+     "hw": [
+      "ROSACE_update_altitude_command"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ROSACE_write_outputs"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_10"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_50474_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_100449_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_10"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_50483_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_100452_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__copysignf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__ieee754_rem_pio2f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__kernel_cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__kernel_sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__scalbnf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "acosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "aircraft_dynamics"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "aircraft_dynamics495_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_10"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_50464_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "atanf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_100458_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ceilf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "copy_output_vars"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "delta_e_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "delta_th_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "elevator"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "elevator489_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "engine"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "engine486_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fabsf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "floorf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "get_precedence_set"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "get_task_set"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_100446_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "input_Va_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "input_h_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "isinff"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "log10f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "logf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "output_delta_e_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "output_delta_th_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "powf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_100"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_100455_fun"
+     ],
+     "units": 1,
+     "time": 0.11,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "random"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th3_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th3_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th3_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th3_run_rosace"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th3_thread3"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rosace_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sqrtf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "srandom"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 84,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "flight/rosace-th4",
+   "domain": "flight",
+   "desc": "ROSACE flight controller (ONERA), thread 4",
+   "configs": [
+    {
+     "hw": [
+      "ROSACE_update_altitude_command"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ROSACE_write_outputs"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_10"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_50474_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_100"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_100449_fun"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_10"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_50483_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_100452_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__copysignf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__ieee754_rem_pio2f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__kernel_cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__kernel_sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__scalbnf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "acosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "aircraft_dynamics"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "aircraft_dynamics495_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_10"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_50464_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "atanf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_100458_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ceilf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "copy_output_vars"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "delta_e_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "delta_th_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "elevator"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "elevator489_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "engine"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "engine486_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fabsf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "floorf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "get_precedence_set"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "get_task_set"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_100446_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "input_Va_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "input_h_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "isinff"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "log10f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "logf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "output_delta_e_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "output_delta_th_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "powf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_100455_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "random"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th4_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th4_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th4_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th4_run_rosace"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th4_thread4"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rosace_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sqrtf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "srandom"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 84,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "flight/rosace-th5",
+   "domain": "flight",
+   "desc": "ROSACE flight controller (ONERA), thread 5",
+   "configs": [
+    {
+     "hw": [
+      "ROSACE_update_altitude_command"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ROSACE_write_outputs"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_10"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_50474_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_100449_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_10"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_50483_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_100452_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__copysignf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__ieee754_rem_pio2f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__kernel_cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__kernel_sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__scalbnf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "acosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "aircraft_dynamics"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "aircraft_dynamics495_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_10"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_50464_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "atanf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_100"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_100458_fun"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ceilf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "copy_output_vars"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "delta_e_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "delta_th_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "elevator"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "elevator489_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "engine"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "engine486_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fabsf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "floorf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "get_precedence_set"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "get_task_set"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_100446_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "input_Va_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "input_h_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "isinff"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "log10f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "logf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "output_delta_e_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "output_delta_th_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "powf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_100455_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "random"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th5_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th5_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th5_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th5_run_rosace"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th5_thread5"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rosace_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sqrtf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "srandom"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 84,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  }
+ ]
+}

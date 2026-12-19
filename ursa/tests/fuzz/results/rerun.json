@@ -1,0 +1,5884 @@
+{
+ "mode": "each",
+ "totals": {
+  "PASS": 714,
+  "CRASH": 1
+ },
+ "programs": [
+  {
+   "name": "crypto/base64",
+   "domain": "crypto",
+   "desc": "Brad Conte's crypto-algorithms: base64 (with its test vectors)",
+   "configs": [
+    {
+     "hw": [
+      "base64_decode"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "base64_encode"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "base64_test"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "revchar"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 4,
+   "ref_exit": 0,
+   "ref_bytes": 21
+  },
+  {
+   "name": "crypto/monocypher",
+   "domain": "crypto",
+   "desc": "Monocypher: ChaCha20, Poly1305, BLAKE2b, X25519, EdDSA, Argon2 (TIS-CI vectors)",
+   "configs": [
+    {
+     "hw": [
+      "add_xl"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "aead_ietf"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "align"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "alloc"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "argon2"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "big_sigma0"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "big_sigma1"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "blake2b"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "blake2b_compress"
+     ],
+     "units": 1,
+     "time": 0.14,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "blake_update_32"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "blake_update_32_buf"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ch"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "chacha20"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "chacha20_rounds"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "copy_block"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_aead_init_djb"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_aead_init_ietf"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_aead_init_x"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_aead_lock"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_aead_read"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_aead_unlock"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_aead_write"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_argon2"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_argon2_final"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_argon2_init"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_argon2_segment"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_blake2b"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_blake2b_final"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_blake2b_init"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_blake2b_keyed"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_blake2b_keyed_init"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_blake2b_update"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_chacha20_djb"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_chacha20_h"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_chacha20_ietf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_chacha20_x"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_ed25519_check"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_ed25519_key_pair"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_ed25519_ph_check"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_ed25519_ph_sign"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_ed25519_sign"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_eddsa_check"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_eddsa_check_equation"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_eddsa_key_pair"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_eddsa_mul_add"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_eddsa_reduce"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_eddsa_scalarbase"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_eddsa_sign"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_eddsa_to_x25519"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_eddsa_trim_scalar"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_elligator_key_pair"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_elligator_map"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_elligator_rev"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_poly1305"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_poly1305_final"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_poly1305_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_poly1305_update"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_sha512"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_sha512_final"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_sha512_hkdf"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_sha512_hkdf_expand"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_sha512_hmac"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_sha512_hmac_final"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_sha512_hmac_init"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_sha512_hmac_update"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_sha512_init"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_sha512_update"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_verify16"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_verify32"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_verify64"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_wipe"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_x25519"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_x25519_dirty_fast"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_x25519_dirty_small"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_x25519_inverse"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_x25519_public_key"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_x25519_public_key_small"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "crypto_x25519_to_eddsa"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ed25519_dom_sign"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "edDSA"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "edDSA_pk"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ed_25519"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ed_25519_check"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "elligator_dir"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "elligator_inv"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "extended_hash"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_0"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_1"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_add"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_ccopy"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_copy"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_cswap"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_frombytes"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_frombytes_mask"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_invert"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_isequal"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_isodd"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_mul"
+     ],
+     "units": 1,
+     "time": 0.35,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_mul_small"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_neg"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_sq"
+     ],
+     "units": 1,
+     "time": 0.17,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_sub"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fe_tobytes"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "g_rounds"
+     ],
+     "units": 1,
+     "time": 0.2,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gap"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ge_add"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ge_cache"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ge_double"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ge_frombytes_neg_vartime"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ge_madd"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ge_scalarmult_base"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ge_zero"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "hash_reduce"
+     ],
+     "units": 2,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "hchacha20"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ietf_chacha20"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "invsqrt"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "is_above_l"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "load24_le"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "load32_le"
+     ],
+     "units": 2,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "load32_le_buf"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "load64_be_buf"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "load64_le"
+     ],
+     "units": 2,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "load64_le_buf"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "lock_auth"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "lookup_add"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "maj"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "mod_l"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "multiply"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "neq0"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "next_input"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "next_output"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "p_random"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "p_verify"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "poly1305"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "poly_blocks"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rand64"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "redc"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "remove_l"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rot"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rotl32"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rotr64"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "scalar_bit"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "scalarmult"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "select_lop"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sha512"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sha512_compress"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sha512_hkdf"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sha512_hmac"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sha512_incr"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sha512_set_input"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "slide_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "slide_step"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "store32_le"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "store32_le_buf"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "store64_le"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "store64_le_buf"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "to_num"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_aead_ietf"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_argon2"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_blake2b"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_chacha20"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_edDSA"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_edDSA_pk"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_ed_25519"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_ed_25519_check"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_elligator_dir"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_elligator_inv"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_hchacha20"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_ietf_chacha20"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_poly1305"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_sha512"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_sha512_hkdf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_sha512_hmac"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_x25519"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "v_xchacha20"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "vector_of_string"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "vector_test"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "x16"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "x25519"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "x25519_dirty_fast"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "x32"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "xchacha20"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "xor_block"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 183,
+   "ref_exit": 0,
+   "ref_bytes": 309
+  },
+  {
+   "name": "kernel/cosf",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/cosf",
+   "configs": [
+    {
+     "hw": [
+      "basicmath___copysignf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___fabsf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___ieee754_acosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___ieee754_powf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___ieee754_rem_pio2f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___ieee754_sqrtf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___isinff"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___kernel_cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___kernel_sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___scalbnf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "cosf_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "cosf_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "cosf_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 14,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/cubic",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/cubic",
+   "configs": [
+    {
+     "hw": [
+      "basicmath___copysignf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___fabsf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___ieee754_acosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___ieee754_powf"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___ieee754_rem_pio2f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___ieee754_sqrtf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___isinff"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___kernel_cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___kernel_sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___scalbnf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "cubic_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "cubic_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "cubic_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "cubic_solveCubic"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 15,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/isqrt",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/isqrt",
+   "configs": [
+    {
+     "hw": [
+      "basicmath___copysignf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___fabsf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___ieee754_acosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___ieee754_powf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___ieee754_rem_pio2f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___ieee754_sqrtf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___isinff"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___kernel_cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___kernel_sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath___scalbnf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "basicmath_memcpy"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "isqrt_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "isqrt_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "isqrt_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "isqrt_usqrt"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 16,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "kernel/quicksort",
+   "domain": "kernel",
+   "desc": "TACLeBench kernel/quicksort",
+   "configs": [
+    {
+     "hw": [
+      "quicksort___atanf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort___copysignf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort___cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort___fabsf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort___ieee754_powf"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort___ieee754_rem_pio2f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort___ieee754_sqrtf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort___isinff"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort___kernel_cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort___kernel_sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort___scalbnf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort___sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort_compare_strings"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort_compare_vectors"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort_init"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort_pivot_strings"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort_pivot_vectors"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort_str"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort_strcmp"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort_swapi"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "quicksort_vec"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 23,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "general/ammunition",
+   "domain": "general",
+   "desc": "TACLeBench sequential/ammunition",
+   "configs": [
+    {
+     "hw": [
+      "ammunition_add_digit_to_unsigned_integer_without_overflow_reaction"
+     ],
+     "units": 1,
+     "time": 0.24,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_add_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_add_unsigned_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_add_unsigned_integer_without_overflow_reaction"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_arithm_test"
+     ],
+     "units": 1,
+     "time": 1.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_arithmetic_overflow_reaction"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_arithmetic_unsigned_overflow_reaction"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_atoi"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_bit_string_comparison"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_bit_string_copy"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_bit_string_move"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_bit_string_set"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_bits_test"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_bytes_comparison"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_change_integer_size"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_change_unsigned_integer_size"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_divide_integer"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_divide_unsigned_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_divide_unsigned_integer_without_overflow_reaction"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_eq_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_eq_unsigned_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_ge_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_ge_unsigned_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_gt_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_gt_unsigned_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_init"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_integer_and"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_integer_from_string"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_integer_not"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_integer_or"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_integer_shift_left"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_integer_shift_right"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_integer_to_based_string"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_integer_to_string"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_is_zero_bit_string"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_isdigit"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_isspace"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_le_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_le_unsigned_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_lt_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_lt_unsigned_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_main"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_make_complementary_code"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_memcmp"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_memcpy"
+     ],
+     "units": 1,
+     "time": 0.08,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_memmove"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_memset"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_multiply_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_multiply_unsigned_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_multiply_unsigned_integer_by_digit_without_overflow_reaction"
+     ],
+     "units": 1,
+     "time": 0.26,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_multiply_unsigned_integer_without_overflow_reaction"
+     ],
+     "units": 1,
+     "time": 0.09,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_ne_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_ne_unsigned_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_reset_str_arithm"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_reset_str_bits"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_return"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_reverse_bit_string_copy"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_sprintf_d"
+     ],
+     "units": 1,
+     "time": 0.09,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_sprintf_u"
+     ],
+     "units": 1,
+     "time": 0.07,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_strcmp"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_string_to_unsigned_integer_without_overflow_reaction"
+     ],
+     "units": 1,
+     "time": 0.22,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_subtract_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_subtract_unsigned_integer"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_subtract_unsigned_integer_without_overflow_reaction"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_unsigned_integer_and"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_unsigned_integer_from_string"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_unsigned_integer_not"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_unsigned_integer_or"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_unsigned_integer_remainder"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_unsigned_integer_shift_left"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_unsigned_integer_shift_right"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_unsigned_integer_to_based_string"
+     ],
+     "units": 1,
+     "time": 0.5,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ammunition_unsigned_integer_to_string"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 73,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/audiobeam",
+   "domain": "dsp",
+   "desc": "TACLeBench sequential/audiobeam",
+   "configs": [
+    {
+     "hw": [
+      "audiobeam___ceilf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam___copysignf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam___cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam___fabsf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam___floorf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam___ieee754_rem_pio2f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam___ieee754_sqrtf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam___isinff"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam___kernel_cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam___kernel_sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam___scalbnf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_adjust_delays"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_calc_beamforming_result"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_calc_delays"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_calc_distances"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_calc_single_pos"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_calc_weights_left_only"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_calc_weights_lr"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_calculate_energy"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_do_beamforming"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_find_max_in_arr"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_find_min_in_arr"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_init"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_init_data_queue"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_init_delays"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_malloc"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_parse_line"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_preprocess_delays"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_process_signal"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_wrapped_dec"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_wrapped_dec_offset"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_wrapped_inc"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "audiobeam_wrapped_inc_offset"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 35,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "dsp/fmref",
+   "domain": "dsp",
+   "desc": "TACLeBench sequential/fmref",
+   "configs": [
+    {
+     "hw": [
+      "fmref___atanf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref___cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref___fabsf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref___ieee754_rem_pio2f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref___kernel_cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref___kernel_sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref___sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref_fb_compact"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref_fb_ensure_writable"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref_get_floats"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref_init_equalizer"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref_init_lpf_data"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref_run_demod"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref_run_equalizer"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fmref_run_lpf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 18,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "crypto/rijndael_dec",
+   "domain": "crypto",
+   "desc": "TACLeBench sequential/rijndael_dec",
+   "configs": [
+    {
+     "hw": [
+      "rijndael_dec_decfile"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_dec_decrypt"
+     ],
+     "units": 1,
+     "time": 0.46,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_dec_feof"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_dec_fgetpos"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_dec_fread"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_dec_fseek"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_dec_fwrite"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_dec_init"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_dec_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_dec_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_dec_set_key"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_dec_toupper"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 12,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "crypto/rijndael_enc",
+   "domain": "crypto",
+   "desc": "TACLeBench sequential/rijndael_enc",
+   "configs": [
+    {
+     "hw": [
+      "rijndael_enc_encfile"
+     ],
+     "units": 1,
+     "time": 0.11,
+     "outcome": "CRASH",
+     "reason": "signal 11; "
+    },
+    {
+     "hw": [
+      "rijndael_enc_encrypt"
+     ],
+     "units": 1,
+     "time": 0.47,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_enc_feof"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_enc_fgetpos"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_enc_fillrand"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_enc_fread"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_enc_fseek"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_enc_fwrite"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_enc_init"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_enc_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_enc_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_enc_set_key"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rijndael_enc_toupper"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 13,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "multimedia/susan",
+   "domain": "multimedia",
+   "desc": "TACLeBench sequential/susan",
+   "configs": [
+    {
+     "hw": [
+      "susan___atanf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan___cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan___fabsf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan___ieee754_rem_pio2f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan___kernel_cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan___kernel_sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan___sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_call_susan"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_corner_draw"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_corners"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_corners_quick"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_edge_draw"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_edges"
+     ],
+     "units": 1,
+     "time": 0.09,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_edges_small"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_enlarge"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_expf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_get_image"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_getint"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_int_to_uchar"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_median"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_principle"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_principle_small"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_put_image"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_setup_brightness_lut"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_smoothing"
+     ],
+     "units": 1,
+     "time": 0.76,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_sqrtf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_thin"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_wccfeof"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_wccfgetc"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_wccfgetpos"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_wccfgets"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_wccfread"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_wccfreeall"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_wccfseek"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_wccmalloc"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_wccmemcpy"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "susan_wccmemset"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 40,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "flight/rosace-th1",
+   "domain": "flight",
+   "desc": "ROSACE flight controller (ONERA), thread 1",
+   "configs": [
+    {
+     "hw": [
+      "ROSACE_update_altitude_command"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ROSACE_write_outputs"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_10"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_50"
+     ],
+     "units": 1,
+     "time": 0.02,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_control_50474_fun"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_100449_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Va_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_10"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_control_50483_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_100"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_100452_fun"
+     ],
+     "units": 1,
+     "time": 0.11,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Vz_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__copysignf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__ieee754_rem_pio2f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__kernel_cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__kernel_sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "__scalbnf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "acosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "aircraft_dynamics"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "aircraft_dynamics495_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_10"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "altitude_hold_50464_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "atanf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_100458_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "az_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ceilf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "copy_output_vars"
+     ],
+     "units": 1,
+     "time": 0.08,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "cosf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "delta_e_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "delta_th_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.01,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "elevator"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "elevator489_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "engine"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "engine486_fun"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "fabsf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "floorf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "get_precedence_set"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "get_task_set"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_c0_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_100446_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "h_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "input_Va_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "input_h_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "isinff"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "log10f"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "logf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "output_delta_e_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "output_delta_th_c"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "powf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_100"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_100455_fun"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_25"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_33"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "q_filter_50"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "random"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th1_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th1_main"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th1_return"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th1_run_rosace"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ros_th1_thread1"
+     ],
+     "units": 1,
+     "time": 0.13,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rosace_init"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sinf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sqrtf"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "srandom"
+     ],
+     "units": 1,
+     "time": 0.0,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 84,
+   "ref_exit": 0,
+   "ref_bytes": 0
+  },
+  {
+   "name": "space/debie",
+   "domain": "space",
+   "desc": "DEBIE-1 space debris detector on-board software (ESA), test harness",
+   "configs": [
+    {
+     "hw": [
+      "Acquire_Hit"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "AcquisitionTask"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "AttachInterrupt"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Boot"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CalculateChecksum"
+     ],
+     "units": 1,
+     "time": 4.73,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CalculateQualityNumber"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Call_Patch"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Check_Current"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Check_No_Errors"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Check_Nonzero"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Check_RAM"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Check_Type_Size"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Check_Zero"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ClassifyEvent"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ClearErrorStatus"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ClearEvents"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ClearModeStatusError"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ClearSoftwareError"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Clear_Errors"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Clear_RTX_Errors"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Clear_SU_Error"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Clear_TC_Timer_Overflow_Flag"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Convert_AD"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CopyProgramCode"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CreateTask"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DAC_SelfTest"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DPU_SelfTest"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Data_Pointer"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DelayAwhile"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DisableAnalogSwitch"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DisableInterrupt"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Disable_Hit_Trigger"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "EnableAnalogSwitch"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "EnableInterrupt"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Enable_Hit_Trigger"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "End_Of_ADC"
+     ],
+     "units": 1,
+     "time": 0.08,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Event_Flag"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ExceedsLimit"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Exec_TC"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ExecuteChannelTest"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ExecuteCommand"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Fail_Check"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "FindMinQualityRecord"
+     ],
+     "units": 1,
+     "time": 0.61,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "FlushMail"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "GetElapsedTime"
+     ],
+     "units": 1,
+     "time": 0.48,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "GetFreeRecord"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "GetMemoryConfiguration"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "GetMode"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "GetQualityTerm"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "GetResetClass"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "GetVoltageStatus"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Get_Code_Byte"
+     ],
+     "units": 1,
+     "time": 0.76,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Get_Data_Byte"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Get_LSB1_Counter"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Get_LSB2_Counter"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Get_MSB_Counter"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Get_Result"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "HandleAcquisition"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "HandleHealthMonitoring"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "HandleHitTrigger"
+     ],
+     "units": 1,
+     "time": 0.1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "HandleTelecommand"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Handle_TC"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "HealthMonitoringTask"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "HighVoltageCurrent"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "HitTriggerTask"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Hit_Trigger_Flag"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "IncrementCounters"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "InitAcquisitionTask"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "InitClassification"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "InitCode_RAM"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "InitData_RAM"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "InitHealthMonitoring"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "InitHitTriggerTask"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "InitSystem"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "InitTC_LookUp"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "InitTelecommandTask"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Init_DPU"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Init_SU_Settings"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "LowVoltageCurrent"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "MeasureTemperature"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "MeasureVoltage"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "MemoryPatch"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Monitor"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Monitor_DPU_Voltage"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Monitor_Health"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Monitor_SU_Voltage"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Monitoring_Task_Tests"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Next"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Next_Rand"
+     ],
+     "units": 1,
+     "time": 0.07,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "PatchCode"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "PatchExecCommandOk"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Random_AD_Delay"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Random_Event"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ReadDelayCounters"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ReadRiseTimeCounter"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ReadSensorUnit"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Read_AD_Channel"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Read_TC_LSB"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Read_TC_MSB"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Reboot"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "RecordEvent"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Report_Checks"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Report_End_Of_ADC_Count"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Report_Event_Histo"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Report_Start_Conversion_Count"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ResetDelayCounters"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ResetEventQueueLength"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ResetInterruptMask"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ResetPeakDetector"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "RestoreSettings"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Rise_Time_Counter"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "RoughLogarithm"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SU_Self_Test_Tests"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SelectSelfTestChannel"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SelectStartSwitchLevel"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SelectTriggerSwitchLevel"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SelfTestChannel"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SelfTest_SU"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SendTaskMail"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Send_Patch_Code"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Send_Patch_Data"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Send_TC"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Send_TC_Word"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SetErrorStatus"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SetInterruptMask"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SetMemoryConfiguration"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SetMode"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SetModeStatusError"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SetSensorUnitOff"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SetSoftwareError"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SetTestPulseLevel"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SetTimeSlice"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SetTriggerLevel"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Set_AD_Delay"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Set_AD_Nominal"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Set_AD_Unlimited"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Set_DAC_Output"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Set_Data_Byte"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Set_SU_Error"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Set_SU_Self_Test_Ch"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Set_SU_TriggerLevels"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Set_TC_Error"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Set_TC_Timer_Overflow_Flag"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Set_Test_Pulse_Level"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ShortDelay"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Short_Value"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SignalMemoryErrors"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SignalPeakDetectorReset"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Sim_Self_Test_Trigger"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "StartSystem"
+     ],
+     "units": 1,
+     "time": 0.12,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Start_Conversion"
+     ],
+     "units": 1,
+     "time": 0.12,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Start_SU_SwitchingOn"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Switch_SU_Off"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Switch_SU_On"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Switch_SU_State"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "TC_Interrupt"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "TC_InterruptService"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "TC_Timer_Overflow_Flag"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "TM_InterruptService"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "TM_Tests"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "TelecommandExecutionTask"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "TemperatureFailure"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "TestMemBits"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "TestMemData"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "TestMemSeq"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Trigger_Hit"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Trigger_SU_Hit"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Trigger_Source_0"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Trigger_Source_1"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "UpdatePeriodCounter"
+     ],
+     "units": 1,
+     "time": 0.05,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "UpdateTarget"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "UpdateTime"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Update_ADC_Channel_Reg"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Update_SU_State"
+     ],
+     "units": 1,
+     "time": 0.06,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "V_Down"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "VoltageFailure"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "WaitInterrupt"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "WaitInterval"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "WaitMail"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "WaitTimeout"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "WriteMemory"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Write_TM_LSB"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Write_TM_MSB"
+     ],
+     "units": 1,
+     "time": 0.04,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "isr_send_message"
+     ],
+     "units": 1,
+     "time": 0.03,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "wcc_memcpy"
+     ],
+     "units": 1,
+     "time": 1.07,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 185,
+   "ref_exit": 0,
+   "ref_bytes": 168
+  }
+ ]
+}

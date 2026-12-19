@@ -1,0 +1,101 @@
+# Differential fuzzing of Ursa Major
+
+Ursa Major is tested on real C projects that CompCert already compiles.
+Each project is built twice:
+
+* all in software (`ccomp -fno-hardware`, the reference);
+* with one or more of its functions moved to hardware
+  (`-fhardware-functions=f,...`). Hardware functions run as their Kôika
+  units in the Cuttlesim simulator, connected to the CPU-side stub over
+  the MMIO bus.
+
+The two outputs (stdout and exit status) must be identical. The harness is
+`ursa/tests/fuzz/fuzz.py`. The corpus, with pinned commits, is
+`ursa/tests/fuzz/corpus.py`, and the OpenSSL driver is
+`ursa/tests/fuzz/openssl.py`.
+
+```
+python3 ursa/tests/fuzz/fuzz.py --fetch              # download the corpus
+python3 ursa/tests/fuzz/fuzz.py -j 4                 # every program, one function at a time
+python3 ursa/tests/fuzz/fuzz.py --openssl --fetch    # OpenSSL (built once with ccomp, ~15 min)
+dune test                                            # unit tests + the smoke subset
+dune build @fuzz                                     # the full campaign
+```
+
+Outcomes:
+* PASS: same output.
+* MISMATCH: different output, i.e. a miscompilation.
+* CRASH: the hardware build crashed.
+* HWFAIL: Ursa Major could not build the configuration.
+* HWTIMEOUT: the hardware build timed out.
+* SKIP: CompCert itself cannot compile or run the program.
+
+## Corpus
+
+| domain | programs |
+|---|---|
+| crypto | crypto-algorithms (AES, ARCFOUR, base64, Blowfish, DES, MD2, MD5, ROT-13, SHA-1, SHA-256), tiny-AES-c, Monocypher (the TIS-CI test driver), TACLeBench rijndael enc/dec, ndes, md5, sha, CompCert's sha1/sha3/aes/siphash24 |
+| flight control | ROSACE longitudinal flight controller (Airbus/ONERA case study), 5 thread configurations |
+| space | DEBIE-1 (ESA satellite instrument software, TACLeBench) |
+| automotive | TACLeBench statemate, lift, powerwindow |
+| DSP | TACLeBench adpcm, audiobeam, fft, filterbank, fir2dim, fmref, g723, gsm, iir, lms |
+| multimedia | cjpeg, epic, h264, huffman, jfdctint, mpeg2, susan |
+| other | TACLeBench kernels (sorting, math, matrices), petrinet, dijkstra, ammunition, anagram; CompCert's own test programs |
+| **OpenSSL 3.6.5** | libcrypto: SHA-2, AES-GCM, ChaCha20, Poly1305, SipHash, DES, RC4, block-cipher modes, SM3, SM4, Curve448, bignum |
+
+## Results (mode `each`: one hardware function per configuration)
+
+Final results, after the fixes below. Files:
+`ursa/tests/fuzz/results/each.json` (the full campaign), plus `rerun*.json`
+(the programs rerun after the fixes) and `openssl.json`.
+
+| domain | programs | configurations | PASS | CRASH | MISMATCH |
+|---|---|---|---|---|---|
+| automotive | 3 | 74 | 74 | 0 | 0 |
+| CompCert tests | 20 | 66 | 66 | 0 | 0 |
+| control | 1 | 3 | 3 | 0 | 0 |
+| crypto | 20 | 342 | 341 | 1 (benchmark bug) | 0 |
+| DSP | 12 | 187 | 187 | 0 | 0 |
+| flight control | 5 | 420 | 420 | 0 | 0 |
+| general | 2 | 98 | 98 | 0 | 0 |
+| kernels | 21 | 180 | 180 | 0 | 0 |
+| multimedia | 9 | 116 | 116 | 0 | 0 |
+| networking | 1 | 7 | 7 | 0 | 0 |
+| space | 1 | 185 | 185 | 0 | 0 |
+| **OpenSSL libcrypto** | 12 self-tests | 149 | 149 | 0 | 0 |
+| **total** | **107** | **1827** | **1826** | **1** | **0** |
+
+No configuration produced different output, and every function tested
+could be compiled to hardware: floating-point, recursive and
+pointer-heavy code included. Non-native operations become upcalls.
+
+The OpenSSL build is itself a test of the compiler. OpenSSL 3.6.5 (no
+assembly, static, no threads) compiled entirely with Ursa Major's ccomp
+passes all **4051** tests of its own test suite (`make test`).
+
+## Bugs found
+
+| bug | found by | fix |
+|---|---|---|
+| **Re-entrancy.** A hardware function that is called again while it is suspended in a call (recursion) overwrote its own registers in the unit. | CompCert test `fib.c` | The stub saves the registers live across the call in its own frame and restores them afterwards (`HWStub.live_after`, strict liveness). |
+| **Separate compilation.** Duplicate bus symbols and duplicate Cuttlesim definitions when two files have hardware functions. | `ursa/tests/multi` | A registry-based bus with weak entry points; unique module names; the bus is merged into each object with `ld -r`. |
+| **Reserved C++ identifiers.** Kôika renames identifiers containing `__` (reserved in C++), so the generated bus referred to a class that did not exist. 95 HWFAILs, on libm functions such as `__copysignf`. | ROSACE, TACLeBench | Module names collapse runs of underscores (`ursa-hwgen`). |
+| **Generator scalability.** `ursa-hwgen` took more than 10 minutes on large unrolled functions (e.g. OpenSSL's `sha256_block_data_order`, 1166 pseudo-registers). | OpenSSL, Monocypher | Hardware register allocation (design.md §5b): 1166 → 24 registers, 3 s. |
+| **Implicit declarations truncate pointers** (in third-party builds). An undeclared function returns `int`, so the upper half of a returned pointer was lost (`fdopen` in OpenSSL). | OpenSSL `test_rand_config` | `ccomp-gcc.sh` makes `-Wimplicit-function-declaration` an error. |
+
+## The remaining CRASH: a bug in the benchmark
+
+`crypto/rijndael_enc` with `rijndael_enc_encfile` in hardware crashes. This
+is undefined behaviour in the benchmark, not a miscompilation. In
+TACLeBench's `aes.c`, `rijndael_enc_encrypt` stores the 16-byte output
+block as four `unsigned long`s (`*(unsigned long *)(out_blk + 12) = ...`),
+written for 32-bit `long`. On x86-64 the last store writes 4 bytes past
+the end of the caller's 16-byte `outbuf`. In the software build those
+bytes land in unused frame space. In the hardware build the stub's frame
+places them over the return address. Both frame layouts are legitimate.
+
+## Fuzzing modes still to run
+
+`--mode all` (every function of a program in hardware at once) and
+`--mode random` (random subsets) exercise calls *between* units and nested
+upcalls. They have only been run on the smoke subset.
