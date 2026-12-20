@@ -50,7 +50,8 @@ Record options : Type := mkoptions {
   o_memport: bool;   (**r the unit has memory ports *)
   o_lports: nat;     (**r load ports (loads in flight at once); >= 1 with [o_memport] *)
   o_fports: nat;     (**r floating-point unit ports (0: float operations are upcalls) *)
-  o_narrow: bool     (**r 32-bit registers for 32-bit values *)
+  o_narrow: bool;    (**r 32-bit registers for 32-bit values *)
+  o_sports: nat      (**r store ports (stores per cycle); >= 1 with [o_memport] *)
 }.
 
 (** * Memory port registers *)
@@ -149,6 +150,25 @@ Definition fpu_op (op: operation) (args: list reg) : option (Z * reg * reg) :=
   | Ocmp (Ccompfs c), a :: b :: nil => Some (48 + cmp_code c, a, b)
   | Ocmp (Cnotcompfs c), a :: b :: nil => Some (56 + cmp_code c, a, b)
   | _, _ => None
+  end.
+
+(** Store ports: port 0 is the store half of [mport]; ports 1, 2, ... are
+    four more registers each, after the FPU ports.  The adapter performs
+    a cycle's stores in port order, which is program order. *)
+Record sport : Type := mksport { sp_req: reg; sp_addr: reg; sp_data: reg; sp_size: reg }.
+
+Definition sport_of (f: function) (j: nat) : sport :=
+  match j with
+  | O => let mp := mport_of f in mksport (mp_sreq mp) (mp_saddr mp) (mp_sdata mp) (mp_ssize mp)
+  | S j' =>
+      let b := Zpos (Pos.succ (max_reg_function f)) + 9 + 5 * 64 + 6 * 64 + 4 * Z.of_nat j' in
+      mksport (Z.to_pos b) (Z.to_pos (b + 1)) (Z.to_pos (b + 2)) (Z.to_pos (b + 3))
+  end.
+
+Fixpoint extra_sport_regs (f: function) (n: nat) : list reg :=
+  match n with
+  | O | S O => nil
+  | S n' => let p := sport_of f n' in extra_sport_regs f n' ++ (sp_req p :: sp_addr p :: sp_data p :: sp_size p :: nil)
   end.
 
 Definition chunk_size (c: memory_chunk) : Z := size_chunk c.
@@ -316,8 +336,8 @@ Definition touches (pend: pending) (i: instruction) : bool :=
     from [n].  [env] maps the registers written so far in this cycle to
     their new value (expressions over the registers at the beginning of
     the cycle); [cd] is the depth of the guarding branch conditions, [nb]
-    the number of branches the cycle can still go through; [smem]
-    records that the cycle has posted its store; [pend] are the loads
+    the number of branches the cycle can still go through; [smem] is
+    the number of stores the cycle has posted; [pend] are the loads
     issued in this cycle, whose values arrive later; [key] is the next
     free number for a wait state.  Returns the action, the states it
     can go to, and the next free number.
@@ -327,7 +347,7 @@ Definition touches (pend: pending) (i: instruction) : bool :=
     an instruction needs a value in flight, at a store (the adapter
     performs stores before loads), or when the ports run out, and goes
     to a wait state. *)
-Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem: bool)
+Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem: nat)
                (pend: pending) (key: wkeys) (n: node)
   : kaction * list target * wkeys :=
   let stop :=
@@ -412,12 +432,13 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
       | nil, Some ea =>
           let ea' := subst env ea in
           let d := subst env (rd src) in
-          if smem || negb (fits first cd ea') || negb (fits first cd d) then stop else
-          let req := KAseq (wr (mp_sreq mp) (KEconst 64 1))
-                     (KAseq (wr (mp_saddr mp) ea')
-                     (KAseq (wr (mp_sdata mp) d)
-                            (wr (mp_ssize mp) (KEconst 64 (chunk_size ch))))) in
-          match chain fuel' false env cd nb true pend key s with
+          if Nat.leb (Nat.max 1 (o_sports opts)) smem || negb (fits first cd ea') || negb (fits first cd d) then stop else
+          let sp := sport_of f smem in
+          let req := KAseq (wr (sp_req sp) (KEconst 64 1))
+                     (KAseq (wr (sp_addr sp) ea')
+                     (KAseq (wr (sp_data sp) d)
+                            (wr (sp_size sp) (KEconst 64 (chunk_size ch))))) in
+          match chain fuel' false env cd nb (S smem) pend key s with
           | (a', x, k) => (KAseq req a', x, k)
           end
       | _, _ => stop
@@ -446,7 +467,7 @@ Definition cmp_reg (r: reg) (op: kbinop) (k: Z) : kexpr := bin op (rd r) (KEcons
 
 (** The state of head [n]. *)
 Definition block (fuel: nat) (key: wkeys) (n: node) : kaction * list target * wkeys :=
-  chain fuel true (PTree.empty _) O (o_branches opts) false nil key n.
+  chain fuel true (PTree.empty _) O (o_branches opts) O nil key n.
 
 (** A wait state: once every load in flight has answered, take the
     values and go on from [n]. *)
@@ -463,7 +484,7 @@ Definition wait_block (fuel: nat) (key: wkeys) (n: node) (pend: pending) : kacti
                  end)
                  pend (PTree.empty _) in
   let clears := List.fold_left (fun a p => KAseq (wr (resp p) (KEconst 64 0)) a) pend KAskip in
-  match chain fuel false env0 O (o_branches opts) false nil key n with
+  match chain fuel false env0 O (o_branches opts) O nil key n with
   | (a', x, k) => (KAif ready (KAseq clears a') KAskip, x, k)
   end.
 
@@ -589,7 +610,8 @@ Definition transl_function (opts: options) (id: ident) (f0: function) : kdesign 
      kd_pc_width := pcw;
      kd_regs := used_regs f0 ++ (if o_memport opts
                                  then mport_regs (mport_of f0) ++ extra_lport_regs f0 (o_lports opts)
-                                 else nil) ++ fport_all_regs f0 (o_fports opts);
+                                 else nil) ++ fport_all_regs f0 (o_fports opts)
+                               ++ (if o_memport opts then extra_sport_regs f0 (o_sports opts) else nil);
      kd_entry := f.(fn_entrypoint);
      kd_rule := fast_rule pcw f.(fn_entrypoint) sts;
      kd_upcalls := fast_upcall_nodes opts f pcw |}.

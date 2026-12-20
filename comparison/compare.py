@@ -26,7 +26,7 @@ MEM_LATENCY = os.environ.get("URSA_MEM_LATENCY", "2")   # Bambu's default extern
 
 # Ursa Major configurations (README.md): the verified compiler, the
 # -fhw-fast baseline (one load in flight), and the optimizations, cumulative.
-OPT = ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem", "-fhw-fpu"]
+OPT = ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-store-ports=2", "-fhw-local-mem", "-fhw-fpu"]
 INL = ["-fhw-inline", "-fhw-inline-loops", "-fhw-inline-size=2000"]
 URSA_FLAGS = {
     "ursa-hw": [],

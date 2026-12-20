@@ -22,7 +22,7 @@ The top function is the one the perf suite moves to hardware
 |---|---|---|
 | `ursa-hw` | verified Ursa Major (default flags) | the unit's cycle counter (`URSA_STATS`) |
 | `ursa-fast` | `-fhw-fast -fhw-load-ports=1`: chaining, if-conversion, one memory port | same |
-| `ursa-opt` | `-fhw-fast -fhw-sched -fhw-load-ports=4 -fhw-local-mem -fhw-fpu` | same |
+| `ursa-opt` | `-fhw-fast -fhw-sched -fhw-load-ports=4 -fhw-store-ports=2 -fhw-local-mem -fhw-fpu` | same |
 | `ursa-opt-inl` | `ursa-opt` with `-fhw-inline -fhw-inline-loops -fhw-inline-size=2000` | same |
 | `ursa-opt-glob[-inl]` | `ursa-opt[-inl]` with `-fhw-local-globals` | same |
 | `bambu` | PandA Bambu 2026.11, `-O2`, default memories | Verilator co-simulation, start/end of each call |

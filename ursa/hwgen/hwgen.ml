@@ -31,7 +31,8 @@ type design = {
   kinds: (int * string) list;     (* upcall node -> kind (load, store, call, ...) *)
   memport: int list;              (* lreq laddr lsize rdata resp sreq saddr sdata ssize (HWFast.v), or [] *)
   loadports: int list list;
-  fpuports: int list list;        (* FPU ports: req op a b res resp (HWFast.fport_of 0, 1, ...) *)
+  fpuports: int list list;
+  storeports: int list list;      (* extra store ports: req addr data size (HWFast.sport_of 1, 2, ...) *)        (* FPU ports: req op a b res resp (HWFast.fport_of 0, 1, ...) *)
   regions: (string * int * int * int) list;  (* on-chip memories: kind (frame|rom), base register, offset, size *)       (* extra load ports: req addr size data resp (HWFast.lport_of 1, 2, ...) *)
   rule: S.t;
 }
@@ -43,7 +44,7 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; upcalls = [];
-                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; regions = []; rule = S.List [] } in
+                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -60,6 +61,8 @@ let parse_design (s: S.t) : design =
           | S.List [S.Atom "region"; k; r; o; z] ->
               d := { !d with regions = !d.regions @ [(atom k, int_of r, int_of o, int_of z)] }
           | S.List (S.Atom "narrow" :: _) -> ()   (* for synthesis wrappers (comparison/ursa_bus.py) *)
+          | S.List (S.Atom "storeport" :: rs) when List.length rs = 4 ->
+              d := { !d with storeports = !d.storeports @ [List.map int_of rs] }
           | S.List (S.Atom "fpuport" :: rs) when List.length rs = 6 ->
               d := { !d with fpuports = !d.fpuports @ [List.map int_of rs] }
           | S.List (S.Atom "loadport" :: rs) when List.length rs = 5 ->
@@ -272,13 +275,18 @@ let bus_unit buf d =
        p "    if (n != 1 && n != 2 && n != 4 && n != 8) { std::fprintf(stderr, \"[ursa] %s: bad memory request size %%llu\\n\", (unsigned long long) n); std::abort(); }\n  }\n" d.name;
        p "  void mem_service() {\n";
        p "    for (int i = 0; i < %d; i++) rused[i] = 0;\n" (max 1 nreg);
-       p "    if (get(%d) != 0) {\n" (ix sreq);
-       p "      { int g = region(get(%d), get(%d)); if (g >= 0) { rused[g]++; dirty[g] = true; if (st) st->mem_local++; } }\n" (ix saddr) (ix ssize);
-       p "      std::uint64_t a = get(%d), n = get(%d), v = get(%d);\n      check_size(n);\n" (ix saddr) (ix ssize) (ix sdata);
-       p "      std::memcpy((void*)(std::uintptr_t) a, &v, n);\n";
-       p "      if (st) st->mem_stores++;\n";
-       p "      if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: store %%llu byte(s) at 0x%%llx <- 0x%%llx\\n\", (unsigned long long) n, (unsigned long long) a, (unsigned long long) v);\n" d.name;
-       p "      set(%d, 0);\n    }\n" (ix sreq);
+       (* the stores, in port order (program order) *)
+       List.iter (fun sp ->
+           match sp with
+           | [q; a; v; z] ->
+               p "    if (get(%d) != 0) {\n" (ix q);
+               p "      { int g = region(get(%d), get(%d)); if (g >= 0) { rused[g]++; dirty[g] = true; if (st) st->mem_local++; } }\n" (ix a) (ix z);
+               p "      std::uint64_t a = get(%d), n = get(%d), v = get(%d);\n      check_size(n);\n" (ix a) (ix z) (ix v);
+               p "      std::memcpy((void*)(std::uintptr_t) a, &v, n);\n";
+               p "      if (st) st->mem_stores++;\n";
+               p "      if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: store %%llu byte(s) at 0x%%llx <- 0x%%llx\\n\", (unsigned long long) n, (unsigned long long) a, (unsigned long long) v);\n" d.name;
+               p "      set(%d, 0);\n    }\n" (ix q)
+           | _ -> ()) ([sreq; saddr; sdata; ssize] :: d.storeports);
        p "    bool stalled = false;\n";
        (* load ports: independent, each with its own latency (pipelined memory) *)
        List.iteri (fun j lp ->

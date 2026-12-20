@@ -181,6 +181,11 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
       (r mp.HWFast.mp_sreq) (r mp.HWFast.mp_saddr) (r mp.HWFast.mp_sdata) (r mp.HWFast.mp_ssize);
     (* the extra load ports 1 .. n-1 (HWFast.lport_of) *)
     List.iter (fun (k, r, o, z) -> fprintf oc " (region %s %ld %d %d)\n" k (P.to_int32 r) o z) (regions d f);
+    for j = 1 to !Ursaaux.option_hw_sports - 1 do
+      let sp = HWFast.sport_of f (Camlcoq.Nat.of_int j) in
+      fprintf oc " (storeport %ld %ld %ld %ld)\n"
+        (r sp.HWFast.sp_req) (r sp.HWFast.sp_addr) (r sp.HWFast.sp_data) (r sp.HWFast.sp_size)
+    done;
     for j = 0 to !Ursaaux.option_hw_fports - 1 do
       let fp = HWFast.fport_of f (Camlcoq.Nat.of_int j) in
       fprintf oc " (fpuport %ld %ld %ld %ld %ld %ld)\n"
@@ -198,7 +203,8 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
     (* the registers written masked to 32 bits (HWFast.narrow_regs) *)
     let opts = { HWFast.o_depth = Camlcoq.Nat.of_int 0; HWFast.o_branches = Camlcoq.Nat.of_int 0;
                  HWFast.o_memport = true; HWFast.o_lports = Camlcoq.Nat.of_int 1;
-                 HWFast.o_fports = Camlcoq.Nat.of_int 0; HWFast.o_narrow = true } in
+                 HWFast.o_fports = Camlcoq.Nat.of_int 0; HWFast.o_narrow = true;
+                 HWFast.o_sports = Camlcoq.Nat.of_int 1 } in
     fprintf oc " (narrow";
     List.iter (fun (r, _) -> fprintf oc " %ld" (P.to_int32 r)) (Maps.PTree.elements (HWFast.narrow_regs opts f));
     fprintf oc ")\n"

@@ -42,6 +42,7 @@ let option_hw_branches = ref 2
 let option_hw_memport = ref true
 let option_hw_lports = ref 2   (* -fhw-load-ports=N: loads in flight at once *)
 let option_hw_fports = ref 0   (* -fhw-fpu[=N]: floating-point unit ports *)
+let option_hw_sports = ref 1   (* -fhw-store-ports=N: stores per cycle *)
 let option_hw_narrow = ref false   (* -fhw-narrow: 32-bit registers for 32-bit values *)
 let option_hw_localmem = ref false   (* -fhw-local-mem: frame BRAM and constant ROMs *)
 let option_hw_localglobals = ref false   (* -fhw-local-globals: also writable globals (copy-in, write-back) *)
