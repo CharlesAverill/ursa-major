@@ -61,14 +61,16 @@ let coalesce (f: coq_function) (live: Regset.t PMap.t) : BinNums.positive PTree.
       List.iter (fun p -> RS.iter (fun r -> edge p r) ps) f.fn_params;
       (* base-address registers of the HWAddr prologue (a global's or the
          frame's address, defined once): each keeps a number of its own, so
-         that the stub need not save them around calls (HWStub.stub_code_pro) *)
+         that the stub need not save them around calls (HWStub.stub_code_pro;
+         -fhw-fast only: the verified stub saves every live register) *)
       let ndefs = Hashtbl.create 97 in
       List.iter (fun (_, i) -> List.iter (fun d ->
           Hashtbl.replace ndefs d (1 + Option.value (Hashtbl.find_opt ndefs d) ~default:0)) (defs i)) code;
       let pinned = Hashtbl.create 7 in
       List.iter (fun (_, i) -> match i with
           | Iop (Op.Oleal (Op.Aglobal _ | Op.Ainstack _), [], r, _)
-            when Hashtbl.find_opt ndefs r = Some 1 && not (List.mem r f.fn_params) ->
+            when !Ursaaux.option_hw_fast
+                 && Hashtbl.find_opt ndefs r = Some 1 && not (List.mem r f.fn_params) ->
               Hashtbl.replace pinned r (- (1 + Hashtbl.length pinned))
           | _ -> ()) code;
       (* greedy coloring, most constrained registers first *)

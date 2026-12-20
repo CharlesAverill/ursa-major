@@ -5,14 +5,21 @@ Require Import Values Memory Globalenvs Events LanguageInterface Smallstep.
 Require Import Op Registers RTL.
 Require Import HWAddr UrsaDevice.
 
-(** The verified instance: memory accesses are not rewritten. *)
-Local Notation hoist := (HWAddr.hoist false).
-Local Notation uses_sp := (HWAddr.uses_sp false).
-Local Notation globals_used := (HWAddr.globals_used false).
-Local Notation make_plan := (HWAddr.make_plan false).
-Local Notation build := (HWAddr.build false).
-Local Notation transf_function := (HWAddr.transf_function false).
-Local Notation transf_fundef := (HWAddr.transf_fundef false).
+(** For both instances: with [mem], loads and stores addressed through
+    the stack pointer or a symbol are rewritten too (HWFast's memory
+    ports). *)
+Section MEM.
+
+Variable mem: bool.
+
+Local Notation hoist := (HWAddr.hoist mem).
+Local Notation hoist_addr := HWAddr.hoist_addr.
+Local Notation uses_sp := (HWAddr.uses_sp mem).
+Local Notation globals_used := (HWAddr.globals_used mem).
+Local Notation make_plan := (HWAddr.make_plan mem).
+Local Notation build := (HWAddr.build mem).
+Local Notation transf_function := (HWAddr.transf_function mem).
+Local Notation transf_fundef := (HWAddr.transf_fundef mem).
 
 Definition match_fundef (ctx: program) (f tf: fundef) : Prop :=
   tf = f \/ tf = transf_fundef f.
@@ -21,9 +28,9 @@ Definition match_prog (p tp: program) :=
   match_program match_fundef eq p tp.
 
 Lemma transf_program_match is_hw p tp:
-  transf_program is_hw p = OK tp -> match_prog p tp.
+  transf_program_gen mem is_hw p = OK tp -> match_prog p tp.
 Proof.
-  intros T. unfold transf_program in T. eapply match_transform_partial_program2; eauto; cbn; intros.
+  intros T. eapply match_transform_partial_program2; eauto; cbn; intros.
   - inv H. destruct (is_hw i); [right|left]; auto.
   - inv H. auto.
 Qed.
@@ -103,8 +110,10 @@ Record tr_ok (f tf: function) (pl: plan) : Prop := {
 Lemma tr_ok_id f: tr_ok f f empty_plan.
 Proof.
   constructor; auto.
-  - intros pc i H. rewrite H. f_equal. destruct i; auto. destruct o; auto. destruct a; auto.
-    all: destruct l; auto.
+  - intros pc i H. rewrite H. f_equal. destruct i; cbn; auto.
+    + destruct o; auto. destruct a; auto. all: destruct l; auto.
+    + destruct mem; auto. destruct a; auto; destruct l; auto.
+    + destruct mem; auto. destruct a; auto; destruct l; auto.
   - unfold item_regs, items. cbn. tauto.
   - constructor.
 Qed.
@@ -300,6 +309,49 @@ Proof.
     rewrite ?Ptrofs.add_zero_l. assert (P64: Archi.ptr64 = true) by reflexivity. rewrite P64. repeat f_equal. apply Ptrofs.of_int64_to_int64. auto.
 Qed.
 
+(** Loads and stores (rewritten only with [mem]) *)
+
+Lemma hoist_load pl ch a args d s:
+  hoist pl (Iload ch a args d s) = Iload ch a args d s \/
+  exists a' args', hoist_addr pl a args = Some (a', args') /\ hoist pl (Iload ch a args d s) = Iload ch a' args' d s.
+Proof.
+  cbn. destruct mem; auto. destruct (hoist_addr pl a args) as [[a' args']|] eqn:H; eauto.
+Qed.
+
+Lemma hoist_store pl ch a args src s:
+  hoist pl (Istore ch a args src s) = Istore ch a args src s \/
+  exists a' args', hoist_addr pl a args = Some (a', args') /\ hoist pl (Istore ch a args src s) = Istore ch a' args' src s.
+Proof.
+  cbn. destruct mem; auto. destruct (hoist_addr pl a args) as [[a' args']|] eqn:H; eauto.
+Qed.
+
+Lemma gfind_items pl id r:
+  gfind id (p_globs pl) = Some r -> In (r, Oleal (Aglobal id Ptrofs.zero)) (items pl).
+Proof.
+  intros G. unfold items. apply in_or_app. right. apply in_map_iff. exists (id, r). split; auto.
+  clear - G. induction (p_globs pl) as [|[s' r'] l IH]; cbn in G; [discriminate|].
+  cbn. destruct (peq id s'); [inv G; subst; left; auto | right; auto].
+Qed.
+
+Lemma hoist_addr_eval pl a args a' args' b (rs rs': regset):
+  hoist_addr pl a args = Some (a', args') -> bases_hold pl (Vptr b Ptrofs.zero) rs' ->
+  eval_addressing tge (Vptr b Ptrofs.zero) a' rs'##args' = eval_addressing ge (Vptr b Ptrofs.zero) a rs##args.
+Proof.
+  intros H B. assert (P64: Archi.ptr64 = true) by reflexivity.
+  unfold hoist_addr in H. destruct a; try discriminate; destruct args; try discriminate.
+  - destruct (gfind i (p_globs pl)) as [r|] eqn:G; inv H.
+    unfold eval_addressing. rewrite P64. cbn.
+    rewrite (B _ _ (gfind_items _ _ _ G)). cbn. unfold Genv.symbol_address.
+    destruct (Genv.find_symbol se i); cbn; auto.
+    rewrite P64. rewrite ?Ptrofs.add_zero_l. repeat f_equal. apply Ptrofs.of_int64_to_int64. auto.
+  - destruct (p_sp pl) as [r|] eqn:P; inv H.
+    assert (V: rs'#r = Vptr b Ptrofs.zero).
+    { rewrite (B r (Oleal (Ainstack Ptrofs.zero))). reflexivity.
+      unfold items. rewrite P. cbn. auto. }
+    unfold eval_addressing. rewrite P64. cbn. rewrite V. cbn.
+    rewrite P64. rewrite ?Ptrofs.add_zero_l. repeat f_equal. apply Ptrofs.of_int64_to_int64. auto.
+Qed.
+
 Ltac uses H := intros; eapply max_reg_function_use; [eexact H|cbn;
   repeat match goal with |- context [match ?x with inl _ => _ | inr _ => _ end] => destruct x end;
   cbn; auto with coqlib].
@@ -319,7 +371,11 @@ Lemma step_simulation S1 t S2:
 Proof.
   induction 1; intros S1' MS; inv MS;
     try (assert (TC := to_code _ _ _ OK _ _ H);
-         lazymatch type of H with _ = Some (Iop _ _ _ _) => idtac | _ => cbn in TC end).
+         lazymatch type of H with
+         | _ = Some (Iop _ _ _ _) => idtac
+         | _ = Some (Iload _ _ _ _ _) => idtac
+         | _ = Some (Istore _ _ _ _ _) => idtac
+         | _ => cbn in TC end).
   - (* nop *)
     eexists; split. apply plus_one. eapply exec_Inop; eauto.
     econstructor; eauto.
@@ -330,17 +386,28 @@ Proof.
     eexists; split. apply plus_one. eapply exec_Iop; eauto. rewrite EV. eauto.
     econstructor; eauto.
   - (* load *)
-    assert (AA: rs'##args = rs##args) by (eapply agree_args; [eexact H | intros ? ?; cbn; auto with coqlib | exact AG]).
     edestruct agree_set as [A2 B2]; eauto. reflexivity.
-    eexists; split. apply plus_one. eapply exec_Iload; eauto.
-    rewrite AA. eauto.
-    econstructor; eauto.
+    destruct (hoist_load pl chunk addr args dst pc') as [E | (a' & args' & HA & E)]; rewrite E in TC.
+    + assert (AA: rs'##args = rs##args) by (eapply agree_args; [eexact H | intros ? ?; cbn; auto with coqlib | exact AG]).
+      eexists; split. apply plus_one. eapply exec_Iload; eauto.
+      rewrite AA. eauto.
+      econstructor; eauto.
+    + destruct SP as [b ->].
+      eexists; split. apply plus_one. eapply exec_Iload; eauto.
+      erewrite hoist_addr_eval; eauto.
+      econstructor; eauto.
   - (* store *)
-    assert (AA: rs'##args = rs##args) by (eapply agree_args; [eexact H | intros ? ?; cbn; auto with coqlib | exact AG]).
-    eexists; split. apply plus_one. eapply exec_Istore; eauto.
-    rewrite AA. eauto.
-    rewrite AG; eauto. eapply max_reg_function_use; eauto. cbn. auto.
-    econstructor; eauto.
+    destruct (hoist_store pl chunk addr args src pc') as [E | (a' & args' & HA & E)]; rewrite E in TC.
+    + assert (AA: rs'##args = rs##args) by (eapply agree_args; [eexact H | intros ? ?; cbn; auto with coqlib | exact AG]).
+      eexists; split. apply plus_one. eapply exec_Istore; eauto.
+      rewrite AA. eauto.
+      rewrite AG; eauto. eapply max_reg_function_use; eauto. cbn. auto.
+      econstructor; eauto.
+    + pose proof SP as [b ->].
+      eexists; split. apply plus_one. eapply exec_Istore; eauto.
+      erewrite hoist_addr_eval; eauto.
+      rewrite AG; eauto. eapply max_reg_function_use; eauto. cbn. auto.
+      econstructor; eauto.
   - (* call *)
     edestruct functions_translated as (c & tfd & TF & MF); eauto.
     assert (RA: ros_address tge ros rs' = ros_address ge ros rs).
@@ -500,3 +567,5 @@ Proof.
     exists tt, q1. intuition subst; eauto.
   - eauto using step_simulation.
 Qed.
+
+End MEM.

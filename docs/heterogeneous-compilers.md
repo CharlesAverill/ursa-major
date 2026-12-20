@@ -110,7 +110,7 @@ technique the systems above use:
    accelerator. In CompCert this is the inlining heuristic
    (`Inlining.should_inline`, unverified by design: the inlining proof
    holds for any choice), so inlining the callees of hardware functions
-   **keeps the compiler verified**. *Done since* (`-fhw-inline`): with
+   **keeps the compiler verified**. *Done since* (`-fhw-inline`, opt-in): with
    callees that loop, tiny-aes improves 25×, but md5 loses to DDR
    latency, so the choice needs profiles or local memories.
 2. **Memory latency and bandwidth.** sha256 issues 472 memory accesses
@@ -128,6 +128,34 @@ other verified flow, and it compiles whole programs with no CPU, no
 external calls and no I/O. Ursa Major is, as far as we know, the only
 verified flow for *heterogeneous* programs, where hardware functions
 call software and share its memory.
+
+## 4. Against plain hardware (rough)
+
+These are cycles per call of `-fhw-fast`, set against textbook
+designs: one round or step per cycle, or a loop pipelined at one
+iteration per cycle. They are rules of thumb, not measurements.
+
+| kernel | Ursa Major `-fhw-fast` | textbook design | gap |
+|---|---|---|---|
+| md5 block | 106 | ~64–70 | ~1.6× |
+| matrix1 (10×10, 1000 MACs) | 3112 | ~1000 (II = 1) | ~3× (10×+ against unrolled designs) |
+| sha256 block | 465 | ~65–70 | ~7× |
+| aes block | 630 | ~11–14 | ~50× |
+| tiny-aes block | 3858 (1805 with `-fhw-inline-loops`) | ~11–14 | ~150–300× |
+
+On compute the gap is a few times, the same band as Vericert's
+1.6–3.6× behind Bambu. On table lookups it is one to two orders of
+magnitude: every lookup is a 40-cycle DDR load, where real designs
+keep their tables in on-chip memory. LegUp, Bambu and Vitis pipeline
+loops and use local memories, so they come close to the textbook
+column.
+
+End to end, the gap is larger still: a hand-built accelerator beats
+the A53, and ours does not (best KV260 estimate: 0.72× of software).
+The per-call interface costs it: MMIO arguments, calls that upcall, and
+DDR latency. Twill's 22× and C2H's 6–10× were measured against slow
+soft cores. Against a GHz-class A53 and a 200 MHz fabric, the hardware
+needs more than 6× fewer cycles than the CPU just to break even.
 
 ## Sources
 

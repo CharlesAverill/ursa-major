@@ -40,7 +40,8 @@ Section MEM.
 (** With [mem], loads and stores whose addressing mode mentions the stack
     pointer or a symbol are rewritten too (onto the base registers), so
     that a unit with a memory port (HWFast) can compute their address.
-    The verified pipeline uses [mem = false]. *)
+    ([Abased]/[Abasedscaled] are 32-bit modes: they do not occur on
+    x86-64.) *)
 Variable mem: bool.
 
 Definition hoist_addr (pl: plan) (a: addressing) (args: list reg) : option (addressing * list reg) :=
@@ -49,10 +50,6 @@ Definition hoist_addr (pl: plan) (a: addressing) (args: list reg) : option (addr
       match p_sp pl with Some r => Some (Aindexed (Ptrofs.unsigned ofs), r :: nil) | None => None end
   | Aglobal id ofs, nil =>
       match gfind id (p_globs pl) with Some r => Some (Aindexed (Ptrofs.unsigned ofs), r :: nil) | None => None end
-  | Abased id ofs, a1 :: nil =>
-      match gfind id (p_globs pl) with Some r => Some (Aindexed2 (Ptrofs.unsigned ofs), r :: a1 :: nil) | None => None end
-  | Abasedscaled sc id ofs, a1 :: nil =>
-      match gfind id (p_globs pl) with Some r => Some (Aindexed2scaled sc (Ptrofs.unsigned ofs), r :: a1 :: nil) | None => None end
   | _, _ => None
   end.
 
@@ -109,8 +106,7 @@ Definition globals_used (c: code) : list ident :=
   map fst (PTree.elements
     (PTree.fold (fun s _ i => match i with
                               | Iop (Oleal (Aglobal id _)) nil _ _ => PTree.set id tt s
-                              | Iload _ (Aglobal id _ | Abased id _ | Abasedscaled _ id _) _ _ _
-                              | Istore _ (Aglobal id _ | Abased id _ | Abasedscaled _ id _) _ _ _ =>
+                              | Iload _ (Aglobal id _) _ _ _ | Istore _ (Aglobal id _) _ _ _ =>
                                   if mem then PTree.set id tt s else s
                               | _ => s end) c (PTree.empty unit))).
 
@@ -120,10 +116,18 @@ Fixpoint number (l: list ident) (r: reg) : list (ident * reg) :=
   | s :: l' => (s, r) :: number l' (Pos.succ r)
   end.
 
+(** Without [mem], the stub saves every base register live across a
+    call, so hoisting is capped: a function that names dozens of
+    globals and makes hundreds of calls would otherwise overwhelm the
+    stub's register allocation. Globals beyond the cap keep their
+    upcalls. *)
+Definition max_globals : nat := 8.
+
 Definition make_plan (f: function) : plan :=
   let r0 := Pos.succ (max_reg_function f) in
+  let gs := globals_used f.(fn_code) in
   mkplan (if uses_sp f.(fn_code) then Some r0 else None)
-         (number (globals_used f.(fn_code)) (Pos.succ r0)).
+         (number (if mem then gs else firstn max_globals gs) (Pos.succ r0)).
 
 Definition plan_ok (f: function) (pl: plan) : bool :=
   forallb (fun r => Pos.ltb (max_reg_function f) r) (item_regs pl)

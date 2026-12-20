@@ -199,7 +199,7 @@ Lemma transf_c_program_hw_inv p asm designs:
     match_if optim_constprop Renumberproof.match_prog p10 p11 /\
     match_if optim_CSE CSEproofC.match_prog p11 p12 /\
     match_if optim_redundancy DeadcodeproofC.match_prog p12 p13 /\
-    (exists p13a, HWAddrproof.match_prog p13 p13a /\ HWCoalesceproof.match_prog p13a p14) /\
+    (exists p13a, HWAddrproof.match_prog false p13 p13a /\ HWCoalesceproof.match_prog p13a p14) /\
     ursa_split p14 = OK (tp, designs) /\
     transf_rtl_backend tp = OK asm.
 Proof.
@@ -243,7 +243,7 @@ Proof.
   split; [apply total_if_match; apply Renumberproof.transf_program_match|].
   split; [eapply partial_if_match; eauto; apply CSEproofC.transf_program_match|].
   split; [eapply partial_if_match; eauto; apply DeadcodeproofC.transf_program_match|].
-  split. { exists p13a. split; [eapply HWAddrproof.transf_program_match; eauto|].
+  split. { exists p13a. split; [eapply (HWAddrproof.transf_program_match false); eauto|].
            eapply HWCoalesceproof.transf_program_match; eauto. }
   split; auto.
 Qed.

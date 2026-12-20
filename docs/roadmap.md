@@ -55,7 +55,7 @@ models, reports.
 heterogeneous compilers: [heterogeneous-compilers.md](heterogeneous-compilers.md).*
 
 0. **Inline the callees of hardware functions.** *Done* (`-fhw-inline`,
-   verified for free). The default rule (loop-free callees) is about
+   opt-in, verified for free). The default rule (loop-free callees) is about
    neutral; with loops, tiny-aes gets 25× better and md5 worse
    (performance.md). Choosing per call site needs profiles (phase 2b).
 1. **Local memory.** Keep non-escaping stack slots and arrays in on-chip

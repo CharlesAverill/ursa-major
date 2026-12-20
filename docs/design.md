@@ -317,7 +317,7 @@ if nothing else writes it, since its value is then the same in every
 activation. The coalescing oracle gives each base register a number of
 its own, so that this is the case.
 
-**Inlining callees** (`-fhw-inline`, on by default, in both compilers:
+**Inlining callees** (`-fhw-inline`, off by default, in both compilers:
 `backend/Inliningaux.ml`). The functions that hardware functions call
 are inlined into them, if they are not hardware functions themselves,
 not recursive, at most 400 RTL instructions, free of loops

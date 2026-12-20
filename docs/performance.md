@@ -148,19 +148,34 @@ What this says:
   process start-up of a binary that links the C++ simulator. These
   workloads should time the kernel, not the process (to do); their
   counters are what matters.
-* **Inlining the callees of hardware functions** (`-fhw-inline`, on by
-  default; results in `ursa/perf/results/local-sim-2026-12-20-inline.json`,
-  variants `hw-noinline`, `hw-fast-noinline`, `hw-fast-inlineloops`).
-  The default inlines only loop-free callees that the unit can execute
-  without upcalls, and is about neutral: adpcm-enc gains (upcalls per
-  call 16 → 9), aes loses slightly. `-fhw-inline-loops` also inlines
-  callees with loops. tiny-aes then gets 25× better on the KV260
-  estimate (0.012 → 0.305: 1431 upcalls per call → 0), but md5 gets
-  worse (0.198 → 0.144). Its inlined byte loops (`md5_decode`) pay the
+* **Inlining the callees of hardware functions** (`-fhw-inline`, opt-in;
+  results in `ursa/perf/results/local-sim-2026-12-20-inline.json`).
+  It inlines only loop-free callees that the unit can execute without
+  upcalls, and is about neutral: adpcm-enc gains (upcalls per call
+  16 → 9), aes loses slightly. `-fhw-inline-loops` also inlines callees
+  with loops. tiny-aes then gets 25× better on the KV260 estimate
+  (0.012 → 0.305: 1431 upcalls per call → 0), but md5 gets worse
+  (0.198 → 0.144). Its inlined byte loops (`md5_decode`) pay the
   assumed 40-cycle DDR latency per load, where the CPU hits its cache.
   No static rule wins everywhere: the choice weighs memory latency
   against the cost of a call, which is a job for profile-guided
   selection (roadmap, phase 2b) and for local memories.
+* **Which part of `-fhw-fast` helps** (cycles per call; KV260 estimate
+  in parentheses; variants `hw-fast-chain` = chaining only,
+  `hw-fast-nomem` = chaining + if-conversion, `hw-fast-mem` = ports
+  only):
+
+  | workload | hw | chain | chain+if | ports | all |
+  |---|---|---|---|---|---|
+  | sha256 | 6611 | 1075 | 1009 | 4404 (0.03) | 465 (0.03) |
+  | md5 | 713 (0.06) | 138 (0.07) | 138 | 652 (0.16) | 106 (0.20) |
+  | matrix1 | 17352 (0.27) | 9412 (0.27) | 8312 | 14834 (0.49) | 3112 (0.47) |
+  | adpcm-enc | 952 (0.53) | 406 (0.55) | 372 | 622 (0.56) | 156 (0.62) |
+  | debie | 115 (0.56) | 57 (0.60) | 52 | 96 (0.71) | 35 (0.72) |
+
+  Chaining cuts the cycles, but the end-to-end estimate hardly moves
+  without the ports: upcalls and MMIO dominate. The ports give the
+  end-to-end gain. If-conversion adds 5–10%.
 * The wall time of a one-call workload varies by about ±20% between
   variants with identical counters (matrix1: 0.51 vs 0.41 estimated).
   Compare those by their counters.

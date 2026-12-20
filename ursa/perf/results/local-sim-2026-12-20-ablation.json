@@ -1,0 +1,3097 @@
+{
+ "format": "ursa-perf-1",
+ "meta": {
+  "date": "2026-12-20T10:42:47",
+  "target": "local-sim",
+  "target_config": {
+   "kind": "local",
+   "ccomp": "$ROOT/_build/default/dist/bin/ccomp",
+   "gcc": "gcc",
+   "cc_runner": "gcc"
+  },
+  "commit": "8f7233b1",
+  "host_cpu": "Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz",
+  "host": "Linux-6.17.9-76061709-generic-x86_64-with-glibc2.35",
+  "reps": 1,
+  "seed": 1,
+  "ccomp_sha256": "47876833278ca4ccce9a2dc15ffe6e2ceed9fa286bf54b7cca4006740480ddb1",
+  "variants": [
+   "sw-ccomp",
+   "hw",
+   "hw-fast-chain",
+   "hw-fast-nomem",
+   "hw-fast-mem",
+   "hw-fast"
+  ]
+ },
+ "results": [
+  {
+   "workload": "sha256",
+   "program": "crypto/sha256",
+   "hw": [
+    "sha256_transform"
+   ],
+   "role": "kernel",
+   "variants": {
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 7085520,
+       "utime_ns": 7013000,
+       "stime_ns": 0,
+       "maxrss_kb": 1440,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1604806023,
+       "utime_ns": 1604625000,
+       "stime_ns": 0,
+       "maxrss_kb": 3672,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 568143586,
+          "name": "sha256_transform",
+          "starts": 15629,
+          "resumes": 7408146,
+          "upcalls": 7408146,
+          "cycles": 103323319,
+          "mmio_reads": 30335889,
+          "mmio_writes": 21146037,
+          "sim_ns": 1004725641,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 6251600,
+           "store": 1125288,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 31258,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-chain": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1147125172,
+       "utime_ns": 1145755000,
+       "stime_ns": 999000,
+       "maxrss_kb": 3580,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 568143586,
+          "name": "sha256_transform",
+          "starts": 15629,
+          "resumes": 7376888,
+          "upcalls": 7376888,
+          "cycles": 16801175,
+          "mmio_reads": 30273373,
+          "mmio_writes": 21083521,
+          "sim_ns": 558124143,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 6251600,
+           "store": 1125288,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-nomem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1194752388,
+       "utime_ns": 1192580000,
+       "stime_ns": 2000000,
+       "maxrss_kb": 3580,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 568143586,
+          "name": "sha256_transform",
+          "starts": 15629,
+          "resumes": 7376888,
+          "upcalls": 7376888,
+          "cycles": 15769661,
+          "mmio_reads": 30273373,
+          "mmio_writes": 21083521,
+          "sim_ns": 609063738,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 6251600,
+           "store": 1125288,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-mem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 950242912,
+       "utime_ns": 948975000,
+       "stime_ns": 999000,
+       "maxrss_kb": 3580,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 568143586,
+          "name": "sha256_transform",
+          "starts": 15629,
+          "resumes": 0,
+          "upcalls": 0,
+          "cycles": 68830116,
+          "mmio_reads": 15629,
+          "mmio_writes": 78145,
+          "sim_ns": 945429590,
+          "mem_loads": 6251600,
+          "mem_stores": 1125288,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 712383196,
+       "utime_ns": 711169000,
+       "stime_ns": 1000000,
+       "maxrss_kb": 3652,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 568143586,
+          "name": "sha256_transform",
+          "starts": 15629,
+          "resumes": 0,
+          "upcalls": 0,
+          "cycles": 7267485,
+          "mmio_reads": 15629,
+          "mmio_writes": 78145,
+          "sim_ns": 707308622,
+          "mem_loads": 6251600,
+          "mem_stores": 1125288,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "workload": "aes",
+   "program": "crypto/aes",
+   "hw": [
+    "aes_encrypt",
+    "aes_decrypt"
+   ],
+   "role": "kernel",
+   "variants": {
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 517971,
+       "utime_ns": 0,
+       "stime_ns": 454000,
+       "maxrss_kb": 1396,
+       "out_sha": "52ce4dc4f19200530383b053eec7aa11b3e87a654b9c7c8d833f501f5ec88468",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 2068595,
+       "utime_ns": 994000,
+       "stime_ns": 994000,
+       "maxrss_kb": 3736,
+       "out_sha": "52ce4dc4f19200530383b053eec7aa11b3e87a654b9c7c8d833f501f5ec88468",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 185096367,
+          "name": "aes_encrypt",
+          "starts": 46,
+          "resumes": 4958,
+          "upcalls": 4958,
+          "cycles": 13994,
+          "mmio_reads": 22944,
+          "mmio_writes": 21210,
+          "sim_ns": 237394,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 736,
+           "store-stack": 736,
+           "load": 736,
+           "store": 736,
+           "call": 1968,
+           "builtin": 0,
+           "cond": 0,
+           "op": 46,
+           "other": 0
+          }
+         },
+         {
+          "id": 964061811,
+          "name": "aes_decrypt",
+          "starts": 4,
+          "resumes": 484,
+          "upcalls": 484,
+          "cycles": 1392,
+          "mmio_reads": 2176,
+          "mmio_writes": 2008,
+          "sim_ns": 33309,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 64,
+           "store-stack": 64,
+           "load": 64,
+           "store": 64,
+           "call": 224,
+           "builtin": 0,
+           "cond": 0,
+           "op": 4,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-chain": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1968985,
+       "utime_ns": 953000,
+       "stime_ns": 953000,
+       "maxrss_kb": 3648,
+       "out_sha": "52ce4dc4f19200530383b053eec7aa11b3e87a654b9c7c8d833f501f5ec88468",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 185096367,
+          "name": "aes_encrypt",
+          "starts": 46,
+          "resumes": 4912,
+          "upcalls": 4912,
+          "cycles": 9970,
+          "mmio_reads": 22852,
+          "mmio_writes": 21118,
+          "sim_ns": 194522,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 736,
+           "store-stack": 736,
+           "load": 736,
+           "store": 736,
+           "call": 1968,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         },
+         {
+          "id": 964061811,
+          "name": "aes_decrypt",
+          "starts": 4,
+          "resumes": 480,
+          "upcalls": 480,
+          "cycles": 976,
+          "mmio_reads": 2168,
+          "mmio_writes": 2000,
+          "sim_ns": 22404,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 64,
+           "store-stack": 64,
+           "load": 64,
+           "store": 64,
+           "call": 224,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-nomem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1980771,
+       "utime_ns": 1916000,
+       "stime_ns": 0,
+       "maxrss_kb": 3608,
+       "out_sha": "52ce4dc4f19200530383b053eec7aa11b3e87a654b9c7c8d833f501f5ec88468",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 185096367,
+          "name": "aes_encrypt",
+          "starts": 46,
+          "resumes": 4912,
+          "upcalls": 4912,
+          "cycles": 9916,
+          "mmio_reads": 22852,
+          "mmio_writes": 21118,
+          "sim_ns": 189733,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 736,
+           "store-stack": 736,
+           "load": 736,
+           "store": 736,
+           "call": 1968,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         },
+         {
+          "id": 964061811,
+          "name": "aes_decrypt",
+          "starts": 4,
+          "resumes": 480,
+          "upcalls": 480,
+          "cycles": 968,
+          "mmio_reads": 2168,
+          "mmio_writes": 2000,
+          "sim_ns": 22609,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 64,
+           "store-stack": 64,
+           "load": 64,
+           "store": 64,
+           "call": 224,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-mem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 7581395,
+       "utime_ns": 7517000,
+       "stime_ns": 0,
+       "maxrss_kb": 4044,
+       "out_sha": "52ce4dc4f19200530383b053eec7aa11b3e87a654b9c7c8d833f501f5ec88468",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 185096367,
+          "name": "aes_encrypt",
+          "starts": 46,
+          "resumes": 938,
+          "upcalls": 938,
+          "cycles": 91146,
+          "mmio_reads": 6534,
+          "mmio_writes": 6764,
+          "sim_ns": 5544825,
+          "mem_loads": 16848,
+          "mem_stores": 24408,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 938,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         },
+         {
+          "id": 964061811,
+          "name": "aes_decrypt",
+          "starts": 4,
+          "resumes": 108,
+          "upcalls": 108,
+          "cycles": 10024,
+          "mmio_reads": 652,
+          "mmio_writes": 672,
+          "sim_ns": 680406,
+          "mem_loads": 1824,
+          "mem_stores": 2676,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 108,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 4444441,
+       "utime_ns": 4378000,
+       "stime_ns": 0,
+       "maxrss_kb": 4056,
+       "out_sha": "52ce4dc4f19200530383b053eec7aa11b3e87a654b9c7c8d833f501f5ec88468",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 185096367,
+          "name": "aes_encrypt",
+          "starts": 46,
+          "resumes": 938,
+          "upcalls": 938,
+          "cycles": 28390,
+          "mmio_reads": 6534,
+          "mmio_writes": 6764,
+          "sim_ns": 2795665,
+          "mem_loads": 16848,
+          "mem_stores": 24408,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 938,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         },
+         {
+          "id": 964061811,
+          "name": "aes_decrypt",
+          "starts": 4,
+          "resumes": 108,
+          "upcalls": 108,
+          "cycles": 3124,
+          "mmio_reads": 652,
+          "mmio_writes": 672,
+          "sim_ns": 347973,
+          "mem_loads": 1824,
+          "mem_stores": 2676,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 108,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "workload": "tiny-aes",
+   "program": "crypto/tiny-aes",
+   "hw": [
+    "Cipher",
+    "InvCipher"
+   ],
+   "role": "kernel",
+   "variants": {
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 595366,
+       "utime_ns": 0,
+       "stime_ns": 538000,
+       "maxrss_kb": 1524,
+       "out_sha": "4af775b550e30d093029e2c9cda188b570fe74d5cc0f5b65dc6455f78bdb27db",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 33698985,
+       "utime_ns": 33630000,
+       "stime_ns": 0,
+       "maxrss_kb": 3844,
+       "out_sha": "4af775b550e30d093029e2c9cda188b570fe74d5cc0f5b65dc6455f78bdb27db",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 83359774,
+          "name": "InvCipher",
+          "starts": 5,
+          "resumes": 33900,
+          "upcalls": 33900,
+          "cycles": 118935,
+          "mmio_reads": 516115,
+          "mmio_writes": 508050,
+          "sim_ns": 3360774,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 2920,
+           "store": 2120,
+           "call": 28855,
+           "builtin": 0,
+           "cond": 0,
+           "op": 5,
+           "other": 0
+          }
+         },
+         {
+          "id": 955146091,
+          "name": "Cipher",
+          "starts": 17,
+          "resumes": 25279,
+          "upcalls": 25296,
+          "cycles": 127109,
+          "mmio_reads": 121312,
+          "mmio_writes": 88315,
+          "sim_ns": 1454922,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 15436,
+           "store": 7208,
+           "call": 2635,
+           "builtin": 0,
+           "cond": 0,
+           "op": 17,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-chain": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 30406892,
+       "utime_ns": 29361000,
+       "stime_ns": 978000,
+       "maxrss_kb": 3792,
+       "out_sha": "4af775b550e30d093029e2c9cda188b570fe74d5cc0f5b65dc6455f78bdb27db",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 83359774,
+          "name": "InvCipher",
+          "starts": 5,
+          "resumes": 33895,
+          "upcalls": 33895,
+          "cycles": 69030,
+          "mmio_reads": 487250,
+          "mmio_writes": 479185,
+          "sim_ns": 2134284,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 2920,
+           "store": 2120,
+           "call": 28855,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         },
+         {
+          "id": 955146091,
+          "name": "Cipher",
+          "starts": 17,
+          "resumes": 25262,
+          "upcalls": 25279,
+          "cycles": 54740,
+          "mmio_reads": 118660,
+          "mmio_writes": 85663,
+          "sim_ns": 1068819,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 15436,
+           "store": 7208,
+           "call": 2635,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-nomem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 30645785,
+       "utime_ns": 30585000,
+       "stime_ns": 0,
+       "maxrss_kb": 3792,
+       "out_sha": "4af775b550e30d093029e2c9cda188b570fe74d5cc0f5b65dc6455f78bdb27db",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 83359774,
+          "name": "InvCipher",
+          "starts": 5,
+          "resumes": 33895,
+          "upcalls": 33895,
+          "cycles": 67800,
+          "mmio_reads": 487250,
+          "mmio_writes": 479185,
+          "sim_ns": 2154523,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 2920,
+           "store": 2120,
+           "call": 28855,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         },
+         {
+          "id": 955146091,
+          "name": "Cipher",
+          "starts": 17,
+          "resumes": 25262,
+          "upcalls": 25279,
+          "cycles": 50558,
+          "mmio_reads": 118660,
+          "mmio_writes": 85663,
+          "sim_ns": 1123926,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 15436,
+           "store": 7208,
+           "call": 2635,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-mem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 27804414,
+       "utime_ns": 26750000,
+       "stime_ns": 990000,
+       "maxrss_kb": 3792,
+       "out_sha": "4af775b550e30d093029e2c9cda188b570fe74d5cc0f5b65dc6455f78bdb27db",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 83359774,
+          "name": "InvCipher",
+          "starts": 5,
+          "resumes": 28855,
+          "upcalls": 28855,
+          "cycles": 79680,
+          "mmio_reads": 466170,
+          "mmio_writes": 466185,
+          "sim_ns": 3890834,
+          "mem_loads": 2920,
+          "mem_stores": 2120,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 28855,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         },
+         {
+          "id": 955146091,
+          "name": "Cipher",
+          "starts": 17,
+          "resumes": 2618,
+          "upcalls": 2635,
+          "cycles": 78115,
+          "mmio_reads": 24956,
+          "mmio_writes": 24939,
+          "sim_ns": 1372447,
+          "mem_loads": 15436,
+          "mem_stores": 7208,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 2635,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 27350675,
+       "utime_ns": 26312000,
+       "stime_ns": 974000,
+       "maxrss_kb": 3860,
+       "out_sha": "4af775b550e30d093029e2c9cda188b570fe74d5cc0f5b65dc6455f78bdb27db",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 83359774,
+          "name": "InvCipher",
+          "starts": 5,
+          "resumes": 28855,
+          "upcalls": 28855,
+          "cycles": 61440,
+          "mmio_reads": 466170,
+          "mmio_writes": 466185,
+          "sim_ns": 3382530,
+          "mem_loads": 2920,
+          "mem_stores": 2120,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 28855,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         },
+         {
+          "id": 955146091,
+          "name": "Cipher",
+          "starts": 17,
+          "resumes": 2618,
+          "upcalls": 2635,
+          "cycles": 23426,
+          "mmio_reads": 24956,
+          "mmio_writes": 24939,
+          "sim_ns": 1246627,
+          "mem_loads": 15436,
+          "mem_stores": 7208,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 2635,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "workload": "md5",
+   "program": "crypto/md5",
+   "hw": [
+    "md5_transform"
+   ],
+   "role": "kernel",
+   "variants": {
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1611255,
+       "utime_ns": 1544000,
+       "stime_ns": 0,
+       "maxrss_kb": 1188,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 49440580,
+       "utime_ns": 48995000,
+       "stime_ns": 0,
+       "maxrss_kb": 3476,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 876894135,
+          "name": "md5_transform",
+          "starts": 2816,
+          "resumes": 87296,
+          "upcalls": 87296,
+          "cycles": 2007808,
+          "mmio_reads": 256256,
+          "mmio_writes": 275968,
+          "sim_ns": 38730162,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 45056,
+           "store-stack": 0,
+           "load": 22528,
+           "store": 11264,
+           "call": 5632,
+           "builtin": 0,
+           "cond": 0,
+           "op": 2816,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-chain": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 22397645,
+       "utime_ns": 22333000,
+       "stime_ns": 0,
+       "maxrss_kb": 3596,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 876894135,
+          "name": "md5_transform",
+          "starts": 2816,
+          "resumes": 84480,
+          "upcalls": 84480,
+          "cycles": 388608,
+          "mmio_reads": 250624,
+          "mmio_writes": 270336,
+          "sim_ns": 12340972,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 45056,
+           "store-stack": 0,
+           "load": 22528,
+           "store": 11264,
+           "call": 5632,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-nomem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 22433401,
+       "utime_ns": 22355000,
+       "stime_ns": 0,
+       "maxrss_kb": 3464,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 876894135,
+          "name": "md5_transform",
+          "starts": 2816,
+          "resumes": 84480,
+          "upcalls": 84480,
+          "cycles": 388608,
+          "mmio_reads": 250624,
+          "mmio_writes": 270336,
+          "sim_ns": 12443388,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 45056,
+           "store-stack": 0,
+           "load": 22528,
+           "store": 11264,
+           "call": 5632,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-mem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 73131859,
+       "utime_ns": 72060000,
+       "stime_ns": 1000000,
+       "maxrss_kb": 3476,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 876894135,
+          "name": "md5_transform",
+          "starts": 2816,
+          "resumes": 5632,
+          "upcalls": 5632,
+          "cycles": 1836032,
+          "mmio_reads": 47872,
+          "mmio_writes": 45056,
+          "sim_ns": 69419406,
+          "mem_loads": 67584,
+          "mem_stores": 11264,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 5632,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 20087984,
+       "utime_ns": 19022000,
+       "stime_ns": 1001000,
+       "maxrss_kb": 3624,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 876894135,
+          "name": "md5_transform",
+          "starts": 2816,
+          "resumes": 5632,
+          "upcalls": 5632,
+          "cycles": 298496,
+          "mmio_reads": 47872,
+          "mmio_writes": 45056,
+          "sim_ns": 16668750,
+          "mem_loads": 67584,
+          "mem_stores": 11264,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 5632,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "workload": "fir2dim",
+   "program": "dsp/fir2dim",
+   "hw": [
+    "fir2dim_main"
+   ],
+   "role": "kernel",
+   "variants": {
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 504891,
+       "utime_ns": 444000,
+       "stime_ns": 0,
+       "maxrss_kb": 1184,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1186591,
+       "utime_ns": 1123000,
+       "stime_ns": 0,
+       "maxrss_kb": 3572,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 729215812,
+          "name": "fir2dim_main",
+          "starts": 1,
+          "resumes": 892,
+          "upcalls": 893,
+          "cycles": 2947,
+          "mmio_reads": 3132,
+          "mmio_writes": 2520,
+          "sim_ns": 37414,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 435,
+           "store": 161,
+           "call": 2,
+           "builtin": 0,
+           "cond": 0,
+           "op": 295,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-chain": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1110697,
+       "utime_ns": 0,
+       "stime_ns": 1048000,
+       "maxrss_kb": 3440,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 729215812,
+          "name": "fir2dim_main",
+          "starts": 1,
+          "resumes": 888,
+          "upcalls": 889,
+          "cycles": 1958,
+          "mmio_reads": 3120,
+          "mmio_writes": 2508,
+          "sim_ns": 32013,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 435,
+           "store": 161,
+           "call": 2,
+           "builtin": 0,
+           "cond": 0,
+           "op": 291,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-nomem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1222099,
+       "utime_ns": 1163000,
+       "stime_ns": 0,
+       "maxrss_kb": 3568,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 729215812,
+          "name": "fir2dim_main",
+          "starts": 1,
+          "resumes": 888,
+          "upcalls": 889,
+          "cycles": 1798,
+          "mmio_reads": 3120,
+          "mmio_writes": 2508,
+          "sim_ns": 30338,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 435,
+           "store": 161,
+           "call": 2,
+           "builtin": 0,
+           "cond": 0,
+           "op": 291,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-mem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1158976,
+       "utime_ns": 1083000,
+       "stime_ns": 0,
+       "maxrss_kb": 3572,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 729215812,
+          "name": "fir2dim_main",
+          "starts": 1,
+          "resumes": 292,
+          "upcalls": 293,
+          "cycles": 2386,
+          "mmio_reads": 1175,
+          "mmio_writes": 882,
+          "sim_ns": 44347,
+          "mem_loads": 435,
+          "mem_stores": 161,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 2,
+           "builtin": 0,
+           "cond": 0,
+           "op": 291,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1123344,
+       "utime_ns": 1044000,
+       "stime_ns": 0,
+       "maxrss_kb": 3444,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 729215812,
+          "name": "fir2dim_main",
+          "starts": 1,
+          "resumes": 292,
+          "upcalls": 293,
+          "cycles": 1041,
+          "mmio_reads": 1175,
+          "mmio_writes": 882,
+          "sim_ns": 31816,
+          "mem_loads": 435,
+          "mem_stores": 161,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 2,
+           "builtin": 0,
+           "cond": 0,
+           "op": 291,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "workload": "iir",
+   "program": "dsp/iir",
+   "hw": [
+    "iir_main"
+   ],
+   "role": "kernel",
+   "variants": {
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 465632,
+       "utime_ns": 402000,
+       "stime_ns": 0,
+       "maxrss_kb": 1184,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1036074,
+       "utime_ns": 971000,
+       "stime_ns": 0,
+       "maxrss_kb": 3436,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 92098126,
+          "name": "iir_main",
+          "starts": 1,
+          "resumes": 87,
+          "upcalls": 87,
+          "cycles": 252,
+          "mmio_reads": 303,
+          "mmio_writes": 254,
+          "sim_ns": 5221,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 1,
+           "store": 0,
+           "call": 0,
+           "builtin": 48,
+           "cond": 0,
+           "op": 38,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-chain": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1060165,
+       "utime_ns": 0,
+       "stime_ns": 975000,
+       "maxrss_kb": 3444,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 92098126,
+          "name": "iir_main",
+          "starts": 1,
+          "resumes": 85,
+          "upcalls": 85,
+          "cycles": 176,
+          "mmio_reads": 299,
+          "mmio_writes": 250,
+          "sim_ns": 4029,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 1,
+           "store": 0,
+           "call": 0,
+           "builtin": 48,
+           "cond": 0,
+           "op": 36,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-nomem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1012151,
+       "utime_ns": 948000,
+       "stime_ns": 0,
+       "maxrss_kb": 3436,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 92098126,
+          "name": "iir_main",
+          "starts": 1,
+          "resumes": 85,
+          "upcalls": 85,
+          "cycles": 172,
+          "mmio_reads": 299,
+          "mmio_writes": 250,
+          "sim_ns": 3893,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 1,
+           "store": 0,
+           "call": 0,
+           "builtin": 48,
+           "cond": 0,
+           "op": 36,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-mem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1016686,
+       "utime_ns": 952000,
+       "stime_ns": 0,
+       "maxrss_kb": 3596,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 92098126,
+          "name": "iir_main",
+          "starts": 1,
+          "resumes": 84,
+          "upcalls": 84,
+          "cycles": 210,
+          "mmio_reads": 297,
+          "mmio_writes": 248,
+          "sim_ns": 8945,
+          "mem_loads": 1,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 0,
+           "builtin": 48,
+           "cond": 0,
+           "op": 36,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1000562,
+       "utime_ns": 0,
+       "stime_ns": 937000,
+       "maxrss_kb": 3436,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 92098126,
+          "name": "iir_main",
+          "starts": 1,
+          "resumes": 84,
+          "upcalls": 84,
+          "cycles": 171,
+          "mmio_reads": 297,
+          "mmio_writes": 248,
+          "sim_ns": 8208,
+          "mem_loads": 1,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 0,
+           "builtin": 48,
+           "cond": 0,
+           "op": 36,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "workload": "fft",
+   "program": "dsp/fft",
+   "hw": [
+    "fft_main"
+   ],
+   "role": "kernel",
+   "variants": {
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 542382,
+       "utime_ns": 0,
+       "stime_ns": 481000,
+       "maxrss_kb": 1064,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1052894,
+       "utime_ns": 0,
+       "stime_ns": 991000,
+       "maxrss_kb": 3588,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 823619381,
+          "name": "fft_main",
+          "starts": 1,
+          "resumes": 1,
+          "upcalls": 2,
+          "cycles": 5,
+          "mmio_reads": 5,
+          "mmio_writes": 4,
+          "sim_ns": 298,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 1,
+           "builtin": 0,
+           "cond": 0,
+           "op": 1,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-chain": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1072608,
+       "utime_ns": 0,
+       "stime_ns": 1002000,
+       "maxrss_kb": 3428,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 823619381,
+          "name": "fft_main",
+          "starts": 1,
+          "resumes": 0,
+          "upcalls": 1,
+          "cycles": 2,
+          "mmio_reads": 3,
+          "mmio_writes": 2,
+          "sim_ns": 268,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 1,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-nomem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1082773,
+       "utime_ns": 0,
+       "stime_ns": 1014000,
+       "maxrss_kb": 3428,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 823619381,
+          "name": "fft_main",
+          "starts": 1,
+          "resumes": 0,
+          "upcalls": 1,
+          "cycles": 2,
+          "mmio_reads": 3,
+          "mmio_writes": 2,
+          "sim_ns": 432,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 1,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-mem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1052380,
+       "utime_ns": 0,
+       "stime_ns": 985000,
+       "maxrss_kb": 3428,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 823619381,
+          "name": "fft_main",
+          "starts": 1,
+          "resumes": 0,
+          "upcalls": 1,
+          "cycles": 2,
+          "mmio_reads": 3,
+          "mmio_writes": 2,
+          "sim_ns": 210,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 1,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1094143,
+       "utime_ns": 1029000,
+       "stime_ns": 0,
+       "maxrss_kb": 3428,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 823619381,
+          "name": "fft_main",
+          "starts": 1,
+          "resumes": 0,
+          "upcalls": 1,
+          "cycles": 2,
+          "mmio_reads": 3,
+          "mmio_writes": 2,
+          "sim_ns": 197,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 1,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "workload": "adpcm-enc",
+   "program": "dsp/adpcm_enc",
+   "hw": [
+    "adpcm_enc_encode"
+   ],
+   "role": "kernel",
+   "variants": {
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 637936,
+       "utime_ns": 0,
+       "stime_ns": 555000,
+       "maxrss_kb": 1180,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1186061,
+       "utime_ns": 1103000,
+       "stime_ns": 0,
+       "maxrss_kb": 3480,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 497423329,
+          "name": "adpcm_enc_encode",
+          "starts": 2,
+          "resumes": 376,
+          "upcalls": 376,
+          "cycles": 1905,
+          "mmio_reads": 1165,
+          "mmio_writes": 1081,
+          "sim_ns": 45154,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 225,
+           "store": 117,
+           "call": 18,
+           "builtin": 0,
+           "cond": 0,
+           "op": 16,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-chain": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1144661,
+       "utime_ns": 1081000,
+       "stime_ns": 0,
+       "maxrss_kb": 3632,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 497423329,
+          "name": "adpcm_enc_encode",
+          "starts": 2,
+          "resumes": 360,
+          "upcalls": 360,
+          "cycles": 812,
+          "mmio_reads": 1069,
+          "mmio_writes": 985,
+          "sim_ns": 29351,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 225,
+           "store": 117,
+           "call": 18,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-nomem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1170684,
+       "utime_ns": 1023000,
+       "stime_ns": 0,
+       "maxrss_kb": 3472,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 497423329,
+          "name": "adpcm_enc_encode",
+          "starts": 2,
+          "resumes": 360,
+          "upcalls": 360,
+          "cycles": 744,
+          "mmio_reads": 1069,
+          "mmio_writes": 985,
+          "sim_ns": 29702,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 225,
+           "store": 117,
+           "call": 18,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-mem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1176129,
+       "utime_ns": 1113000,
+       "stime_ns": 0,
+       "maxrss_kb": 3476,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 497423329,
+          "name": "adpcm_enc_encode",
+          "starts": 2,
+          "resumes": 18,
+          "upcalls": 18,
+          "cycles": 1244,
+          "mmio_reads": 80,
+          "mmio_writes": 144,
+          "sim_ns": 56006,
+          "mem_loads": 225,
+          "mem_stores": 117,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 18,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1056178,
+       "utime_ns": 0,
+       "stime_ns": 988000,
+       "maxrss_kb": 3484,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 497423329,
+          "name": "adpcm_enc_encode",
+          "starts": 2,
+          "resumes": 18,
+          "upcalls": 18,
+          "cycles": 311,
+          "mmio_reads": 80,
+          "mmio_writes": 144,
+          "sim_ns": 34133,
+          "mem_loads": 225,
+          "mem_stores": 117,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 18,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "workload": "matrix1",
+   "program": "kernel/matrix1",
+   "hw": [
+    "matrix1_main"
+   ],
+   "role": "kernel",
+   "variants": {
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 517640,
+       "utime_ns": 0,
+       "stime_ns": 457000,
+       "maxrss_kb": 1180,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1453522,
+       "utime_ns": 0,
+       "stime_ns": 1371000,
+       "maxrss_kb": 3432,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 1047646822,
+          "name": "matrix1_main",
+          "starts": 1,
+          "resumes": 4103,
+          "upcalls": 4103,
+          "cycles": 17352,
+          "mmio_reads": 13407,
+          "mmio_writes": 11210,
+          "sim_ns": 189405,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 3000,
+           "store": 1100,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 3,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-chain": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1443608,
+       "utime_ns": 690000,
+       "stime_ns": 690000,
+       "maxrss_kb": 3592,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 1047646822,
+          "name": "matrix1_main",
+          "starts": 1,
+          "resumes": 4100,
+          "upcalls": 4100,
+          "cycles": 9412,
+          "mmio_reads": 13401,
+          "mmio_writes": 11204,
+          "sim_ns": 151093,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 3000,
+           "store": 1100,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-nomem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1438608,
+       "utime_ns": 688000,
+       "stime_ns": 688000,
+       "maxrss_kb": 3432,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 1047646822,
+          "name": "matrix1_main",
+          "starts": 1,
+          "resumes": 4100,
+          "upcalls": 4100,
+          "cycles": 8312,
+          "mmio_reads": 13401,
+          "mmio_writes": 11204,
+          "sim_ns": 143360,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 3000,
+           "store": 1100,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-mem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1183391,
+       "utime_ns": 1116000,
+       "stime_ns": 0,
+       "maxrss_kb": 3556,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 1047646822,
+          "name": "matrix1_main",
+          "starts": 1,
+          "resumes": 0,
+          "upcalls": 0,
+          "cycles": 14834,
+          "mmio_reads": 1,
+          "mmio_writes": 4,
+          "sim_ns": 229346,
+          "mem_loads": 3000,
+          "mem_stores": 1100,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1111544,
+       "utime_ns": 0,
+       "stime_ns": 1052000,
+       "maxrss_kb": 3568,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 1047646822,
+          "name": "matrix1_main",
+          "starts": 1,
+          "resumes": 0,
+          "upcalls": 0,
+          "cycles": 3112,
+          "mmio_reads": 1,
+          "mmio_writes": 4,
+          "sim_ns": 116511,
+          "mem_loads": 3000,
+          "mem_stores": 1100,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "workload": "rosace",
+   "program": "flight/rosace-th1",
+   "hw": [
+    "aircraft_dynamics"
+   ],
+   "role": "kernel",
+   "variants": {
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1662402,
+       "utime_ns": 1584000,
+       "stime_ns": 0,
+       "maxrss_kb": 1152,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 2290519,
+       "utime_ns": 1478000,
+       "stime_ns": 739000,
+       "maxrss_kb": 3504,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 750943907,
+          "name": "aircraft_dynamics",
+          "starts": 0,
+          "resumes": 0,
+          "upcalls": 0,
+          "cycles": 0,
+          "mmio_reads": 0,
+          "mmio_writes": 0,
+          "sim_ns": 0,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-chain": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 2309745,
+       "utime_ns": 743000,
+       "stime_ns": 1486000,
+       "maxrss_kb": 3620,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 750943907,
+          "name": "aircraft_dynamics",
+          "starts": 0,
+          "resumes": 0,
+          "upcalls": 0,
+          "cycles": 0,
+          "mmio_reads": 0,
+          "mmio_writes": 0,
+          "sim_ns": 0,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-nomem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 2340936,
+       "utime_ns": 754000,
+       "stime_ns": 1508000,
+       "maxrss_kb": 3504,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 750943907,
+          "name": "aircraft_dynamics",
+          "starts": 0,
+          "resumes": 0,
+          "upcalls": 0,
+          "cycles": 0,
+          "mmio_reads": 0,
+          "mmio_writes": 0,
+          "sim_ns": 0,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-mem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 2365480,
+       "utime_ns": 2289000,
+       "stime_ns": 0,
+       "maxrss_kb": 3540,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 750943907,
+          "name": "aircraft_dynamics",
+          "starts": 0,
+          "resumes": 0,
+          "upcalls": 0,
+          "cycles": 0,
+          "mmio_reads": 0,
+          "mmio_writes": 0,
+          "sim_ns": 0,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 2337258,
+       "utime_ns": 1130000,
+       "stime_ns": 1130000,
+       "maxrss_kb": 3512,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 750943907,
+          "name": "aircraft_dynamics",
+          "starts": 0,
+          "resumes": 0,
+          "upcalls": 0,
+          "cycles": 0,
+          "mmio_reads": 0,
+          "mmio_writes": 0,
+          "sim_ns": 0,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 0,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "workload": "debie",
+   "program": "space/debie",
+   "hw": [
+    "ClassifyEvent"
+   ],
+   "role": "control",
+   "variants": {
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 32287417,
+       "utime_ns": 30261000,
+       "stime_ns": 1952000,
+       "maxrss_kb": 1548,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 43792198,
+       "utime_ns": 43701000,
+       "stime_ns": 0,
+       "maxrss_kb": 3748,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 184118292,
+          "name": "ClassifyEvent",
+          "starts": 2532,
+          "resumes": 70366,
+          "upcalls": 72898,
+          "cycles": 290861,
+          "mmio_reads": 331309,
+          "mmio_writes": 328777,
+          "sim_ns": 3138580,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 37715,
+           "store": 2532,
+           "call": 25055,
+           "builtin": 0,
+           "cond": 0,
+           "op": 7596,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-chain": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 42285219,
+       "utime_ns": 41222000,
+       "stime_ns": 981000,
+       "maxrss_kb": 3708,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 184118292,
+          "name": "ClassifyEvent",
+          "starts": 2532,
+          "resumes": 62770,
+          "upcalls": 65302,
+          "cycles": 144535,
+          "mmio_reads": 271071,
+          "mmio_writes": 268539,
+          "sim_ns": 2488921,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 37715,
+           "store": 2532,
+           "call": 25055,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-nomem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 41689707,
+       "utime_ns": 41604000,
+       "stime_ns": 0,
+       "maxrss_kb": 3744,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 184118292,
+          "name": "ClassifyEvent",
+          "starts": 2532,
+          "resumes": 62770,
+          "upcalls": 65302,
+          "cycles": 131875,
+          "mmio_reads": 271071,
+          "mmio_writes": 268539,
+          "sim_ns": 2220061,
+          "mem_loads": 0,
+          "mem_stores": 0,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 37715,
+           "store": 2532,
+           "call": 25055,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast-mem": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 40452213,
+       "utime_ns": 38405000,
+       "stime_ns": 1969000,
+       "maxrss_kb": 3748,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 184118292,
+          "name": "ClassifyEvent",
+          "starts": 2532,
+          "resumes": 22523,
+          "upcalls": 25055,
+          "cycles": 243018,
+          "mmio_reads": 142734,
+          "mmio_writes": 150330,
+          "sim_ns": 3479404,
+          "mem_loads": 37715,
+          "mem_stores": 2532,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 25055,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    },
+    "hw-fast": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 38482479,
+       "utime_ns": 37384000,
+       "stime_ns": 1010000,
+       "maxrss_kb": 3840,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 184118292,
+          "name": "ClassifyEvent",
+          "starts": 2532,
+          "resumes": 22523,
+          "upcalls": 25055,
+          "cycles": 89096,
+          "mmio_reads": 142734,
+          "mmio_writes": 150330,
+          "sim_ns": 2347899,
+          "mem_loads": 37715,
+          "mem_stores": 2532,
+          "mem_stall_cycles": 0,
+          "upcall_kinds": {
+           "load-stack": 0,
+           "store-stack": 0,
+           "load": 0,
+           "store": 0,
+           "call": 25055,
+           "builtin": 0,
+           "cond": 0,
+           "op": 0,
+           "other": 0
+          }
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

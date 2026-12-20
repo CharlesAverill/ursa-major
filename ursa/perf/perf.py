@@ -51,8 +51,11 @@ import corpus  # noqa: E402  (the fuzzing corpus: programs, sources, flags)
 VARIANTS = ["sw-gcc", "sw-ccomp", "hw", "hw-fast"]
 # ccomp flags of the hardware variants (hw-*: experiments, not run by default)
 HW_FLAGS = {"hw": [], "hw-fast": ["-fhw-fast"],
-            "hw-noinline": ["-fno-hw-inline"], "hw-fast-noinline": ["-fhw-fast", "-fno-hw-inline"],
-            "hw-fast-inlineloops": ["-fhw-fast", "-fhw-inline-loops"]}
+            "hw-inline": ["-fhw-inline"], "hw-fast-inline": ["-fhw-fast", "-fhw-inline"],
+            "hw-fast-inlineloops": ["-fhw-fast", "-fhw-inline", "-fhw-inline-loops"],
+            "hw-fast-nomem": ["-fhw-fast", "-fno-hw-memport"],
+            "hw-fast-chain": ["-fhw-fast", "-fno-hw-memport", "-fhw-branches=0"],
+            "hw-fast-mem": ["-fhw-fast", "-fhw-chain=0", "-fhw-branches=0"]}
 
 
 def hw_variants(vs):

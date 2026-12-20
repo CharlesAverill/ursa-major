@@ -64,7 +64,7 @@ Proof.
        (HWCoalesceproof), then the split (Layer 1) *)
     eapply CallconvAlgebra.open_fsim_ccref.
     3: { eapply compose_forward_simulations.
-         - eapply HWAddrproof.transf_program_correct_reserved; eauto.
+         - eapply (HWAddrproof.transf_program_correct_reserved false); eauto.
          - eapply compose_forward_simulations.
            + eapply HWCoalesceproof.transf_program_correct_reserved; eauto.
            + eapply ursa_split_correct; eauto. }

@@ -274,7 +274,7 @@ Ursa Major (heterogeneous compilation) options:
   -fno-hardware-verilog  Generate only the simulation model, not Verilog
   -fhw-inline    Inline the functions called by hardware functions into them
                  (except recursive and large ones, those with loops, and
-                 those with instructions the unit cannot execute) [on]
+                 those with instructions the unit cannot execute) [off]
   -fhw-inline-loops  Also inline callees with loops [off]
   -fhw-fast      Fast hardware units (NOT VERIFIED, ursa/theories-oc/HWFast.v):
                  operations chained into one cycle, memory port [off]
