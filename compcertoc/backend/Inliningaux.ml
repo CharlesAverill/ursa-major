@@ -70,14 +70,14 @@ let fun_inline_analysis id io fn =
    functions are inlined into them, so that a call is not an upcall to
    the CPU.  Excluded: hardware functions themselves (they must stay
    calls, to reach their unit), recursive functions, functions of more
-   than [hw_inline_max] RTL instructions, functions with loops (a loop
+   than [hw_inline_max ()] (-fhw-inline-size, 400) RTL instructions, functions with loops (a loop
    runs faster on the CPU than in a unit), and functions with an
    instruction the unit would hand back to the CPU (an operation without
    hardware, a builtin, a call to a function not inlined; a load or store
    unless the unit has a memory port, -fhw-fast): one call upcall is
    cheaper than several.  A heuristic: the inlining proof holds for any
    choice.  -fno-hw-inline turns it off. *)
-let hw_inline_max = 400
+let hw_inline_max () = !Ursaaux.option_hw_inline_size
 let hw_inline_set : (ident, unit) Hashtbl.t = Hashtbl.create 17
 
 let hw_inline_analysis (p: program) =
@@ -119,7 +119,7 @@ let hw_inline_analysis (p: program) =
             Hashtbl.replace state n 2; r in
       dfs f.fn_entrypoint in
     let friendly f =
-      size f <= hw_inline_max && (!Ursaaux.option_hw_inline_loops || not (has_loop f))
+      size f <= hw_inline_max () && (!Ursaaux.option_hw_inline_loops || not (has_loop f))
       && PTree.fold (fun ok _ i -> ok && native i) f.fn_code true in
     (* is [c] reachable from itself? *)
     let recursive c =

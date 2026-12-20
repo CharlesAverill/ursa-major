@@ -35,7 +35,9 @@ URSA_EXTRA = {
     "ursa-sched": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4"],
     "ursa-sched-inl": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-inline", "-fhw-inline-loops"],
     "ursa-lmem": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem"],
-    "ursa-lmem-inl": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem", "-fhw-inline", "-fhw-inline-loops"],
+    "ursa-lmem-inl": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem", "-fhw-inline", "-fhw-inline-loops", "-fhw-inline-size=2000"],
+    "ursa-lglob": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-globals"],
+    "ursa-lglob-inl": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-globals", "-fhw-inline", "-fhw-inline-loops", "-fhw-inline-size=2000"],
 }
 # Bambu: default (data the top function owns in on-chip memories), and
 # with every object in external memory, as Ursa Major's units have it

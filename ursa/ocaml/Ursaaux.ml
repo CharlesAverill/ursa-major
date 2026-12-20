@@ -42,8 +42,10 @@ let option_hw_branches = ref 2
 let option_hw_memport = ref true
 let option_hw_lports = ref 2   (* -fhw-load-ports=N: loads in flight at once *)
 let option_hw_localmem = ref false   (* -fhw-local-mem: frame BRAM and constant ROMs *)
+let option_hw_localglobals = ref false   (* -fhw-local-globals: also writable globals (copy-in, write-back) *)
 
 (* -fno-hw-inline: do not inline the callees of hardware functions into
    them (backend/Inliningaux.ml; a heuristic, the compiler stays verified). *)
 let option_hw_inline = ref false   (* -fhw-inline: opt-in *)
 let option_hw_inline_loops = ref false   (* -fhw-inline-loops: also callees with loops *)
+let option_hw_inline_size = ref 400   (* -fhw-inline-size=N *)

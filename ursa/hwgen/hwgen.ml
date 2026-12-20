@@ -281,9 +281,9 @@ let bus_unit buf d =
            | [q; a; z; v; r] ->
                p "    if (get(%d) != 0) {\n" (ix q);
                p "      int g = region(get(%d), get(%d));\n" (ix a) (ix z);
-               p "      if (g >= 0) { if (rused[g] < 2) { rused[g]++; mem_wait[%d] = ursa_mem_latency(); if (st) st->mem_local++; } else { stalled = true; } }\n" j;
-               p "      if (g >= 0 && mem_wait[%d] < ursa_mem_latency()) { }\n" j;
-               p "      else if (mem_wait[%d] < ursa_mem_latency()) { mem_wait[%d]++; stalled = true; }\n" j j;
+               p "      if (g >= 0) { if (rused[g] < 2) { rused[g]++; mem_wait[%d] = ursa_mem_wait(); if (st) st->mem_local++; } else { stalled = true; } }\n" j;
+               p "      if (g >= 0 && mem_wait[%d] < ursa_mem_wait()) { }\n" j;
+               p "      else if (mem_wait[%d] < ursa_mem_wait()) { mem_wait[%d]++; stalled = true; }\n" j j;
                p "      else {\n        mem_wait[%d] = 0;\n" j;
                p "        std::uint64_t a = get(%d), n = get(%d), v = 0;\n        check_size(n);\n" (ix a) (ix z);
                p "        std::memcpy(&v, (const void*)(std::uintptr_t) a, n);\n";
@@ -481,6 +481,14 @@ static std::uint64_t ursa_mem_latency() {
   static long long l = -1;
   if (l < 0) { const char* e = std::getenv("URSA_MEM_LATENCY"); l = (e && *e) ? std::atoll(e) : 0; if (l < 0) l = 0; }
   return (std::uint64_t) l;
+}
+// A load issued (request registers written) in cycle t has its data usable
+// in cycle t + URSA_MEM_LATENCY (at least t + 1): the request registers are
+// the memory's input registers, as in Bambu's memory model.  The adapter
+// runs after each cycle, so it waits latency - 1 cycles before answering.
+static std::uint64_t ursa_mem_wait() {
+  std::uint64_t l = ursa_mem_latency();
+  return l > 0 ? l - 1 : 0;
 }
 static const char* ursa_reg_name(int idx, char* buf) {
   switch (idx) { case 0: return "cmd"; case 1: return "status"; case 2: return "pc"; case 3: return "ret"; }

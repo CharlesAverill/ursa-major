@@ -153,7 +153,7 @@ let regions (d: kdesign) (f: RTL.coq_function) =
              | Some n -> Some ("rom", r, Z.to_int ofs, n)
              | None ->
                  match Hashtbl.find_opt writable_globals id with
-                 | Some n when no_upcalls -> Some ("global", r, Z.to_int ofs, n)
+                 | Some n when no_upcalls && !Ursaaux.option_hw_localglobals -> Some ("global", r, Z.to_int ofs, n)
                  | _ -> None)
         | _ -> None) pro in
     (* one memory per object *)

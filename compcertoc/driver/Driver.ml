@@ -282,10 +282,14 @@ Ursa Major (heterogeneous compilation) options:
                  are upcalls)
   -fhw-load-ports=<n>  Like -fhw-fast; up to <n> loads in flight at once,
                  the block going on while they are [2]
+  -fhw-inline-size=<n>  With -fhw-inline, inline callees of up to <n>
+                 RTL instructions [400]
   -fhw-sched     Like -fhw-fast; reorder straight-line code so that loads
                  issue early (list scheduling) [off]
   -fhw-local-mem  Like -fhw-fast; the frame (if its address stays in the
                  unit) and read-only tables in on-chip memories [off]
+  -fhw-local-globals  Like -fhw-local-mem; also the writable globals of units
+                 without upcalls (copied in at the start, written back) [off]
   Environment: URSA_HWGEN (path of ursa-hwgen), URSA_TRACE=1 (trace the
                  CPU <-> hardware MMIO protocol when the program runs)
 |} ^
@@ -472,6 +476,9 @@ let cmdline_actions =
         Ursaaux.option_hw_lports := max 1 (int_of_string (String.sub s 16 (String.length s - 16))));
       Exact "-fhw-local-mem", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_localmem := true);
       Exact "-fno-hw-local-mem", Self (fun _ -> Ursaaux.option_hw_localmem := false);
+      Exact "-fhw-local-globals", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_localmem := true; Ursaaux.option_hw_localglobals := true);
+      Prefix "-fhw-inline-size=", Self (fun s ->
+        Ursaaux.option_hw_inline_size := int_of_string (String.sub s 17 (String.length s - 17)));
       Exact "-fhw-sched", Self (fun _ -> Ursaaux.option_hw_fast := true; Urssched.enabled := true);
       Exact "-fno-hw-sched", Self (fun _ -> Urssched.enabled := false);
       Exact "-fno-hw-memport", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := false);
