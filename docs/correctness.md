@@ -404,128 +404,122 @@ design passing it converts.
   as witnesses: `unit_tick`, the bus lemmas, and the canonical encoding
   in unrealized memories.
 
-## 3. What remains for the end-to-end theorem
+## 3. The end-to-end theorem (proved, no admits)
 
-Status (all in `ursa/theories-o`, on CompCertO, no admits):
+All in `ursa/theories-o` (on CompCertO). `ursa/theories-o/UrsaEnd.v`:
 
-* **Front end, composed** (`UrsaFront.ursa_rtl_system_correct`). From the
-  Clight program (the output of `SimplExpr`) to the software RTL program
-  composed with the Kôika devices:
-  `forward_simulation cc_c_level cc_c_level (reserve_mmio (Clight p1))
-  (kproduct base designs (RTL tp))`, where `cc_c_level = ro @ wt_c @ injp`.
-  The proof reuses CompCertO's front-end and RTL-optimization proofs and
-  its convention algebra. One extra lemma, `reserve_fsim`, carries
-  `reserve_mmio` through conventions that *reflect* MMIO calls.
-  Every CKLR convention and every invariant reflects MMIO calls, because
-  CKLRs map global symbols to themselves.
-* **Back end with the devices: open.** CompCertO proves the back end
-  (RTL → Asm) for the software program alone. What is still missing is
-  carrying the *device product* through it.
+```coq
+Theorem ursa_correct p asm designs:
+  transf_c_program_hw p = OK (asm, designs) ->
+  exists p1 tp,
+    SimplExpr.transl_program p = OK p1 /\
+    transf_rtl_backend tp = OK asm /\
+    forward_simulation
+      (cc_c_level @ wt_c @ cc_c injp @ cc_compcert_dom)
+      (cc_c_level @ wt_c @ cc_dev (ursa_units designs) (ursa_layout designs)
+         @ cc_compcert_cod)
+      (reserve_mmio (Clight.semantics1 p1))
+      (mproduct (mdev_asm (ursa_units designs) (ursa_layout designs)) (Asm.semantics asm)) /\
+    (forall base,
+      forward_simulation (cc_c_level @ wt_c) (cc_c_level @ wt_c)
+        (reserve_mmio (Clight.semantics1 p1))
+        (kproduct base designs (RTL.semantics tp))).
+```
 
-### 3.1 Why the device product does not commute with the back end directly
+In words: the C program (after `SimplExpr`, with direct calls to the
+MMIO functions reserved) is simulated by the compiled assembly program
+running next to the memory-mapped hardware units, and those units are
+implemented by the generated Kôika circuits.
+
+`dune build` checks that `Print Assumptions ursa_correct` lists only the
+axioms in `ursa/build/allowed-axioms.txt`. These are CompCert's and
+CompCertO's parameters (implemented in OCaml), the classical axioms CompCert uses,
+and Ursa Major's four uninterpreted parameters (§2.1). An admitted
+lemma would show up as a new axiom and fail the build.
+
+### 3.1 The chain
+
+| stage | theorem | conventions (outgoing / incoming) |
+|---|---|---|
+| Clight → RTL `p13`, MMIO reserved | `UrsaFront.front_fsim`, `reserve_fsim` | `cc_c_level` / `cc_c_level` |
+| `p13` → split `tp` ⊗ value-level units | `UrsaSplitproof.ursa_split_correct_typed` + `source_invariant_fsim` | `wt_c` / `wt_c` |
+| value-level units → memory-resident units (RTL `tp`) | `UrsaBridge.bridge_fsim` | `cc_c injp` / `cc_dev` |
+| RTL `tp` ⊗ device → Asm ⊗ device | `UrsaBack.backend_mfsim` | `cc_compcert_dom` / `cc_compcert_cod` |
+
+`cc_c_level = ro @ wt_c @ injp`. `cc_dev` is `cc_c injp` with two
+additions. Its incoming query also requires `dw_ready`: the device block
+`ursa_dev_ident` holds every unit at `ursa_layout`, idle, writable and
+out of reach of the source. Its reply relation protects the device area
+(`injp_acc_mod`).
+
+### 3.2 Why a memory-resident device
 
 The device state persists between MMIO calls, and it can hold pointers:
 registers of a hardware function hold addresses that the CPU later
 dereferences in upcalls. The back-end conventions relate source and
-target values through a memory injection. The injection belongs to the
-world of each external call (Stacking's `cc_locset injp`, and the
-`inj` self-simulations used by the convention algebra). CompCertO's
-simulation interface does not say that the injection of one external
-call extends that of the previous one. So two problems arise:
+target values through a memory injection, which belongs to the world of
+each external call. CompCertO's simulation interface does not say that
+the injection of one external call extends that of the previous one. So
+a pointer written into a ghost unit at one MMIO call could not be related
+at a later one. In CompCertO, state that persists across external calls
+must live in memory, where the memory relation of each call carries it.
 
-* a pointer written into a unit at one MMIO call cannot be related to
-  its target counterpart at a later MMIO call;
-* for the same reason, the bit-level (Kôika) state cannot be related,
-  because the encoding of a pointer (`base`) is not preserved by a
-  renaming of blocks.
+* `UrsaMProduct.v`: the generic memory-resident product `mproduct D L`,
+  and `mproduct_fsim`, which lifts any simulation whose conventions are
+  *transparent* for the device to the products.
+* `UrsaMDev.v`: unit `u` occupies Many64 cells of `ursa_dev_ident` at
+  offset `lay u` (status, command, pc, return value, pseudo-registers).
+  A clock cycle or bus access decodes the unit, applies
+  `vtick`/`vread`/`vwrite`, and stores it back. Instances `mdev_c` and
+  `mdev_asm`. Reads return `Val.ensure_type v t`.
+* `UrsaMDevRel.v`, `UrsaMTransp.v`, `UrsaMStruct.v`: the device is
+  transparent for every CKLR, `ro`, `wt_c`, and
+  `cc_c_locset @ cc_locset_mach @ cc_mach_asm`. On x86-64 the MMIO
+  functions take their arguments in registers.
+* `UrsaBack.v`: CompCertO's back end under `cc_compcert_dom`/`cod`, then
+  `backend_mfsim`.
+* `UrsaBridge.v`: the bridge. It is a custom RTL simulation under
+  `injp`. Its invariant relates the ghost units to the memory cells
+  (`devrel`), and `RTLrel.step_rel` handles internal steps.
+* `UrsaEnd.v`: the layout `ursa_layout` (units one after another, so
+  their areas are disjoint) and the bridge's hypotheses derived from
+  `ursa_split`: bounds, and declared MMIO functions.
 
-In CompCertO, state that persists across external calls must live in
-memory. Then the memory relation of each call carries it.
+### 3.3 Typing
 
-### 3.2 Plan: memory-resident device
+The memory device normalizes reads with `ensure_type`. So the ghost
+device must return well-typed values: `vproduct_t` (in `UrsaDevice.v`)
+answers a read only when `Val.has_type v t` holds. `vproduct_t_fsim`
+shows that it refines the untyped `vproduct`. Layer 1 proves this for
+RTL states satisfying the principal typing invariant `pt_state` of
+`UrsaTyping.v`. Two compiler checks make the reads exact:
+* `transl_stub` refuses hardware functions with an `Tany32`/`Tany64`
+  register (`types_exact`);
+* stubs no longer read back the result register of a call after an
+  upcall.
 
-1. *Memory-resident device.* The units' register files live in a global
-   block `D`, accessed by MMIO calls only. The device decodes a unit
-   from `D`, applies the existing `vtick`/`vread`/`vwrite`, and stores
-   the result back (`Mem.store`). It is reset at each incoming call, as
-   in the ghost model.
-2. *Bridge* (RTL): ghost device ⊑ memory-resident device, on the same
-   program `tp`, under `injp`. The source sees `D` with no permissions,
-   so the target's `D` is out of reach of the environment (`injp`
-   protects it). The bridge proof uses a custom RTL simulation under
-   injection, with the device relation in its invariant.
-3. *Back end*: the memory-resident product commutes with
-   `cc_compcert_dom` (C query vs. Asm query, through `cc_c_locset`,
-   `cc_locset_mach`, `cc_mach_asm`). The device's reads and writes go
-   through the memory relation, so persistence is automatic. Device
-   replies must be well-typed (`wt_c`). This uses RTL typing of the stub
-   program (it passes `Allocation`) and of the hardware functions
-   (`type_function` succeeds in `transl_stub`).
-4. *Kôika at the Asm level*: Layers 2–3 rest on per-step device lemmas
-   (`tick_sim`, `answer_sim`), generic in the memory. They are reused on
-   the Asm-level device, where `base` stands for the concrete addresses
-   of the Asm program.
-5. *Algebra*: assemble the pieces into `cc_compcert`, extended with
-   invariants on `D`. On the source side, `D` has no permissions. On
-   the target side, `D` is writable.
+`ursa_split_wt` derives `wt_program p13` from `wt_program tp`, which
+holds because `tp` passes Allocation. Software functions are shared with
+`tp`, and hardware functions pass `type_function` in `transl_stub`.
 
-Assumption made explicit by step 2: the environment does not touch the
-device block. Re-entering the system through a callback that uses
-hardware while a unit is suspended in an outgoing call is therefore not
-covered. Recursion inside the system is covered: stubs save live
-registers.
+### 3.4 What the theorem assumes, and what is left
 
-### 3.3 Progress on the plan (no admits)
-
-* `UrsaMProduct.v`: the generic memory-resident product `mproduct D L`.
-  `mproduct_fsim`: if a convention is *transparent* for the device
-  (related MMIO queries tick and answer in related ways) and the incoming
-  convention is transparent for its precondition, then any
-  `forward_simulation ccA ccB L1 L2` lifts to the products.
-* `UrsaMDev.v`: the device itself. Unit `u` occupies Many64 cells of the
-  global block `ursa_dev_ident` at offset `lay u` (status, command, pc,
-  return value, then pseudo-registers). A clock cycle or bus access
-  decodes the unit (`unit_in`), applies `vtick`/`vread`/`vwrite`, and
-  stores it back. There are two instances: `mdev_c` (C queries) and
-  `mdev_asm` (Asm queries). A read returns `Val.ensure_type v t`, so
-  replies are well typed.
-  *Change from 3.2:* there is no reset at incoming calls. Instead the
-  precondition `dev_ready` says the units are idle at an incoming call.
-  A reset would need stores to commute with the freeing of the argument
-  area in `cc_locset_mach`.
-* `UrsaMDevRel.v`, `UrsaMTransp.v`: decoding, stepping and storing back
-  commute with any CKLR. So the device is transparent for `cc_c R`, for
-  `ro` and `wt_c`, and for composition of conventions.
-* `UrsaMStruct.v`: transparency for `cc_c_locset @ cc_locset_mach @
-  cc_mach_asm`. On x86-64 (ELF and Win64) the MMIO functions take their
-  arguments in registers, so the C-level and Asm-level memories coincide
-  at device calls. Proved: `cc_compcert_dom_transparent` and
-  `cc_compcert_cod_reset_transparent`.
-* `UrsaBack.v`: `backend_fsim`, CompCertO's back end (RTL → Asm) under
-  `cc_compcert_dom`/`cc_compcert_cod`. The `cc_c_level` slot is filled
-  with RTL self-simulations, using the typing of `tp` from Allocation.
-  Then `backend_mfsim`: `mproduct mdev_c (RTL tp)` ⊑
-  `mproduct mdev_asm (Asm asm)`.
-
-Remaining:
-1. *Bridge*: `vproduct (RTL tp)` ⊑ `mproduct mdev_c (RTL tp)`, under
-   `injp` with the device cells out of reach of the source (so `injp_acc`
-   protects them from the environment and from the program). The proof
-   reuses `RTLrel.step_rel` for internal steps.
-   Typing: the memory device's reads are normalized with `ensure_type`.
-   So the ghost device's reads must be well typed. The ghost read gets
-   the premise `Val.has_type v t`, and Layer 1 discharges it with RTL
-   typing of the source (`wt_program`: software functions are typed
-   because they pass Allocation unchanged; hardware functions pass
-   `type_function` in `transl_stub`).
-2. The device block must exist. The header generated by hwgen declares
-   `ursa_dev`, and `ursa_split` checks the declaration and computes the
-   layout (disjoint unit areas).
-3. Final theorem: compose front end, Layer 1, bridge and back end with
-   the composite conventions.
-4. Kôika: Layers 2–3 (unit-level refinement of `vtick`/`vread`/`vwrite`
-   by the circuits) are stated alongside, for the device specification
-   used at the Asm level.
+* **The device block.** `cc_dev`'s incoming precondition `dw_ready` is
+  an obligation of the caller of the compiled code. It says the device
+  block holds the units, idle, at `ursa_layout`. The running system
+  realizes the device as the MMIO bus (§6), not as a C global, and the
+  generated header does not declare `ursa_dev`.
+* **Kôika at the Asm level.** The second conjunct relates the units to
+  the Kôika circuits at the RTL level (`kproduct` with RTL `tp`).
+  Composing it with the back end would need a memory-resident Kôika
+  device: the per-step lemmas of Layers 2–3 (`tick_sim`, `answer_sim`)
+  applied to the cells of `ursa_dev_ident`, with `base` as the concrete
+  addresses of the Asm program. This step is not done.
+* **Re-entrancy.** The environment must not touch the device area
+  (`injp_acc_mod`). So a callback into the system that uses hardware
+  while a unit is suspended in an outgoing call is not covered.
+  Recursion inside the system is covered, because stubs save live
+  registers.
 
 ## 3b. The closed (whole-program) form
 
@@ -678,3 +672,9 @@ Remaining obligations on this side:
 | `ursa/theories/KIRtoKoika.v` | conversion to Kôika typed syntax; `conv_ok`, `conva_ok`, `cycle_ok` (against Kôika's `interp_cycle`), `conva_wf` | ✅ no admits, no axioms |
 | `ursa/theories/KoikaUnit.v` | a design's Kôika register file, reset, bus, `krel` | ✅ no admits |
 | `ursa/theories/UrsaLayer3.v` | Kôika device product `kproduct`; `koika_fsim`; **`ursa_split_koika_correct`** (Layers 1 + 2 + 3) | ✅ no admits |
+| `ursa/theories-o/UrsaTyping.v` | principal RTL typing invariant `pt_state`, preserved by RTL and `reserve_mmio` | ✅ no admits |
+| `ursa/theories-o/UrsaFront.v` | front end and RTL optimizations, `reserve_fsim`, `ursa_rtl_system_correct` | ✅ no admits |
+| `ursa/theories-o/UrsaMProduct.v`, `UrsaMDev.v`, `UrsaMDevRel.v`, `UrsaMTransp.v`, `UrsaMStruct.v` | memory-resident device and its transparency for CompCertO's conventions | ✅ no admits |
+| `ursa/theories-o/UrsaBack.v` | back end, `backend_mfsim` | ✅ no admits |
+| `ursa/theories-o/UrsaBridge.v` | ghost device ⊑ memory-resident device, `bridge_fsim` | ✅ no admits |
+| `ursa/theories-o/UrsaEnd.v` | layout, **`ursa_correct`** (end to end) | ✅ no admits, axioms checked by the build |

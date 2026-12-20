@@ -391,8 +391,8 @@ Hypothesis LAY_DISJ: forall u u' f f', u <> u' -> H u = Some f -> H u' = Some f'
   lay u + unit_size f <= lay u' \/ lay u' + unit_size f' <= lay u.
 (** The units' functions fit the hardware ([pc] and register numbers). *)
 Hypothesis BOUNDS: forall u f, H u = Some f -> stub_bounds_ok f = true.
-(** The MMIO functions are declared in [tp]. *)
-Hypothesis MMIO: mmio_decls_ok tp = true.
+(** The MMIO functions are declared in [tp] (when there is a unit). *)
+Hypothesis MMIO: forall u f, H u = Some f -> mmio_decls_ok tp = true.
 
 (** ** The device relation *)
 
@@ -586,24 +586,26 @@ Qed.
 
 (** ** RTL facts *)
 
-Lemma tp_mmio_read_sig se b k name sg:
+Lemma tp_mmio_read_sig se b k name sg u fn:
+  H u = Some fn ->
   Genv.find_symbol se (mmio_read_ident k) = Some b ->
   Genv.find_funct (Genv.globalenv se tp) (Vptr b Ptrofs.zero) = Some (External (EF_external name sg)) ->
   sg = mmio_read_sig k.
 Proof.
-  intros S F. rewrite Genv.find_funct_find_funct_ptr in F. apply Genv.find_funct_ptr_iff in F.
+  intros HU S F. rewrite Genv.find_funct_find_funct_ptr in F. apply Genv.find_funct_ptr_iff in F.
   rewrite Genv.find_def_spec in F. erewrite Genv.find_invert_symbol in F by eauto.
-  destruct (UrsaSplitproof.mmio_declared_spec tp k MMIO) as [D _]. rewrite D in F. inv F. auto.
+  destruct (UrsaSplitproof.mmio_declared_spec tp k (MMIO _ _ HU)) as [D _]. rewrite D in F. inv F. auto.
 Qed.
 
-Lemma tp_mmio_write_sig se b k name sg:
+Lemma tp_mmio_write_sig se b k name sg u fn:
+  H u = Some fn ->
   Genv.find_symbol se (mmio_write_ident k) = Some b ->
   Genv.find_funct (Genv.globalenv se tp) (Vptr b Ptrofs.zero) = Some (External (EF_external name sg)) ->
   sg = mmio_write_sig k.
 Proof.
-  intros S F. rewrite Genv.find_funct_find_funct_ptr in F. apply Genv.find_funct_ptr_iff in F.
+  intros HU S F. rewrite Genv.find_funct_find_funct_ptr in F. apply Genv.find_funct_ptr_iff in F.
   rewrite Genv.find_def_spec in F. erewrite Genv.find_invert_symbol in F by eauto.
-  destruct (UrsaSplitproof.mmio_declared_spec tp k MMIO) as [_ D]. rewrite D in F. inv F. auto.
+  destruct (UrsaSplitproof.mmio_declared_spec tp k (MMIO _ _ HU)) as [_ D]. rewrite D in F. inv F. auto.
 Qed.
 
 Lemma find_funct_rel w se1 se2 vf1 vf2 fd:
@@ -898,7 +900,7 @@ Proof.
   inversion AL as [|? ? ? ? V1 AL1]; subst. inversion AL1 as [|? ? ? ? V2 AL2]; subst.
   inversion AL2; subst. inversion V1; subst. inversion V2; subst.
   pose proof (find_funct_rel _ _ _ _ _ _ MSw V FF) as FF2.
-  pose proof (tp_mmio_read_sig _ _ _ _ _ SB2 FF2) as ESG. subst.
+  pose proof (tp_mmio_read_sig _ _ _ _ _ _ _ Hu SB2 FF2) as ESG. subst.
   cbn in DR. pose proof DR as (bd1 & bd2 & SD & FD & U).
   destruct (symbol_inject _ _ _ _ _ GMS SD) as (bd2' & FD' & SD2).
   rewrite FD in FD'. injection FD' as <-.
@@ -948,7 +950,7 @@ Proof.
     inversion AL as [|? ? ? ? V1 AL1]; subst. inversion AL1 as [|? ? ? ? V2 AL2]; subst.
     inversion AL2; subst. inversion V1; subst. inversion V2; subst.
     pose proof (find_funct_rel _ _ _ _ _ _ MSw V FF) as FF2.
-    pose proof (tp_mmio_read_sig _ _ _ _ _ SB2 FF2) as ESG. subst.
+    pose proof (tp_mmio_read_sig _ _ _ _ _ _ _ Hu SB2 FF2) as ESG. subst.
     destruct (U u fn Hu) as ((x2 & UI & X) & RP & OR).
     exists (Returnstate stk2 (Val.ensure_type (vread x2 (Int.unsigned i)) (xtype_of_kind k)) m2, None). split.
     + apply plus_one.
@@ -973,7 +975,7 @@ Proof.
     inversion AL2 as [|? v2 ? ? V3 AL3]; subst. inversion AL3; subst.
     inversion V1; subst. inversion V2; subst.
     pose proof (find_funct_rel _ _ _ _ _ _ MSw V FF) as FF2.
-    pose proof (tp_mmio_write_sig _ _ _ _ _ SB2 FF2) as ESG. subst.
+    pose proof (tp_mmio_write_sig _ _ _ _ _ _ _ Hu SB2 FF2) as ESG. subst.
     destruct (U u fn Hu) as ((x2 & UI & X) & RP & OR).
     edestruct (vwrite_inject injp (injpw f m m2 Hm) fn) as (x2' & VW2 & X'); [exact X | exact V3 | exact VW |].
     assert (FIT: unit_fits fn x2') by (eapply vwrite_fits; eauto; eapply unit_in_fits; eauto).

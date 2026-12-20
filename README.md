@@ -37,8 +37,15 @@ addresses. The third layer (`ursa/theories/UrsaLayer3.v`,
 `ursa_split_koika_correct`) converts the rules to Kôika's typed syntax in
 Rocq and proves the result against Kôika's own `interp_cycle`, so the
 source program is simulated by the split program running with Kôika
-units. See [`docs/correctness.md`](docs/correctness.md) for what
-remains: the CPU-side back end and front end as open simulations.
+units. The end-to-end theorem is proved too
+(`ursa/theories-o/UrsaEnd.v`, `ursa_correct`, on CompCertO). For every
+program accepted by `transf_c_program_hw`, the C program is simulated by
+the compiled assembly running next to memory-mapped hardware units, and
+those units are implemented by the Kôika circuits (the latter at the RTL
+level). `dune build` checks the theorem's axioms against an allowlist.
+See [`docs/correctness.md`](docs/correctness.md) §3 for the chain, its
+assumptions and what is left. The main gap is composing the Kôika layer
+with the back end at the Asm level.
 
 ## Repository layout
 
@@ -48,6 +55,7 @@ remains: the CPU-side back end and front end as open simulations.
 | [`koika/`](koika/) | vendored Kôika (mit-plv/koika `8921e30`), ported to Rocq 9.3 / OCaml 5.5 |
 | [`ursa/`](ursa/) | Ursa Major proper |
 | `ursa/theories/` | Rocq: KIR hardware IR, RTL→KIR translation, RTL driver stubs, the heterogeneous pipeline, proofs (built as `compcert.ursa.*`) |
+| `ursa/theories-o/` | Rocq on CompCertO (`compcerto/`): the same split proofs plus front end, bridge, back end and the end-to-end theorem `ursa_correct` |
 | `ursa/ocaml/` | OCaml glue linked into `ccomp` (attribute table, KIR printer) |
 | `ursa/hwgen/` | `ursa-hwgen`: KIR → Kôika → Cuttlesim C++ / Verilog, and the simulated MMIO bus |
 | `ursa/include/` | `ursa.h` |

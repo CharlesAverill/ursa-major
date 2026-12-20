@@ -61,5 +61,13 @@ cmp -s _CoqProject.new _CoqProject || { mv _CoqProject.new _CoqProject; rocq mak
 rm -f _CoqProject.new
 make -f Makefile.ursa -j"$jobs" >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 
+# 4. The end-to-end theorem may only depend on the allowed axioms: CompCert's
+#    and CompCertO's parameters (implemented in OCaml) and classical axioms.
+#    An admitted lemma would appear here as a new axiom.
+printf 'Require compcert.ursa.UrsaEnd.\nPrint Assumptions compcert.ursa.UrsaEnd.ursa_correct.\n' >"$work/AxiomCheck.v"
+rocq c -q $(grep -v '^-arg\|\.v$' _CoqProject | tr '\n' ' ') "$work/AxiomCheck.v" >"$work/AxiomCheck.out" 2>&1 || { cat "$work/AxiomCheck.out"; exit 1; }
+grep -E "^[A-Za-z][A-Za-z0-9_.']* :" "$work/AxiomCheck.out" | awk '{print $1}' | sort >"$work/AxiomCheck.names"
+extra=$(comm -23 "$work/AxiomCheck.names" "$src/ursa/build/allowed-axioms.txt")
+[ -z "$extra" ] || { echo "ursa_correct depends on unexpected axioms: $extra"; exit 1; }
 
-echo "CompCertO proofs checked (log: $log)" >"$stamp"
+echo "CompCertO proofs checked; ursa_correct axioms: $(wc -l <"$work/AxiomCheck.names") allowed (log: $log)" >"$stamp"
