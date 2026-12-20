@@ -21,7 +21,7 @@ Require Clight RTL.
 Require SimplLocalsproofC Cshmgenproof CminorgenproofC SelectionproofC RTLgenproofC.
 Require TailcallproofC InliningproofC Renumberproof ConstpropproofC CSEproofC DeadcodeproofC.
 Require Import HWStub UrsaDevice UrsaCompiler.
-Require HWCoalesce HWCoalesceproof.
+Require HWAddr HWAddrproof HWCoalesce HWCoalesceproof.
 
 (** ** Conventions that reflect MMIO calls *)
 
@@ -199,7 +199,7 @@ Lemma transf_c_program_hw_inv p asm designs:
     match_if optim_constprop Renumberproof.match_prog p10 p11 /\
     match_if optim_CSE CSEproofC.match_prog p11 p12 /\
     match_if optim_redundancy DeadcodeproofC.match_prog p12 p13 /\
-    HWCoalesceproof.match_prog p13 p14 /\
+    (exists p13a, HWAddrproof.match_prog p13 p13a /\ HWCoalesceproof.match_prog p13a p14) /\
     ursa_split p14 = OK (tp, designs) /\
     transf_rtl_backend tp = OK asm.
 Proof.
@@ -213,7 +213,10 @@ Proof.
   destruct (RTLgen.transl_program p5) as [p6|e] eqn:P6; simpl in T; try discriminate.
   unfold transf_rtl_program_hw in T.
   destruct (transf_rtl_opt p6) as [p13|e] eqn:P13; simpl in T; try discriminate.
-  destruct (time "Hardware register coalescing" (HWCoalesce.transf_program is_hardware_function) p13)
+  destruct (time "Hardware address hoisting" (HWAddr.transf_program is_hardware_function) p13)
+    as [p13a|e] eqn:P13a; simpl in T; try discriminate.
+  unfold time in P13a.
+  destruct (time "Hardware register coalescing" (HWCoalesce.transf_program is_hardware_function) p13a)
     as [p14|e] eqn:P14; simpl in T; try discriminate.
   unfold time in P14.
   destruct (ursa_split p14) as [[tp ds]|e] eqn:PS; simpl in T; try discriminate.
@@ -240,6 +243,7 @@ Proof.
   split; [apply total_if_match; apply Renumberproof.transf_program_match|].
   split; [eapply partial_if_match; eauto; apply CSEproofC.transf_program_match|].
   split; [eapply partial_if_match; eauto; apply DeadcodeproofC.transf_program_match|].
-  split; [eapply HWCoalesceproof.transf_program_match; eauto|].
+  split. { exists p13a. split; [eapply HWAddrproof.transf_program_match; eauto|].
+           eapply HWCoalesceproof.transf_program_match; eauto. }
   split; auto.
 Qed.

@@ -28,6 +28,7 @@ type design = {
   regs: int list;
   upcalls: int list;
   descs: (int * string) list;
+  kinds: (int * string) list;     (* upcall node -> kind (load, store, call, ...) *)
   rule: S.t;
 }
 
@@ -38,7 +39,7 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; upcalls = [];
-                    descs = []; rule = S.List [] } in
+                    descs = []; kinds = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -48,6 +49,8 @@ let parse_design (s: S.t) : design =
           | S.List (S.Atom "upcalls" :: rs) -> d := { !d with upcalls = List.map int_of rs }
           | S.List [S.Atom "upcall-desc"; n; txt] ->
               d := { !d with descs = (int_of n, atom txt) :: !d.descs }
+          | S.List [S.Atom "upcall-kind"; n; k] ->
+              d := { !d with kinds = (int_of n, atom k) :: !d.kinds }
           | S.List [S.Atom "rule"; r] -> d := { !d with rule = r }
           | s -> fail "unexpected design field %s" (S.to_string s))
         fields;
@@ -193,6 +196,11 @@ let idx_pseudo r = 16 + r
    registry (an [inline] function: a single instance in the program), and
    the __ursa_mmio_* entry points are weak, identical definitions. *)
 
+(* Upcall kinds, in the order of ursa_unit_stats::kinds (ursa/ocaml/PrintKIR.ml). *)
+let upcall_kinds =
+  List.mapi (fun i k -> (k, i))
+    ["load-stack"; "store-stack"; "load"; "store"; "call"; "builtin"; "cond"; "op"; "other"]
+
 let bus_unit buf d =
   let p fmt = Printf.bprintf buf fmt in
   let m = modname d in
@@ -221,6 +229,11 @@ let bus_unit buf d =
   p "static const char* %s_desc(std::uint64_t pc) {\n  switch (pc) {\n" m;
   List.iter (fun (n, txt) -> p "  case %d: return %S;\n" n txt) d.descs;
   p "  default: return \"?\";\n  }\n}\n";
+  p "static int %s_kind(std::uint64_t pc) {\n  switch (pc) {\n" m;
+  List.iter (fun (n, k) ->
+      let i = match List.assoc_opt k upcall_kinds with Some i -> i | None -> List.length upcall_kinds - 1 in
+      p "  case %d: return %d;\n" n i) d.kinds;
+  p "  default: return %d;\n  }\n}\n" (List.length upcall_kinds - 1);
   p "static %s_ns::unit_t* %s_inst = nullptr;\n" m m;
   p "static ursa_unit_stats %s_stats;\n" m;
   p "static unsigned %s_base = 0;  // MMIO window on a real SoC (informative)\n" m;
@@ -236,7 +249,7 @@ let bus_unit buf d =
   p "    %s_stats.sim_ns += (std::uint64_t) std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();\n" m;
   p "    %s_stats.cycles += u.cycles - c0;\n" m;
   p "    std::uint64_t st = u.get(%d);\n" idx_status;
-  p "    if (st == 2) %s_stats.upcalls++;\n" m;
+  p "    if (st == 2) { %s_stats.upcalls++; %s_stats.kinds[%s_kind(u.get(%d))]++; }\n" m m m idx_pc;
   p "    if (ursa_trace()) {\n";
   p "      std::fprintf(stderr, \"[ursa]   hw %s: ran %%llu cycle(s) (total %%llu) -> status %%s\", (unsigned long long)(u.cycles - c0), (unsigned long long)u.cycles, ursa_status_name(st));\n" d.name;
   p "      if (st == 2) std::fprintf(stderr, \" at RTL node %%llu: %%s\", (unsigned long long)u.get(%d), %s_desc(u.get(%d)));\n" idx_pc m idx_pc;
@@ -272,7 +285,10 @@ let bus buf (ds: design list) =
 struct ursa_unit_stats {
   std::uint64_t starts = 0, resumes = 0, upcalls = 0, cycles = 0;
   std::uint64_t reads = 0, writes = 0, sim_ns = 0;
+  std::uint64_t kinds[9] = {0};   // upcalls by kind, as in ursa_kind_names
 };
+static const char* const ursa_kind_names[9] =
+  {"load-stack", "store-stack", "load", "store", "call", "builtin", "cond", "op", "other"};
 struct ursa_unit_entry {
   const char* name;
   std::uint64_t (*read)(int);
@@ -291,11 +307,14 @@ inline void ursa_dump_stats() {
     const ursa_unit_stats& s = *kv.second.stats;
     std::fprintf(f, "%s\n {\"id\": %d, \"name\": \"%s\", \"starts\": %llu, \"resumes\": %llu, "
                  "\"upcalls\": %llu, \"cycles\": %llu, \"mmio_reads\": %llu, \"mmio_writes\": %llu, "
-                 "\"sim_ns\": %llu}", first ? "" : ",", kv.first, kv.second.name,
+                 "\"sim_ns\": %llu, \"upcall_kinds\": {", first ? "" : ",", kv.first, kv.second.name,
                  (unsigned long long)s.starts, (unsigned long long)s.resumes,
                  (unsigned long long)s.upcalls, (unsigned long long)s.cycles,
                  (unsigned long long)s.reads, (unsigned long long)s.writes,
                  (unsigned long long)s.sim_ns);
+    for (int k = 0; k < 9; k++)
+      std::fprintf(f, "%s\"%s\": %llu", k ? ", " : "", ursa_kind_names[k], (unsigned long long)s.kinds[k]);
+    std::fprintf(f, "}}");
     first = false;
   }
   std::fprintf(f, "\n]}\n");

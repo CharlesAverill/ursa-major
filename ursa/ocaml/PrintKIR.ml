@@ -59,6 +59,19 @@ let instr_text pc i =
   close_in ic; Sys.remove tmp;
   String.trim s
 
+(* What an upcall node asks the CPU to do (performance counters). *)
+let upcall_kind (i: RTL.instruction) =
+  match i with
+  | RTL.Iload (_, Op.Ainstack _, _, _, _) -> "load-stack"
+  | RTL.Istore (_, Op.Ainstack _, _, _, _) -> "store-stack"
+  | RTL.Iload _ -> "load"
+  | RTL.Istore _ -> "store"
+  | RTL.Icall _ | RTL.Itailcall _ -> "call"
+  | RTL.Ibuiltin _ -> "builtin"
+  | RTL.Icond _ -> "cond"
+  | RTL.Iop _ -> "op"
+  | _ -> "other"
+
 let design oc ((d: kdesign), (f: RTL.coq_function)) =
   let name = extern_atom d.kd_name in
   fprintf oc "(design\n (name %s)\n (unit %ld)\n (pcwidth %d)\n (entry %ld)\n"
@@ -70,7 +83,9 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
   fprintf oc ")\n";
   List.iter (fun n ->
       match Maps.PTree.get n f.RTL.fn_code with
-      | Some i -> fprintf oc " (upcall-desc %ld %S)\n" (P.to_int32 n) (instr_text n i)
+      | Some i ->
+          fprintf oc " (upcall-desc %ld %S)\n" (P.to_int32 n) (instr_text n i);
+          fprintf oc " (upcall-kind %ld %s)\n" (P.to_int32 n) (upcall_kind i)
       | None -> ())
     d.kd_upcalls;
   fprintf oc " (rule\n %a))\n" action d.kd_rule
