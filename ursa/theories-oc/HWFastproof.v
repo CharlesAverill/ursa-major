@@ -836,6 +836,45 @@ Proof.
         -- intros s IN. apply CL. apply INC; auto.
 Qed.
 
+(** Runs: the steps of the unit between two interactions with the CPU,
+    each in a realized memory, are cycles of the circuit. *)
+
+Inductive vrun : vunit -> vunit -> Prop :=
+  | vrun_refl x: vrun x x
+  | vrun_step x m x1 x2:
+      realizes base m -> vtick f m x x1 ->
+      (vu_status x <> st_busy -> vu_cmd x = cmd_resume -> sts!(vu_pc x) <> None) ->
+      vrun x1 x2 -> vrun x x2.
+
+Inductive kstar : kstate -> kstate -> Prop :=
+  | kstar_refl st: kstar st st
+  | kstar_step st st1 st2: kcycle W rule st = Some st1 -> kstar st1 st2 -> kstar st st2.
+
+Theorem fast_run x x':
+  vrun x x' -> forall i st, fmatch i st x -> exists i' st', kstar st st' /\ fmatch i' st' x'.
+Proof.
+  induction 1 as [x | x m x1 x2 REAL T RES R IH]; intros i st M.
+  - exists i, st. split; auto. constructor.
+  - destruct (fast_cycle i st x m x1 M REAL T RES)
+      as [(i1 & _ & M1) | [(st1 & i1 & K1 & M1) | (st1 & st2 & i1 & K1 & K2 & M1)]].
+    + apply IH with i1; auto.
+    + destruct (IH i1 st1 M1) as (i' & st' & KS & M'). exists i', st'. split; auto. econstructor; eauto.
+    + destruct (IH i1 st2 M1) as (i' & st' & KS & M'). exists i', st'. split; auto.
+      econstructor; eauto. econstructor; eauto.
+Qed.
+
+(** In particular, when the unit stops (for an upcall or at the end), the
+    circuit encodes it. *)
+Corollary fast_run_ready x x' st:
+  unit_enc base f x st -> vu_status x <> st_busy -> vrun x x' -> vu_status x' <> st_busy ->
+  exists st', kstar st st' /\ unit_enc base f x' st'.
+Proof.
+  intros E NB R NB'. destruct (fast_run x x' R O st (or_introl (conj NB E))) as (i' & st' & K & M).
+  exists st'. split; auto.
+  destruct M as [[_ E'] | (first & env & cd & nb & n & P & _)]; auto.
+  exfalso. apply NB'. apply (pi_xstatus _ _ _ _ P).
+Qed.
+
 End CYCLE.
 
 End CHAIN.
@@ -914,6 +953,18 @@ Lemma fmatch_ready i st x: fmatch base opts f sts i st x -> vu_status x <> st_bu
 Proof.
   intros [[_ E] | (first & env & cd & nb & n & P & _)] NB; auto.
   exfalso. apply NB. apply (pi_xstatus _ _ _ _ _ _ P).
+Qed.
+
+(** A run of the unit, from a ready state to the next, in realized
+    memories: the circuit of the design makes cycles to a state that
+    encodes the unit when it stops. *)
+Corollary fast_design_run x x' st:
+  unit_enc base f x st -> vu_status x <> st_busy -> vrun base f sts x x' -> vu_status x' <> st_busy ->
+  exists st', kstar f sts st st' /\ unit_enc base f x' st'.
+Proof.
+  exact (fast_run_ready base opts NOMEM f fast_succb sts (block_fuel f0) ltac:(discriminate)
+           fast_sts_block (fun n a E => proj1 (proj2 fast_check_spec n a E))
+           (fun n a E => proj2 (proj2 fast_check_spec n a E)) fast_entry_in x x' st).
 Qed.
 
 End DESIGN.
