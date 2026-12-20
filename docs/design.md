@@ -312,8 +312,21 @@ departures from one-instruction-per-cycle:
 The stub (`HWStub.transl_stub_pro`) computes the prologue's base
 addresses itself, before START, and sends them with the registers live
 at entry. The unit starts after the prologue, so a call costs no upcall
-for them. The stub does not save global base registers around calls,
-since their value is the same in every activation.
+for them. The stub does not save a global base register around calls
+if nothing else writes it, since its value is then the same in every
+activation. The coalescing oracle gives each base register a number of
+its own, so that this is the case.
+
+**Inlining callees** (`-fhw-inline`, on by default, in both compilers:
+`backend/Inliningaux.ml`). The functions that hardware functions call
+are inlined into them, if they are not hardware functions themselves,
+not recursive, at most 400 RTL instructions, free of loops
+(`-fhw-inline-loops` lifts that), and the unit can execute all their
+instructions (loads and stores only with `-fhw-fast`'s ports). A call
+then no longer costs an upcall. Hardware functions are never inlined
+into their callers, or their unit would never be called. This is CompCert's
+inlining heuristic (`Inlining.should_inline`, a parameter of the proof),
+so the compiler stays verified.
 
 `URSA_PROFILE=1` records the busy cycles per state (RTL node) in the
 `URSA_STATS` file (`pc_cycles`), which is how the hot blocks were found.

@@ -143,6 +143,15 @@ calls. Register allocation of the stub never finished. Global base
 addresses are the same in every activation of a unit, so the stub no
 longer saves them; the build now takes 10 s.
 
+The second run (chaining, if-conversion, two ports) had 1742 PASS and
+1 CRASH: TACLeBench anagram's `anagram_FindAnagram`, which is recursive.
+Register coalescing had reused a global base register's number for
+another value after the base's last use. The stub did not save it
+around the recursive call, so the outer activation got the inner one's
+value back. Now the stub skips only base registers that nothing else
+writes, and the coalescing oracle (`Ursacoalesce.ml`) gives each base
+register a number of its own.
+
 ## The verified compiler (`dist`, the default)
 
 `ursa_correct` is about the CompCertOC instance of Ursa Major, which

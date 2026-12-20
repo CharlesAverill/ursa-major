@@ -54,9 +54,10 @@ models, reports.
 (performance.md, First results); proof pending. Comparison with other
 heterogeneous compilers: [heterogeneous-compilers.md](heterogeneous-compilers.md).*
 
-0. **Inline the callees of hardware functions** (next): every upcall
-   left under `-fhw-fast` is a call. CompCert's inlining heuristic is
-   unverified by design, so this keeps the compiler verified.
+0. **Inline the callees of hardware functions.** *Done* (`-fhw-inline`,
+   verified for free). The default rule (loop-free callees) is about
+   neutral; with loops, tiny-aes gets 25× better and md5 worse
+   (performance.md). Choosing per call site needs profiles (phase 2b).
 1. **Local memory.** Keep non-escaping stack slots and arrays in on-chip
    registers/BRAM (as Vericert does), and constant tables in ROM. With
    the memory port this is now the dominant cost (DDR latency).

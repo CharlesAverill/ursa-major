@@ -110,7 +110,9 @@ technique the systems above use:
    accelerator. In CompCert this is the inlining heuristic
    (`Inlining.should_inline`, unverified by design: the inlining proof
    holds for any choice), so inlining the callees of hardware functions
-   **keeps the compiler verified**.
+   **keeps the compiler verified**. *Done since* (`-fhw-inline`): with
+   callees that loop, tiny-aes improves 25×, but md5 loses to DDR
+   latency, so the choice needs profiles or local memories.
 2. **Memory latency and bandwidth.** sha256 issues 472 memory accesses
    per call. At 40 cycles per DDR load they dominate (1.3 s estimated,
    against 41 ms with a single-cycle memory). The cures are LegUp-style
