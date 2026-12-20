@@ -173,6 +173,15 @@ fix, the cap on hoisted globals in the verified pipeline, and making
 **1743/1743 PASS**; `-fhw-fast` **1743/1743 PASS**.
 
 **The HLS-style optimizations (2026-12-20).** `-fhw-fast -fhw-sched
--fhw-load-ports=4 -fhw-local-mem`: **1743/1743 PASS**. A run with every
-flag (store ports, local globals, FPU, narrowing, inlining) is in
-progress.
+-fhw-load-ports=4 -fhw-local-mem`: **1743/1743 PASS**.
+
+A run with every flag (store ports, local globals, FPU, narrowing, and
+inlining with `-fhw-inline-size=2000`) gave **1742 PASS and 1 build
+timeout**:
+- the timeout was monocypher's `crypto_eddsa_check_equation`, which,
+  with its whole call tree inlined, is about 44,000 RTL instructions
+  and 3,388 unit states (a 4 MB `.kir`, and 11 minutes to build);
+- with the default inlining limit, all 198 monocypher functions pass.
+
+Compile time grows with the size of the inlined function; there is no
+budget on the total.
