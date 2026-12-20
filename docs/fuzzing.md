@@ -166,3 +166,8 @@ in hardware at a time), with that compiler: results are in
 
 All 96 programs compile with it. Its front end is CompCert 3.13's, with
 CompCert 3.18's handling of unknown pragmas.
+
+**After the fixes (2026-12-20).** These fixes were the anagram stub
+fix, the cap on hoisted globals in the verified pipeline, and making
+`-fhw-inline` opt-in. Rerun of both campaigns: verified compiler
+**1743/1743 PASS**; `-fhw-fast` **1743/1743 PASS**.
