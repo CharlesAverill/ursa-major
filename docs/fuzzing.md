@@ -83,9 +83,9 @@ passes all **4051** tests of its own test suite (`make test`).
 | **Generator scalability.** `ursa-hwgen` took more than 10 minutes on large unrolled functions (e.g. OpenSSL's `sha256_block_data_order`, 1166 pseudo-registers). | OpenSSL, Monocypher | Hardware register allocation (design.md §5b): 1166 → 24 registers, 3 s. |
 | **Implicit declarations truncate pointers** (in third-party builds). An undeclared function returns `int`, so the upper half of a returned pointer was lost (`fdopen` in OpenSSL). | OpenSSL `test_rand_config` | `ccomp-gcc.sh` makes `-Wimplicit-function-declaration` an error. |
 
-## The remaining CRASH: a bug in the benchmark
+## The CRASH: a bug in the benchmark (patched)
 
-`crypto/rijndael_enc` with `rijndael_enc_encfile` in hardware crashes. This
+`crypto/rijndael_enc` with `rijndael_enc_encfile` in hardware crashed. This
 is undefined behaviour in the benchmark, not a miscompilation. In
 TACLeBench's `aes.c`, `rijndael_enc_encrypt` stores the 16-byte output
 block as four `unsigned long`s (`*(unsigned long *)(out_blk + 12) = ...`),
@@ -93,6 +93,13 @@ written for 32-bit `long`. On x86-64 the last store writes 4 bytes past
 the end of the caller's 16-byte `outbuf`. In the software build those
 bytes land in unused frame space. In the hardware build the stub's frame
 places them over the return address. Both frame layouts are legitimate.
+The same code reads 4 bytes past the input block, in `rijndael_dec` too,
+and `rijndael_enc_fillrand` stores 8 bytes into a `char[4]`.
+
+`ursa/tests/fuzz/patches/tacle-bench.patch` makes these accesses 32-bit
+(`unsigned int`), as the authors intended; `fuzz.py` applies it to the
+checkout on every run. With it, both programs pass in every
+configuration. The results recorded before the patch show this CRASH.
 
 ## Mode `all`: every function of a program in hardware at once
 

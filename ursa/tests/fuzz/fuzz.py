@@ -78,6 +78,22 @@ def fetch(repos, verbose=True):
             subprocess.run(cmd, cwd=d, check=True)
 
 
+def apply_patches(repos):
+    """Apply patches/<repo>.patch to the corpus checkouts (idempotent).
+    They fix undefined behaviour in the benchmarks themselves, e.g.
+    TACLeBench's rijndael, written for a 32-bit long, which writes past
+    16-byte buffers on x86-64 (docs/fuzzing.md)."""
+    for name in repos:
+        patch = os.path.join(HERE, "patches", name + ".patch")
+        d = os.path.join(CORPORA, name)
+        if not (os.path.isfile(patch) and os.path.isdir(d)):
+            continue
+        applied = subprocess.run(["git", "apply", "--reverse", "--check", patch],
+                                 cwd=d, capture_output=True).returncode == 0
+        if not applied:
+            subprocess.run(["git", "apply", patch], cwd=d, check=True)
+
+
 # ---------------------------------------------------------------- building
 
 def run(cmd, cwd, timeout, env=None):
@@ -279,6 +295,7 @@ def main():
             return 0
     if args.openssl:
         return main_openssl(args)
+    apply_patches(corpus.REPOS)
     progs = corpus.programs()
     if args.smoke:
         progs = [p for p in progs if p.name in corpus.SMOKE]

@@ -1,0 +1,81 @@
+diff --git a/bench/sequential/rijndael_dec/aes.c b/bench/sequential/rijndael_dec/aes.c
+index f644ee2..3cda673 100755
+--- a/bench/sequential/rijndael_dec/aes.c
++++ b/bench/sequential/rijndael_dec/aes.c
+@@ -160,10 +160,10 @@ short rijndael_dec_decrypt( const unsigned char  in_blk[  ],
+   if ( !( cx->mode & 2 ) )
+     return 0;
+   unsigned long  b0[ 4 ];
+-  b0[ 0 ] = *( unsigned long * )in_blk ^ kp[ 0 ];
+-  b0[ 1 ] = *( unsigned long * )( in_blk + 4 )^kp[ 1 ];
+-  b0[ 2 ] = *( unsigned long * )( in_blk + 8 )^kp[ 2 ];
+-  b0[ 3 ] = *( unsigned long * )( in_blk + 12 )^kp[ 3 ];
++  b0[ 0 ] = *( unsigned int * )in_blk ^ kp[ 0 ];
++  b0[ 1 ] = *( unsigned int * )( in_blk + 4 )^kp[ 1 ];
++  b0[ 2 ] = *( unsigned int * )( in_blk + 8 )^kp[ 2 ];
++  b0[ 3 ] = *( unsigned int * )( in_blk + 12 )^kp[ 3 ];
+   kp += 4;
+   unsigned long  b1[ 4 ];
+   switch ( cx->Nrnd ) {
+@@ -397,10 +397,10 @@ short rijndael_dec_decrypt( const unsigned char  in_blk[  ],
+                                  rijndael_dec_il_tab[ 2 ][ ( ( unsigned char )( b1[ 1 ] >> 16 ) ) ] ^
+                                  rijndael_dec_il_tab[ 3 ][ ( ( unsigned char )( b1[ 0 ] >> 24 ) ) ] );
+   }
+-  *( unsigned long * )out_blk = ( b0[ 0 ] );
+-  *( unsigned long * )( out_blk + 4 ) = ( b0[ 1 ] );
+-  *( unsigned long * )( out_blk + 8 ) = ( b0[ 2 ] );
+-  *( unsigned long * )( out_blk + 12 ) = ( b0[ 3 ] );
++  *( unsigned int * )out_blk = ( unsigned int )( b0[ 0 ] );
++  *( unsigned int * )( out_blk + 4 ) = ( unsigned int )( b0[ 1 ] );
++  *( unsigned int * )( out_blk + 8 ) = ( unsigned int )( b0[ 2 ] );
++  *( unsigned int * )( out_blk + 12 ) = ( unsigned int )( b0[ 3 ] );
+   return aes_good;
+ }
+ 
+diff --git a/bench/sequential/rijndael_enc/aes.c b/bench/sequential/rijndael_enc/aes.c
+index a803a79..a1a6fea 100755
+--- a/bench/sequential/rijndael_enc/aes.c
++++ b/bench/sequential/rijndael_enc/aes.c
+@@ -160,10 +160,10 @@ short rijndael_enc_encrypt( unsigned char  in_blk[  ], unsigned char  out_blk[
+   if ( !( cx->mode & 1 ) )
+     return 0;
+   unsigned long  b0[ 4 ];
+-  b0[ 0 ] = *( unsigned long * )in_blk ^ kp[ 0 ];
+-  b0[ 1 ] = *( unsigned long * )( in_blk + 4 )^kp[ 1 ];
+-  b0[ 2 ] = *( unsigned long * )( in_blk + 8 )^kp[ 2 ];
+-  b0[ 3 ] = *( unsigned long * )( in_blk + 12 )^kp[ 3 ];
++  b0[ 0 ] = *( unsigned int * )in_blk ^ kp[ 0 ];
++  b0[ 1 ] = *( unsigned int * )( in_blk + 4 )^kp[ 1 ];
++  b0[ 2 ] = *( unsigned int * )( in_blk + 8 )^kp[ 2 ];
++  b0[ 3 ] = *( unsigned int * )( in_blk + 12 )^kp[ 3 ];
+   kp += 4;
+   unsigned long  b1[ 4 ];
+   switch ( cx->Nrnd ) {
+@@ -397,10 +397,10 @@ short rijndael_enc_encrypt( unsigned char  in_blk[  ], unsigned char  out_blk[
+                                  rijndael_enc_fl_tab[ 2 ][ ( ( unsigned char )( b1[ 1 ] >> 16 ) ) ] ^
+                                  rijndael_enc_fl_tab[ 3 ][ ( ( unsigned char )( b1[ 2 ] >> 24 ) ) ] );
+   }
+-  *( unsigned long * )out_blk = ( b0[ 0 ] );
+-  *( unsigned long * )( out_blk + 4 ) = ( b0[ 1 ] );
+-  *( unsigned long * )( out_blk + 8 ) = ( b0[ 2 ] );
+-  *( unsigned long * )( out_blk + 12 ) = ( b0[ 3 ] );
++  *( unsigned int * )out_blk = ( unsigned int )( b0[ 0 ] );
++  *( unsigned int * )( out_blk + 4 ) = ( unsigned int )( b0[ 1 ] );
++  *( unsigned int * )( out_blk + 8 ) = ( unsigned int )( b0[ 2 ] );
++  *( unsigned int * )( out_blk + 12 ) = ( unsigned int )( b0[ 3 ] );
+   return aes_good;
+ }
+ 
+diff --git a/bench/sequential/rijndael_enc/rijndael_enc.c b/bench/sequential/rijndael_enc/rijndael_enc.c
+index eaa7183..43cb912 100755
+--- a/bench/sequential/rijndael_enc/rijndael_enc.c
++++ b/bench/sequential/rijndael_enc/rijndael_enc.c
+@@ -143,7 +143,7 @@ void rijndael_enc_fillrand( unsigned char *buf, int len )
+   _Pragma( "loopbound min 1 max 16" )
+   for ( i = 0; i < len; ++i ) {
+     if ( count == 4 ) {
+-      *( unsigned long * )r = RAND( a[ 0 ], a[ 1 ] );
++      *( unsigned int * )r = ( unsigned int )RAND( a[ 0 ], a[ 1 ] );
+       count = 0;
+     }
+ 
