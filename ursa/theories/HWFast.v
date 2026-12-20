@@ -210,7 +210,8 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
       (flush env (KAwrite KRpc (jumptable pcw (lo32 (subst env (rd r))) tbl 0)), tbl)
   | Ireturn o =>
       let e := match o with Some r => subst env (rd r) | None => KEconst 64 0 end in
-      (flush env (KAseq (KAwrite KRret e) (set_status st_done)), nil)
+      (* [pc] names the return, as in the one-step unit *)
+      (flush env (KAseq (goto n) (KAseq (KAwrite KRret e) (set_status st_done))), nil)
   | Istore ch a args src s =>
       match mem_addr a args with
       | Some ea =>
@@ -345,18 +346,46 @@ Fixpoint prologue (c: code) (fuel: nat) (n: node) : list (reg * operation) * nod
 Definition prologue_of (f: function) : list (reg * operation) * node :=
   prologue f.(fn_code) (List.length (PTree.elements f.(fn_code))) f.(fn_entrypoint).
 
+(** The unit starts after the prologue. *)
+Definition fast_entry (f0: function) : node := snd (prologue_of f0).
+
+(** The function without its prologue (the stub executes it). *)
+Definition fast_fn (f0: function) : function :=
+  mkfunction f0.(fn_sig) f0.(fn_params) f0.(fn_stacksize) f0.(fn_code) (fast_entry f0).
+
+(** The fuel of a block: the number of instructions, plus one. *)
+Definition block_fuel (f0: function) : nat := S (List.length (PTree.elements f0.(fn_code))).
+
+(** The heads the unit must have: the entry, and where the stub resumes
+    the unit after an upcall. *)
+Definition fast_todo (opts: options) (f0: function) : list node :=
+  fast_entry f0 :: upcall_succs opts (fast_fn f0) (pc_width f0).
+
+Definition fast_states (opts: options) (f0: function) : PTree.t kaction :=
+  let nsucc := PTree.fold (fun k _ i => k + S (List.length (successors_instr i)))%nat f0.(fn_code) O in
+  let todo := fast_todo opts f0 in
+  states opts (fast_fn f0) (pc_width f0) (nsucc + List.length todo + 1) (block_fuel f0) todo (PTree.empty _).
+
 Definition transl_function (opts: options) (id: ident) (f0: function) : kdesign :=
-  let (pro, e) := prologue_of f0 in
-  (* the function without its prologue (the stub executes it) *)
-  let f := mkfunction f0.(fn_sig) f0.(fn_params) f0.(fn_stacksize) f0.(fn_code) e in
   let pcw := pc_width f0 in
-  let n := List.length (PTree.elements f.(fn_code)) in
-  let nsucc := PTree.fold (fun k _ i => k + S (List.length (successors_instr i)))%nat f.(fn_code) O in
-  let todo := f.(fn_entrypoint) :: upcall_succs opts f pcw in
-  let sts := states opts f0 pcw (nsucc + List.length todo + 1) (S n) todo (PTree.empty _) in
   {| kd_name := id;
      kd_pc_width := pcw;
      kd_regs := used_regs f0 ++ (if o_memport opts then mport_regs (mport_of f0) else nil);
-     kd_entry := f.(fn_entrypoint);
-     kd_rule := fast_rule pcw f.(fn_entrypoint) sts;
-     kd_upcalls := fast_upcall_nodes opts f pcw |}.
+     kd_entry := fast_entry f0;
+     kd_rule := fast_rule pcw (fast_entry f0) (fast_states opts f0);
+     kd_upcalls := fast_upcall_nodes opts (fast_fn f0) pcw |}.
+
+(** * Validation
+
+    The worklist of [states] is bounded by fuel.  The compiler checks
+    that the states are closed: the heads [fast_todo] are states, and so
+    is every exit of every state's block (and states are nodes of the
+    function, so that they fit the [pc] register).  A unit whose state
+    set were not closed would be refused; this never happens. *)
+Definition fast_check (opts: options) (f0: function) : bool :=
+  let sts := fast_states opts f0 in
+  let has (n: node) := match sts!n with Some _ => true | None => false end in
+  List.forallb has (fast_todo opts f0) &&
+  PTree_Properties.for_all sts
+    (fun n _ => Pos.leb n (max_pc_function f0) &&
+                List.forallb has (snd (block opts (fast_fn f0) (pc_width f0) (block_fuel f0) n))).
