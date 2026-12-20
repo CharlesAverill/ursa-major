@@ -302,6 +302,36 @@ Definition stub_code (f: function) (live: PMap.t Regset.t) (upcalls: list node) 
   bdo n_start <- mmio_write_const (kreg_index KRcmd) cmd_start loop;
   bfold_right write_reg (nodup_regs (f.(fn_params) ++ live_at_entry f live)) n_start.
 
+(** The stub of a fast unit (HWFast.v, not yet proved): the unit starts
+    after the function's prologue [pro] (base addresses, which only the
+    CPU knows): the stub computes them itself before START and sends
+    them with the registers live at entry. *)
+Definition stub_code_pro (f: function) (live: PMap.t Regset.t) (upcalls: list node)
+                         (pro: list (reg * operation)) : bm node :=
+  bdo loop <- reserve;
+  (* DONE: read [ret] and return *)
+  bdo n_done <-
+    match ret_kind f.(fn_sig) with
+    | None => emit (Ireturn None)
+    | Some k => bdo n <- emit (Ireturn (Some r_ret)); mmio_read k (kreg_index KRret) r_ret n
+    end;
+  (* UPCALL: read [pc] and dispatch *)
+  (* the global base addresses of the prologue have the same value in
+     every activation of the unit: a call does not save them *)
+  let globs := List.map fst (List.filter (fun ro => match snd ro with Oleal (Aglobal _ _) => true | _ => false end) pro) in
+  bdo n_disp <- dispatch f.(fn_sig)
+                  (fun n => List.filter (fun r => negb (List.existsb (Pos.eqb r) globs)) (live_after live n))
+                  f.(fn_code) upcalls loop;
+  bdo n_upcall <- mmio_read MK_i64 (kreg_index KRpc) r_pc n_disp;
+  bdo n_isup <- emit (Icond (Ccompluimm Ceq (Int64.repr st_upcall)) (r_status :: nil) n_upcall loop);
+  bdo n_isdone <- emit (Icond (Ccompluimm Ceq (Int64.repr st_done)) (r_status :: nil) n_done n_isup);
+  bdo n_poll <- mmio_read MK_i64 (kreg_index KRstatus) r_status n_isdone;
+  bdo _ <- fill loop (Inop n_poll);
+  (* entry: send the parameters and every register live at entry, START *)
+  bdo n_start <- mmio_write_const (kreg_index KRcmd) cmd_start loop;
+  bdo n_send <- bfold_right write_reg (nodup_regs (f.(fn_params) ++ live_at_entry f live ++ map fst pro)) n_start;
+  bfold_right (fun ro k => emit (Iop (snd ro) nil (fst ro) k)) pro n_send.
+
 End STUB.
 
 Local Close Scope bm_scope.
@@ -360,6 +390,31 @@ Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res func
   let r6 := Pos.succ r5 in
   let r7 := Pos.succ r6 in
   let (entry, s) := stub_code (unit_id_of id) env r1 r2 r3 r4 r5 r6 r7 f live upcalls
+                              (mkbstate 1%positive (PTree.empty instruction)) in
+  OK (mkfunction f.(fn_sig) f.(fn_params) f.(fn_stacksize) s.(b_code) entry)
+  end.
+
+(** The stub of a fast unit [d] (HWFast.v), whose prologue is [pro]. *)
+Definition transl_stub_pro (id: ident) (f: function) (d: kdesign) (pro: list (reg * operation)) : res function :=
+  if negb (stub_bounds_ok f) then Error (msg "function too large for a hardware unit") else
+  if negb (kd_wf d) then Error (msg "ill-sized hardware design (internal error)") else
+  do env <- RTLtyping.type_function f;
+  if negb (types_exact f env) then Error (msg "hardware function with an untyped register") else
+  match Liveness.analyze (strict_function f) with
+  | None => Error (msg "liveness analysis failed")
+  | Some live =>
+  let m := max_reg_function f in
+  if negb (List.forallb (fun r => Pos.leb r m)
+             (live_at_entry f live ++ map fst pro ++ List.concat (List.map (live_after live) d.(kd_upcalls))))
+  then Error (msg "liveness: register out of range") else
+  let r1 := Pos.succ m in
+  let r2 := Pos.succ r1 in
+  let r3 := Pos.succ r2 in
+  let r4 := Pos.succ r3 in
+  let r5 := Pos.succ r4 in
+  let r6 := Pos.succ r5 in
+  let r7 := Pos.succ r6 in
+  let (entry, s) := stub_code_pro (unit_id_of id) env r1 r2 r3 r4 r5 r6 r7 f live d.(kd_upcalls) pro
                               (mkbstate 1%positive (PTree.empty instruction)) in
   OK (mkfunction f.(fn_sig) f.(fn_params) f.(fn_stacksize) s.(b_code) entry)
   end.

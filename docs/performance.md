@@ -103,12 +103,52 @@ The model ignores overlap: while a unit runs, the CPU waits. These are
 estimates to compare optimizations, not measurements; the board will
 replace them.
 
-## First results
+## First results (2026-12-20)
 
-To be filled in once the machine is idle (the full fuzzing campaign
-runs on 4 cores). A smoke run (3 runs per variant, busy machine) already
-shows the expected picture (evaluation.md §1): today's units lose,
-because every memory access is an upcall. SHA-256 makes 13.4 million
-upcalls in 15,629 calls (856 per call) and about 5,200 MMIO
-transactions per call. Local memory and DMA (roadmap items 1 and 2) are
-what the measurements should track first.
+`perf.py run -n 5`, i7-9700K, Cuttlesim; results in
+`ursa/perf/results/local-sim-2026-12-20-fast.json` (report:
+`perf.py report` on that file). Variants `hw` (the verified compiler) and
+`hw-fast` (`-fhw-fast`: chaining, if-conversion, memory ports; not yet
+verified, ursa/theories-oc/HWFast.v). Per call of the hardware function:
+
+| workload | calls | cycles/call hw → hw-fast | × | MMIO/call hw → hw-fast | upcalls/call hw → hw-fast |
+|---|---|---|---|---|---|
+| sha256 | 15629 | 6611 → 465 | 14.2 | 3294 → 6 | 474 → 0 |
+| aes | 50 | 308 → 122 | 2.5 | 967 → 613 | 109 → 44 |
+| tiny-aes | 22 | 11184 → 3858 | 2.9 | 56081 → 44648 | 2691 → 1431 |
+| md5 | 2816 | 713 → 106 | 6.7 | 189 → 33 | 31 → 2 |
+| fir2dim | 1 | 2947 → 1041 | 2.8 | 5652 → 2057 | 893 → 293 |
+| iir | 1 | 252 → 171 | 1.5 | 557 → 545 | 87 → 84 |
+| fft | 1 | 5 → 2 | 2.5 | 9 → 5 | 2 → 1 |
+| adpcm-enc | 2 | 828 → 166 | 5.0 | 1283 → 176 | 207 → 16 |
+| matrix1 | 1 | 17352 → 3112 | 5.6 | 24617 → 5 | 4103 → 0 |
+| debie | 2532 | 115 → 35 | 3.3 | 261 → 116 | 29 → 10 |
+
+(rosace: the `sw-gcc` build fails, wcclibm.h redefines `int32_t`.)
+
+What this says:
+
+* **No workload beats software yet**, not even on the estimated KV260
+  (`kv260-est`: best are debie at 0.71× and adpcm at 0.52× with
+  `hw-fast`). See [heterogeneous-compilers.md](heterogeneous-compilers.md)
+  §3 for the comparison with LegUp, C2H, Vitis and Vericert.
+* With `hw-fast`, every remaining upcall but fir2dim's and iir's
+  floating-point operations is a **call** (aes, tiny-aes, md5, debie).
+  Next step: inline the callees of hardware functions (CompCert's
+  inlining heuristic is unverified by design, so this keeps the
+  compiler verified).
+* sha256 now spends its time in **memory accesses** (472 per call). At
+  the 40-cycle DDR latency assumed for the board they dominate the
+  estimate; with a single-cycle memory (`ideal-bus`) the estimate is 32×
+  better. Next: local memories for frames and constant tables, more
+  ports, then loop pipelining.
+* Wall times of the one-call workloads (fir2dim, iir, fft, adpcm-enc,
+  matrix1) are about 0.5 ms for software and 1 ms for HW/SW, although
+  their units simulate in under 0.2 ms. The difference is probably
+  process start-up of a binary that links the C++ simulator. These
+  workloads should time the kernel, not the process (to do); their
+  counters are what matters.
+* `cycles/call` assumes the depth budget (`-fhw-chain=8`) fits the
+  clock. The budget has to be calibrated against synthesis, since
+  deeper chains lower the clock frequency. For sha256: depth 4: 1089
+  cycles/call, 8: 465, 12 and more: 402.

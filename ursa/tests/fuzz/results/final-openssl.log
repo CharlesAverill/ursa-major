@@ -1,0 +1,18 @@
+OpenSSL was built by another compiler: rebuilding
+configuring OpenSSL for ccomp
+building OpenSSL with ccomp (once, ~15 min)
+Ursa Major differential fuzzing: OpenSSL, 12 self-tests, mode each
+  OK    openssl/sha_test             [crypto] 19 functions: PASS=19
+  OK    openssl/aesgcmtest           [crypto] 22 functions: PASS=22
+  OK    openssl/chacha_internal_test [crypto] 2 functions: PASS=2
+  OK    openssl/poly1305_internal_test [crypto] 9 functions: PASS=9
+  OK    openssl/siphash_internal_test [crypto] 7 functions: PASS=7
+  OK    openssl/destest              [crypto] 19 functions: PASS=19
+  OK    openssl/rc4test              [crypto] 3 functions: PASS=3
+  OK    openssl/modes_internal_test  [crypto] 15 functions: PASS=15
+  OK    openssl/sm3_internal_test    [crypto] 5 functions: PASS=5
+  OK    openssl/sm4_internal_test    [crypto] 10 functions: PASS=10
+  OK    openssl/curve448_internal_test [crypto] 33 functions: PASS=33
+  OK    openssl/bntest               [crypto] 33 functions: PASS=33
+
+Total (643s): PASS 177

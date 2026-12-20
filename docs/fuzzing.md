@@ -115,8 +115,33 @@ This mode exercises calls *between* hardware units and nested upcalls
 These include DEBIE (185 hardware units in one program), Monocypher
 (183) and all five ROSACE configurations (84 each).
 
-`--mode random` (random subsets of functions) has only been run on the
-smoke subset so far.
+## Final campaign with the verified compiler (2026-12-20)
+
+`dist` (the compiler `ursa_correct` is about), all modes; results in
+`ursa/tests/fuzz/results/final-*.{json,log}`.
+
+| mode | configurations | PASS | CRASH | MISMATCH |
+|---|---|---|---|---|
+| `each` | 1743 | 1742 | 1 (`rijndael_enc`, before the benchmark patch) | 0 |
+| `all` | 96 | 95 | 1 (`rijndael_enc`, before the patch) | 0 |
+| `random` (`--samples 20 --seed 1`) | 1900 | 1900 | 0 | 0 |
+| OpenSSL (`--openssl`), 12 self-tests | 177 | 177 | 0 | 0 |
+
+With the patch, `rijndael_enc` and `rijndael_dec` pass in modes `each`
+(25/25) and `all` (2/2).
+
+## The fast units (`-fhw-fast`, not yet verified)
+
+`fuzz.py --hw-flags=-fhw-fast` builds the HW/SW programs with the
+prototype translation (ursa/theories-oc/HWFast.v). In mode `each`, the
+first version (chaining, a single memory port) had 1742 PASS and 1
+HWFAIL: a 10-minute build timeout on TACLeBench ammunition's
+`ammunition_arithm_test`. The cause: with the memory port, every global
+the function reads gets a base register live across the whole function,
+and the stub saved and restored all of them around each of its many
+calls. Register allocation of the stub never finished. Global base
+addresses are the same in every activation of a unit, so the stub no
+longer saves them; the build now takes 10 s.
 
 ## The verified compiler (`dist`, the default)
 

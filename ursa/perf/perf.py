@@ -5,11 +5,13 @@
   perf.py report  FILE.json [--platform P,...] [--md FILE.md]
   perf.py compare BASE.json NEW.json
 
-`run` builds every workload of suite.json in three variants,
+`run` builds every workload of suite.json in these variants (--variants),
 
   sw-gcc    gcc -O2, CPU only                (realistic baseline)
   sw-ccomp  ccomp -fno-hardware, CPU only    (the verified baseline)
-  hw        ccomp -fhardware-functions=...   (the HW/SW program)
+  hw        ccomp -fhardware-functions=...   (the HW/SW program, verified)
+  hw-fast   the same with -fhw-fast          (chained units with a memory
+                                              port: not yet verified)
 
 and runs them on a target (targets.json) with the ursa-run runner,
 interleaving variants in a random order, REPS times each after one
@@ -46,7 +48,12 @@ FUZZ = os.path.join(ROOT, "ursa", "tests", "fuzz")
 sys.path.insert(0, FUZZ)
 import corpus  # noqa: E402  (the fuzzing corpus: programs, sources, flags)
 
-VARIANTS = ["sw-gcc", "sw-ccomp", "hw"]
+VARIANTS = ["sw-gcc", "sw-ccomp", "hw", "hw-fast"]
+HW_FLAGS = {"hw": [], "hw-fast": ["-fhw-fast"]}  # ccomp flags of the hardware variants
+
+
+def hw_variants(vs):
+    return [v for v in vs if v in HW_FLAGS]
 
 
 def expand(v):
@@ -114,7 +121,7 @@ class LocalTarget:
             cmd = [self.gcc, "-O2", "-w"] + self.incs(prog) + portable
         else:
             flag = ["-fno-hardware"] if variant == "sw-ccomp" else \
-                ["-fhardware-functions=" + ",".join(hw), "-fno-hardware-verilog"]
+                ["-fhardware-functions=" + ",".join(hw), "-fno-hardware-verilog"] + HW_FLAGS[variant]
             cmd = [self.ccomp] + self.ccomp_flags + self.incs(prog) + prog.cflags + flag
         rc, log = sh(cmd + self.sources(prog) + ["-o", exe] + prog.ldflags, cwd=work)
         if rc != 0:
@@ -213,6 +220,9 @@ def git_commit():
 
 
 def cmd_run(args):
+    variants = args.variants.split(",")
+    if "sw-ccomp" not in variants:
+        variants = ["sw-ccomp"] + variants  # the reference output
     target = make_target(args.target)
     suite = load("suite.json")["workloads"]
     if args.only:
@@ -225,7 +235,7 @@ def cmd_run(args):
     meta = {"date": datetime.datetime.now().isoformat(timespec="seconds"),
             "target": args.target, "target_config": target.cfg, "commit": git_commit(),
             "host_cpu": cpu_model(), "host": platform.platform(), "reps": args.reps,
-            "seed": args.seed, "ccomp_sha256": sha256_file(target.ccomp)}
+            "seed": args.seed, "ccomp_sha256": sha256_file(target.ccomp), "variants": variants}
     results = []
     for w in suite:
         prog = progs[w["program"]]
@@ -234,16 +244,16 @@ def cmd_run(args):
         print(f"{w['name']}: building", flush=True)
         exes = {}
         try:
-            for v in VARIANTS:
+            for v in variants:
                 exes[v] = target.build(prog, v, w["hw"], os.path.join(tmp, w["name"], v))
         except RuntimeError as e:
             entry["error"] = str(e)
             print(f"  {e}", flush=True)
             results.append(entry)
             continue
-        runs = {v: [] for v in VARIANTS}
+        runs = {v: [] for v in variants}
         ref = None
-        order = [(r, v) for r in range(-1, args.reps) for v in VARIANTS]
+        order = [(r, v) for r in range(-1, args.reps) for v in variants]
         # warm-up (rep -1) first, then the repetitions in a random order
         warm = [x for x in order if x[0] < 0]
         rest = [x for x in order if x[0] >= 0]
@@ -255,13 +265,13 @@ def cmd_run(args):
                 ref = (rec["rc"], rec["out_sha"])
             if rep >= 0:
                 runs[v].append(rec)
-        for v in VARIANTS:
+        for v in variants:
             for rec in runs[v]:
                 rec["valid"] = (rec["rc"], rec["out_sha"]) == ref and rec["signal"] == 0
             entry["variants"][v] = {"runs": runs[v]}
-        bad = sum(not r["valid"] for v in VARIANTS for r in runs[v])
-        med = {v: statistics.median([r["ns"] for r in runs[v]]) / 1e6 for v in VARIANTS}
-        print(f"  " + "  ".join(f"{v} {med[v]:.2f} ms" for v in VARIANTS)
+        bad = sum(not r["valid"] for v in variants for r in runs[v])
+        med = {v: statistics.median([r["ns"] for r in runs[v]]) / 1e6 for v in variants}
+        print(f"  " + "  ".join(f"{v} {med[v]:.2f} ms" for v in variants)
               + (f"  ({bad} INVALID runs)" if bad else ""), flush=True)
         results.append(entry)
     out = args.out or os.path.join(HERE, "results",
@@ -286,7 +296,8 @@ def bootstrap_ci(xs, stat=statistics.median, n=2000, seed=0):
 
 
 def unit_totals(stats):
-    keys = ["starts", "resumes", "upcalls", "cycles", "mmio_reads", "mmio_writes", "sim_ns"]
+    keys = ["starts", "resumes", "upcalls", "cycles", "mmio_reads", "mmio_writes", "sim_ns",
+            "mem_loads", "mem_stores", "mem_stall_cycles"]
     tot = {k: 0 for k in keys}
     for u in (stats or {}).get("units", []):
         for k in keys:
@@ -298,7 +309,8 @@ def modeled_ns(rec, plat):
     """Estimated time of a simulator run on a platform (platforms.json)."""
     t = unit_totals(rec["stats"])
     cpu = rec["ns"] - t["sim_ns"]
-    return (plat["cpu_scale"] * cpu + t["cycles"] * 1000.0 / plat["fpga_mhz"]
+    cycles = t["cycles"] + t["mem_loads"] * plat.get("mem_load_cycles", 0)
+    return (plat["cpu_scale"] * cpu + cycles * 1000.0 / plat["fpga_mhz"]
             + (t["mmio_reads"] + t["mmio_writes"]) * plat["mmio_ns"])
 
 
@@ -330,43 +342,51 @@ def cmd_report(args):
     if args.platform:
         plats = {k: v for k, v in plats.items() if k in args.platform.split(",")}
     m = data["meta"]
+    vs = m.get("variants", ["sw-gcc", "sw-ccomp", "hw"])
+    hws = hw_variants(vs)
     lines = [f"# Ursa Major performance: target `{m['target']}`", "",
              f"{m['date']}, commit `{m['commit']}`, {m['reps']} runs per variant, "
              f"CPU: {m['host_cpu']}.", "",
              "Wall time per run (ms): median [bootstrap 95% CI]. Speedup = "
              "software time / HW-SW time (> 1: the HW/SW program is faster).", "",
-             "| workload | hardware | sw-gcc | sw-ccomp | hw (measured) | speedup vs ccomp | vs gcc |",
-             "|---|---|---|---|---|---|---|"]
+             "| workload | hardware | " + " | ".join(vs) + " | "
+             + " | ".join(f"{h} speedup vs ccomp | vs gcc" for h in hws) + " |",
+             "|---|---|" + "---|" * (len(vs) + 2 * len(hws))]
     detail = ["", "## Hardware units: counters (one run) and estimated platform time", "",
-              "| workload | calls | upcalls | cycles | MMIO r+w | MMIO per call | simulation ms | "
-              + " | ".join(f"est. {p} ms (speedup vs ccomp)" for p in plats) + " |",
-              "|---|---|---|---|---|---|---|" + "---|" * len(plats)]
+              "| workload | variant | calls | upcalls | cycles | MMIO r+w | MMIO per call | memory port loads+stores | simulation ms | "
+              + " | ".join(f"est. {p} ms (speedup vs ccomp on that CPU)" for p in plats) + " |",
+              "|---|---|---|---|---|---|---|---|---|" + "---|" * len(plats)]
     for e in data["results"]:
         if "error" in e:
-            lines.append(f"| {e['workload']} | {', '.join(e['hw'])} | build error | | | | |")
+            lines.append(f"| {e['workload']} | {', '.join(e['hw'])} | build error |" + " |" * (len(vs) + 2 * len(hws) - 1))
             continue
         s = summarize(e, plats)
-        if any(s[v] is None for v in VARIANTS):
-            lines.append(f"| {e['workload']} | {', '.join(e['hw'])} | no valid runs | | | | |")
-            continue
         def cell(v):
-            x = s[v]
+            x = s.get(v)
+            if x is None:
+                return "no valid runs"
             lo, hi = x["ci_ms"]
             inv = f" ({x['invalid']} invalid)" if x["invalid"] else ""
             return f"{fmt_ms(x['median_ms'])} [{fmt_ms(lo)}, {fmt_ms(hi)}]{inv}"
-        hw = s["hw"]["median_ms"]
+        def speed(base, h):
+            if s.get(base) is None or s.get(h) is None:
+                return "-"
+            return f"{s[base]['median_ms'] / s[h]['median_ms']:.3g}"
         role = " (control)" if e["role"] == "control" else ""
-        lines.append(f"| {e['workload']}{role} | {', '.join(e['hw'])} | {cell('sw-gcc')} | "
-                     f"{cell('sw-ccomp')} | {cell('hw')} | {s['sw-ccomp']['median_ms'] / hw:.3g} | "
-                     f"{s['sw-gcc']['median_ms'] / hw:.3g} |")
-        u = s["hw"]["units"]
-        if u:
+        lines.append(f"| {e['workload']}{role} | {', '.join(e['hw'])} | "
+                     + " | ".join(cell(v) for v in vs) + " | "
+                     + " | ".join(f"{speed('sw-ccomp', h)} | {speed('sw-gcc', h)}" for h in hws) + " |")
+        for h in hws:
+            u = s[h]["units"] if s.get(h) else None
+            if not u:
+                continue
             calls = u["starts"]
             mm = u["mmio_reads"] + u["mmio_writes"]
-            est = " | ".join(f"{fmt_ms(s['hw']['model_ms'][p])} ({s['sw-ccomp']['median_ms'] / s['hw']['model_ms'][p]:.3g})"
-                             if p in s["hw"]["model_ms"] else "-" for p in plats)
-            detail.append(f"| {e['workload']} | {calls} | {u['upcalls']} | {u['cycles']} | {mm} | "
-                          f"{mm / calls if calls else 0:.1f} | {u['sim_ns'] / 1e6:.2f} | {est} |")
+            est = " | ".join(f"{fmt_ms(s[h]['model_ms'][p])} ({plats[p]['cpu_scale'] * s['sw-ccomp']['median_ms'] / s[h]['model_ms'][p]:.3g})"
+                             if p in s[h]["model_ms"] and s.get("sw-ccomp") else "-" for p in plats)
+            detail.append(f"| {e['workload']} | {h} | {calls} | {u['upcalls']} | {u['cycles']} | {mm} | "
+                          f"{mm / calls if calls else 0:.1f} | {u['mem_loads'] + u['mem_stores']} | "
+                          f"{u['sim_ns'] / 1e6:.2f} | {est} |")
     text = "\n".join(lines + detail) + "\n"
     if plats:
         text += "\nPlatforms (platforms.json): " + "; ".join(
@@ -389,7 +409,7 @@ def cmd_compare(args):
     for w in sa:
         if w not in sb:
             continue
-        for v in VARIANTS:
+        for v in [v for v in sa[w] if v in sb[w]]:
             x, y = sa[w].get(v), sb[w].get(v)
             if x and y:
                 print(f"| {w} | {v} | {fmt_ms(x['median_ms'])} | {fmt_ms(y['median_ms'])} | "
@@ -405,6 +425,7 @@ def main():
     r.add_argument("--only", default="")
     r.add_argument("-n", "--reps", type=int, default=10)
     r.add_argument("--seed", type=int, default=1)
+    r.add_argument("--variants", default=",".join(VARIANTS))
     r.add_argument("--out", default="")
     r.add_argument("--keep", action="store_true", help="keep the build directory")
     p = sub.add_parser("report")

@@ -30,7 +30,7 @@ Require Tailcall Inlining Renumber Constprop CSE Deadcode.
 Require Allocation Tunneling Linearize CleanupLabels Debugvar Stacking Asmgen.
 Require Import Compiler.
 Require Import KIR RTLtoKIR HWStub.
-Require HWAddr HWCoalesce.
+Require HWAddr HWCoalesce HWFast.
 
 Local Open Scope string_scope.
 Local Open Scope error_monad_scope.
@@ -145,3 +145,65 @@ Definition transf_c_program_hw (p: Csyntax.program) : res (Asm.program * list (k
   do p5 <- Selection.sel_program p4';
   do p6 <- RTLgen.transl_program p5;
   transf_rtl_program_hw p6.
+
+(** * Fast hardware units (prototype, not yet proved: ccomp -fhw-fast)
+
+    The same pipeline with the translation of HWFast (chaining, memory
+    port) in place of RTLtoKIR.  [ursa_correct] covers
+    [transf_c_program_hw] only; the driver calls this one when asked. *)
+
+Section FAST.
+
+Variable opts: HWFast.options.
+
+Definition split_def_fast (d: ident * globdef RTL.fundef unit)
+  : res ((ident * globdef RTL.fundef unit) * list (kdesign * RTL.function)) :=
+  match d with
+  | (id, Gfun (Internal f)) =>
+      if is_hardware_function id then
+        let kd := HWFast.transl_function opts id f in
+        match transl_stub_pro id f kd (fst (HWFast.prologue_of f)) with
+        | OK stub => OK ((id, Gfun (Internal stub)), (kd, f) :: nil)
+        | Error msg => Error (MSG "hardware function " :: CTX id :: MSG ": " :: msg)
+        end
+      else OK (d, nil)
+  | _ => OK (d, nil)
+  end.
+
+Definition ursa_split_fast (p: RTL.program) : res (RTL.program * list (kdesign * RTL.function)) :=
+  do l <- mmap split_def_fast p.(prog_defs);
+  let designs := List.concat (List.map snd l) in
+  let defs := List.map fst l in
+  match designs with
+  | nil => OK (p, nil)
+  | _ =>
+      if negb (mmio_decls_ok p) then
+        Error (msg "hardware functions: the MMIO functions are not declared")
+      else if negb (uids_distinct (List.map (fun d => kd_name (fst d)) designs)) then
+        Error (msg "hardware functions: unit numbers collide")
+      else
+        OK ({| prog_defs := defs; prog_public := p.(prog_public); prog_main := p.(prog_main) |},
+            designs)
+  end.
+
+Definition transf_rtl_program_hw_fast (p: RTL.program) : res (Asm.program * list (kdesign * RTL.function)) :=
+  do p1 <- transf_rtl_opt p;
+  do p1a <- time "Hardware address hoisting"
+              (HWAddr.transf_program_gen (HWFast.o_memport opts) is_hardware_function) p1;
+  do p1' <- time "Hardware register coalescing" (HWCoalesce.transf_program is_hardware_function) p1a;
+  do (p2, designs) <- ursa_split_fast p1';
+  do asm <- transf_rtl_backend p2;
+  OK (asm, designs).
+
+Definition transf_c_program_hw_fast (p: Csyntax.program) : res (Asm.program * list (kdesign * RTL.function)) :=
+  do p1 <- SimplExpr.transl_program p;
+  let p1' := print print_Clight p1 in
+  do p2 <- SimplLocals.transf_program p1';
+  do p3 <- Cshmgen.transl_program p2;
+  do p4 <- Cminorgen.transl_program p3;
+  let p4' := print print_Cminor p4 in
+  do p5 <- Selection.sel_program p4';
+  do p6 <- RTLgen.transl_program p5;
+  transf_rtl_program_hw_fast p6.
+
+End FAST.

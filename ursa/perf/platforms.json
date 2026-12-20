@@ -1,17 +1,33 @@
 {
-  "comment": "Cost models for estimating, from a simulator run, the time of the HW/SW program on a platform (docs/performance.md, evaluation.md section 7): T = cpu_scale * (wall - simulation time) + cycles / fpga_mhz + (MMIO reads + writes) * mmio_ns. Estimates, to be replaced by board measurements.",
+  "comment": "Cost models for estimating, from a simulator run, the time of the HW/SW program on a platform (docs/performance.md, evaluation.md section 7): T = cpu_scale * (wall - simulation time) + (cycles + memory-port loads * mem_load_cycles) / fpga_mhz + (MMIO reads + writes) * mmio_ns. The simulator answers a memory-port load in one cycle (URSA_MEM_LATENCY=0); mem_load_cycles is the platform's extra latency. Estimates, to be replaced by board measurements. Estimated speedups compare against the software baselines scaled by the same cpu_scale (software runs on the platform's CPU).",
   "platforms": {
     "zynqmp-200": {
-      "desc": "Zynq UltraScale+ class: fabric at 200 MHz, AXI4-Lite access ~150 ns, CPU-side time as on this host",
-      "fpga_mhz": 200, "mmio_ns": 150, "cpu_scale": 1.0
+      "desc": "Zynq UltraScale+ class: fabric at 200 MHz, AXI4-Lite access ~150 ns, memory-port load from DDR through the coherent port ~40 cycles (200 ns), CPU-side time as on this host",
+      "fpga_mhz": 200,
+      "mmio_ns": 150,
+      "cpu_scale": 1.0,
+      "mem_load_cycles": 40
     },
     "zynqmp-100": {
-      "desc": "same, fabric at 100 MHz, AXI4-Lite access ~300 ns",
-      "fpga_mhz": 100, "mmio_ns": 300, "cpu_scale": 1.0
+      "desc": "same, fabric at 100 MHz, AXI4-Lite access ~300 ns, memory-port load ~20 cycles",
+      "fpga_mhz": 100,
+      "mmio_ns": 300,
+      "cpu_scale": 1.0,
+      "mem_load_cycles": 20
     },
     "ideal-bus": {
-      "desc": "upper bound: 200 MHz fabric, free MMIO (only the unit's cycles count)",
-      "fpga_mhz": 200, "mmio_ns": 0, "cpu_scale": 1.0
+      "desc": "upper bound: 200 MHz fabric, free MMIO, single-cycle memory port (only the unit's cycles count)",
+      "fpga_mhz": 200,
+      "mmio_ns": 0,
+      "cpu_scale": 1.0,
+      "mem_load_cycles": 0
+    },
+    "kv260-est": {
+      "desc": "AMD Kria KV260 estimate: Cortex-A53 at 1.33 GHz, assumed 6x slower than the measuring host (an i7-9700K at 4.7 GHz; an assumption, not a measurement), fabric at 200 MHz, AXI4-Lite access ~150 ns, memory-port load ~40 cycles. Software baselines are scaled by cpu_scale too",
+      "fpga_mhz": 200,
+      "mmio_ns": 150,
+      "cpu_scale": 6.0,
+      "mem_load_cycles": 40
     }
   }
 }

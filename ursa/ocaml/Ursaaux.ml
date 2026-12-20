@@ -32,3 +32,11 @@ let unit_id_of (name: string) : int =
 
 (* -fno-hardware-verilog: generate only the simulation model (faster). *)
 let option_no_verilog = ref false
+
+(* -fhw-fast, -fhw-chain=N, -fno-hw-memport: the unverified fast
+   translation (HWFast.v): chaining of up to depth N per cycle, memory
+   port. *)
+let option_hw_fast = ref false
+let option_hw_depth = ref 8
+let option_hw_branches = ref 2
+let option_hw_memport = ref true

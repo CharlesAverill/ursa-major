@@ -34,6 +34,27 @@ Fixpoint gfind (s: ident) (l: list (ident * reg)) : option reg :=
   | (s', r) :: l' => if peq s s' then Some r else gfind s l'
   end.
 
+Section MEM.
+
+(** With [mem], loads and stores whose addressing mode mentions the stack
+    pointer or a symbol are rewritten too (onto the base registers), so
+    that a unit with a memory port (HWFast) can compute their address.
+    The verified pipeline uses [mem = false]. *)
+Variable mem: bool.
+
+Definition hoist_addr (pl: plan) (a: addressing) (args: list reg) : option (addressing * list reg) :=
+  match a, args with
+  | Ainstack ofs, nil =>
+      match p_sp pl with Some r => Some (Aindexed (Ptrofs.unsigned ofs), r :: nil) | None => None end
+  | Aglobal id ofs, nil =>
+      match gfind id (p_globs pl) with Some r => Some (Aindexed (Ptrofs.unsigned ofs), r :: nil) | None => None end
+  | Abased id ofs, a1 :: nil =>
+      match gfind id (p_globs pl) with Some r => Some (Aindexed2 (Ptrofs.unsigned ofs), r :: a1 :: nil) | None => None end
+  | Abasedscaled sc id ofs, a1 :: nil =>
+      match gfind id (p_globs pl) with Some r => Some (Aindexed2scaled sc (Ptrofs.unsigned ofs), r :: a1 :: nil) | None => None end
+  | _, _ => None
+  end.
+
 Definition hoist (pl: plan) (i: instruction) : instruction :=
   match i with
   | Iop (Oleal (Ainstack ofs)) nil d s =>
@@ -46,6 +67,14 @@ Definition hoist (pl: plan) (i: instruction) : instruction :=
       | Some r => Iop (Oleal (Aindexed (Ptrofs.unsigned ofs))) (r :: nil) d s
       | None => i
       end
+  | Iload ch a args d s =>
+      if mem then
+        match hoist_addr pl a args with Some (a', args') => Iload ch a' args' d s | None => i end
+      else i
+  | Istore ch a args src s =>
+      if mem then
+        match hoist_addr pl a args with Some (a', args') => Istore ch a' args' src s | None => i end
+      else i
   | _ => i
   end.
 
@@ -69,13 +98,19 @@ Fixpoint place (its: list (reg * operation)) (n exit: node) (c: code) : code :=
 (** ** Building the plan *)
 
 Definition uses_sp (c: code) : bool :=
-  PTree.fold (fun b _ i => b || match i with Iop (Oleal (Ainstack _)) nil _ _ => true | _ => false end)
+  PTree.fold (fun b _ i => b || match i with
+                               | Iop (Oleal (Ainstack _)) nil _ _ => true
+                               | Iload _ (Ainstack _) _ _ _ | Istore _ (Ainstack _) _ _ _ => mem
+                               | _ => false end)
              c false.
 
 Definition globals_used (c: code) : list ident :=
   map fst (PTree.elements
     (PTree.fold (fun s _ i => match i with
                               | Iop (Oleal (Aglobal id _)) nil _ _ => PTree.set id tt s
+                              | Iload _ (Aglobal id _ | Abased id _ | Abasedscaled _ id _) _ _ _
+                              | Istore _ (Aglobal id _ | Abased id _ | Abasedscaled _ id _) _ _ _ =>
+                                  if mem then PTree.set id tt s else s
                               | _ => s end) c (PTree.empty unit))).
 
 Fixpoint number (l: list ident) (r: reg) : list (ident * reg) :=
@@ -114,9 +149,14 @@ Section PROGRAM.
 
 Variable is_hw: ident -> bool.
 
-Definition transf_program (p: program) : Errors.res program :=
+Definition transf_program_gen (p: program) : Errors.res program :=
   transform_partial_program2
     (fun id fd => Errors.OK (if is_hw id then transf_fundef fd else fd))
     (fun id v => Errors.OK v) p.
 
 End PROGRAM.
+
+End MEM.
+
+(** The verified pass (HWAddrproof). *)
+Definition transf_program (is_hw: ident -> bool) := transf_program_gen false is_hw.

@@ -117,11 +117,17 @@ def ccomp_cmd(prog, extra):
     return [CCOMP, "-stdlib", STDLIB] + incs + prog.cflags + extra
 
 
+def hw_flags():
+    """Extra ccomp flags of the HW/SW builds (--hw-flags; through the
+    environment, so that worker processes see them)."""
+    return os.environ.get("URSA_FUZZ_HW_FLAGS", "").split()
+
+
 def build(prog, work, hw, timeout):
     """hw: None (software) or a list of function names."""
     os.makedirs(work, exist_ok=True)
     flag = ["-fno-hardware"] if hw is None else \
-        ["-fhardware-functions=" + ",".join(hw), "-fno-hardware-verilog"]
+        ["-fhardware-functions=" + ",".join(hw), "-fno-hardware-verilog"] + hw_flags()
     env = dict(os.environ, URSA_HWGEN=HWGEN)
     rc, out, err = run(ccomp_cmd(prog, flag) + sources(prog) + ["-o", "prog"] + prog.ldflags,
                        work, timeout, env)
@@ -285,9 +291,13 @@ def main():
     ap.add_argument("--run-timeout", type=int, default=300)
     ap.add_argument("--keep", action="store_true", help="keep work dirs of failing configurations")
     ap.add_argument("--report", default="")
+    ap.add_argument("--hw-flags", default="",
+                    help="extra ccomp flags of the HW/SW builds, e.g. -fhw-fast (unverified units)")
     ap.add_argument("--openssl", action="store_true",
                     help="fuzz OpenSSL's libcrypto against its self-tests instead of the corpus")
     args = ap.parse_args()
+    if args.hw_flags:
+        os.environ["URSA_FUZZ_HW_FLAGS"] = args.hw_flags
 
     if args.fetch or args.fetch_only:
         fetch({"openssl": openssl.REPO} if args.openssl else corpus.REPOS)

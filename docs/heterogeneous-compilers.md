@@ -1,0 +1,154 @@
+# Ursa Major among heterogeneous (CPU + accelerator) compilers
+
+How other compilers split a C program between a CPU and generated
+hardware, how they compile the hardware part, and how their published
+performance compares with ours. Companion to [related-work.md](related-work.md)
+(which is about the verification side) and [performance.md](performance.md)
+(our measurements).
+
+*Status of the numbers:* published figures are quoted from the papers or
+their abstracts and are **not** comparable one-to-one with ours: other
+benchmarks (CHStone, PolyBench), other CPUs (mostly slow soft processors
+or microcontrollers, where we compare against a 4.7 GHz x86 core or a
+scaled estimate of a Cortex-A53), and synthesized FPGA designs where we
+count simulated cycles. Figures marked *(abstract)* were not checked
+against the full paper.
+
+## 1. The systems
+
+| system | partitioning | CPU ↔ accelerator interface | accelerator memory | scheduling of the hardware | verified |
+|---|---|---|---|---|---|
+| **LegUp** hybrid flow (Canis et al., FPGA 2011, TECS 2013; Toronto) | whole functions, chosen by the user (config file) | soft MIPS on an Avalon bus; wrapper per accelerator, CPU stalls or polls | local arrays in on-chip block RAM, global memory shared through the bus / the processor's cache | static: list scheduling with operation chaining in a state, loop pipelining (modulo scheduling) | no |
+| **Twill** (Gallatin et al., IPDPSW 2014) | long-running *threads* extracted from single-threaded C, some to hardware (on LegUp) | runtime communication system on a microcontroller + FPGA SoC | as LegUp | as LegUp | no |
+| **Nios II C2H** (Altera, 2006–2009) | whole functions, chosen by the user | Avalon slave (arguments, start, done) | **an Avalon master per pointer**: the accelerator reads and writes system memory itself, concurrently | pipelined loops, depth set by memory latency | no |
+| **SDSoC / Vitis HLS** (Xilinx/AMD) | whole functions (`sds++` / Vitis kernels) | AXI4-Lite control registers (args, `ap_start`, `ap_done`) | arrays **copied** by generated DMA data movers, or `zero_copy`/`m_axi` masters on shared DDR with bursts; local arrays in BRAM, partitioned | static, pragmas: pipeline II, unroll, array partition, dataflow | no |
+| **Bambu / PandA** (Polimi) | whole functions, research platform for HW/SW co-design | minimal memory interface, AXI4-Lite/AXI4-Master, handshake (mostly Vitis-compatible) | external or local memories | static, chaining, pipelining | no |
+| **Nymble** (TU Darmstadt, 2013) | *sub-function*: hardware/software co-compilation inside functions | shared memory | shared | static | no |
+| **Dynamatic** (EPFL, FPGA 2018+) | whole kernel | — | load-store queues for unpredictable accesses | **dynamic**: elastic (dataflow) circuits, no central FSM | no |
+| **Calyx** (ASPLOS 2021) | IR for accelerator generators (not a C partitioner) | — | — | structural groups + a control language lowered to FSMs | no |
+| **Vericert** (OOPSLA 2021; Herklotz PhD 2024, PLDI 2024) | **whole program**: `main` is hardware; no external calls, no I/O | none (no CPU) | stack frame in one on-chip RAM | FSMD from CompCert RTL, one instruction per state; later **hyperblock scheduling** (if-conversion + list scheduling, translation-validated) | **yes** (Coq) |
+| **Ursa Major** (this repo) | whole functions (`__attribute((hardware))` or `-fhardware-functions=`) | MMIO registers; **upcalls**: the unit stops, the CPU runs one instruction for it (call, printf, unsupported op), resumes | verified: every memory access is an upcall. `-fhw-fast`: a load port and a store port on CPU memory | verified: one RTL instruction per cycle. `-fhw-fast`: blocks chained into one cycle, branches if-converted (depth budget) | **yes** for the default compiler (`ursa_correct`, CompCertO/CompCertOC); `-fhw-fast` not yet |
+
+## 2. Strategies compared
+
+**Partitioning and the boundary.** LegUp, C2H, SDSoC/Vitis and Bambu all
+offload whole functions, as we do, and all use the same protocol shape:
+arguments into control registers, start, wait for done. The differences
+are in what a hardware function may do. LegUp-derived flows reject
+recursion and function pointers *(Twill abstract: "the same limitations on
+the input C files as LegUp")*; HLS kernels may not call software at all.
+Ursa Major accepts any function CompCert accepts: what the unit cannot
+do it upcalls, including calls back into software (printf, callbacks,
+recursion through the CPU). That generality has a price measured below:
+an upcall costs several MMIO round trips.
+
+**Memory.** This is the main difference in performance. Every
+production flow gives the accelerator its own memory path. LegUp puts
+local arrays in block RAM; C2H gives every pointer an Avalon master;
+Vitis uses `m_axi` masters with bursts and partitions local arrays into
+many BRAMs, so a pipelined loop can read several words per cycle. The
+verified Ursa Major unit reaches memory only through the CPU, with
+several MMIO accesses per load. `-fhw-fast` adds one load port and one
+store port to CPU memory, which is C2H's design with a single master.
+There are no local memories, no bursts and no array partitioning yet.
+
+**Scheduling.** Vericert started exactly where the verified Ursa Major
+translation is: one CompCert RTL instruction per FSM state, which is
+an order of magnitude slower than LegUp on PolyBench/C. With hyperblock
+scheduling (if-conversion plus list scheduling) it became 2.1× faster,
+within 1.6× of unoptimized Bambu and 3.6× of optimized Bambu. `-fhw-fast`
+does a comparable step: operations chained into one cycle under a depth
+budget, branches if-converted (`-fhw-branches`), the pc existing only
+at block heads. It is unverified, while Vericert's scheduling is
+translation-validated, which is one route to proving ours. Production
+flows additionally *pipeline loops* (LegUp, C2H, Vitis, Bambu), which
+neither Vericert nor we do. Dynamatic replaces the FSM altogether with
+elastic dataflow circuits; that is the paradigm the user asked for in
+the long run. Its cost is area and clock frequency (several times the
+resources and a longer critical path than static HLS, per its own
+follow-up papers).
+
+## 3. Performance, side by side
+
+Published speedups of hybrid flows over software:
+
+| system | benchmark | CPU baseline | reported |
+|---|---|---|---|
+| Twill | CHStone | microcontroller (pure software) | 22.2× over pure software, 1.63× over pure hardware *(abstract)* |
+| C2H | image processing | Nios II soft CPU | 6–10× after code transformations; > 2× for loops with a recurrence |
+| Vericert + hyperblock scheduling | PolyBench/C | none (hardware vs hardware) | 1.6× slower than unoptimized Bambu, 3.6× slower than optimized Bambu |
+| Vericert (2021) | PolyBench/C | none | ~10× slower than LegUp (~2× without division) |
+
+Ursa Major, from [the perf suite](performance.md) (simulated cycles,
+`ursa/perf/results/local-sim-2026-12-20-fast.json`; per call of the
+hardware function):
+
+| workload | cycles/call: verified → `-fhw-fast` | MMIO accesses/call | est. speedup on a KV260 (A53 + 200 MHz fabric) |
+|---|---|---|---|
+| sha256_transform | 6611 → 465 (14×) | 3294 → 6 | 0.0036 → 0.031 |
+| md5_transform | 713 → 106 (6.7×) | 189 → 33 | 0.065 → 0.20 |
+| matrix1 | 17352 → 3112 (5.6×) | 24617 → 5 | 0.25 → 0.43 |
+| adpcm_enc_encode | 828 → 166 (5.0×) | 1283 → 176 | 0.49 → 0.52 |
+| ClassifyEvent (debie) | 115 → 35 (3.3×) | 261 → 116 | 0.56 → 0.71 |
+
+The KV260 column is an estimate (`ursa/perf/platforms.json`
+`kv260-est`): the CPU is assumed 6× slower than the measuring i7-9700K,
+an AXI4-Lite access costs 150 ns and a memory-port load 40 fabric
+cycles. It is not a measurement.
+
+**Where we stand.** Ursa Major's verified units are where Vericert's
+2021 units were: one instruction per cycle. They are slower still,
+because they own no memory and every access crosses MMIO. `-fhw-fast` is
+the analogue of Vericert's scheduling work, plus C2H's memory master.
+It cuts cycles 3–14× and nearly eliminates MMIO traffic on kernels
+without calls, but no workload beats software yet, even on the
+estimated A53 board. The gap has three causes, each addressed by a
+technique the systems above use:
+
+1. **Calls still upcall** (aes, tiny-aes, md5, debie: every remaining
+   upcall is a call). LegUp and Vitis inline callees into the
+   accelerator. In CompCert this is the inlining heuristic
+   (`Inlining.should_inline`, unverified by design: the inlining proof
+   holds for any choice), so inlining the callees of hardware functions
+   **keeps the compiler verified**.
+2. **Memory latency and bandwidth.** sha256 issues 472 memory accesses
+   per call. At 40 cycles per DDR load they dominate (1.3 s estimated,
+   against 41 ms with a single-cycle memory). The cures are LegUp-style
+   local memories (the stack frame of a unit that never passes its
+   addresses to the CPU belongs in BRAM), ROMs for constant tables
+   (sha256's `k[64]`, AES S-boxes), Vitis-style several ports and bursts.
+3. **No loop pipelining.** One iteration at a time; modulo scheduling
+   (LegUp, C2H, Vitis, Bambu) overlaps iterations, which is what lets
+   a 200 MHz fabric beat a GHz CPU on loops.
+
+Our distinguishing point remains the guarantee: Vericert is the only
+other verified flow, and it compiles whole programs with no CPU, no
+external calls and no I/O. Ursa Major is, as far as we know, the only
+verified flow for *heterogeneous* programs, where hardware functions
+call software and share its memory.
+
+## Sources
+
+* LegUp: Canis et al., "LegUp: High-Level Synthesis for FPGA-Based
+  Processor/Accelerator Systems", FPGA 2011
+  (<https://janders.eecg.utoronto.ca/pdfs/legup.pdf>); journal version
+  (<https://janders.eecg.utoronto.ca/pdfs/legup_journal.pdf>).
+* Twill: Gallatin, Keen, Lupo, Oliver, IPDPSW 2014, doi:10.1109/IPDPSW.2014.17
+  (<https://digitalcommons.calpoly.edu/csse_fac/260>,
+  <https://researchr.org/publication/GallatinKLO14>).
+* Nymble: <https://www.esa.informatik.tu-darmstadt.de/assets/publications/materials/2013/02_Hardwaresoftwareco-compilationwiththeNymblesystem.pdf>.
+* Nios II C2H: <https://www.eejournal.com/article/20060404_nios/>;
+  Alias et al., ASAP 2010 (<https://perso.ens-lyon.fr/christophe.alias/mp/2010/asap2010.pdf>);
+  <https://eng.famu.fsu.edu/~umb/C2HonDE2.htm>.
+* SDSoC: UG1027 (<https://users.ece.utexas.edu/~mcdermot/arch/articles/Zynq/ug1027-sdsoc-user-guide.pdf>).
+* Bambu: <https://github.com/ferrandi/PandA-bambu/>,
+  <https://panda.deib.polimi.it/wp-content/uploads/CGO_2026_v1.pdf>,
+  <https://panda.deib.polimi.it/?p=1152>.
+* Dynamatic and dynamic/static hybrids:
+  <https://www.cl.cam.ac.uk/~jpw48/papers/dss_fpga20.pdf>,
+  <https://www.cl.cam.ac.uk/~jpw48/papers/jianyi_TRETS23.pdf>,
+  <https://arxiv.org/pdf/2308.15120>.
+* Calyx: <https://arxiv.org/abs/2102.09713>.
+* Vericert: <https://www.cl.cam.ac.uk/~jpw48/papers/vericert_oopsla21.pdf>;
+  hyperblock scheduling, PLDI 2024, doi:10.1145/3656455; Herklotz PhD
+  thesis (<https://spiral.imperial.ac.uk/handle/10044/1/111968>).

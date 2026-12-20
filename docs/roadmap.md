@@ -49,17 +49,28 @@ models, reports.
 
 ### Optimizations, roughly by expected payoff
 
+*Status (2026-12-20): address hoisting done and proved; `-fhw-fast`
+(chaining, if-conversion, memory ports) prototyped, 3–14× fewer cycles
+(performance.md, First results); proof pending. Comparison with other
+heterogeneous compilers: [heterogeneous-compilers.md](heterogeneous-compilers.md).*
+
+0. **Inline the callees of hardware functions** (next): every upcall
+   left under `-fhw-fast` is a call. CompCert's inlining heuristic is
+   unverified by design, so this keeps the compiler verified.
 1. **Local memory.** Keep non-escaping stack slots and arrays in on-chip
-   registers/BRAM (as Vericert does), instead of an upcall per load and
-   store. This is the dominant cost today.
-2. **DMA / shared memory.** Let units access CPU memory directly (a
-   memory port with a coherence story) instead of upcalls for memory.
+   registers/BRAM (as Vericert does), and constant tables in ROM. With
+   the memory port this is now the dominant cost (DDR latency).
+2. **DMA / shared memory.** *Prototyped:* `-fhw-fast` memory ports (a
+   load port and a store port on CPU memory). Remaining: more ports,
+   bursts, the coherence story on a board, and the proof.
 3. **Hardware register allocation.** *Done and proved (design.md §5b):*
    validated coalescing in `ccomp` (`HWCoalesce`). Remaining: use it to
    also reduce MMIO saves around calls.
-4. **More than one RTL instruction per cycle.** Schedule independent
-   operations in the same state (chaining, the HLS scheduling problem;
-   see Vericert's hyperblock work) and pipeline loops.
+4. **More than one RTL instruction per cycle.** *Prototyped:*
+   `-fhw-fast` chaining and if-conversion (design.md §5c). Remaining:
+   prove it (translation validation, as Vericert does for its
+   scheduling), calibrate the depth budget against synthesis, and
+   pipeline loops.
 5. **Native datapaths for division and floating point** (multi-cycle units)
    instead of upcalls.
 6. **Posted upcalls / event queue** for output-only calls such as `printf`

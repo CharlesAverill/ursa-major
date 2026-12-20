@@ -1,5 +1,7 @@
 # Related work
 
+See also [heterogeneous-compilers.md](heterogeneous-compilers.md): other CPU + accelerator compilers (LegUp, C2H, SDSoC/Vitis, Bambu, Dynamatic, Calyx, Vericert), their strategies and published performance, compared with ours.
+
 This is a working document: I add entries as I read papers. Each entry says
 **what it is**, **what Ursa Major reuses from it**, and **how we differ**.
 Entries marked *(unread, from abstract)* are papers I have only seen the

@@ -272,6 +272,52 @@ composed into `ursa_correct`). The stubs and the MMIO interface are
 generated after the pass, from the renamed function, so nothing else
 changes. `URSA_HWGEN_STATS=1` prints each unit's register count.
 
+## 5c. Address hoisting (proved) and fast units (`-fhw-fast`, prototype)
+
+**Address hoisting** (`HWAddr.v`, proved in `HWAddrproof.v` and composed
+into `ursa_correct`). A unit cannot compute the address of its stack
+frame or of a global, and CompCert recomputes these inside loops, so each
+was an upcall per iteration. The pass computes each base address once,
+in a prologue at the function's entry, into a fresh register, and
+rewrites the uses into additions the unit performs. For sha256 this
+removes 45% of the upcalls.
+
+**Fast units** (`ccomp -fhw-fast`, `HWFast.v`; not yet proved, so off by
+default; `ursa_correct` covers only the default translation). Three
+departures from one-instruction-per-cycle:
+
+* *Chaining.* The unit's state is the head of a block. A cycle executes
+  the whole block: register reads are replaced by the expressions that
+  computed them, so each register written is one combinational circuit
+  over the registers at the start of the cycle. A block goes on through
+  merge points, whose logic is duplicated into the predecessors. It ends
+  at a load, an upcall, a jump table, or when the depth budget
+  (`-fhw-chain=N`, default 8; a multiplier counts 4) or the expression
+  size limit is reached. The pc register only ever holds block heads.
+* *If-conversion.* At a branch, the block continues on both sides inside
+  an `if` (`-fhw-branches=N` nested branches per cycle, default 2). The
+  condition's depth counts against the budget of what follows.
+* *Memory ports* (`-fno-hw-memport` to disable). Request registers,
+  pseudo-registers above the function's own, so KIR and its proved
+  translation to Kôika are unchanged:
+  `lreq laddr lsize rdata resp` for loads and `sreq saddr sdata ssize`
+  for stores. A memory adapter services them between cycles: the
+  simulator's bus does here, an AXI master would on a board. A store is
+  posted. A load is issued at the end of a block. The load's own state
+  waits for `resp` (`URSA_MEM_LATENCY` cycles in the simulator), then
+  chains on from the loaded value. `HWAddr` with `mem = true` also
+  rewrites loads and stores addressed through the stack or a global onto
+  the hoisted base registers, so every access can use the ports.
+
+The stub (`HWStub.transl_stub_pro`) computes the prologue's base
+addresses itself, before START, and sends them with the registers live
+at entry. The unit starts after the prologue, so a call costs no upcall
+for them. The stub does not save global base registers around calls,
+since their value is the same in every activation.
+
+`URSA_PROFILE=1` records the busy cycles per state (RTL node) in the
+`URSA_STATS` file (`pc_cycles`), which is how the hot blocks were found.
+
 ## 6. Limitations (current)
 
 * `ursa-hwgen` time grows quickly with the number of registers (Kôika's

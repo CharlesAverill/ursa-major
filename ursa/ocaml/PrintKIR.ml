@@ -78,7 +78,17 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
     name (Int32.of_int (Ursaaux.unit_id_of name)) (Nat.to_int d.kd_pc_width) (P.to_int32 d.kd_entry);
   fprintf oc " (regs";
   List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) d.kd_regs;
-  fprintf oc ")\n (upcalls";
+  fprintf oc ")\n";
+  if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport then begin
+    let mp = HWFast.mport_of f in
+    let r x = P.to_int32 x in
+    (* load port, then store port (HWFast.mport) *)
+    fprintf oc " (memport %ld %ld %ld %ld %ld %ld %ld %ld %ld)\n"
+      (r mp.HWFast.mp_lreq) (r mp.HWFast.mp_laddr) (r mp.HWFast.mp_lsize)
+      (r mp.HWFast.mp_rdata) (r mp.HWFast.mp_resp)
+      (r mp.HWFast.mp_sreq) (r mp.HWFast.mp_saddr) (r mp.HWFast.mp_sdata) (r mp.HWFast.mp_ssize)
+  end;
+  fprintf oc " (upcalls";
   List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) d.kd_upcalls;
   fprintf oc ")\n";
   List.iter (fun n ->

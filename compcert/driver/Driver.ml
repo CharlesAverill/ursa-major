@@ -102,7 +102,12 @@ let compile_c_file sourcename ifile ofile =
   let csyntax = parse_c_file sourcename ifile in
   (* Convert to Asm *)
   let asm, designs =
-    match UrsaCompiler.transf_c_program_hw csyntax with
+    match (if !Ursaaux.option_hw_fast then
+             UrsaCompiler.transf_c_program_hw_fast
+               { HWFast.o_depth = Camlcoq.Nat.of_int !Ursaaux.option_hw_depth;
+                 HWFast.o_branches = Camlcoq.Nat.of_int !Ursaaux.option_hw_branches;
+                 HWFast.o_memport = !Ursaaux.option_hw_memport } csyntax
+           else UrsaCompiler.transf_c_program_hw csyntax) with
     | Errors.OK (asm, designs) ->
         begin match Asmexpand.expand_program asm with
         | Errors.OK asm -> (asm, designs)
@@ -267,6 +272,14 @@ Ursa Major (heterogeneous compilation) options:
   -fhardware-functions=<f>,<g>,...  Also compile these functions to hardware
                  ("*" = every function except main and variadic functions)
   -fno-hardware-verilog  Generate only the simulation model, not Verilog
+  -fhw-fast      Fast hardware units (NOT VERIFIED, ursa/theories-oc/HWFast.v):
+                 operations chained into one cycle, memory port [off]
+  -fhw-chain=<n>  Like -fhw-fast, with combinational depth <n> per cycle [8]
+                 (0: one instruction per cycle)
+  -fhw-branches=<n>  Like -fhw-fast; a cycle goes through up to <n> nested
+                 branches (both sides computed, if-conversion) [2]
+  -fno-hw-memport  Fast units without the memory port (loads and stores
+                 are upcalls)
   Environment: URSA_HWGEN (path of ursa-hwgen), URSA_TRACE=1 (trace the
                  CPU <-> hardware MMIO protocol when the program runs)
 |} ^
@@ -459,6 +472,16 @@ let cmdline_actions =
       Exact "-fno-hardware", Set Ursaaux.option_hardware_off;
       Exact "-fno-hardware-verilog", Set Ursaaux.option_no_verilog;
       Exact "-fhardware-verilog", Unset Ursaaux.option_no_verilog;
+      Exact "-fhw-fast", Set Ursaaux.option_hw_fast;
+      Exact "-fno-hw-fast", Unset Ursaaux.option_hw_fast;
+      Prefix "-fhw-chain=", Self (fun s ->
+        Ursaaux.option_hw_fast := true;
+        Ursaaux.option_hw_depth := int_of_string (String.sub s 11 (String.length s - 11)));
+      Prefix "-fhw-branches=", Self (fun s ->
+        Ursaaux.option_hw_fast := true;
+        Ursaaux.option_hw_branches := int_of_string (String.sub s 14 (String.length s - 14)));
+      Exact "-fhw-memport", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := true);
+      Exact "-fno-hw-memport", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := false);
       Prefix "-fhardware-functions=", Self (fun s ->
         Ursaaux.add_hw_names (String.sub s 21 (String.length s - 21))) ]
   @ f_opt "fpu" option_ffpu

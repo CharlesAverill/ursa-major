@@ -29,6 +29,7 @@ type design = {
   upcalls: int list;
   descs: (int * string) list;
   kinds: (int * string) list;     (* upcall node -> kind (load, store, call, ...) *)
+  memport: int list;              (* lreq laddr lsize rdata resp sreq saddr sdata ssize (HWFast.v), or [] *)
   rule: S.t;
 }
 
@@ -39,7 +40,7 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; upcalls = [];
-                    descs = []; kinds = []; rule = S.List [] } in
+                    descs = []; kinds = []; memport = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -51,6 +52,8 @@ let parse_design (s: S.t) : design =
               d := { !d with descs = (int_of n, atom txt) :: !d.descs }
           | S.List [S.Atom "upcall-kind"; n; k] ->
               d := { !d with kinds = (int_of n, atom k) :: !d.kinds }
+          | S.List (S.Atom "memport" :: rs) when List.length rs = 9 ->
+              d := { !d with memport = List.map int_of rs }
           | S.List [S.Atom "rule"; r] -> d := { !d with rule = r }
           | s -> fail "unexpected design field %s" (S.to_string s))
         fields;
@@ -224,7 +227,35 @@ let bus_unit buf d =
                p "    case %d: s.%s = decltype(s.%s)::mk(v); break;\n" (idx_pseudo r) n n) d.regs;
   p "    default: ursa_bad_index(\"%s\", idx);\n    }\n  }\n" d.name;
   p "  void set(int idx, std::uint64_t v) { set_in(this->Log.state, idx, v); set_in(this->log.state, idx, v); }\n";
-  p "  void step() { this->cycle(); cycles++; }\n";
+  (match d.memport with
+   | [lreq; laddr; lsize; rdata; resp; sreq; saddr; sdata; ssize] ->
+       let ix = idx_pseudo in
+       p "  // Memory adapter: services the unit's request registers between cycles\n";
+       p "  // (HWFast.v): the store port first (posted), then the load port,\n";
+       p "  // which answers after URSA_MEM_LATENCY cycles (the unit waits in the\n";
+       p "  // load's state).\n";
+       p "  ursa_unit_stats* st = nullptr;\n  std::uint64_t mem_wait = 0;\n";
+       p "  static void check_size(std::uint64_t n) {\n";
+       p "    if (n != 1 && n != 2 && n != 4 && n != 8) { std::fprintf(stderr, \"[ursa] %s: bad memory request size %%llu\\n\", (unsigned long long) n); std::abort(); }\n  }\n" d.name;
+       p "  void mem_service() {\n";
+       p "    if (get(%d) != 0) {\n" (ix sreq);
+       p "      std::uint64_t a = get(%d), n = get(%d), v = get(%d);\n      check_size(n);\n" (ix saddr) (ix ssize) (ix sdata);
+       p "      std::memcpy((void*)(std::uintptr_t) a, &v, n);\n";
+       p "      if (st) st->mem_stores++;\n";
+       p "      if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: store %%llu byte(s) at 0x%%llx <- 0x%%llx\\n\", (unsigned long long) n, (unsigned long long) a, (unsigned long long) v);\n" d.name;
+       p "      set(%d, 0);\n    }\n" (ix sreq);
+       p "    if (get(%d) != 0) {\n" (ix lreq);
+       p "      if (mem_wait < ursa_mem_latency()) { mem_wait++; if (st) st->mem_stall_cycles++; return; }\n";
+       p "      mem_wait = 0;\n";
+       p "      std::uint64_t a = get(%d), n = get(%d), v = 0;\n      check_size(n);\n" (ix laddr) (ix lsize);
+       p "      std::memcpy(&v, (const void*)(std::uintptr_t) a, n);\n";
+       p "      set(%d, v); set(%d, 1); set(%d, 0);\n" (ix rdata) (ix resp) (ix lreq);
+       p "      if (st) st->mem_loads++;\n";
+       p "      if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: load %%llu byte(s) at 0x%%llx -> 0x%%llx\\n\", (unsigned long long) n, (unsigned long long) a, (unsigned long long) v);\n" d.name;
+       p "    }\n  }\n";
+       p "  void step() { this->cycle(); cycles++; mem_service(); }\n"
+   | _ ->
+       p "  void step() { this->cycle(); cycles++; }\n");
   p "};\n}\n";
   p "static const char* %s_desc(std::uint64_t pc) {\n  switch (pc) {\n" m;
   List.iter (fun (n, txt) -> p "  case %d: return %S;\n" n txt) d.descs;
@@ -237,7 +268,10 @@ let bus_unit buf d =
   p "static %s_ns::unit_t* %s_inst = nullptr;\n" m m;
   p "static ursa_unit_stats %s_stats;\n" m;
   p "static unsigned %s_base = 0;  // MMIO window on a real SoC (informative)\n" m;
-  p "static %s_ns::unit_t& %s_get() { if (!%s_inst) %s_inst = new %s_ns::unit_t(); return *%s_inst; }\n" m m m m m m;
+  (if d.memport <> [] then
+     p "static %s_ns::unit_t& %s_get() { if (!%s_inst) { %s_inst = new %s_ns::unit_t(); %s_inst->st = &%s_stats; } return *%s_inst; }\n" m m m m m m m m
+   else
+     p "static %s_ns::unit_t& %s_get() { if (!%s_inst) %s_inst = new %s_ns::unit_t(); return *%s_inst; }\n" m m m m m m);
   (* read *)
   p "static std::uint64_t %s_read(int idx) {\n  char nb[16];\n  auto& u = %s_get();\n" m m;
   p "  %s_stats.reads++;\n" m;
@@ -245,6 +279,10 @@ let bus_unit buf d =
   p "    std::uint64_t c0 = u.cycles;\n";
   p "    auto t0 = std::chrono::steady_clock::now();\n";
   p "    // The CPU would spin here; the simulator just advances the clock.\n";
+  p "    if (ursa_profile()) {\n";
+  p "      while ((u.get(%d) == 1 || u.get(%d) != 0) && u.cycles - c0 < URSA_MAX_CYCLES) {\n" idx_status idx_cmd;
+  p "        if (u.get(%d) == 1) %s_stats.pc_cycles[u.get(%d)]++;\n        u.step();\n      }\n" idx_status m idx_pc;
+  p "    } else\n";
   p "    while ((u.get(%d) == 1 || u.get(%d) != 0) && u.cycles - c0 < URSA_MAX_CYCLES) u.step();\n" idx_status idx_cmd;
   p "    %s_stats.sim_ns += (std::uint64_t) std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();\n" m;
   p "    %s_stats.cycles += u.cycles - c0;\n" m;
@@ -286,7 +324,14 @@ struct ursa_unit_stats {
   std::uint64_t starts = 0, resumes = 0, upcalls = 0, cycles = 0;
   std::uint64_t reads = 0, writes = 0, sim_ns = 0;
   std::uint64_t kinds[9] = {0};   // upcalls by kind, as in ursa_kind_names
+  std::uint64_t mem_loads = 0, mem_stores = 0, mem_stall_cycles = 0;  // memory port
+  std::map<std::uint64_t, std::uint64_t> pc_cycles;  // URSA_PROFILE=1: busy cycles by state (RTL node)
 };
+static int ursa_profile() {
+  static int p = -1;
+  if (p < 0) { const char* e = std::getenv("URSA_PROFILE"); p = (e && *e && *e != '0') ? 1 : 0; }
+  return p;
+}
 static const char* const ursa_kind_names[9] =
   {"load-stack", "store-stack", "load", "store", "call", "builtin", "cond", "op", "other"};
 struct ursa_unit_entry {
@@ -307,14 +352,23 @@ inline void ursa_dump_stats() {
     const ursa_unit_stats& s = *kv.second.stats;
     std::fprintf(f, "%s\n {\"id\": %d, \"name\": \"%s\", \"starts\": %llu, \"resumes\": %llu, "
                  "\"upcalls\": %llu, \"cycles\": %llu, \"mmio_reads\": %llu, \"mmio_writes\": %llu, "
-                 "\"sim_ns\": %llu, \"upcall_kinds\": {", first ? "" : ",", kv.first, kv.second.name,
+                 "\"sim_ns\": %llu, \"mem_loads\": %llu, \"mem_stores\": %llu, \"mem_stall_cycles\": %llu, "
+                 "\"upcall_kinds\": {", first ? "" : ",", kv.first, kv.second.name,
                  (unsigned long long)s.starts, (unsigned long long)s.resumes,
                  (unsigned long long)s.upcalls, (unsigned long long)s.cycles,
                  (unsigned long long)s.reads, (unsigned long long)s.writes,
-                 (unsigned long long)s.sim_ns);
+                 (unsigned long long)s.sim_ns, (unsigned long long)s.mem_loads,
+                 (unsigned long long)s.mem_stores, (unsigned long long)s.mem_stall_cycles);
     for (int k = 0; k < 9; k++)
       std::fprintf(f, "%s\"%s\": %llu", k ? ", " : "", ursa_kind_names[k], (unsigned long long)s.kinds[k]);
-    std::fprintf(f, "}}");
+    std::fprintf(f, "}");
+    if (!s.pc_cycles.empty()) {
+      std::fprintf(f, ", \"pc_cycles\": {");
+      bool f1 = true;
+      for (auto& pc : s.pc_cycles) { std::fprintf(f, "%s\"%llu\": %llu", f1 ? "" : ", ", (unsigned long long)pc.first, (unsigned long long)pc.second); f1 = false; }
+      std::fprintf(f, "}");
+    }
+    std::fprintf(f, "}");
     first = false;
   }
   std::fprintf(f, "\n]}\n");
@@ -368,6 +422,13 @@ static int ursa_trace() {
   return t;
 }
 static const std::uint64_t URSA_MAX_CYCLES = 1ull << 40;
+// Latency of a load through a unit's memory port, in cycles beyond the
+// first (URSA_MEM_LATENCY; 0: a single-cycle on-chip memory).
+static std::uint64_t ursa_mem_latency() {
+  static long long l = -1;
+  if (l < 0) { const char* e = std::getenv("URSA_MEM_LATENCY"); l = (e && *e) ? std::atoll(e) : 0; if (l < 0) l = 0; }
+  return (std::uint64_t) l;
+}
 static const char* ursa_reg_name(int idx, char* buf) {
   switch (idx) { case 0: return "cmd"; case 1: return "status"; case 2: return "pc"; case 3: return "ret"; }
   std::snprintf(buf, 16, "x%d", idx - 16); return buf;

@@ -1,0 +1,1556 @@
+{
+ "mode": "openssl",
+ "totals": {
+  "PASS": 177
+ },
+ "programs": [
+  {
+   "name": "openssl/sha_test",
+   "domain": "crypto",
+   "desc": "OpenSSL 3.6 libcrypto, checked by test/sha_test",
+   "configs": [
+    {
+     "hw": [
+      "SHA224_Final"
+     ],
+     "src": "crypto/sha/sha256.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA224_Init"
+     ],
+     "src": "crypto/sha/sha256.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA224_Update"
+     ],
+     "src": "crypto/sha/sha256.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA256_Final"
+     ],
+     "src": "crypto/sha/sha256.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA256_Init"
+     ],
+     "src": "crypto/sha/sha256.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA256_Transform"
+     ],
+     "src": "crypto/sha/sha256.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA256_Update"
+     ],
+     "src": "crypto/sha/sha256.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_sha256_192_init"
+     ],
+     "src": "crypto/sha/sha256.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sha256_block_data_order"
+     ],
+     "src": "crypto/sha/sha256.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA384_Final"
+     ],
+     "src": "crypto/sha/sha512.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA384_Init"
+     ],
+     "src": "crypto/sha/sha512.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA384_Update"
+     ],
+     "src": "crypto/sha/sha512.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA512_Final"
+     ],
+     "src": "crypto/sha/sha512.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA512_Init"
+     ],
+     "src": "crypto/sha/sha512.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA512_Transform"
+     ],
+     "src": "crypto/sha/sha512.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SHA512_Update"
+     ],
+     "src": "crypto/sha/sha512.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sha512_224_init"
+     ],
+     "src": "crypto/sha/sha512.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sha512_256_init"
+     ],
+     "src": "crypto/sha/sha512.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sha512_block_data_order"
+     ],
+     "src": "crypto/sha/sha512.c",
+     "units": 1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 19,
+   "ref_exit": 0,
+   "ref_bytes": 133
+  },
+  {
+   "name": "openssl/aesgcmtest",
+   "domain": "crypto",
+   "desc": "OpenSSL 3.6 libcrypto, checked by test/aesgcmtest",
+   "configs": [
+    {
+     "hw": [
+      "AES_decrypt"
+     ],
+     "src": "crypto/aes/aes_core.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "AES_encrypt"
+     ],
+     "src": "crypto/aes/aes_core.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "AES_set_decrypt_key"
+     ],
+     "src": "crypto/aes/aes_core.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "AES_set_encrypt_key"
+     ],
+     "src": "crypto/aes/aes_core.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_gcm128_aad"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_gcm128_decrypt"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_gcm128_decrypt_ctr32"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_gcm128_encrypt"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_gcm128_encrypt_ctr32"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_gcm128_finish"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_gcm128_init"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_gcm128_new"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_gcm128_release"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_gcm128_setiv"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_gcm128_tag"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gcm_get_funcs"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gcm_ghash_4bit"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gcm_gmult_4bit"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gcm_init_4bit"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_gcm_ghash_4bit"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_gcm_gmult_4bit"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_gcm_init_4bit"
+     ],
+     "src": "crypto/modes/gcm128.c",
+     "units": 1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 22,
+   "ref_exit": 0,
+   "ref_bytes": 61
+  },
+  {
+   "name": "openssl/chacha_internal_test",
+   "domain": "crypto",
+   "desc": "OpenSSL 3.6 libcrypto, checked by test/chacha_internal_test",
+   "configs": [
+    {
+     "hw": [
+      "ChaCha20_ctr32"
+     ],
+     "src": "crypto/chacha/chacha_enc.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "chacha20_core"
+     ],
+     "src": "crypto/chacha/chacha_enc.c",
+     "units": 1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 2,
+   "ref_exit": 0,
+   "ref_bytes": 27565
+  },
+  {
+   "name": "openssl/poly1305_internal_test",
+   "domain": "crypto",
+   "desc": "OpenSSL 3.6 libcrypto, checked by test/poly1305_internal_test",
+   "configs": [
+    {
+     "hw": [
+      "Poly1305_Final"
+     ],
+     "src": "crypto/poly1305/poly1305.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Poly1305_Init"
+     ],
+     "src": "crypto/poly1305/poly1305.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Poly1305_Update"
+     ],
+     "src": "crypto/poly1305/poly1305.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "Poly1305_ctx_size"
+     ],
+     "src": "crypto/poly1305/poly1305.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "U32TO8"
+     ],
+     "src": "crypto/poly1305/poly1305.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "U8TOU32"
+     ],
+     "src": "crypto/poly1305/poly1305.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "poly1305_blocks"
+     ],
+     "src": "crypto/poly1305/poly1305.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "poly1305_emit"
+     ],
+     "src": "crypto/poly1305/poly1305.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "poly1305_init"
+     ],
+     "src": "crypto/poly1305/poly1305.c",
+     "units": 1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 9,
+   "ref_exit": 0,
+   "ref_bytes": 922
+  },
+  {
+   "name": "openssl/siphash_internal_test",
+   "domain": "crypto",
+   "desc": "OpenSSL 3.6 libcrypto, checked by test/siphash_internal_test",
+   "configs": [
+    {
+     "hw": [
+      "SipHash_Final"
+     ],
+     "src": "crypto/siphash/siphash.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SipHash_Init"
+     ],
+     "src": "crypto/siphash/siphash.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SipHash_Update"
+     ],
+     "src": "crypto/siphash/siphash.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SipHash_ctx_size"
+     ],
+     "src": "crypto/siphash/siphash.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SipHash_hash_size"
+     ],
+     "src": "crypto/siphash/siphash.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SipHash_set_hash_size"
+     ],
+     "src": "crypto/siphash/siphash.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "siphash_adjust_hash_size"
+     ],
+     "src": "crypto/siphash/siphash.c",
+     "units": 1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 7,
+   "ref_exit": 0,
+   "ref_bytes": 3330
+  },
+  {
+   "name": "openssl/destest",
+   "domain": "crypto",
+   "desc": "OpenSSL 3.6 libcrypto, checked by test/destest",
+   "configs": [
+    {
+     "hw": [
+      "DES_decrypt3"
+     ],
+     "src": "crypto/des/des_enc.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_ede3_cbc_encrypt"
+     ],
+     "src": "crypto/des/des_enc.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_encrypt1"
+     ],
+     "src": "crypto/des/des_enc.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_encrypt2"
+     ],
+     "src": "crypto/des/des_enc.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_encrypt3"
+     ],
+     "src": "crypto/des/des_enc.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_ncbc_encrypt"
+     ],
+     "src": "crypto/des/des_enc.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_check_key_parity"
+     ],
+     "src": "crypto/des/set_key.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_is_weak_key"
+     ],
+     "src": "crypto/des/set_key.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_key_sched"
+     ],
+     "src": "crypto/des/set_key.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_set_key"
+     ],
+     "src": "crypto/des/set_key.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_set_key_checked"
+     ],
+     "src": "crypto/des/set_key.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_set_key_unchecked"
+     ],
+     "src": "crypto/des/set_key.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_set_odd_parity"
+     ],
+     "src": "crypto/des/set_key.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "constant_time_eq"
+     ],
+     "src": "crypto/des/set_key.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "constant_time_eq_8"
+     ],
+     "src": "crypto/des/set_key.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "constant_time_is_zero"
+     ],
+     "src": "crypto/des/set_key.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "constant_time_msb"
+     ],
+     "src": "crypto/des/set_key.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_ecb_encrypt"
+     ],
+     "src": "crypto/des/ecb_enc.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "DES_options"
+     ],
+     "src": "crypto/des/ecb_enc.c",
+     "units": 1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 19,
+   "ref_exit": 0,
+   "ref_bytes": 3535
+  },
+  {
+   "name": "openssl/rc4test",
+   "domain": "crypto",
+   "desc": "OpenSSL 3.6 libcrypto, checked by test/rc4test",
+   "configs": [
+    {
+     "hw": [
+      "RC4"
+     ],
+     "src": "crypto/rc4/rc4_enc.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "RC4_options"
+     ],
+     "src": "crypto/rc4/rc4_skey.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "RC4_set_key"
+     ],
+     "src": "crypto/rc4/rc4_skey.c",
+     "units": 1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 3,
+   "ref_exit": 0,
+   "ref_bytes": 1359
+  },
+  {
+   "name": "openssl/modes_internal_test",
+   "domain": "crypto",
+   "desc": "OpenSSL 3.6 libcrypto, checked by test/modes_internal_test",
+   "configs": [
+    {
+     "hw": [
+      "CRYPTO_cbc128_decrypt"
+     ],
+     "src": "crypto/modes/cbc128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_cbc128_encrypt"
+     ],
+     "src": "crypto/modes/cbc128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_ctr128_encrypt"
+     ],
+     "src": "crypto/modes/ctr128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_ctr128_encrypt_ctr32"
+     ],
+     "src": "crypto/modes/ctr128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ctr128_inc"
+     ],
+     "src": "crypto/modes/ctr128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ctr128_inc_aligned"
+     ],
+     "src": "crypto/modes/ctr128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ctr96_inc"
+     ],
+     "src": "crypto/modes/ctr128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_cts128_decrypt"
+     ],
+     "src": "crypto/modes/cts128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_cts128_decrypt_block"
+     ],
+     "src": "crypto/modes/cts128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_cts128_encrypt"
+     ],
+     "src": "crypto/modes/cts128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_cts128_encrypt_block"
+     ],
+     "src": "crypto/modes/cts128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_nistcts128_decrypt"
+     ],
+     "src": "crypto/modes/cts128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_nistcts128_decrypt_block"
+     ],
+     "src": "crypto/modes/cts128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_nistcts128_encrypt"
+     ],
+     "src": "crypto/modes/cts128.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "CRYPTO_nistcts128_encrypt_block"
+     ],
+     "src": "crypto/modes/cts128.c",
+     "units": 1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 15,
+   "ref_exit": 0,
+   "ref_bytes": 967
+  },
+  {
+   "name": "openssl/sm3_internal_test",
+   "domain": "crypto",
+   "desc": "OpenSSL 3.6 libcrypto, checked by test/sm3_internal_test",
+   "configs": [
+    {
+     "hw": [
+      "ossl_sm3_block_data_order"
+     ],
+     "src": "crypto/sm3/sm3.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_sm3_final"
+     ],
+     "src": "crypto/sm3/sm3.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_sm3_init"
+     ],
+     "src": "crypto/sm3/sm3.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_sm3_transform"
+     ],
+     "src": "crypto/sm3/sm3.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_sm3_update"
+     ],
+     "src": "crypto/sm3/sm3.c",
+     "units": 1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 5,
+   "ref_exit": 0,
+   "ref_bytes": 21
+  },
+  {
+   "name": "openssl/sm4_internal_test",
+   "domain": "crypto",
+   "desc": "OpenSSL 3.6 libcrypto, checked by test/sm4_internal_test",
+   "configs": [
+    {
+     "hw": [
+      "SM4_T"
+     ],
+     "src": "crypto/sm4/sm4.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SM4_T_non_lin_sub"
+     ],
+     "src": "crypto/sm4/sm4.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SM4_T_slow"
+     ],
+     "src": "crypto/sm4/sm4.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "SM4_key_sub"
+     ],
+     "src": "crypto/sm4/sm4.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "load_u32_be"
+     ],
+     "src": "crypto/sm4/sm4.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_sm4_decrypt"
+     ],
+     "src": "crypto/sm4/sm4.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_sm4_encrypt"
+     ],
+     "src": "crypto/sm4/sm4.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_sm4_set_key"
+     ],
+     "src": "crypto/sm4/sm4.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "rotl"
+     ],
+     "src": "crypto/sm4/sm4.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "store_u32_be"
+     ],
+     "src": "crypto/sm4/sm4.c",
+     "units": 1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 10,
+   "ref_exit": 0,
+   "ref_bytes": 25
+  },
+  {
+   "name": "openssl/curve448_internal_test",
+   "domain": "crypto",
+   "desc": "OpenSSL 3.6 libcrypto, checked by test/curve448_internal_test",
+   "configs": [
+    {
+     "hw": [
+      "constant_time_is_zero_32"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "constant_time_msb_32"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_add"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_add_RAW"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_bias"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_copy"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_deserialize"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_eq"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_hibit"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_isr"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_lobit"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_serialize"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_sqrn"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_strong_reduce"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_sub"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_sub_RAW"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "gf_weak_reduce"
+     ],
+     "src": "crypto/ec/curve448/f_generic.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "c448_succeed_if"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "constant_time_is_zero_32"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "constant_time_msb_32"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "curve448_scalar_copy"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_curve448_scalar_add"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_curve448_scalar_decode"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_curve448_scalar_decode_long"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_curve448_scalar_destroy"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_curve448_scalar_encode"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_curve448_scalar_halve"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_curve448_scalar_mul"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "ossl_curve448_scalar_sub"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sc_montmul"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "sc_subx"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "scalar_decode_short"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "value_barrier_32"
+     ],
+     "src": "crypto/ec/curve448/scalar.c",
+     "units": 1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 33,
+   "ref_exit": 0,
+   "ref_bytes": 40
+  },
+  {
+   "name": "openssl/bntest",
+   "domain": "crypto",
+   "desc": "OpenSSL 3.6 libcrypto, checked by test/bntest",
+   "configs": [
+    {
+     "hw": [
+      "bn_add_words"
+     ],
+     "src": "crypto/bn/bn_asm.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_div_words"
+     ],
+     "src": "crypto/bn/bn_asm.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_mul_add_words"
+     ],
+     "src": "crypto/bn/bn_asm.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_mul_comba4"
+     ],
+     "src": "crypto/bn/bn_asm.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_mul_comba8"
+     ],
+     "src": "crypto/bn/bn_asm.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_mul_mont"
+     ],
+     "src": "crypto/bn/bn_asm.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_mul_words"
+     ],
+     "src": "crypto/bn/bn_asm.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_sqr_comba4"
+     ],
+     "src": "crypto/bn/bn_asm.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_sqr_comba8"
+     ],
+     "src": "crypto/bn/bn_asm.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_sqr_words"
+     ],
+     "src": "crypto/bn/bn_asm.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_sub_words"
+     ],
+     "src": "crypto/bn/bn_asm.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "BN_mul"
+     ],
+     "src": "crypto/bn/bn_mul.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_mul_fixed_top"
+     ],
+     "src": "crypto/bn/bn_mul.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_mul_low_normal"
+     ],
+     "src": "crypto/bn/bn_mul.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_mul_low_recursive"
+     ],
+     "src": "crypto/bn/bn_mul.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_mul_normal"
+     ],
+     "src": "crypto/bn/bn_mul.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_mul_part_recursive"
+     ],
+     "src": "crypto/bn/bn_mul.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_mul_recursive"
+     ],
+     "src": "crypto/bn/bn_mul.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_sub_part_words"
+     ],
+     "src": "crypto/bn/bn_mul.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "BN_div"
+     ],
+     "src": "crypto/bn/bn_div.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_div_fixed_top"
+     ],
+     "src": "crypto/bn/bn_div.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_left_align"
+     ],
+     "src": "crypto/bn/bn_div.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "BN_add_word"
+     ],
+     "src": "crypto/bn/bn_word.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "BN_div_word"
+     ],
+     "src": "crypto/bn/bn_word.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "BN_mod_word"
+     ],
+     "src": "crypto/bn/bn_word.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "BN_mul_word"
+     ],
+     "src": "crypto/bn/bn_word.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "BN_sub_word"
+     ],
+     "src": "crypto/bn/bn_word.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "BN_lshift"
+     ],
+     "src": "crypto/bn/bn_shift.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "BN_lshift1"
+     ],
+     "src": "crypto/bn/bn_shift.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "BN_rshift"
+     ],
+     "src": "crypto/bn/bn_shift.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "BN_rshift1"
+     ],
+     "src": "crypto/bn/bn_shift.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_lshift_fixed_top"
+     ],
+     "src": "crypto/bn/bn_shift.c",
+     "units": 1,
+     "outcome": "PASS"
+    },
+    {
+     "hw": [
+      "bn_rshift_fixed_top"
+     ],
+     "src": "crypto/bn/bn_shift.c",
+     "units": 1,
+     "outcome": "PASS"
+    }
+   ],
+   "status": "RUN",
+   "functions": 33,
+   "ref_exit": 0,
+   "ref_bytes": 4715
+  }
+ ]
+}

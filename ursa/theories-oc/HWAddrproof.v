@@ -5,6 +5,15 @@ Require Import Values Memory Globalenvs Events LanguageInterface Smallstep.
 Require Import Op Registers RTL.
 Require Import HWAddr UrsaDevice.
 
+(** The verified instance: memory accesses are not rewritten. *)
+Local Notation hoist := (HWAddr.hoist false).
+Local Notation uses_sp := (HWAddr.uses_sp false).
+Local Notation globals_used := (HWAddr.globals_used false).
+Local Notation make_plan := (HWAddr.make_plan false).
+Local Notation build := (HWAddr.build false).
+Local Notation transf_function := (HWAddr.transf_function false).
+Local Notation transf_fundef := (HWAddr.transf_fundef false).
+
 Definition match_fundef (ctx: program) (f tf: fundef) : Prop :=
   tf = f \/ tf = transf_fundef f.
 
@@ -14,7 +23,7 @@ Definition match_prog (p tp: program) :=
 Lemma transf_program_match is_hw p tp:
   transf_program is_hw p = OK tp -> match_prog p tp.
 Proof.
-  intros T. eapply match_transform_partial_program2; eauto; cbn; intros.
+  intros T. unfold transf_program in T. eapply match_transform_partial_program2; eauto; cbn; intros.
   - inv H. destruct (is_hw i); [right|left]; auto.
   - inv H. auto.
 Qed.
