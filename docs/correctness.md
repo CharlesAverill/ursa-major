@@ -597,6 +597,55 @@ framework. The admitted statements of that draft (`HWStubproof.v`,
 `UrsaCorrectness.v`, `UrsaOpen.v`) were removed when the central lemma
 was proved.
 
+## 3c. The optimizations (opt-in): status and plan
+
+Each optimization is a ccomp flag. The default compiler is the one
+`ursa_correct` covers.
+
+| optimization | flag | gain (performance.md) | proof |
+|---|---|---|---|
+| address hoisting, frame and globals | (default) | fewer upcalls | **proved** (`HWAddrproof`, `mem = false`) |
+| address hoisting, loads and stores | `-fhw-fast` (ports) | needed by the ports | **proved** (`HWAddrproof`, `mem = true`) |
+| inlining callees into hardware functions | `-fhw-inline` | neutral; 25× on tiny-aes with `-fhw-inline-loops` | **free**: CompCert's inlining heuristic is a parameter of its proof |
+| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | planned |
+| if-conversion | `-fhw-branches=N` | 5–10% | planned (same proof as chaining) |
+| memory ports | `-fhw-fast` | the end-to-end gain | planned |
+
+**Plan for `-fhw-fast`**, a theorem `ursa_fast_correct` of the same
+shape as `ursa_correct`, for `transf_c_program_hw_fast`:
+
+1. **Circuit, one cycle = a chain of RTL steps.** A value-level
+   relation `vchain` mirrors `HWFast.chain`: the RTL steps of a
+   block, through the branch actually taken. The cycle's action
+   substitutes expressions for the registers written earlier in the
+   cycle (`subst`). Lemma: `eval (subst env e) st = eval e (st ⊕ env)`,
+   where `st ⊕ env` is the state with the chain's pending writes. Then
+   by induction on `chain`: if `vchain x₀ x'` and `st` encodes `x₀`,
+   the cycle's result encodes `x'`. The existing per-instruction lemmas
+   (`tr_operation_correct`, `tr_condition_correct`) do the arithmetic.
+2. **Device, a fast unit refines the one-step unit.** At the product
+   level, the fast circuit lags behind the value-level unit within a
+   block. The source is at `xⱼ`, a prefix of the chain from `x₀`, and
+   the circuit still encodes `x₀`. It catches up in one cycle when the
+   source reaches the block's end. The measure is the chain's
+   remaining fuel. The CPU cannot observe the lag, given two facts.
+   First, a status read answers only when the unit is ready, which no
+   mid-block state is. Second, the stubs make every other access
+   while the unit is ready; the fast chain's device answers only then.
+   `vtick` is deterministic, so the source's path is the chain's.
+3. **Split, the stub of `transl_stub_pro`.** The CPU runs the
+   prologue (base addresses), and the unit starts after it. A global
+   base register that nothing else writes is not saved around calls.
+   The invariant that makes this sound: such a register holds the
+   same address in every activation, and every activation writes that
+   address.
+4. **Memory ports.** The unit's loads read the memory of the pending
+   MMIO query. Its stores are buffered in the device state and released
+   in the reply to the status read that ends the run. In CompCertO an
+   external call may return a changed memory, so the product is
+   unchanged. The stub sends its frame's address to the unit, so the
+   frame is reachable, and the calling conventions allow the change.
+
 ## 4. Joining the *values*: CompCert `val` vs. hardware bits
 
 CompCert values are abstract (`Vint`, `Vlong`, `Vfloat`, `Vsingle`,

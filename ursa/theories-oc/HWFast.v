@@ -134,9 +134,10 @@ Let mp := mport_of f.
 Definition fits (first: bool) (cd: nat) (e: kexpr) : bool :=
   first || (Nat.leb (Nat.max cd (edepth e)) (o_depth opts) && Nat.leb (esize e) size_max).
 
-(** Normalize the width of a value stored in a 64-bit register. *)
-Definition w64 (e: kexpr) : kexpr :=
-  if Nat.eqb (kwidth (W pcw) e) data_width then e else KEunop (KZExt data_width) e.
+(** A value stored in a 64-bit register, zero-extended to 64 bits (a
+    wire: free in hardware, and every pending value then reads as a
+    register would). *)
+Definition w64 (e: kexpr) : kexpr := KEunop (KZExt data_width) e.
 
 Definition mem_addr (a: addressing) (args: list reg) : option kexpr :=
   if o_memport opts then tr_addressing64 a args else None.
