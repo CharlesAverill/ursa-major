@@ -32,6 +32,11 @@ DIRS := lib common $(ARCHDIRS) backend cfrontend driver export cparser cklr clos
 
 COQINCLUDES := $(foreach d, $(DIRS), -R $(d) compcert.$(d)) -R $(COQREL) coqrel
 
+# Ursa Major: extraction also loads Ursa Major's theories on CompCertOC
+# (ursa/theories-oc, logical name compcert.ursa) and the vendored Koika;
+# ursa/build/build-ccomp-oc.sh passes their paths.
+COQINCLUDES += $(URSA_COQINCLUDES)
+
 ifeq ($(LIBRARY_FLOCQ),local)
 DIRS += flocq/Core flocq/Prop flocq/Calc flocq/IEEE754
 COQINCLUDES += -R flocq Flocq

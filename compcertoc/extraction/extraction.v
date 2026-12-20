@@ -35,6 +35,7 @@ Require Clight.
 Require Compiler.
 Require Parser.
 Require Initializers.
+Require UrsaCompiler.
 
 (* Standard lib *)
 Require Import ExtrOcamlBasic.
@@ -132,6 +133,13 @@ Extract Constant Initializers.block_to_ident => "(fun (n,x) -> x)".
 
 (*Extraction Inline Compiler.apply_total Compiler.apply_partial.*)
 
+(* Ursa Major *)
+Extract Constant UrsaCompiler.is_hardware_function => "Ursaaux.is_hardware_function".
+Extract Constant HWStub.mmio_read_ident => "fun k -> Camlcoq.intern_string (Camlcoq.camlstring_of_coqstring (mmio_read_name k))".
+Extract Constant HWStub.unit_id_of =>
+  "fun id -> Camlcoq.Z.of_sint (Ursaaux.unit_id_of (Camlcoq.extern_atom id))".
+Extract Constant HWStub.mmio_write_ident => "fun k -> Camlcoq.intern_string (Camlcoq.camlstring_of_coqstring (mmio_write_name k))".
+
 (* Cabs *)
 Extract Constant Cabs.loc =>
 "{ lineno : int;
@@ -170,6 +178,7 @@ Cd "extraction".
 
 Separate Extraction
    Compiler.transf_c_program Compiler.transf_cminor_program
+   UrsaCompiler.transf_c_program_hw
    (* Cexec.do_initial_state Cexec.do_step Cexec.at_final_state *)
    Ctypes.merge_attributes Ctypes.remove_attributes 
    Ctypes.build_composite_env Ctypes.layout_struct

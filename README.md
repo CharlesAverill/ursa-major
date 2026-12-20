@@ -45,9 +45,11 @@ C program is simulated by the compiled assembly program running next to
 the generated Kôika circuits, which answer its MMIO calls. The state of
 the circuits is passed through the interface, so callbacks into the
 program while a unit is suspended are covered. `dune build` checks the
-theorem's axioms against an allowlist. The proved pipeline is the
-CompCertOC (CompCert 3.13) instance of the Ursa Major sources; `ccomp` is
-the CompCert 3.18 instance. See [`docs/correctness.md`](docs/correctness.md)
+theorem's axioms against an allowlist, and extracts the compiler the
+theorem is about to `_build/default/dist-verified/bin/ccomp` (CompCertOC,
+CompCert 3.13 base). The default `dist/bin/ccomp` is the CompCert 3.18
+instance of the same Ursa Major sources; `dune test` runs the tests with
+both. See [`docs/correctness.md`](docs/correctness.md)
 §3 for the chain and its assumptions.
 
 ## Repository layout

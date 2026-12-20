@@ -75,3 +75,56 @@
      URSA_HWGEN
      %{workspace_root}/dist/bin/ursa-hwgen
      (run sh %{dep:run-fuzz.sh}))))))
+
+; The same unit, multi-file and smoke fuzzing tests with the ccomp extracted
+; from the CompCertOC instance, the compiler that ursa_correct is about
+; (dist-verified, built by ursa/build/build-ccomp-oc.sh).
+(rule
+ (alias runtest)
+ (deps
+  difftest.sh
+  (glob_files unit/*.c)
+  %{workspace_root}/dist-verified)
+ (action
+  (setenv
+   CCOMP
+   %{workspace_root}/dist-verified/bin/ccomp
+   (setenv
+    STDLIB
+    %{workspace_root}/dist-verified/lib/compcert
+    (setenv
+     URSA_HWGEN
+     %{workspace_root}/dist-verified/bin/ursa-hwgen
+     (run sh %{dep:run-unit.sh}))))))
+
+(rule
+ (alias runtest)
+ (deps
+  (glob_files multi/*.c)
+  ../include/ursa.h
+  %{workspace_root}/dist-verified)
+ (action
+  (setenv
+   CCOMP
+   %{workspace_root}/dist-verified/bin/ccomp
+   (setenv
+    URSA_HWGEN
+    %{workspace_root}/dist-verified/bin/ursa-hwgen
+    (run sh %{dep:run-multi.sh})))))
+
+(rule
+ (alias runtest)
+ (deps
+  (glob_files fuzz/*.py)
+  %{workspace_root}/dist-verified)
+ (action
+  (setenv
+   CCOMP
+   %{workspace_root}/dist-verified/bin/ccomp
+   (setenv
+    STDLIB
+    %{workspace_root}/dist-verified/lib/compcert
+    (setenv
+     URSA_HWGEN
+     %{workspace_root}/dist-verified/bin/ursa-hwgen
+     (run sh %{dep:run-fuzz.sh} --smoke))))))

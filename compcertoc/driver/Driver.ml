@@ -36,9 +36,55 @@ let object_filename sourcename =
   else
     tmp_file ".o"
 
+(* Ursa Major: hardware generation and simulation linking *)
+
+let ursa_pending_bus : string option ref = ref None
+
+let ursa_hwgen () =
+  match Sys.getenv_opt "URSA_HWGEN" with
+  | Some p -> p
+  | None ->
+      let here = Filename.concat (Filename.dirname Sys.executable_name) "ursa-hwgen" in
+      if Sys.file_exists here then here else "ursa-hwgen"
+
+let ursa_process_designs sourcename designs =
+  let kirfile = output_filename sourcename ~suffix:".kir" in
+  let hwdir = output_filename sourcename ~suffix:".ursa" in
+  PrintKIR.print_designs kirfile designs;
+  if !option_v then
+    eprintf "Ursa Major: %d hardware function(s) -> %s\n"
+      (List.length designs) hwdir;
+  let rc = command ([ursa_hwgen (); kirfile; "-o"; hwdir]
+                    @ (if !Ursaaux.option_no_verilog then ["-no-verilog"] else [])) in
+  if rc <> 0 then command_error "ursa-hwgen" rc;
+  if not !option_S then begin
+    let obj = tmp_file ".o" in
+    let rc = command ["g++"; "-std=c++17"; "-O1"; "-w"; "-DNEEDS_BOOST_MULTIPRECISION"; "-I"; hwdir; "-c";
+                      Filename.concat hwdir "ursa_sim.cpp"; "-o"; obj] in
+    if rc <> 0 then command_error "g++ (hardware simulator)" rc;
+    ursa_pending_bus := Some obj
+  end
+
+(* The simulation model of the hardware units of a C file is merged into
+   the file's object (ld -r), so that separately compiled objects link. *)
+let ursa_merge_bus objname =
+  match !ursa_pending_bus with
+  | None -> ()
+  | Some bus ->
+      ursa_pending_bus := None;
+      let tmp = tmp_file ".o" in
+      let rc = command ["ld"; "-r"; "-o"; tmp; objname; bus] in
+      if rc <> 0 then command_error "ld -r (hardware simulator)" rc;
+      let rc = command ["cp"; tmp; objname] in
+      if rc <> 0 then command_error "cp" rc
+
+(* The models are C++: link libstdc++ when (and only when) needed. *)
+let ursa_link_args = ["-Wl,--push-state,--as-needed"; "-lstdc++"; "-Wl,--pop-state"]
+
 (* From CompCert C AST to asm *)
 
 let compile_c_file sourcename ifile ofile =
+  Ursaaux.current_source := sourcename;
   (* Prepare to dump Clight, RTL, etc, if requested *)
   let set_dest dst opt ext =
     dst := if !opt then Some (output_filename sourcename ~suffix:ext)
@@ -55,15 +101,17 @@ let compile_c_file sourcename ifile ofile =
   (* Parse the ast *)
   let csyntax = parse_c_file sourcename ifile in
   (* Convert to Asm *)
-  let asm =
-    match Compiler.apply_partial
-               (Compiler.transf_c_program csyntax)
-               Asmexpand.expand_program with
-    | Errors.OK asm ->
-        asm
+  let asm, designs =
+    match UrsaCompiler.transf_c_program_hw csyntax with
+    | Errors.OK (asm, designs) ->
+        begin match Asmexpand.expand_program asm with
+        | Errors.OK asm -> (asm, designs)
+        | Errors.Error msg -> fatal_error (file_loc sourcename) "%a" print_error msg
+        end
     | Errors.Error msg ->
       let loc = file_loc sourcename in
         fatal_error loc "%a"  print_error msg in
+  if designs <> [] then ursa_process_designs sourcename designs;
   (* Dump Asm in binary and JSON format *)
   AsmToJSON.print_if asm sourcename;
   (* Print Asm in text form *)
@@ -91,6 +139,7 @@ let compile_i_file sourcename preproname =
     compile_c_file sourcename preproname asmname;
     let objname = object_filename sourcename  in
     assemble asmname objname;
+    ursa_merge_bus objname;
     objname
   end
 
@@ -207,6 +256,14 @@ Code generation options: (use -fno-<opt> to turn off -f<opt>)
   -falign-branch-targets <n>  Set alignment (in bytes) of branch targets
   -falign-cond-branches <n>  Set alignment (in bytes) of conditional branches
   -fcommon       Put uninitialized globals in the common section [on].
+Ursa Major (heterogeneous compilation) options:
+  -fhardware     Compile functions marked __attribute((hardware)) to hardware [on]
+  -fno-hardware  Ignore the hardware attribute (all-software reference build)
+  -fhardware-functions=<f>,<g>,...  Also compile these functions to hardware
+                 ("*" = every function except main and variadic functions)
+  -fno-hardware-verilog  Generate only the simulation model, not Verilog
+  Environment: URSA_HWGEN (path of ursa-hwgen), URSA_TRACE=1 (trace the
+                 CPU <-> hardware MMIO protocol when the program runs)
 |} ^
  target_help ^
  toolchain_help ^
@@ -369,6 +426,12 @@ let cmdline_actions =
   @ f_opt "inline" option_finline
   @ f_opt "inline-functions-called-once" option_finline_functions_called_once
 (* Code generation options *)
+  @ [ Exact "-fhardware", Unset Ursaaux.option_hardware_off;
+      Exact "-fno-hardware", Set Ursaaux.option_hardware_off;
+      Exact "-fno-hardware-verilog", Set Ursaaux.option_no_verilog;
+      Exact "-fhardware-verilog", Unset Ursaaux.option_no_verilog;
+      Prefix "-fhardware-functions=", Self (fun s ->
+        Ursaaux.add_hw_names (String.sub s 21 (String.length s - 21))) ]
   @ f_opt "fpu" option_ffpu
   @ f_opt "sse" option_ffpu (* backward compatibility *)
   @ [
@@ -416,7 +479,7 @@ let _ =
       fatal_error no_loc "option '-main' requires option '-interp'";
     let linker_args = time "Total compilation time" perform_actions () in
     if not (nolink ()) && linker_args <> [] then begin
-      linker (output_filename_default "a.out") linker_args
+      linker (output_filename_default "a.out") (linker_args @ ursa_link_args)
     end;
     check_errors ()
   with

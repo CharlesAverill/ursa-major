@@ -540,15 +540,17 @@ holds because `tp` passes Allocation.
 
 ### 3.5 What the theorem assumes
 
-* **The proved compiler is the CompCertOC instance.** `ursa_correct` is
-  about `transf_c_program_hw` as defined on CompCertOC, which is based on
-  CompCert 3.13. The `ccomp` that `dune build` produces and the fuzzer
-  tests is extracted from the same Ursa Major sources on CompCert 3.18
-  (`ursa/theories`). The Ursa-specific files (KIR, RTL→KIR, the
-  conversion to Kôika) are identical. `HWStub`, `UrsaStubspec` and
-  `UrsaCircuit` differ only in CompCert's API (`typ` vs. `xtype`), and
-  the 3.18 pipeline adds CompCert 3.18's `Unusedglob` pass. The CompCert
-  passes themselves are CompCert's, each verified in its own version.
+* **Which `ccomp` the theorem is about.** `ursa_correct` is about
+  `transf_c_program_hw` as defined on CompCertOC (based on CompCert
+  3.13). `dune build` extracts a `ccomp` from exactly these definitions,
+  with CompCertOC's driver and Ursa Major's OCaml glue
+  (`ursa/build/build-ccomp-oc.sh`), into `_build/default/dist-verified`.
+  `dune test` runs the differential tests and the smoke fuzz with it, as
+  well as with the default `dist/bin/ccomp`. The default compiler is the
+  CompCert 3.18 instance of the same Ursa Major sources (`ursa/theories`):
+  newer CompCert, with position-independent code and 3.18's fixes. Its
+  Ursa-specific passes are identical, but its CompCert passes are 3.18's,
+  so the theorem covers it only through that correspondence.
 * **`realizes`** (§2b.2): a tick of a circuit is specified only in
   memories where `base` keeps valid pointers non-null and distinct. The
   running system's address map does so.
@@ -679,9 +681,10 @@ Remaining obligations on this side:
   includes that the CPU observes a unit only through MMIO, so running
   the unit concurrently with the polling stub is equivalent to ticking
   it during the polls.
-* The version gap of §3.5: the theorem is about the CompCertOC instance
-  of the pipeline, while `ccomp` is the CompCert 3.18 instance of the
-  same sources.
+* The extraction of `ccomp` to OCaml, and the unverified OCaml parts of
+  the driver (as for CompCert). The theorem is about the
+  `dist-verified` compiler; the default `dist` compiler is the CompCert
+  3.18 instance (§3.5).
 * Unit numbers (`HWStub.unit_id_of`, a hash) must be distinct on the
   hardware functions of a program. `ursa_split` checks this and refuses
   the program otherwise, so the central lemma assumes nothing about the

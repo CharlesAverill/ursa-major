@@ -27,3 +27,18 @@ Changes for Rocq 9.3, beyond the artifact:
 
 `Print Assumptions Compiler.clight_semantic_preservation` lists only
 CompCert's parameters and standard classical axioms.
+
+Changes for Ursa Major's `ccomp` (built by `ursa/build/build-ccomp-oc.sh`
+into `dist-verified`, extracted from the same definitions as the proof):
+* `extraction/extraction.v`: extracts `UrsaCompiler.transf_c_program_hw`
+  and implements Ursa Major's four parameters, as in `compcert/`;
+* `driver/Driver.ml`, `cfrontend/C2C.ml`: the `hardware` attribute, the
+  MMIO declarations, hardware generation and simulator linking, ported
+  from `compcert/` to CompCert 3.13's API;
+* `Makefile`, `Makefile.extr`: hooks `URSA_COQINCLUDES` and
+  `URSA_OCAMLDIRS` for Ursa Major's theories and OCaml glue;
+* `cparser/Lexer.mll`, `cfrontend/CPragmas.ml`: unknown pragmas are
+  dropped by the lexer, as in CompCert 3.18, so `_Pragma` inside a
+  declaration is accepted;
+* `cparser/ErrorReports.ml`: CompCert 3.18's version, for the current
+  Menhir library (which no longer has `MenhirLib.General`).

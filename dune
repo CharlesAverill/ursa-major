@@ -4,6 +4,8 @@
 ;     by CompCert's Makefile, driven by ursa/build/build-compcert.sh,
 ;     installed into _build/default/dist:
 ;        dist/bin/ccomp  dist/bin/ursa-hwgen  dist/lib/compcert  dist/share
+;   - the CompCertOC proofs and the end-to-end theorem (compcertoc.proved),
+;     and the ccomp extracted from that instance, in dist-verified/.
 ; `dune test` runs the differential tests (ursa/tests).
 
 ; CompCert has no dune files; it is built by its Makefile (rule below).
@@ -52,10 +54,29 @@
  (action
   (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist)))
 
+; The compiler that `ursa_correct` is about: ccomp extracted from the
+; CompCertOC instance (ursa/theories-oc), installed like dist/.
+(rule
+ (targets
+  (dir dist-verified))
+ (deps
+  ursa/build/build-ccomp-oc.sh
+  compcertoc.proved
+  dist
+  (glob_files_rec compcertoc/*.ml)
+  (glob_files_rec compcertoc/*.mli)
+  (glob_files_rec compcertoc/*.mll)
+  (glob_files_rec compcertoc/*.mly)
+  compcertoc/extraction/extraction.v
+  (glob_files ursa/ocaml/*.ml))
+ (action
+  (run sh %{dep:ursa/build/build-ccomp-oc.sh} compcertoc.proved dist dist-verified)))
+
 ; `dune build` = everything (directory targets are not in @all).
 (alias
  (name default)
  (deps
   dist
   compcertoc.proved
+  dist-verified
   (alias_rec all)))
