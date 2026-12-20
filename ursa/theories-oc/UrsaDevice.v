@@ -5,13 +5,12 @@
     2. [product]: the *device product* of an open component [L] with a
        device. MMIO calls of [L] never leave the product: while the device
        is not ready to answer, it makes internal steps ([dev_tick], one
-       clock cycle each); then it answers ([dev_answer]). The device state
-       is private. Every other outgoing call of [L] remains an outgoing
-       call of the product.
-    3. [product_fsim], [product_fsim_cc]: the device product preserves
-       open simulations (for [cc_id], and for any MMIO-transparent
-       convention).
-    4. The *value-level* units of Ursa Major ([vtick], [vanswer]): a unit
+       clock cycle each); then it answers ([dev_answer]). Every other
+       outgoing call of [L] remains an outgoing call of the product. The
+       device state is passed in queries and replies ([li_dev]): it is
+       shared with the environment, in particular with re-entrant
+       activations of the program.
+    3. The *value-level* units of Ursa Major ([vtick], [vanswer]): a unit
        runs the native instructions of an RTL function on a register file
        of CompCert values, one instruction per clock cycle, and stops
        (status UPCALL) at instructions that the CPU must execute. This is
@@ -70,13 +69,26 @@ Definition reserve_mmio : semantics li_c liB :=
 
 End RESERVE.
 
+(** ** Device state at the interface
+
+    The hardware units are shared by every activation of the program: a
+    callback from the environment into the program sees the units as the
+    interrupted activation left them, and the environment may itself
+    change them.  So, as CompCertO does for memory, the state of the
+    units is passed in queries and replies: [li_dev li DS] is [li] with
+    the device state attached to each query and reply. *)
+
+Definition li_dev (li: language_interface) (DS: Type) : language_interface :=
+  {| query := query li * DS;
+     reply := reply li * DS;
+     entry q := entry (fst q) |}.
+
 (** ** The device product *)
 
 Section PRODUCT.
 
 Context {liB: language_interface}.
 Context (DS: Type)
-        (dev_init: DS -> Prop)
         (dev_tick: symtbl -> DS -> c_query -> DS -> Prop)
         (dev_answer: symtbl -> DS -> c_query -> c_reply -> DS -> Prop).
 Context (L: semantics li_c liB).
@@ -103,37 +115,36 @@ Inductive pstep : pstate -> trace -> pstate -> Prop :=
       after_external (L se) s r s' ->
       pstep (s, ds) E0 (s', ds').
 
-Inductive pinitial (q: query liB) : pstate -> Prop :=
-  | pinitial_intro s ds:
+Inductive pinitial : query (li_dev liB DS) -> pstate -> Prop :=
+  | pinitial_intro q s ds:
       initial_state (L se) q s ->
-      dev_init ds ->
-      pinitial q (s, ds).
+      pinitial (q, ds) (s, ds).
 
-Inductive pat_external : pstate -> c_query -> Prop :=
+Inductive pat_external : pstate -> query (li_dev li_c DS) -> Prop :=
   | pat_external_intro s ds q:
       at_external (L se) s q ->
       ~ mmio_query se q ->
-      pat_external (s, ds) q.
+      pat_external (s, ds) (q, ds).
 
-Inductive pafter_external : pstate -> c_reply -> pstate -> Prop :=
-  | pafter_external_intro s ds r s':
+Inductive pafter_external : pstate -> reply (li_dev li_c DS) -> pstate -> Prop :=
+  | pafter_external_intro s ds r ds' s':
       after_external (L se) s r s' ->
-      pafter_external (s, ds) r (s', ds).
+      pafter_external (s, ds) (r, ds') (s', ds').
 
-Inductive pfinal : pstate -> reply liB -> Prop :=
+Inductive pfinal : pstate -> reply (li_dev liB DS) -> Prop :=
   | pfinal_intro s ds r:
       final_state (L se) s r ->
-      pfinal (s, ds) r.
+      pfinal (s, ds) (r, ds).
 
 End WITH_SE.
 
-Definition product : semantics li_c liB :=
+Definition product : semantics (li_dev li_c DS) (li_dev liB DS) :=
   {| skel := skel L;
      state := pstate;
      activate se :=
        {| genvtype := unit;
           step _ := pstep se;
-          valid_query := valid_query (L se);
+          valid_query (q: query (li_dev liB DS)) := valid_query (L se) (fst q);
           initial_state := pinitial se;
           at_external := pat_external se;
           after_external := pafter_external se;
@@ -159,110 +170,6 @@ Proof.
 Qed.
 
 End PRODUCT.
-
-(** ** The device product preserves open simulations *)
-
-(** A convention on the outgoing C interface is MMIO-transparent when it
-    relates MMIO calls only to MMIO calls, on which the device behaves
-    the same way. *)
-
-Definition mmio_transparent {DS: Type}
-           (dev_tick: symtbl -> DS -> c_query -> DS -> Prop)
-           (dev_answer: symtbl -> DS -> c_query -> c_reply -> DS -> Prop)
-           (cc: callconv li_c li_c) : Prop :=
-  forall w se1 se2 q1 q2,
-  match_senv cc w se1 se2 ->
-  match_query cc w q1 q2 ->
-  (mmio_query se1 q1 <-> mmio_query se2 q2) /\
-  (forall ds ds', dev_tick se1 ds q1 ds' -> dev_tick se2 ds q2 ds') /\
-  (forall ds r1 ds', dev_answer se1 ds q1 r1 ds' ->
-   exists r2, dev_answer se2 ds q2 r2 ds' /\ match_reply cc w r1 r2).
-
-Lemma cc_id_mmio_transparent {DS} dt da: @mmio_transparent DS dt da cc_id.
-Proof.
-  intros w se1 se2 q1 q2 Hse Hq. cbn in Hse, Hq. subst. split; [tauto|]. split; auto.
-  intros. exists r1. split; auto. reflexivity.
-Qed.
-
-Section PRODUCT_FSIM.
-
-Context {DS: Type} (dinit: DS -> Prop)
-        (dtick: symtbl -> DS -> c_query -> DS -> Prop)
-        (danswer: symtbl -> DS -> c_query -> c_reply -> DS -> Prop).
-Context {liB1 liB2: language_interface} (ccA: callconv li_c li_c) (ccB: callconv liB1 liB2).
-Context (L1: semantics li_c liB1) (L2: semantics li_c liB2).
-
-Theorem product_fsim_cc:
-  mmio_transparent dtick danswer ccA ->
-  forward_simulation ccA ccB L1 L2 ->
-  forward_simulation ccA ccB (product DS dinit dtick danswer L1)
-                             (product DS dinit dtick danswer L2).
-Proof.
-  intros HT [[index order ms Hsk props wf]].
-  constructor.
-  eapply Forward_simulation with
-    (fsim_match_states := fun se1 se2 w i (s1: pstate DS L1) (s2: pstate DS L2) =>
-       ms se1 se2 w i (fst s1) (fst s2) /\ snd s1 = snd s2); eauto.
-  intros se1 se2 w Hse Hse1.
-  specialize (props se1 se2 w Hse Hse1).
-  constructor.
-  - (* valid queries *)
-    intros q1 q2 Hq. cbn. eapply fsim_match_valid_query; eauto.
-  - (* initial states *)
-    intros q1 q2 [s1 ds] Hq Hs1. inv Hs1.
-    edestruct (@fsim_match_initial_states _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ props)
-      as (i & s2 & A & B); eauto.
-    exists i, (s2, ds). split. constructor; auto. split; auto.
-  - (* final states *)
-    intros i [s1 ds1] [s2 ds2] r1 [Hms Hds] Hf. cbn in *. inv Hf.
-    edestruct (@fsim_match_final_states _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ props)
-      as (r2 & A & B); eauto.
-    exists r2. split; auto. constructor; auto.
-  - (* outgoing calls (other than MMIO) *)
-    intros i [s1 ds1] [s2 ds2] q1 [Hms Hds] Hq. cbn in *. subst ds2. inv Hq.
-    edestruct (@fsim_match_external _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ props)
-      as (wA & q2 & A & B & C & D); eauto.
-    destruct (HT wA se1 se2 q1 q2 C B) as [Hiff _].
-    exists wA, q2. split; [constructor; auto; rewrite <- Hiff; auto|].
-    split; [exact B|]. split; [exact C|].
-    intros r1 r2 [s1' ds1'] Hr Haft. inv Haft.
-    edestruct D as (i' & s2' & E & F); eauto.
-    exists i', (s2', ds1'). split. constructor; auto. split; auto.
-  - (* steps *)
-    intros [s1 ds] t [s1' ds'] Hstep i [s2 ds2] [Hms Hds]. cbn in *. subst ds2.
-    inv Hstep.
-    + (* internal step of the CPU side *)
-      edestruct (@fsim_simulation _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ props)
-        as (i' & s2' & A & B); eauto.
-      exists i', (s2', ds'). split; [|split; auto].
-      destruct A as [A | [A C]].
-      * left. apply (product_plus DS dinit dtick danswer); auto.
-      * right. split; auto. apply (product_star DS dinit dtick danswer); auto.
-    + (* a clock cycle of the devices *)
-      edestruct (@fsim_match_external _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ props)
-        as (wA & q2 & A & B & C & D); eauto.
-      destruct (HT wA se1 se2 q q2 C B) as (Hiff & Htick & _).
-      exists i, (s2, ds'). split; [|split; auto].
-      left. apply plus_one. eapply pstep_tick; eauto. apply Hiff; auto.
-    + (* an MMIO call answered by the devices *)
-      edestruct (@fsim_match_external _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ props)
-        as (wA & q2 & A & B & C & D); eauto.
-      destruct (HT wA se1 se2 q q2 C B) as (Hiff & _ & Hans).
-      edestruct Hans as (r2 & Hr2 & Hrr); eauto.
-      edestruct D as (i' & s2' & E & F); eauto.
-      exists i', (s2', ds'). split; [|split; auto].
-      left. apply plus_one. eapply pstep_mmio; eauto. apply Hiff; auto.
-Qed.
-
-End PRODUCT_FSIM.
-
-Corollary product_fsim {DS} dinit dtick danswer {liB} (L1 L2: semantics li_c liB):
-  forward_simulation cc_id cc_id L1 L2 ->
-  forward_simulation cc_id cc_id (product DS dinit dtick danswer L1)
-                                 (product DS dinit dtick danswer L2).
-Proof.
-  apply product_fsim_cc. apply cc_id_mmio_transparent.
-Qed.
 
 (** ** Value-level hardware units *)
 
@@ -395,9 +302,6 @@ Inductive vanswer (se: symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
       vanswer se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: v :: nil) m)
                    (cr Vundef m) (vupd d u x').
 
-(** The value-level device product. *)
-Definition vproduct {liB} (L: semantics li_c liB) : semantics li_c liB :=
-  product vdev vinit vtick_q vanswer L.
 
 (** Reads that return a value of the read function's result type (the
     hardware moves each register with the transfer of its type). *)
@@ -419,27 +323,9 @@ Inductive vanswer_t (se: symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
 Lemma vanswer_t_vanswer se d q r d': vanswer_t se d q r d' -> vanswer se d q r d'.
 Proof. intros A. inv A; econstructor; eauto. Qed.
 
-Definition vproduct_t {liB} (L: semantics li_c liB) : semantics li_c liB :=
-  product vdev vinit vtick_q vanswer_t L.
+Definition vproduct_t {liB} (L: semantics li_c liB) : semantics (li_dev li_c vdev) (li_dev liB vdev) :=
+  product vdev vtick_q vanswer_t L.
 
-(** Typed reads are reads: the typed product refines the untyped one. *)
-Lemma vproduct_t_fsim {liB} (L: semantics li_c liB):
-  forward_simulation cc_id cc_id (vproduct_t L) (vproduct L).
-Proof.
-  constructor.
-  eapply Forward_simulation with (fsim_order := fun (_ _: unit) => False)
-                                 (fsim_match_states := fun _ _ _ (_: unit) (s1: pstate vdev L) (s2: pstate vdev L) => s1 = s2).
-  - reflexivity.
-  - intros se1 se2 w Hse VALID. cbn in Hse. subst se2. constructor.
-    + intros q1 q2 Hq. cbn in Hq. subst. reflexivity.
-    + intros q1 q2 s1 Hq INIT. cbn in Hq. subst. exists tt, s1. auto.
-    + intros i s1 s2 r1 E F. subst. exists r1. split; auto. reflexivity.
-    + intros i s1 s2 q1 E A. subst. exists tt, q1. split; auto. split; [reflexivity|]. split; [reflexivity|].
-      intros r1 r2 s1' Hr AF. cbn in Hr. subst. exists tt, s1'. auto.
-    + intros s1 t s1' STEP i s2 E. subst. exists tt, s1'. split; auto. left. apply plus_one.
-      destruct STEP; [econstructor 1|econstructor 2|econstructor 3]; eauto.
-      eapply vanswer_t_vanswer; eauto.
-  - intros i. destruct i. constructor. intros y Hy. contradiction.
-Qed.
+
 
 End VDEVICE.

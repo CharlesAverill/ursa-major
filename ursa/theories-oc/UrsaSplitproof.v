@@ -6,15 +6,19 @@
     that run the hardware functions:
 
 <<
-    forward_simulation cc_id cc_id
+    forward_simulation cc_ready cc_ready
       (reserve_mmio (RTL.semantics p))
-      (vproduct (units_of designs) (RTL.semantics tp))
+      (vproduct_t (units_of designs) (RTL.semantics tp))
 >>
 
     The source may not call the MMIO functions itself ([reserve_mmio]).
     Every source step is matched by one or more target steps (no
     stuttering), memory and stack pointers are identical, and the
-    convention is [cc_id] on both sides.
+    convention [cc_ready] passes queries and replies unchanged, the
+    target's carrying the state of the units, which is ready (no unit is
+    busy or has a command pending) at every call and return across the
+    interface. A re-entrant activation, or the environment, may leave
+    the units in any ready state.
 
     Simulation invariant, for a hardware function [f] whose unit is [u]:
     while the source executes [f] at node [pc] with registers [rs], the
@@ -481,6 +485,14 @@ Definition unit_at (x: vunit) (f: function) (pc: node) : Prop :=
   \/ (vu_status x <> st_busy /\ vu_cmd x = cmd_start /\ pc = fn_entrypoint f).
 
 Definition all_ready (d: vdev) : Prop := forall u, vready (d u).
+
+(** The convention of the split's simulation: queries and replies are
+    unchanged; the units are ready when control crosses the interface. *)
+Program Definition cc_ready : callconv li_c (li_dev li_c vdev) :=
+  {| ccworld := unit;
+     match_senv _ se1 se2 := se1 = se2;
+     match_query _ q1 (q2: query (li_dev li_c vdev)) := fst q2 = q1 /\ all_ready (snd q2);
+     match_reply _ r1 (r2: reply (li_dev li_c vdev)) := fst r2 = r1 /\ all_ready (snd r2) |}.
 Definition others_ready (d: vdev) (u: int) : Prop := forall u', u' <> u -> vready (d u').
 
 Lemma eval_ccompluimm_eq (m: mem) (a b: int64):
@@ -1511,7 +1523,7 @@ Proof. intros u. split; cbn; unfold st_idle, st_busy, cmd_none; congruence. Qed.
 Hypothesis SKEL: erase_program p = erase_program tp.
 
 Theorem split_fsim:
-  forward_simulation cc_id cc_id
+  forward_simulation cc_ready cc_ready
     (restrict (reserve_mmio (RTL.semantics p)) wt_c wt_c (pt_inv p))
     (vproduct_t units (RTL.semantics tp)).
 Proof.
@@ -1521,28 +1533,28 @@ Proof.
   - cbn. exact SKEL.
   - intros se1 se2 w Hse VALID. cbn in Hse. subst se2. constructor.
     + (* valid queries *)
-      intros q1 q2 Hq. cbn in Hq. subst q2. cbn. unfold Genv.is_internal.
+      intros q1 [q2 d] [Hq _]. cbn in Hq. subst q2. cbn. unfold Genv.is_internal.
       destruct (funct_translated se1 (cq_vf q1)) as [|fd tfd MF]; auto.
       inv MF; auto.
     + (* initial states *)
-      intros q1 q2 s1 Hq [INIT _]. cbn in Hq. subst q2. cbn in INIT. inv INIT.
+      intros q1 [q2 d] s1 [Hq RD] [INIT _]. cbn in Hq, RD. subst q2. cbn in INIT. inv INIT.
       edestruct find_function_translated as (tfd & TF & MF); eauto.
-      exists tt, (Callstate nil vf vargs m, dev0). split.
-      * constructor; [|apply dev0_init]. inv MF.
+      exists tt, (Callstate nil vf vargs m, d). split.
+      * constructor. inv MF.
         -- constructor; auto.
         -- erewrite <- hd_sig; eauto. constructor; auto.
-      * constructor. constructor. apply dev0_ready.
+      * constructor. constructor. exact RD.
     + (* final states *)
       intros i s1 s2 r1 MS [FIN _]. cbn in FIN. inv FIN. inv MS. match goal with H: match_stackframes nil _ |- _ => inv H end.
-      exists (cr r m). split. constructor. constructor. reflexivity.
+      exists (cr r m, d). split. constructor. constructor. split; auto.
     + (* outgoing calls *)
       intros i s1 s2 q1 MS [[EXT NMMIO] _]. cbn in EXT. inv EXT. inv MS.
       edestruct find_function_translated as (tfd & TF & MF); eauto. inv MF.
-      exists tt, (cq vf sg vargs m). split.
+      exists tt, (cq vf sg vargs m, d). split.
       { constructor. cbn. econstructor. exact TF. exact NMMIO. }
-      split. reflexivity. split. reflexivity.
-      intros r1 r2 s1' Hr [AFT _]. cbn in Hr. subst r2. inv AFT.
-      exists tt, (Returnstate stk' vres m', d). split.
+      split. { split; auto. } split. reflexivity.
+      intros r1 [r2 d'] s1' [Hr RD'] [AFT _]. cbn in Hr, RD'. subst r2. inv AFT.
+      exists tt, (Returnstate stk' vres m', d'). split.
       * constructor. cbn. constructor.
       * constructor; auto.
     + (* steps *)
@@ -1710,7 +1722,7 @@ Qed.
 
 Theorem ursa_split_correct_typed p tp designs:
   ursa_split p = OK (tp, designs) ->
-  forward_simulation cc_id cc_id
+  forward_simulation cc_ready cc_ready
     (restrict (reserve_mmio (RTL.semantics p)) wt_c wt_c (pt_inv p))
     (vproduct_t (units_of designs) (RTL.semantics tp)).
 Proof.
@@ -1784,55 +1796,17 @@ Proof.
 Qed.
 
 (** For a well-typed source program, the typing invariant is discharged
-    by [source_invariant_fsim], and the typed-read device is forgotten
-    with [vproduct_t_fsim]. *)
+    by [source_invariant_fsim]. *)
 
 Theorem ursa_split_correct p tp designs:
   ursa_split p = OK (tp, designs) ->
   wt_program p ->
-  forward_simulation (wt_c @ cc_id) (wt_c @ cc_id)
+  forward_simulation (wt_c @ cc_ready) (wt_c @ cc_ready)
     (reserve_mmio (RTL.semantics p))
-    (vproduct (units_of designs) (RTL.semantics tp)).
+    (vproduct_t (units_of designs) (RTL.semantics tp)).
 Proof.
   intros S WT.
-  eapply (CallconvAlgebra.open_fsim_ccref _ _ _ _
-            (proj1 (CallconvAlgebra.cc_compose_id_right (wt_c @ cc_id)%cc))
-            _ _ _ _
-            (proj2 (CallconvAlgebra.cc_compose_id_right (wt_c @ cc_id)%cc))).
-  eapply compose_forward_simulations.
-  - apply source_invariant_fsim with (IS := pt_inv p).
-    + apply pt_reserve_preserves; auto.
-    + eapply ursa_split_correct_typed; eauto.
-  - apply vproduct_t_fsim.
-Qed.
-
-(** ** Composition with a CPU-side compiler *)
-
-(** If the RTL program produced by the split is compiled further by a back
-    end verified with an open simulation whose convention is transparent
-    for MMIO calls (such as CompCertO's RTL -> Asm passes, or [cc_id]),
-    the source program is simulated by the compiled program together with
-    the hardware units. *)
-
-Corollary ursa_split_compose_cc p tp designs (Ltp: semantics li_c li_c) ccA ccB:
-  ursa_split p = OK (tp, designs) ->
-  wt_program p ->
-  mmio_transparent (vtick_q (units_of designs)) (vanswer (units_of designs)) ccA ->
-  forward_simulation ccA ccB (RTL.semantics tp) Ltp ->
-  forward_simulation ((wt_c @ cc_id) @ ccA) ((wt_c @ cc_id) @ ccB)
-    (reserve_mmio (RTL.semantics p)) (vproduct (units_of designs) Ltp).
-Proof.
-  intros S WT HT F. eapply compose_forward_simulations.
-  - apply ursa_split_correct; eauto.
-  - apply product_fsim_cc; auto.
-Qed.
-
-Corollary ursa_split_compose p tp designs (Ltp: semantics li_c li_c):
-  ursa_split p = OK (tp, designs) ->
-  wt_program p ->
-  forward_simulation cc_id cc_id (RTL.semantics tp) Ltp ->
-  forward_simulation ((wt_c @ cc_id) @ cc_id) ((wt_c @ cc_id) @ cc_id)
-    (reserve_mmio (RTL.semantics p)) (vproduct (units_of designs) Ltp).
-Proof.
-  intros S WT F. apply ursa_split_compose_cc with tp; auto. apply cc_id_mmio_transparent.
+  apply source_invariant_fsim with (IS := pt_inv p).
+  - apply pt_reserve_preserves; auto.
+  - eapply ursa_split_correct_typed; eauto.
 Qed.

@@ -4,7 +4,9 @@
     next to the Kôika circuits generated for the hardware functions.  An
     MMIO call of the assembly program (a call to one of the MMIO
     functions, with its arguments where the calling convention puts
-    them) is served by the circuits: [kproduct_asm].
+    them) is served by the circuits: [kproduct_asm].  The state of the
+    circuits is passed in queries and replies ([li_dev]): it is shared
+    with the environment and with re-entrant activations.
 
     [kasm_fsim]: if the back end is correct as a CompCertO(C) big-step
     simulation under [cc_compcert], then the RTL program next to the
@@ -105,37 +107,36 @@ Inductive kstep : kstate -> trace -> kstate -> Prop :=
       after_external (L se) s r s' ->
       kstep (s, k) E0 (s', k').
 
-Inductive kinitial (q: query liB) : kstate -> Prop :=
-  | kinitial_intro s k:
+Inductive kinitial : query (li_dev liB kdev) -> kstate -> Prop :=
+  | kinitial_intro q s k:
       initial_state (L se) q s ->
-      kinit designs k ->
-      kinitial q (s, k).
+      kinitial (q, k) (s, k).
 
-Inductive kat_external : kstate -> query Asm.li_asm -> Prop :=
+Inductive kat_external : kstate -> query (li_dev Asm.li_asm kdev) -> Prop :=
   | kat_external_intro s k q:
       at_external (L se) s q ->
       ~ mmio_asm se q ->
-      kat_external (s, k) q.
+      kat_external (s, k) (q, k).
 
-Inductive kafter_external : kstate -> reply Asm.li_asm -> kstate -> Prop :=
-  | kafter_external_intro s k r s':
+Inductive kafter_external : kstate -> reply (li_dev Asm.li_asm kdev) -> kstate -> Prop :=
+  | kafter_external_intro s k r k' s':
       after_external (L se) s r s' ->
-      kafter_external (s, k) r (s', k).
+      kafter_external (s, k) (r, k') (s', k').
 
-Inductive kfinal : kstate -> reply liB -> Prop :=
+Inductive kfinal : kstate -> reply (li_dev liB kdev) -> Prop :=
   | kfinal_intro s k r:
       final_state (L se) s r ->
-      kfinal (s, k) r.
+      kfinal (s, k) (r, k).
 
 End WITH_SE.
 
-Definition kproduct_asm : semantics Asm.li_asm liB :=
+Definition kproduct_asm : semantics (li_dev Asm.li_asm kdev) (li_dev liB kdev) :=
   {| skel := skel L;
      state := kstate;
      activate se :=
        {| genvtype := unit;
           step _ := kstep se;
-          valid_query := valid_query (L se);
+          valid_query (q: query (li_dev liB kdev)) := valid_query (L se) (fst q);
           initial_state := kinitial se;
           at_external := kat_external se;
           after_external := kafter_external se;

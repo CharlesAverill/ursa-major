@@ -2,10 +2,10 @@
 (*                                                                     *)
 (*              Ursa Major: heterogeneous CompCert                     *)
 (*                                                                     *)
-(*  Layer 3: the device product of the Kôika circuits (registers as    *)
-(*  Kôika bit vectors, one Kôika interp_cycle of the converted rule    *)
-(*  per tick) simulates the value-level device product, and so (with   *)
-(*  Layer 1) the source program.                                       *)
+(*  Layer 3: the Kôika circuits (registers as Kôika bit vectors, one   *)
+(*  Kôika interp_cycle of the converted rule per tick) simulate the    *)
+(*  value-level units, clock cycle by clock cycle and bus access by    *)
+(*  bus access ([tick_sim], [answer_sim]).                             *)
 (*                                                                     *)
 (* *********************************************************************)
 
@@ -69,8 +69,6 @@ Inductive kanswer (se: symtbl) : kdev -> c_query -> c_reply -> kdev -> Prop :=
       kanswer se k (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: v :: nil) m)
                    (cr Vundef m) (kupd k u (kputu (k u) (Int.unsigned i) z)).
 
-Definition kproduct {liB} (L: semantics li_c liB) : semantics li_c liB :=
-  product kdev kinit ktick kanswer L.
 
 (** * The Kôika device simulates the value-level device *)
 
@@ -180,43 +178,6 @@ Proof.
       * apply KoikaUnit.krel_put. auto.
 Qed.
 
-Definition kdummy : kdesign := mkkdesign xH 1%nat nil xH KAskip nil.
-
-Theorem koika_fsim {liB} (L: semantics li_c liB):
-  forward_simulation cc_id cc_id (vproduct (units_of designs) L) (kproduct L).
-Proof.
-  constructor.
-  eapply Forward_simulation with (fsim_order := fun (_ _: unit) => False)
-    (fsim_match_states := fun _ _ _ (_: unit) (s1: pstate vdev L) (s2: pstate kdev L) =>
-       fst s1 = fst s2 /\ kdev_rel (snd s1) (snd s2)).
-  - reflexivity.
-  - intros se1 se2 w Hse _. cbn in Hse. subst se2. constructor.
-    + intros q1 q2 Hq. cbn in Hq. subst. reflexivity.
-    + intros q1 q2 [s1 d] Hq INIT. cbn in Hq. subst q2. inv INIT.
-      set (k0 := fun u => match dunit_of designs u with Some (kd, _) => kresetu kd | None => kresetu kdummy end).
-      exists tt, (s1, k0). split.
-      * constructor; auto. intros u kd f D. unfold k0. rewrite D. reflexivity.
-      * split; auto. intros u kd f D. cbn [snd]. unfold k0. rewrite D.
-        destruct (OK kd f (dunit_of_in _ _ _ _ D)) as (KD & B).
-        exists (KoikaUnit.kreset kd), UrsaUnit.kinit. split; [reflexivity|]. split.
-        -- rewrite (H2 u). apply kinit_enc.
-        -- apply KoikaUnit.krel_reset. rewrite KD. apply pc_width_pos.
-    + intros i [s1 d] [s2 c] r [E R] F. cbn in E; subst s2. inv F.
-      exists r. split; [constructor; auto | reflexivity].
-    + intros i [s1 d] [s2 c] q [E R] X. cbn in E; subst s2. inv X.
-      exists tt, q. split; [constructor; auto|]. split; [reflexivity|]. split; [reflexivity|].
-      intros r1 r2 [s1' d'] Hr AFT. cbn in Hr; subst r2. inv AFT.
-      exists tt, (s1', c). split; [constructor; auto|]. split; auto.
-    + intros [s1 d] t [s1' d'] STEP i [s2 c] [E R]. cbn in E, R; subst s2.
-      inv STEP.
-      * exists tt, (s1', c). split; [left; apply plus_one; constructor; auto|]. split; auto.
-      * match goal with HT: vtick_q _ _ _ _ _ |- _ => destruct (tick_sim _ _ _ _ _ HT R) as (c' & T & R') end.
-        eexists tt, (_, c'). split; [left; apply plus_one; eapply pstep_tick; eauto|]. split; auto.
-      * match goal with HA: vanswer _ _ _ _ _ _ |- _ => destruct (answer_sim _ _ _ _ _ _ HA R) as (c' & A & R') end.
-        exists tt, (s1', c'). split; [left; apply plus_one; eapply pstep_mmio; eauto|]. split; auto.
-  - constructor. intros [] ; constructor; intros [] [].
-Qed.
-
 End KDEVICE.
 
 (** * Every design the compiler emits is well-sized *)
@@ -247,24 +208,3 @@ Proof.
   - contradiction.
   - destruct IN1 as [E|IN1]; auto. inv E. eapply split_def_wf; eauto.
 Qed.
-
-(** * The whole hardware side *)
-
-(** The source program (with the MMIO functions reserved) is simulated by
-    the split program running next to the Kôika circuits obtained from its
-    hardware functions. *)
-Theorem ursa_split_koika_correct base p tp designs:
-  ursa_split p = OK (tp, designs) ->
-  RTLtyping.wt_program p ->
-  forward_simulation ((Invariant.cc_inv Invariant.wt_c @ cc_id) @ cc_id) ((Invariant.cc_inv Invariant.wt_c @ cc_id) @ cc_id)
-    (reserve_mmio (RTL.semantics p))
-    (kproduct base designs (RTL.semantics tp)).
-Proof.
-  intros S WT.
-  eapply compose_forward_simulations.
-  - eapply ursa_split_correct; eauto.
-  - apply koika_fsim.
-    + eapply ursa_split_designs_ok; eauto.
-    + eapply ursa_split_designs_wf; eauto.
-Qed.
-
