@@ -148,6 +148,22 @@ What this says:
   process start-up of a binary that links the C++ simulator. These
   workloads should time the kernel, not the process (to do); their
   counters are what matters.
+* **Inlining the callees of hardware functions** (`-fhw-inline`, on by
+  default; results in `ursa/perf/results/local-sim-2026-12-20-inline.json`,
+  variants `hw-noinline`, `hw-fast-noinline`, `hw-fast-inlineloops`).
+  The default inlines only loop-free callees that the unit can execute
+  without upcalls, and is about neutral: adpcm-enc gains (upcalls per
+  call 16 → 9), aes loses slightly. `-fhw-inline-loops` also inlines
+  callees with loops. tiny-aes then gets 25× better on the KV260
+  estimate (0.012 → 0.305: 1431 upcalls per call → 0), but md5 gets
+  worse (0.198 → 0.144). Its inlined byte loops (`md5_decode`) pay the
+  assumed 40-cycle DDR latency per load, where the CPU hits its cache.
+  No static rule wins everywhere: the choice weighs memory latency
+  against the cost of a call, which is a job for profile-guided
+  selection (roadmap, phase 2b) and for local memories.
+* The wall time of a one-call workload varies by about ±20% between
+  variants with identical counters (matrix1: 0.51 vs 0.41 estimated).
+  Compare those by their counters.
 * `cycles/call` assumes the depth budget (`-fhw-chain=8`) fits the
   clock. The budget has to be calibrated against synthesis, since
   deeper chains lower the clock frequency. For sha256: depth 4: 1089

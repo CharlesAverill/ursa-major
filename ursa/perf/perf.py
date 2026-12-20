@@ -49,7 +49,10 @@ sys.path.insert(0, FUZZ)
 import corpus  # noqa: E402  (the fuzzing corpus: programs, sources, flags)
 
 VARIANTS = ["sw-gcc", "sw-ccomp", "hw", "hw-fast"]
-HW_FLAGS = {"hw": [], "hw-fast": ["-fhw-fast"]}  # ccomp flags of the hardware variants
+# ccomp flags of the hardware variants (hw-*: experiments, not run by default)
+HW_FLAGS = {"hw": [], "hw-fast": ["-fhw-fast"],
+            "hw-noinline": ["-fno-hw-inline"], "hw-fast-noinline": ["-fhw-fast", "-fno-hw-inline"],
+            "hw-fast-inlineloops": ["-fhw-fast", "-fhw-inline-loops"]}
 
 
 def hw_variants(vs):

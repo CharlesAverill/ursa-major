@@ -272,6 +272,10 @@ Ursa Major (heterogeneous compilation) options:
   -fhardware-functions=<f>,<g>,...  Also compile these functions to hardware
                  ("*" = every function except main and variadic functions)
   -fno-hardware-verilog  Generate only the simulation model, not Verilog
+  -fhw-inline    Inline the functions called by hardware functions into them
+                 (except recursive and large ones, those with loops, and
+                 those with instructions the unit cannot execute) [on]
+  -fhw-inline-loops  Also inline callees with loops [off]
   -fhw-fast      Fast hardware units (NOT VERIFIED, ursa/theories-oc/HWFast.v):
                  operations chained into one cycle, memory port [off]
   -fhw-chain=<n>  Like -fhw-fast, with combinational depth <n> per cycle [8]
@@ -472,6 +476,10 @@ let cmdline_actions =
       Exact "-fno-hardware", Set Ursaaux.option_hardware_off;
       Exact "-fno-hardware-verilog", Set Ursaaux.option_no_verilog;
       Exact "-fhardware-verilog", Unset Ursaaux.option_no_verilog;
+      Exact "-fhw-inline", Set Ursaaux.option_hw_inline;
+      Exact "-fno-hw-inline", Unset Ursaaux.option_hw_inline;
+      Exact "-fhw-inline-loops", Set Ursaaux.option_hw_inline_loops;
+      Exact "-fno-hw-inline-loops", Unset Ursaaux.option_hw_inline_loops;
       Exact "-fhw-fast", Set Ursaaux.option_hw_fast;
       Exact "-fno-hw-fast", Unset Ursaaux.option_hw_fast;
       Prefix "-fhw-chain=", Self (fun s ->

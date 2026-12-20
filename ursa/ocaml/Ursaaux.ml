@@ -40,3 +40,8 @@ let option_hw_fast = ref false
 let option_hw_depth = ref 8
 let option_hw_branches = ref 2
 let option_hw_memport = ref true
+
+(* -fno-hw-inline: do not inline the callees of hardware functions into
+   them (backend/Inliningaux.ml; a heuristic, the compiler stays verified). *)
+let option_hw_inline = ref true
+let option_hw_inline_loops = ref false   (* -fhw-inline-loops: also callees with loops *)

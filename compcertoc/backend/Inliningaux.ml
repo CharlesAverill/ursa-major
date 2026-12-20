@@ -66,7 +66,93 @@ let fun_inline_analysis id io fn =
   PTree.fold inst fn.fn_code io
 
 (* Gather information about the program used for inlining heuristic *)
+(* Ursa Major: the functions called (directly, transitively) by hardware
+   functions are inlined into them, so that a call is not an upcall to
+   the CPU.  Excluded: hardware functions themselves (they must stay
+   calls, to reach their unit), recursive functions, functions of more
+   than [hw_inline_max] RTL instructions, functions with loops (a loop
+   runs faster on the CPU than in a unit), and functions with an
+   instruction the unit would hand back to the CPU (an operation without
+   hardware, a builtin, a call to a function not inlined; a load or store
+   unless the unit has a memory port, -fhw-fast): one call upcall is
+   cheaper than several.  A heuristic: the inlining proof holds for any
+   choice.  -fno-hw-inline turns it off. *)
+let hw_inline_max = 400
+let hw_inline_set : (ident, unit) Hashtbl.t = Hashtbl.create 17
+
+let hw_inline_analysis (p: program) =
+  Hashtbl.reset hw_inline_set;
+  if !Ursaaux.option_hw_inline && Hashtbl.length Ursaaux.hw_functions > 0 then begin
+    let funs = Hashtbl.create 97 in
+    List.iter (function
+        | (id, Gfun (Internal f)) -> Hashtbl.replace funs id f
+        | _ -> ()) p.prog_defs;
+    let callees f =
+      PTree.fold (fun l _ i -> match i with
+          | Icall (_, Coq_inr c, _, _, _) | Itailcall (_, Coq_inr c, _) -> c :: l
+          | _ -> l) f.fn_code [] in
+    let size f = PTree.fold (fun n _ _ -> n + 1) f.fn_code 0 in
+    let memport = !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport in
+    (* the instructions the unit executes itself (calls are checked apart) *)
+    let native i =
+      match i with
+      | Inop _ | Ireturn _ | Ijumptable _ | Icall (_, Coq_inr _, _, _, _) -> true
+      | Iop (op, args, _, _) -> RTLtoKIR.tr_operation op args <> None
+      | Icond (c, args, _, _) -> RTLtoKIR.tr_condition c args <> None
+      | Iload _ | Istore _ -> memport
+      | _ -> false in
+    (* does the CFG of [f] have a cycle? *)
+    let has_loop f =
+      let state = Hashtbl.create 97 in  (* 1: on the DFS stack, 2: done *)
+      let rec dfs n =
+        match Hashtbl.find_opt state n with
+        | Some 1 -> true
+        | Some _ -> false
+        | None ->
+            Hashtbl.replace state n 1;
+            let r = match PTree.get n f.fn_code with
+              | Some i -> List.exists dfs (successors_instr i)
+              | None -> false in
+            Hashtbl.replace state n 2; r in
+      dfs f.fn_entrypoint in
+    let friendly f =
+      size f <= hw_inline_max && (!Ursaaux.option_hw_inline_loops || not (has_loop f))
+      && PTree.fold (fun ok _ i -> ok && native i) f.fn_code true in
+    (* is [c] reachable from itself? *)
+    let recursive c =
+      let seen = Hashtbl.create 17 in
+      let rec reach x =
+        match Hashtbl.find_opt funs x with
+        | None -> false
+        | Some f ->
+            List.exists (fun y ->
+                y = c || (not (Hashtbl.mem seen y) && (Hashtbl.replace seen y (); reach y)))
+              (callees f) in
+      reach c in
+    (* [c] can be inlined, and so can everything it calls *)
+    let memo = Hashtbl.create 17 in
+    let rec ok c =
+      match Hashtbl.find_opt memo c with
+      | Some b -> b
+      | None ->
+          let b =
+            not (Ursaaux.is_hardware_function c) &&
+            match Hashtbl.find_opt funs c with
+            | Some g -> friendly g && not (recursive c) && List.for_all ok (callees g)
+            | None -> false in
+          Hashtbl.replace memo c b; b in
+    let rec visit f =
+      List.iter (fun c ->
+          if not (Hashtbl.mem hw_inline_set c) && ok c then begin
+            Hashtbl.replace hw_inline_set c ();
+            match Hashtbl.find_opt funs c with Some g -> visit g | None -> ()
+          end)
+        (callees f) in
+    Hashtbl.iter (fun id f -> if Ursaaux.is_hardware_function id then visit f) funs
+  end
+
 let inlining_analysis (p: program) =
+  hw_inline_analysis p;
   if !Clflags.option_finline && !Clflags.option_finline_functions_called_once then
     List.fold_left (fun io idg ->
         match idg with
@@ -86,7 +172,9 @@ let static_called_once id io =
 (* To be considered: heuristics based on size of function? *)
 
 let should_inline (io: inlining_info) (id: ident) (f: coq_function) =
-  if !Clflags.option_finline then begin
+  if Ursaaux.is_hardware_function id then false
+  else if Hashtbl.mem hw_inline_set id then true
+  else if !Clflags.option_finline then begin
     match C2C.atom_inline id with
     | C2C.Inline -> true
     | C2C.Noinline -> false

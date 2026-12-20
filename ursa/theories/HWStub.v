@@ -316,9 +316,17 @@ Definition stub_code_pro (f: function) (live: PMap.t Regset.t) (upcalls: list no
     | Some k => bdo n <- emit (Ireturn (Some r_ret)); mmio_read k (kreg_index KRret) r_ret n
     end;
   (* UPCALL: read [pc] and dispatch *)
-  (* the global base addresses of the prologue have the same value in
-     every activation of the unit: a call does not save them *)
-  let globs := List.map fst (List.filter (fun ro => match snd ro with Oleal (Aglobal _ _) => true | _ => false end) pro) in
+  (* a register that holds a global base address of the prologue and is
+     written nowhere else (coalescing may reuse its number after its last
+     use) has the same value in every activation of the unit: a call does
+     not save it *)
+  let ndefs (r: reg) : nat :=
+    PTree.fold (fun k _ i => match instr_defs i with
+                             | Some d => if Pos.eqb d r then S k else k
+                             | None => k end) f.(fn_code) O in
+  let globs := List.map fst (List.filter (fun ro => match snd ro with
+                                                    | Oleal (Aglobal _ _) => Nat.eqb (ndefs (fst ro)) 1
+                                                    | _ => false end) pro) in
   bdo n_disp <- dispatch f.(fn_sig)
                   (fun n => List.filter (fun r => negb (List.existsb (Pos.eqb r) globs)) (live_after live n))
                   f.(fn_code) upcalls loop;
