@@ -35,6 +35,7 @@
  (deps
   ursa/build/build-compcert.sh
   ursa/build/sync-tree.sh
+  ursa/build/clean-extraction.sh
   (glob_files_rec koika/coq/*.vo)
   (source_tree compcert)
   (source_tree ursa/theories)
@@ -51,6 +52,7 @@
  (deps
   ursa/build/build-ccomp-oc.sh
   ursa/build/sync-tree.sh
+  ursa/build/clean-extraction.sh
   compcertoc.proved
   (glob_files_rec koika/coq/*.vo)
   (source_tree compcertoc)

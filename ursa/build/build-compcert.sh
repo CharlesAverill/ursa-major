@@ -37,6 +37,8 @@ fi
 # Likewise .depend.extr, the OCaml dependencies, which upstream recomputes
 # only after an extraction: recompute it on every build (it is cheap).
 rm -f .depend.extr
+make -j"$jobs" KOIKADIR="$koika" extraction >>"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
+sh "$src/ursa/build/clean-extraction.sh" extraction
 make -j"$jobs" KOIKADIR="$koika" all >>"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
 make KOIKADIR="$koika" install >>"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
 

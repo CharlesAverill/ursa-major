@@ -30,6 +30,7 @@ Require Tailcall Inlining Renumber Constprop CSE Deadcode Unusedglob.
 Require Allocation Tunneling Linearize CleanupLabels Debugvar Stacking Asmgen.
 Require Import Compiler.
 Require Import KIR RTLtoKIR HWStub.
+Require HWCoalesce.
 
 Local Open Scope string_scope.
 Local Open Scope error_monad_scope.
@@ -129,7 +130,8 @@ Definition transf_rtl_backend (f: RTL.program) : res Asm.program :=
 
 Definition transf_rtl_program_hw (p: RTL.program) : res (Asm.program * list (kdesign * RTL.function)) :=
   do p1 <- transf_rtl_opt p;
-  do (p2, designs) <- ursa_split p1;
+  do p1' <- time "Hardware register coalescing" (HWCoalesce.transf_program is_hardware_function) p1;
+  do (p2, designs) <- ursa_split p1';
   do asm <- transf_rtl_backend p2;
   OK (asm, designs).
 

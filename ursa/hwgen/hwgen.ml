@@ -405,11 +405,11 @@ static const char* ursa_status_name(std::uint64_t s) {
 (* ---------- main ---------- *)
 
 let () =
-  let input = ref "" and outdir = ref "" and verilog = ref true and regalloc = ref true in
+  let input = ref "" and outdir = ref "" and verilog = ref true and regalloc = ref false in
   Arg.parse
     [ "-o", Arg.Set_string outdir, "DIR output directory";
       "-no-verilog", Arg.Clear verilog, " do not generate Verilog";
-      "-no-regalloc", Arg.Clear regalloc, " one physical register per pseudo-register" ]
+      "-regalloc", Arg.Set regalloc, " unverified: share physical registers again (ccomp already coalesces, Rename.v)" ]
     (fun s -> input := s) "ursa-hwgen prog.kir -o DIR";
   if !input = "" || !outdir = "" then fail "usage: ursa-hwgen prog.kir -o DIR";
   let text = In_channel.with_open_text !input In_channel.input_all in

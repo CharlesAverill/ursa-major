@@ -21,6 +21,7 @@ Require Clight RTL.
 Require SimplLocalsproofC Cshmgenproof CminorgenproofC SelectionproofC RTLgenproofC.
 Require TailcallproofC InliningproofC Renumberproof ConstpropproofC CSEproofC DeadcodeproofC.
 Require Import HWStub UrsaDevice UrsaCompiler.
+Require HWCoalesce HWCoalesceproof.
 
 (** ** Conventions that reflect MMIO calls *)
 
@@ -184,7 +185,7 @@ Qed.
 
 Lemma transf_c_program_hw_inv p asm designs:
   transf_c_program_hw p = OK (asm, designs) ->
-  exists p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 tp,
+  exists p1 p2 p3 p4 p5 p6 p7 p8 p9 p10 p11 p12 p13 p14 tp,
     SimplExpr.transl_program p = OK p1 /\
     SimplLocalsproofC.match_prog p1 p2 /\
     Cshmgenproof.match_prog p2 p3 /\
@@ -198,7 +199,8 @@ Lemma transf_c_program_hw_inv p asm designs:
     match_if optim_constprop Renumberproof.match_prog p10 p11 /\
     match_if optim_CSE CSEproofC.match_prog p11 p12 /\
     match_if optim_redundancy DeadcodeproofC.match_prog p12 p13 /\
-    ursa_split p13 = OK (tp, designs) /\
+    HWCoalesceproof.match_prog p13 p14 /\
+    ursa_split p14 = OK (tp, designs) /\
     transf_rtl_backend tp = OK asm.
 Proof.
   intros T. unfold transf_c_program_hw in T.
@@ -211,7 +213,10 @@ Proof.
   destruct (RTLgen.transl_program p5) as [p6|e] eqn:P6; simpl in T; try discriminate.
   unfold transf_rtl_program_hw in T.
   destruct (transf_rtl_opt p6) as [p13|e] eqn:P13; simpl in T; try discriminate.
-  destruct (ursa_split p13) as [[tp ds]|e] eqn:PS; simpl in T; try discriminate.
+  destruct (time "Hardware register coalescing" (HWCoalesce.transf_program is_hardware_function) p13)
+    as [p14|e] eqn:P14; simpl in T; try discriminate.
+  unfold time in P14.
+  destruct (ursa_split p14) as [[tp ds]|e] eqn:PS; simpl in T; try discriminate.
   destruct (transf_rtl_backend tp) as [a|e] eqn:PB; simpl in T; try discriminate.
   inv T.
   unfold transf_rtl_opt, time in P13. rewrite ! compose_print_identity in P13. simpl in P13.
@@ -221,7 +226,7 @@ Proof.
   set (p10 := total_if optim_constprop Constprop.transf_program p9) in *.
   set (p11 := total_if optim_constprop Renumber.transf_program p10) in *.
   destruct (partial_if optim_CSE CSE.transf_program p11) as [p12|e] eqn:P12; simpl in P13; try discriminate.
-  exists p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, tp.
+  exists p1, p2, p3, p4, p5, p6, p7, p8, p9, p10, p11, p12, p13, p14, tp.
   split; [auto|].
   split; [apply SimplLocalsproof.match_transf_program; auto|].
   split; [apply Cshmgenproof.transf_program_match; auto|].
@@ -235,5 +240,6 @@ Proof.
   split; [apply total_if_match; apply Renumberproof.transf_program_match|].
   split; [eapply partial_if_match; eauto; apply CSEproofC.transf_program_match|].
   split; [eapply partial_if_match; eauto; apply DeadcodeproofC.transf_program_match|].
+  split; [eapply HWCoalesceproof.transf_program_match; eauto|].
   split; auto.
 Qed.

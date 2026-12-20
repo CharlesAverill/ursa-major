@@ -34,6 +34,7 @@ Require Import Coqlib Errors AST Integers Values Memory Globalenvs.
 Require Import LanguageInterface Smallstep.
 Require Import CallconvBig VCompBig CallConvLibs Composition.
 Require Import Invariant.
+Require CallconvAlgebra.
 Require Clight RTL Asm RTLtyping.
 Require Import KIR HWStub UrsaCompiler UrsaDevice UrsaSplitproof UrsaLayer2 UrsaLayer3.
 Require Import UrsaKAsm UrsaKAsmProof UrsaBackOC UrsaFrontOC.
@@ -49,15 +50,21 @@ Theorem ursa_correct p asm designs:
 Proof.
   intros T.
   destruct (transf_c_program_hw_inv _ _ _ T)
-    as (p1 & p2 & p3 & p4 & p5 & p6 & p7 & p8 & p9 & p10 & p11 & p12 & p13 & tp &
-        P1 & M1 & M2 & M3 & M4 & M5 & M6 & M7 & M8 & M9 & M10 & M11 & M12 & S & B).
-  assert (WT: RTLtyping.wt_program p13).
+    as (p1 & p2 & p3 & p4 & p5 & p6 & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp &
+        P1 & M1 & M2 & M3 & M4 & M5 & M6 & M7 & M8 & M9 & M10 & M11 & M12 & R & S & B).
+  assert (WT: RTLtyping.wt_program p14).
   { eapply ursa_split_wt; eauto. eapply transf_rtl_backend_wt; eauto. }
   exists p1. split; auto. intros base.
   eapply st_fsim_vcomp.
   { apply reserve_fsim. apply cc_front_mmio_reflect. eapply front_gs; eauto. }
   eapply st_fsim_vcomp.
-  { apply NEWSIM. eapply ursa_split_correct; eauto. }
+  { apply NEWSIM.
+    (* register coalescing (HWCoalesceproof), then the split (Layer 1) *)
+    eapply CallconvAlgebra.open_fsim_ccref.
+    3: { eapply compose_forward_simulations.
+         - eapply HWCoalesceproof.transf_program_correct_reserved; eauto.
+         - eapply ursa_split_correct; eauto. }
+    all: unfold flip; rewrite CallconvAlgebra.cc_compose_id_left; reflexivity. }
   apply kasm_fsim.
   - eapply ursa_split_designs_ok; eauto.
   - eapply ursa_split_designs_wf; eauto.

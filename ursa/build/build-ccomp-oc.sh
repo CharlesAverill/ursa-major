@@ -39,6 +39,7 @@ if [ -f extraction/STAMP ] &&
   rm -f extraction/STAMP
 fi
 make URSA_COQINCLUDES="$inc" extraction >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
+sh "$src/ursa/build/clean-extraction.sh" extraction
 # OCaml dependencies may change with the sources: recompute them.
 rm -f .depend.extr
 make -j"$jobs" MENHIR_DIR="$menhir" URSA_OCAMLDIRS=../ursa/ocaml ccomp >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
