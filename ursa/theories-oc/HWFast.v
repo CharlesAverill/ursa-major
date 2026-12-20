@@ -47,7 +47,8 @@ Record options : Type := mkoptions {
   o_depth: nat;      (**r combinational depth budget of a cycle; 0: no chaining *)
   o_branches: nat;   (**r branches a cycle can go through (if-conversion) *)
   o_memport: bool;   (**r the unit has memory ports *)
-  o_lports: nat      (**r load ports (loads in flight at once); >= 1 with [o_memport] *)
+  o_lports: nat;     (**r load ports (loads in flight at once); >= 1 with [o_memport] *)
+  o_fports: nat      (**r floating-point unit ports (0: float operations are upcalls) *)
 }.
 
 (** * Memory port registers *)
@@ -89,6 +90,63 @@ Fixpoint extra_lport_regs (f: function) (n: nat) : list reg :=
   match n with
   | O | S O => nil
   | S n' => extra_lport_regs f n' ++ lport_regs (lport_of f n')
+  end.
+
+(** Floating-point unit ports ([-fhw-fpu]): like load ports, a request
+    (operation, two operands) and a response; the unit outside the circuit
+    (an IEEE-754 core, such as Berkeley HardFloat) answers after a
+    latency.  Six registers each, after the load ports. *)
+Record fport : Type := mkfport { fp_req: reg; fp_op: reg; fp_a: reg; fp_b: reg; fp_res: reg; fp_resp: reg }.
+
+Definition fport_of (f: function) (j: nat) : fport :=
+  let b := Zpos (Pos.succ (max_reg_function f)) + 9 + 5 * 64 + 6 * Z.of_nat j in
+  mkfport (Z.to_pos b) (Z.to_pos (b + 1)) (Z.to_pos (b + 2)) (Z.to_pos (b + 3)) (Z.to_pos (b + 4)) (Z.to_pos (b + 5)).
+
+Definition fport_regs (p: fport) : list reg :=
+  fp_req p :: fp_op p :: fp_a p :: fp_b p :: fp_res p :: fp_resp p :: nil.
+
+Fixpoint fport_all_regs (f: function) (n: nat) : list reg :=
+  match n with
+  | O => nil
+  | S n' => fport_all_regs f n' ++ fport_regs (fport_of f n')
+  end.
+
+Definition cmp_code (c: comparison) : Z :=
+  match c with Ceq => 0 | Cne => 1 | Clt => 2 | Cle => 3 | Cgt => 4 | Cge => 5 end.
+
+(** The operation codes of the FPU (ursa/hwgen/hwgen.ml implements them),
+    and the operands. *)
+Definition fpu_op (op: operation) (args: list reg) : option (Z * reg * reg) :=
+  match op, args with
+  | Oaddf, a :: b :: nil => Some (1, a, b)
+  | Osubf, a :: b :: nil => Some (2, a, b)
+  | Omulf, a :: b :: nil => Some (3, a, b)
+  | Odivf, a :: b :: nil => Some (4, a, b)
+  | Oaddfs, a :: b :: nil => Some (5, a, b)
+  | Osubfs, a :: b :: nil => Some (6, a, b)
+  | Omulfs, a :: b :: nil => Some (7, a, b)
+  | Odivfs, a :: b :: nil => Some (8, a, b)
+  | Osingleoffloat, a :: nil => Some (9, a, a)
+  | Ofloatofsingle, a :: nil => Some (10, a, a)
+  | Ointoffloat, a :: nil => Some (11, a, a)
+  | Ofloatofint, a :: nil => Some (12, a, a)
+  | Ointofsingle, a :: nil => Some (13, a, a)
+  | Osingleofint, a :: nil => Some (14, a, a)
+  | Olongoffloat, a :: nil => Some (15, a, a)
+  | Ofloatoflong, a :: nil => Some (16, a, a)
+  | Olongofsingle, a :: nil => Some (17, a, a)
+  | Osingleoflong, a :: nil => Some (18, a, a)
+  | Onegf, a :: nil => Some (19, a, a)
+  | Oabsf, a :: nil => Some (20, a, a)
+  | Onegfs, a :: nil => Some (21, a, a)
+  | Oabsfs, a :: nil => Some (22, a, a)
+  | Omaxf, a :: b :: nil => Some (23, a, b)
+  | Ominf, a :: b :: nil => Some (24, a, b)
+  | Ocmp (Ccompf c), a :: b :: nil => Some (32 + cmp_code c, a, b)
+  | Ocmp (Cnotcompf c), a :: b :: nil => Some (40 + cmp_code c, a, b)
+  | Ocmp (Ccompfs c), a :: b :: nil => Some (48 + cmp_code c, a, b)
+  | Ocmp (Cnotcompfs c), a :: b :: nil => Some (56 + cmp_code c, a, b)
+  | _, _ => None
   end.
 
 Definition chunk_size (c: memory_chunk) : Z := size_chunk c.
@@ -170,6 +228,15 @@ Definition fast_upcall (i: instruction) : bool :=
   match i with
   | Iload _ a args _ _ | Istore _ a args _ _ =>
       match mem_addr a args with Some _ => false | None => true end
+  | Iop op args _ _ =>
+      match tr_operation op args with
+      | Some _ => false
+      | None =>
+          match fpu_op op args with
+          | Some _ => Nat.eqb (o_fports opts) 0
+          | None => true
+          end
+      end
   | _ => needs_upcall i
   end.
 
@@ -180,8 +247,18 @@ Definition flush (env: PTree.t kexpr) (a: kaction) : kaction :=
 
 Definition goto (n: node) : kaction := set_pc pcw n.
 
-(** Loads in flight: the destination, the chunk, and the port. *)
-Definition pending : Type := list (reg * memory_chunk * nat).
+(** Results in flight: the destination, what it is (a load of a chunk, or
+    an FPU operation), and the port. *)
+Inductive pkind : Type := PL (ch: memory_chunk) | PF.
+
+Definition pkind_eq (x y: pkind) : {x = y} + {x <> y}.
+Proof. decide equality. apply chunk_eq. Defined.
+
+Definition pending : Type := list (reg * pkind * nat).
+
+Definition is_pl (p: reg * pkind * nat) : bool := match snd (fst p) with PL _ => true | PF => false end.
+Definition nloads (pend: pending) : nat := List.length (List.filter is_pl pend).
+Definition nfpu (pend: pending) : nat := List.length (List.filter (fun p => negb (is_pl p)) pend).
 
 (** The states of the unit: block heads (RTL nodes), and the wait
     states of loads in flight, numbered above the nodes: [TW k n pend]
@@ -194,7 +271,7 @@ Definition pend_eq (p q: pending) : {p = q} + {p <> q}.
 Proof.
   apply list_eq_dec. intros [[a b] c] [[a' b'] c'].
   destruct (peq a a'); [|right; congruence].
-  destruct (chunk_eq b b'); [|right; congruence].
+  destruct (pkind_eq b b'); [|right; congruence].
   destruct (Nat.eq_dec c c'); [|right; congruence].
   left; congruence.
 Defined.
@@ -267,7 +344,22 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
       | Some e =>
           let e' := w64 (subst env e) in
           if fits first cd e' then chain fuel' false (PTree.set res e' env) cd nb smem pend key s else stop
-      | None => stop
+      | None =>
+          match fpu_op op args with
+          | Some (code, a, b) =>
+              let j := nfpu pend in
+              let ea := subst env (rd a) in
+              let eb := subst env (rd b) in
+              if negb (Nat.ltb j (o_fports opts)) || negb (fits first cd ea) || negb (fits first cd eb) then stop else
+              let fp := fport_of f j in
+              let req := KAseq (wr (fp_req fp) (KEconst 64 1))
+                         (KAseq (wr (fp_op fp) (KEconst 64 code))
+                         (KAseq (wr (fp_a fp) ea) (wr (fp_b fp) eb))) in
+              match chain fuel' false (PTree.remove res env) cd nb smem (pend ++ (res, PF, j) :: nil) key s with
+              | (a', x, k) => (KAseq req a', x, k)
+              end
+          | None => stop
+          end
       end
   | Icond c args s1 s2 =>
       match tr_condition c args with
@@ -323,13 +415,13 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
       match mem_addr a args with
       | Some ea =>
           let ea' := subst env ea in
-          let j := List.length pend in
+          let j := nloads pend in
           if negb (fits first cd ea') || negb (Nat.ltb j (Nat.max 1 (o_lports opts))) then stop else
           let lp := lport_of f j in
           let req := KAseq (wr (lp_req lp) (KEconst 64 1))
                      (KAseq (wr (lp_addr lp) ea')
                             (wr (lp_size lp) (KEconst 64 (chunk_size ch)))) in
-          match chain fuel' false (PTree.remove dst env) cd nb smem (pend ++ (dst, ch, j) :: nil) key s with
+          match chain fuel' false (PTree.remove dst env) cd nb smem (pend ++ (dst, PL ch, j) :: nil) key s with
           | (a', x, k) => (KAseq req a', x, k)
           end
       | None => stop
@@ -348,13 +440,18 @@ Definition block (fuel: nat) (key: wkeys) (n: node) : kaction * list target * wk
 (** A wait state: once every load in flight has answered, take the
     values and go on from [n]. *)
 Definition wait_block (fuel: nat) (key: wkeys) (n: node) (pend: pending) : kaction * list target * wkeys :=
-  let ready := List.fold_left (fun c p => bin KAnd c (cmp_reg (lp_resp (lport_of f (snd p))) KNe 0))
-                              pend (KEconst 1 1) in
+  let resp p := match p with
+                | (_, PL _, j) => lp_resp (lport_of f j)
+                | (_, PF, j) => fp_resp (fport_of f j)
+                end in
+  let ready := List.fold_left (fun c p => bin KAnd c (cmp_reg (resp p) KNe 0)) pend (KEconst 1 1) in
   let env0 := List.fold_left (fun e p =>
-                 match p with (dst, ch, j) => PTree.set dst (w64 (load_ext ch (rd (lp_data (lport_of f j))))) e end)
+                 match p with
+                 | (dst, PL ch, j) => PTree.set dst (w64 (load_ext ch (rd (lp_data (lport_of f j))))) e
+                 | (dst, PF, j) => PTree.set dst (rd (fp_res (fport_of f j))) e
+                 end)
                  pend (PTree.empty _) in
-  let clears := List.fold_left (fun a p => KAseq (wr (lp_resp (lport_of f (snd p))) (KEconst 64 0)) a)
-                               pend KAskip in
+  let clears := List.fold_left (fun a p => KAseq (wr (resp p) (KEconst 64 0)) a) pend KAskip in
   match chain fuel false env0 O (o_branches opts) false nil key n with
   | (a', x, k) => (KAif ready (KAseq clears a') KAskip, x, k)
   end.
@@ -467,7 +564,7 @@ Definition transl_function (opts: options) (id: ident) (f0: function) : kdesign 
      kd_pc_width := pcw;
      kd_regs := used_regs f0 ++ (if o_memport opts
                                  then mport_regs (mport_of f0) ++ extra_lport_regs f0 (o_lports opts)
-                                 else nil);
+                                 else nil) ++ fport_all_regs f0 (o_fports opts);
      kd_entry := f.(fn_entrypoint);
      kd_rule := fast_rule pcw f.(fn_entrypoint) sts;
      kd_upcalls := fast_upcall_nodes opts f pcw |}.

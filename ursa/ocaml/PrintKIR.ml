@@ -181,6 +181,12 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
       (r mp.HWFast.mp_sreq) (r mp.HWFast.mp_saddr) (r mp.HWFast.mp_sdata) (r mp.HWFast.mp_ssize);
     (* the extra load ports 1 .. n-1 (HWFast.lport_of) *)
     List.iter (fun (k, r, o, z) -> fprintf oc " (region %s %ld %d %d)\n" k (P.to_int32 r) o z) (regions d f);
+    for j = 0 to !Ursaaux.option_hw_fports - 1 do
+      let fp = HWFast.fport_of f (Camlcoq.Nat.of_int j) in
+      fprintf oc " (fpuport %ld %ld %ld %ld %ld %ld)\n"
+        (r fp.HWFast.fp_req) (r fp.HWFast.fp_op) (r fp.HWFast.fp_a)
+        (r fp.HWFast.fp_b) (r fp.HWFast.fp_res) (r fp.HWFast.fp_resp)
+    done;
     for j = 1 to !Ursaaux.option_hw_lports - 1 do
       let lp = HWFast.lport_of f (Camlcoq.Nat.of_int j) in
       fprintf oc " (loadport %ld %ld %ld %ld %ld)\n"

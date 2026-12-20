@@ -10,6 +10,25 @@
     "gcc": {
      "checksum": 2696030997
     },
+    "bambu": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 384.0,
+     "fmax_mhz_est": 105.90696073499461,
+     "area_est": 5878,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 660.0,
+     "fmax_mhz_est": 119.36307859827608,
+     "area_est": 5413,
+     "correct": true
+    },
+    "vericert": {
+     "error": "vericert: /tmp/claude-1000/s/842085170172/scratchpad/cmpwork/ursa-cmp-qis1_c5g/sha256/vericert/p0.c: error: In function sha256_transform: HTLPargen: translate_arr_access unsuported addressing\n1 error detected."
+    },
     "ursa-hw": {
      "checksum": 2696030997,
      "calls": 8,
@@ -33,7 +52,7 @@
     "ursa-fast": {
      "checksum": 2696030997,
      "calls": 8,
-     "cycles_per_call": 1265.0,
+     "cycles_per_call": 865.0,
      "upcalls_per_call": 0.0,
      "mmio_per_call": 6.0,
      "mem_loads_per_call": 400.0,
@@ -50,10 +69,10 @@
      },
      "correct": true
     },
-    "ursa-fast-inl": {
+    "ursa-lp4": {
      "checksum": 2696030997,
      "calls": 8,
-     "cycles_per_call": 1265.0,
+     "cycles_per_call": 853.0,
      "upcalls_per_call": 0.0,
      "mmio_per_call": 6.0,
      "mem_loads_per_call": 400.0,
@@ -70,24 +89,125 @@
      },
      "correct": true
     },
-    "bambu": {
+    "ursa-sched": {
      "checksum": 2696030997,
      "calls": 8,
-     "cycles_per_call": 384.0,
-     "fmax_mhz_est": 105.90696073499461,
-     "area_est": 5878,
+     "cycles_per_call": 389.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 6.0,
+     "mem_loads_per_call": 400.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
      "correct": true
     },
-    "bambu-ext": {
+    "ursa-lmem": {
      "checksum": 2696030997,
      "calls": 8,
-     "cycles_per_call": 660.0,
-     "fmax_mhz_est": 119.36307859827608,
-     "area_est": 5413,
+     "cycles_per_call": 373.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 6.0,
+     "mem_loads_per_call": 400.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
      "correct": true
     },
-    "vericert": {
-     "error": "vericert: /tmp/claude-1000/s/842085170172/scratchpad/cmpwork/ursa-cmp-qis1_c5g/sha256/vericert/p0.c: error: In function sha256_transform: HTLPargen: translate_arr_access unsuported addressing\n1 error detected."
+    "ursa-opt": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 373.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 6.0,
+     "mem_loads_per_call": 400.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-inl": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 373.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 6.0,
+     "mem_loads_per_call": 400.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-glob": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 373.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 6.0,
+     "mem_loads_per_call": 400.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-glob-inl": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 373.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 6.0,
+     "mem_loads_per_call": 400.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
     }
    }
   },
@@ -97,6 +217,25 @@
    "tools": {
     "gcc": {
      "checksum": 2210636146
+    },
+    "bambu": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 100.0,
+     "fmax_mhz_est": 100.000000005,
+     "area_est": 17516,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 158.0,
+     "fmax_mhz_est": 100.000000005,
+     "area_est": 17424,
+     "correct": true
+    },
+    "vericert": {
+     "error": "vericert: timeout"
     },
     "ursa-hw": {
      "checksum": 2210636146,
@@ -121,7 +260,7 @@
     "ursa-fast": {
      "checksum": 2210636146,
      "calls": 8,
-     "cycles_per_call": 342.0,
+     "cycles_per_call": 254.0,
      "upcalls_per_call": 0.0,
      "mmio_per_call": 5.0,
      "mem_loads_per_call": 88.0,
@@ -138,10 +277,10 @@
      },
      "correct": true
     },
-    "ursa-fast-inl": {
+    "ursa-lp4": {
      "checksum": 2210636146,
      "calls": 8,
-     "cycles_per_call": 342.0,
+     "cycles_per_call": 216.0,
      "upcalls_per_call": 0.0,
      "mmio_per_call": 5.0,
      "mem_loads_per_call": 88.0,
@@ -158,24 +297,125 @@
      },
      "correct": true
     },
-    "bambu": {
+    "ursa-sched": {
      "checksum": 2210636146,
      "calls": 8,
-     "cycles_per_call": 100.0,
-     "fmax_mhz_est": 100.000000005,
-     "area_est": 17516,
+     "cycles_per_call": 135.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 88.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
      "correct": true
     },
-    "bambu-ext": {
+    "ursa-lmem": {
      "checksum": 2210636146,
      "calls": 8,
-     "cycles_per_call": 158.0,
-     "fmax_mhz_est": 100.000000005,
-     "area_est": 17424,
+     "cycles_per_call": 135.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 88.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
      "correct": true
     },
-    "vericert": {
-     "error": "vericert: timeout"
+    "ursa-opt": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 135.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 88.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-inl": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 135.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 88.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-glob": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 135.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 88.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-glob-inl": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 135.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 88.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
     }
    }
   },
@@ -185,6 +425,25 @@
    "tools": {
     "gcc": {
      "checksum": 3645798359
+    },
+    "bambu": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 393.0,
+     "fmax_mhz_est": 126.00647665351568,
+     "area_est": 9234,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 1122.0,
+     "fmax_mhz_est": 121.38573952963877,
+     "area_est": 9132,
+     "correct": true
+    },
+    "vericert": {
+     "error": "vericert: cters 13-55\nCalled from Vericert__AST.transf_globdefs in file \"src/extraction/AST.ml\", line 363, characters 13-55\nCalled from Vericert__AST.transf_globdefs in file \"src/extraction/AST.ml\", line 363, characters 13-55\nCalled from Vericert__AST.transf_globdefs in file \"src/extraction/AST.ml\", line 363, characters 13-55\nCalled from Vericert__AST.transform_partial_program2 in file \"src/extraction/AST.ml\", line 384, characters 7-58\nCalled from Vericert__Compiler0.transf_hls2 in file \"src/extraction/Compiler0.ml\", line 101, characters 6-1023\nCalled from Dune__exe__VericertDriver.compile_c_file in file \"driver/VericertDriver.ml\", line 102, characters 12-31\nCalled from Dune__exe__VericertDriver.compile_i_file in file \"driver/VericertDriver.ml\", line 123, characters 4-100\nCalled from Vericert__Driveraux.perform_actions.perform in file \"lib/CompCert/driver/Driveraux.ml\", line 141, characters 34-40\nCalled from Dune__exe__VericertDriver in file \"driver/VericertDriver.ml\", line 493, characters 22-70"
     },
     "ursa-hw": {
      "checksum": 3645798359,
@@ -209,7 +468,7 @@
     "ursa-fast": {
      "checksum": 3645798359,
      "calls": 8,
-     "cycles_per_call": 178.0,
+     "cycles_per_call": 146.0,
      "upcalls_per_call": 40.0,
      "mmio_per_call": 569.0,
      "mem_loads_per_call": 32.0,
@@ -226,19 +485,19 @@
      },
      "correct": true
     },
-    "ursa-fast-inl": {
+    "ursa-lp4": {
      "checksum": 3645798359,
      "calls": 8,
-     "cycles_per_call": 1426.0,
-     "upcalls_per_call": 9.0,
-     "mmio_per_call": 134.0,
-     "mem_loads_per_call": 380.0,
+     "cycles_per_call": 146.0,
+     "upcalls_per_call": 40.0,
+     "mmio_per_call": 569.0,
+     "mem_loads_per_call": 32.0,
      "upcall_kinds": {
       "load-stack": 0,
       "store-stack": 0,
       "load": 0,
       "store": 0,
-      "call": 72,
+      "call": 320,
       "builtin": 0,
       "cond": 0,
       "op": 0,
@@ -246,24 +505,125 @@
      },
      "correct": true
     },
-    "bambu": {
+    "ursa-sched": {
      "checksum": 3645798359,
      "calls": 8,
-     "cycles_per_call": 393.0,
-     "fmax_mhz_est": 126.00647665351568,
-     "area_est": 9234,
+     "cycles_per_call": 146.0,
+     "upcalls_per_call": 40.0,
+     "mmio_per_call": 569.0,
+     "mem_loads_per_call": 32.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 320,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
      "correct": true
     },
-    "bambu-ext": {
+    "ursa-lmem": {
      "checksum": 3645798359,
      "calls": 8,
-     "cycles_per_call": 1122.0,
-     "fmax_mhz_est": 121.38573952963877,
-     "area_est": 9132,
+     "cycles_per_call": 146.0,
+     "upcalls_per_call": 40.0,
+     "mmio_per_call": 569.0,
+     "mem_loads_per_call": 32.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 320,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
      "correct": true
     },
-    "vericert": {
-     "error": "vericert: cters 13-55\nCalled from Vericert__AST.transf_globdefs in file \"src/extraction/AST.ml\", line 363, characters 13-55\nCalled from Vericert__AST.transf_globdefs in file \"src/extraction/AST.ml\", line 363, characters 13-55\nCalled from Vericert__AST.transf_globdefs in file \"src/extraction/AST.ml\", line 363, characters 13-55\nCalled from Vericert__AST.transform_partial_program2 in file \"src/extraction/AST.ml\", line 384, characters 7-58\nCalled from Vericert__Compiler0.transf_hls2 in file \"src/extraction/Compiler0.ml\", line 101, characters 6-1023\nCalled from Dune__exe__VericertDriver.compile_c_file in file \"driver/VericertDriver.ml\", line 102, characters 12-31\nCalled from Dune__exe__VericertDriver.compile_i_file in file \"driver/VericertDriver.ml\", line 123, characters 4-100\nCalled from Vericert__Driveraux.perform_actions.perform in file \"lib/CompCert/driver/Driveraux.ml\", line 141, characters 34-40\nCalled from Dune__exe__VericertDriver in file \"driver/VericertDriver.ml\", line 493, characters 22-70"
+    "ursa-opt": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 146.0,
+     "upcalls_per_call": 40.0,
+     "mmio_per_call": 569.0,
+     "mem_loads_per_call": 32.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 320,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-inl": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 648.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 9.0,
+     "mem_loads_per_call": 524.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-glob": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 146.0,
+     "upcalls_per_call": 40.0,
+     "mmio_per_call": 569.0,
+     "mem_loads_per_call": 32.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 320,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-glob-inl": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 648.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 9.0,
+     "mem_loads_per_call": 524.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
     }
    }
   },
@@ -273,6 +633,25 @@
    "tools": {
     "gcc": {
      "checksum": 3645798359
+    },
+    "bambu": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 1650.0,
+     "fmax_mhz_est": 138.32980590414923,
+     "area_est": 6471,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 2288.0,
+     "fmax_mhz_est": 122.66627411954246,
+     "area_est": 7004,
+     "correct": true
+    },
+    "vericert": {
+     "error": "vericert: /tmp/claude-1000/s/842085170172/scratchpad/cmpwork/ursa-cmp-qis1_c5g/tiny-aes/vericert/p0.c: error: In function AES_init_ctx: HTLPargen: translate_arr_access unsuported addressing\n1 error detected."
     },
     "ursa-hw": {
      "checksum": 3645798359,
@@ -314,10 +693,90 @@
      },
      "correct": true
     },
-    "ursa-fast-inl": {
+    "ursa-lp4": {
      "checksum": 3645798359,
      "calls": 8,
-     "cycles_per_call": 4007.0,
+     "cycles_per_call": 2.0,
+     "upcalls_per_call": 1.0,
+     "mmio_per_call": 7.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 8,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-sched": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 2.0,
+     "upcalls_per_call": 1.0,
+     "mmio_per_call": 7.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 8,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-lmem": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 2.0,
+     "upcalls_per_call": 1.0,
+     "mmio_per_call": 7.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 8,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 2.0,
+     "upcalls_per_call": 1.0,
+     "mmio_per_call": 7.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 8,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-inl": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 2115.0,
      "upcalls_per_call": 0.0,
      "mmio_per_call": 5.0,
      "mem_loads_per_call": 1116.0,
@@ -334,24 +793,45 @@
      },
      "correct": true
     },
-    "bambu": {
+    "ursa-opt-glob": {
      "checksum": 3645798359,
      "calls": 8,
-     "cycles_per_call": 1650.0,
-     "fmax_mhz_est": 138.32980590414923,
-     "area_est": 6471,
+     "cycles_per_call": 2.0,
+     "upcalls_per_call": 1.0,
+     "mmio_per_call": 7.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 8,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
      "correct": true
     },
-    "bambu-ext": {
+    "ursa-opt-glob-inl": {
      "checksum": 3645798359,
      "calls": 8,
-     "cycles_per_call": 2288.0,
-     "fmax_mhz_est": 122.66627411954246,
-     "area_est": 7004,
+     "cycles_per_call": 2115.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 1116.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
      "correct": true
-    },
-    "vericert": {
-     "error": "vericert: /tmp/claude-1000/s/842085170172/scratchpad/cmpwork/ursa-cmp-qis1_c5g/tiny-aes/vericert/p0.c: error: In function AES_init_ctx: HTLPargen: translate_arr_access unsuported addressing\n1 error detected."
     }
    }
   },
@@ -361,6 +841,25 @@
    "tools": {
     "gcc": {
      "checksum": 54418664
+    },
+    "bambu": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 1112.0,
+     "fmax_mhz_est": 224.36868256893928,
+     "area_est": 379,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 4522.0,
+     "fmax_mhz_est": 117.79950524207803,
+     "area_est": 1756,
+     "correct": true
+    },
+    "vericert": {
+     "error": "vericert: In function *_init: check_present_blocks failed (data in globals)"
     },
     "ursa-hw": {
      "checksum": 54418664,
@@ -385,7 +884,7 @@
     "ursa-fast": {
      "checksum": 54418664,
      "calls": 8,
-     "cycles_per_call": 9112.0,
+     "cycles_per_call": 6112.0,
      "upcalls_per_call": 0.0,
      "mmio_per_call": 5.0,
      "mem_loads_per_call": 3000.0,
@@ -402,10 +901,10 @@
      },
      "correct": true
     },
-    "ursa-fast-inl": {
+    "ursa-lp4": {
      "checksum": 54418664,
      "calls": 8,
-     "cycles_per_call": 9112.0,
+     "cycles_per_call": 2112.0,
      "upcalls_per_call": 0.0,
      "mmio_per_call": 5.0,
      "mem_loads_per_call": 3000.0,
@@ -422,24 +921,125 @@
      },
      "correct": true
     },
-    "bambu": {
+    "ursa-sched": {
      "checksum": 54418664,
      "calls": 8,
-     "cycles_per_call": 1112.0,
-     "fmax_mhz_est": 224.36868256893928,
-     "area_est": 379,
+     "cycles_per_call": 2112.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 3000.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
      "correct": true
     },
-    "bambu-ext": {
+    "ursa-lmem": {
      "checksum": 54418664,
      "calls": 8,
-     "cycles_per_call": 4522.0,
-     "fmax_mhz_est": 117.79950524207803,
-     "area_est": 1756,
+     "cycles_per_call": 2112.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 3000.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
      "correct": true
     },
-    "vericert": {
-     "error": "vericert: In function *_init: check_present_blocks failed (data in globals)"
+    "ursa-opt": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 2112.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 3000.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-inl": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 2112.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 3000.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-glob": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 1316.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 3000.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-glob-inl": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 1316.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 3000.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
     }
    }
   },
@@ -449,6 +1049,20 @@
    "tools": {
     "gcc": {
      "checksum": 774870931
+    },
+    "bambu": {
+     "checksum": 774870931,
+     "calls": 8,
+     "cycles_per_call": 194.25,
+     "fmax_mhz_est": 100.000000005,
+     "area_est": 58541,
+     "correct": true
+    },
+    "bambu-ext": {
+     "error": "bambu: error -> Returned error code!"
+    },
+    "vericert": {
+     "error": "vericert: In function *_init: check_present_blocks failed (data in globals)"
     },
     "ursa-hw": {
      "checksum": 774870931,
@@ -473,7 +1087,7 @@
     "ursa-fast": {
      "checksum": 774870931,
      "calls": 8,
-     "cycles_per_call": 415.625,
+     "cycles_per_call": 290.75,
      "upcalls_per_call": 16.0,
      "mmio_per_call": 176.0,
      "mem_loads_per_call": 124.875,
@@ -490,10 +1104,90 @@
      },
      "correct": true
     },
-    "ursa-fast-inl": {
+    "ursa-lp4": {
      "checksum": 774870931,
      "calls": 8,
-     "cycles_per_call": 620.125,
+     "cycles_per_call": 248.75,
+     "upcalls_per_call": 16.0,
+     "mmio_per_call": 176.0,
+     "mem_loads_per_call": 124.875,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 128,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-sched": {
+     "checksum": 774870931,
+     "calls": 8,
+     "cycles_per_call": 170.75,
+     "upcalls_per_call": 16.0,
+     "mmio_per_call": 176.0,
+     "mem_loads_per_call": 124.875,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 128,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-lmem": {
+     "checksum": 774870931,
+     "calls": 8,
+     "cycles_per_call": 170.75,
+     "upcalls_per_call": 16.0,
+     "mmio_per_call": 176.0,
+     "mem_loads_per_call": 124.875,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 128,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt": {
+     "checksum": 774870931,
+     "calls": 8,
+     "cycles_per_call": 170.75,
+     "upcalls_per_call": 16.0,
+     "mmio_per_call": 176.0,
+     "mem_loads_per_call": 124.875,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 128,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-inl": {
+     "checksum": 774870931,
+     "calls": 8,
+     "cycles_per_call": 268.375,
      "upcalls_per_call": 0.0,
      "mmio_per_call": 53.0,
      "mem_loads_per_call": 196.75,
@@ -510,19 +1204,45 @@
      },
      "correct": true
     },
-    "bambu": {
+    "ursa-opt-glob": {
      "checksum": 774870931,
      "calls": 8,
-     "cycles_per_call": 194.25,
-     "fmax_mhz_est": 100.000000005,
-     "area_est": 58541,
+     "cycles_per_call": 170.75,
+     "upcalls_per_call": 16.0,
+     "mmio_per_call": 176.0,
+     "mem_loads_per_call": 124.875,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 128,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
      "correct": true
     },
-    "bambu-ext": {
-     "error": "bambu: error -> Returned error code!"
-    },
-    "vericert": {
-     "error": "vericert: In function *_init: check_present_blocks failed (data in globals)"
+    "ursa-opt-glob-inl": {
+     "checksum": 774870931,
+     "calls": 8,
+     "cycles_per_call": 441.125,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 53.0,
+     "mem_loads_per_call": 196.75,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
     }
    }
   },
@@ -532,6 +1252,25 @@
    "tools": {
     "gcc": {
      "checksum": 0
+    },
+    "bambu": {
+     "checksum": 0,
+     "calls": 8,
+     "cycles_per_call": 2082.0,
+     "fmax_mhz_est": 102.22440288408845,
+     "area_est": 1798,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 0,
+     "calls": 8,
+     "cycles_per_call": 2572.0,
+     "fmax_mhz_est": 102.22440288408845,
+     "area_est": 1798,
+     "correct": true
+    },
+    "vericert": {
+     "error": "vericert: In function *_init: check_present_blocks failed (data in globals)"
     },
     "ursa-hw": {
      "checksum": 0,
@@ -556,7 +1295,7 @@
     "ursa-fast": {
      "checksum": 0,
      "calls": 8,
-     "cycles_per_call": 1911.0,
+     "cycles_per_call": 1476.0,
      "upcalls_per_call": 293.0,
      "mmio_per_call": 2057.0,
      "mem_loads_per_call": 435.0,
@@ -573,10 +1312,10 @@
      },
      "correct": true
     },
-    "ursa-fast-inl": {
+    "ursa-lp4": {
      "checksum": 0,
      "calls": 8,
-     "cycles_per_call": 1911.0,
+     "cycles_per_call": 898.0,
      "upcalls_per_call": 293.0,
      "mmio_per_call": 2057.0,
      "mem_loads_per_call": 435.0,
@@ -593,24 +1332,125 @@
      },
      "correct": true
     },
-    "bambu": {
+    "ursa-sched": {
      "checksum": 0,
      "calls": 8,
-     "cycles_per_call": 2082.0,
-     "fmax_mhz_est": 102.22440288408845,
-     "area_est": 1798,
+     "cycles_per_call": 896.0,
+     "upcalls_per_call": 293.0,
+     "mmio_per_call": 2057.0,
+     "mem_loads_per_call": 435.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 16,
+      "builtin": 0,
+      "cond": 0,
+      "op": 2328,
+      "other": 0
+     },
      "correct": true
     },
-    "bambu-ext": {
+    "ursa-lmem": {
      "checksum": 0,
      "calls": 8,
-     "cycles_per_call": 2572.0,
-     "fmax_mhz_est": 102.22440288408845,
-     "area_est": 1798,
+     "cycles_per_call": 896.0,
+     "upcalls_per_call": 293.0,
+     "mmio_per_call": 2057.0,
+     "mem_loads_per_call": 435.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 16,
+      "builtin": 0,
+      "cond": 0,
+      "op": 2328,
+      "other": 0
+     },
      "correct": true
     },
-    "vericert": {
-     "error": "vericert: In function *_init: check_present_blocks failed (data in globals)"
+    "ursa-opt": {
+     "checksum": 0,
+     "calls": 8,
+     "cycles_per_call": 1186.0,
+     "upcalls_per_call": 2.0,
+     "mmio_per_call": 21.0,
+     "mem_loads_per_call": 435.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 16,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-inl": {
+     "checksum": 0,
+     "calls": 8,
+     "cycles_per_call": 1186.0,
+     "upcalls_per_call": 2.0,
+     "mmio_per_call": 21.0,
+     "mem_loads_per_call": 435.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 16,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-glob": {
+     "checksum": 0,
+     "calls": 8,
+     "cycles_per_call": 1186.0,
+     "upcalls_per_call": 2.0,
+     "mmio_per_call": 21.0,
+     "mem_loads_per_call": 435.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 16,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-glob-inl": {
+     "checksum": 0,
+     "calls": 8,
+     "cycles_per_call": 1186.0,
+     "upcalls_per_call": 2.0,
+     "mmio_per_call": 21.0,
+     "mem_loads_per_call": 435.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 16,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
     }
    }
   },
@@ -620,6 +1460,25 @@
    "tools": {
     "gcc": {
      "checksum": 3102066688
+    },
+    "bambu": {
+     "checksum": 3102066688,
+     "calls": 8,
+     "cycles_per_call": 119.0,
+     "fmax_mhz_est": 102.22440288408845,
+     "area_est": 1798,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 3102066688,
+     "calls": 8,
+     "cycles_per_call": 178.0,
+     "fmax_mhz_est": 102.22440288408845,
+     "area_est": 1798,
+     "correct": true
+    },
+    "vericert": {
+     "error": "vericert: In function *_init: check_present_blocks failed (data in globals)"
     },
     "ursa-hw": {
      "checksum": 3102066688,
@@ -644,7 +1503,7 @@
     "ursa-fast": {
      "checksum": 3102066688,
      "calls": 8,
-     "cycles_per_call": 173.0,
+     "cycles_per_call": 172.0,
      "upcalls_per_call": 84.0,
      "mmio_per_call": 545.0,
      "mem_loads_per_call": 1.0,
@@ -661,10 +1520,10 @@
      },
      "correct": true
     },
-    "ursa-fast-inl": {
+    "ursa-lp4": {
      "checksum": 3102066688,
      "calls": 8,
-     "cycles_per_call": 173.0,
+     "cycles_per_call": 172.0,
      "upcalls_per_call": 84.0,
      "mmio_per_call": 545.0,
      "mem_loads_per_call": 1.0,
@@ -681,27 +1540,131 @@
      },
      "correct": true
     },
-    "bambu": {
+    "ursa-sched": {
      "checksum": 3102066688,
      "calls": 8,
-     "cycles_per_call": 119.0,
-     "fmax_mhz_est": 102.22440288408845,
-     "area_est": 1798,
+     "cycles_per_call": 172.0,
+     "upcalls_per_call": 84.0,
+     "mmio_per_call": 545.0,
+     "mem_loads_per_call": 1.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 384,
+      "cond": 0,
+      "op": 288,
+      "other": 0
+     },
      "correct": true
     },
-    "bambu-ext": {
+    "ursa-lmem": {
      "checksum": 3102066688,
      "calls": 8,
-     "cycles_per_call": 178.0,
-     "fmax_mhz_est": 102.22440288408845,
-     "area_est": 1798,
+     "cycles_per_call": 172.0,
+     "upcalls_per_call": 84.0,
+     "mmio_per_call": 545.0,
+     "mem_loads_per_call": 1.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 384,
+      "cond": 0,
+      "op": 288,
+      "other": 0
+     },
      "correct": true
     },
-    "vericert": {
-     "error": "vericert: In function *_init: check_present_blocks failed (data in globals)"
+    "ursa-opt": {
+     "checksum": 3102066688,
+     "calls": 8,
+     "cycles_per_call": 208.0,
+     "upcalls_per_call": 48.0,
+     "mmio_per_call": 293.0,
+     "mem_loads_per_call": 1.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 384,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-inl": {
+     "checksum": 3102066688,
+     "calls": 8,
+     "cycles_per_call": 208.0,
+     "upcalls_per_call": 48.0,
+     "mmio_per_call": 293.0,
+     "mem_loads_per_call": 1.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 384,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-glob": {
+     "checksum": 3102066688,
+     "calls": 8,
+     "cycles_per_call": 208.0,
+     "upcalls_per_call": 48.0,
+     "mmio_per_call": 293.0,
+     "mem_loads_per_call": 1.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 384,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-opt-glob-inl": {
+     "checksum": 3102066688,
+     "calls": 8,
+     "cycles_per_call": 208.0,
+     "upcalls_per_call": 48.0,
+     "mmio_per_call": 293.0,
+     "mem_loads_per_call": 1.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 384,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
     }
    }
   }
  ],
- "note": "merged from separate runs of the same compare.py on 2026-12-20"
+ "note": "merged from separate runs of the same compare.py on 2026-12-20",
+ "notes": [
+  "ursa-* rerun after the load-port/scheduling/local-memory/FPU optimizations and the memory-latency fix (latency counted from the issuing cycle)"
+ ]
 }

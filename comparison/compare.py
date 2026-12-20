@@ -9,7 +9,7 @@ function, then a checksum). The checksum must match gcc's.
   python3 compare.py report FILE
 
 Tools (paths from the environment; see README.md):
-  ursa-hw, ursa-fast, ursa-fast-inl   ccomp (URSA_CCOMP, default: the dune build)
+  ursa-*   ccomp (URSA_FLAGS) (URSA_CCOMP, default: the dune build)
   bambu                               PandA Bambu (BAMBU_HLS: its usr/ directory)
   vericert                            Vericert (VERICERT: its binary)
 Simulators come from the OSS CAD Suite (OSS_CAD: its directory).
@@ -24,20 +24,23 @@ BUILD = os.path.join(ROOT, "_build", "default", "dist")
 NCALLS = int(os.environ.get("NCALLS", "8"))
 MEM_LATENCY = os.environ.get("URSA_MEM_LATENCY", "2")   # Bambu's default external read latency
 
+# Ursa Major configurations (README.md): the verified compiler, the
+# -fhw-fast baseline (one load in flight), and the optimizations, cumulative.
+OPT = ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem", "-fhw-fpu"]
+INL = ["-fhw-inline", "-fhw-inline-loops", "-fhw-inline-size=2000"]
 URSA_FLAGS = {
     "ursa-hw": [],
-    "ursa-fast": ["-fhw-fast"],
-    "ursa-fast-inl": ["-fhw-fast", "-fhw-inline", "-fhw-inline-loops"],
+    "ursa-fast": ["-fhw-fast", "-fhw-load-ports=1"],
+    "ursa-opt": OPT,
+    "ursa-opt-inl": OPT + INL,
+    "ursa-opt-glob": OPT + ["-fhw-local-globals"],
+    "ursa-opt-glob-inl": OPT + ["-fhw-local-globals"] + INL,
 }
-# experiments (not run by default): load ports
+# experiments (not run by default): one optimization at a time
 URSA_EXTRA = {
-    "ursa-fast-lp1": ["-fhw-fast", "-fhw-load-ports=1"],
+    "ursa-lp4": ["-fhw-fast", "-fhw-load-ports=4"],
     "ursa-sched": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4"],
-    "ursa-sched-inl": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-inline", "-fhw-inline-loops"],
     "ursa-lmem": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem"],
-    "ursa-lmem-inl": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem", "-fhw-inline", "-fhw-inline-loops", "-fhw-inline-size=2000"],
-    "ursa-lglob": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-globals"],
-    "ursa-lglob-inl": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-globals", "-fhw-inline", "-fhw-inline-loops", "-fhw-inline-size=2000"],
 }
 # Bambu: default (data the top function owns in on-chip memories), and
 # with every object in external memory, as Ursa Major's units have it

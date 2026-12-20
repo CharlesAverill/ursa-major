@@ -31,6 +31,7 @@ type design = {
   kinds: (int * string) list;     (* upcall node -> kind (load, store, call, ...) *)
   memport: int list;              (* lreq laddr lsize rdata resp sreq saddr sdata ssize (HWFast.v), or [] *)
   loadports: int list list;
+  fpuports: int list list;        (* FPU ports: req op a b res resp (HWFast.fport_of 0, 1, ...) *)
   regions: (string * int * int * int) list;  (* on-chip memories: kind (frame|rom), base register, offset, size *)       (* extra load ports: req addr size data resp (HWFast.lport_of 1, 2, ...) *)
   rule: S.t;
 }
@@ -42,7 +43,7 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; upcalls = [];
-                    descs = []; kinds = []; memport = []; loadports = []; regions = []; rule = S.List [] } in
+                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; regions = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -58,6 +59,8 @@ let parse_design (s: S.t) : design =
               d := { !d with memport = List.map int_of rs }
           | S.List [S.Atom "region"; k; r; o; z] ->
               d := { !d with regions = !d.regions @ [(atom k, int_of r, int_of o, int_of z)] }
+          | S.List (S.Atom "fpuport" :: rs) when List.length rs = 6 ->
+              d := { !d with fpuports = !d.fpuports @ [List.map int_of rs] }
           | S.List (S.Atom "loadport" :: rs) when List.length rs = 5 ->
               d := { !d with loadports = !d.loadports @ [List.map int_of rs] }
           | S.List [S.Atom "rule"; r] -> d := { !d with rule = r }
@@ -242,6 +245,7 @@ let bus_unit buf d =
        p "  // load's state).\n";
        let lports = [lreq; laddr; lsize; rdata; resp] :: d.loadports in
        p "  ursa_unit_stats* st = nullptr;\n  std::uint64_t mem_wait[%d] = {0};\n" (List.length lports);
+       p "  std::uint64_t fpu_wait[%d] = {0};\n" (max 1 (List.length d.fpuports));
        (* on-chip memories (-fhw-local-mem): a frame BRAM and constant ROMs,
           selected by address; bounds latched at START from the base
           registers; two accesses per memory per cycle (dual port), one
@@ -292,6 +296,21 @@ let bus_unit buf d =
                p "        if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: load (port %d) %%llu byte(s) at 0x%%llx -> 0x%%llx\\n\", (unsigned long long) n, (unsigned long long) a, (unsigned long long) v);\n" d.name j;
                p "      }\n    }\n"
            | _ -> ()) lports;
+       (* FPU ports: the operation is computed with the host's IEEE-754
+          arithmetic (SSE on x86-64, as the CPU's code), after a latency *)
+       List.iteri (fun j fp ->
+           match fp with
+           | [q; o; a; b; r; rs] ->
+               p "    if (get(%d) != 0) {\n" (ix q);
+               p "      std::uint64_t op = get(%d);\n" (ix o);
+               p "      if (fpu_wait[%d] + 1 < ursa_fpu_latency(op)) { fpu_wait[%d]++; if (st) st->fpu_busy_cycles++; }\n" j j;
+               p "      else {\n        fpu_wait[%d] = 0;\n" j;
+               p "        std::uint64_t v = ursa_fpu(\"%s\", op, get(%d), get(%d));\n" d.name (ix a) (ix b);
+               p "        set(%d, v); set(%d, 1); set(%d, 0);\n" (ix r) (ix rs) (ix q);
+               p "        if (st) st->fpu_ops++;\n";
+               p "        if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: fpu (port %d) op %%llu -> 0x%%llx\\n\", (unsigned long long) op, (unsigned long long) v);\n" d.name j;
+               p "      }\n    }\n"
+           | _ -> ()) d.fpuports;
        p "    if (stalled && st) st->mem_stall_cycles++;\n";
        p "  }\n";
        p "  void step() {\n";
@@ -377,6 +396,7 @@ struct ursa_unit_stats {
   std::uint64_t kinds[9] = {0};   // upcalls by kind, as in ursa_kind_names
   std::uint64_t mem_loads = 0, mem_stores = 0, mem_stall_cycles = 0;  // memory port
   std::uint64_t mem_local = 0;   // of which on-chip (-fhw-local-mem)
+  std::uint64_t fpu_ops = 0, fpu_busy_cycles = 0;   // floating-point unit (-fhw-fpu)
   std::map<std::uint64_t, std::uint64_t> pc_cycles;  // URSA_PROFILE=1: busy cycles by state (RTL node)
 };
 static int ursa_profile() {
@@ -404,14 +424,14 @@ inline void ursa_dump_stats() {
     const ursa_unit_stats& s = *kv.second.stats;
     std::fprintf(f, "%s\n {\"id\": %d, \"name\": \"%s\", \"starts\": %llu, \"resumes\": %llu, "
                  "\"upcalls\": %llu, \"cycles\": %llu, \"mmio_reads\": %llu, \"mmio_writes\": %llu, "
-                 "\"sim_ns\": %llu, \"mem_loads\": %llu, \"mem_stores\": %llu, \"mem_stall_cycles\": %llu, \"mem_local\": %llu, "
+                 "\"sim_ns\": %llu, \"mem_loads\": %llu, \"mem_stores\": %llu, \"mem_stall_cycles\": %llu, \"mem_local\": %llu, \"fpu_ops\": %llu, "
                  "\"upcall_kinds\": {", first ? "" : ",", kv.first, kv.second.name,
                  (unsigned long long)s.starts, (unsigned long long)s.resumes,
                  (unsigned long long)s.upcalls, (unsigned long long)s.cycles,
                  (unsigned long long)s.reads, (unsigned long long)s.writes,
                  (unsigned long long)s.sim_ns, (unsigned long long)s.mem_loads,
                  (unsigned long long)s.mem_stores, (unsigned long long)s.mem_stall_cycles,
-                 (unsigned long long)s.mem_local);
+                 (unsigned long long)s.mem_local, (unsigned long long)s.fpu_ops);
     for (int k = 0; k < 9; k++)
       std::fprintf(f, "%s\"%s\": %llu", k ? ", " : "", ursa_kind_names[k], (unsigned long long)s.kinds[k]);
     std::fprintf(f, "}");
@@ -489,6 +509,77 @@ static std::uint64_t ursa_mem_latency() {
 static std::uint64_t ursa_mem_wait() {
   std::uint64_t l = ursa_mem_latency();
   return l > 0 ? l - 1 : 0;
+}
+// The floating-point unit (-fhw-fpu; operation codes of HWFast.fpu_op).
+// Doubles are IEEE bits; singles and ints are zero-extended 32 bits.
+// Out-of-range conversions give x86's "integer indefinite" (the result is
+// undefined in CompCert's semantics).  Latencies are those of pipelined
+// FloPoCo/HardFloat operators at about 100-150 MHz.
+static std::uint64_t ursa_fpu_latency(std::uint64_t op) {
+  switch (op) {
+  case 1: case 2: case 3: case 5: case 6: case 7: return 3;   // add, sub, mul
+  case 4: return 20; case 8: return 10;                        // div
+  case 9: case 10: case 11: case 12: case 13: case 14:
+  case 15: case 16: case 17: case 18: return 2;                // conversions
+  default: return 1;                                           // neg, abs, min, max, compare
+  }
+}
+static double ursa_d(std::uint64_t x) { double d; std::memcpy(&d, &x, 8); return d; }
+static float ursa_s(std::uint64_t x) { std::uint32_t w = (std::uint32_t) x; float f; std::memcpy(&f, &w, 4); return f; }
+static std::uint64_t ursa_bd(double d) { std::uint64_t x; std::memcpy(&x, &d, 8); return x; }
+static std::uint64_t ursa_bs(float f) { std::uint32_t w; std::memcpy(&w, &f, 4); return w; }
+static std::uint64_t ursa_i32(double d) {
+  if (!(d > -2147483649.0 && d < 2147483648.0)) return 0x80000000u;
+  return (std::uint32_t) (std::int32_t) d;
+}
+static std::uint64_t ursa_i64(double d) {
+  if (!(d >= -9223372036854775808.0 && d < 9223372036854775808.0)) return 0x8000000000000000ull;
+  return (std::uint64_t) (std::int64_t) d;
+}
+static std::uint64_t ursa_i64s(float f) {
+  if (!(f >= -9223372036854775808.0f && f < 9223372036854775808.0f)) return 0x8000000000000000ull;
+  return (std::uint64_t) (std::int64_t) f;
+}
+static bool ursa_cmp(int c, double a, double b) {
+  switch (c) { case 0: return a == b; case 1: return a != b; case 2: return a < b;
+               case 3: return a <= b; case 4: return a > b; default: return a >= b; }
+}
+static std::uint64_t ursa_fpu(const char* unit, std::uint64_t op, std::uint64_t a, std::uint64_t b) {
+  switch (op) {
+  case 1: return ursa_bd(ursa_d(a) + ursa_d(b));
+  case 2: return ursa_bd(ursa_d(a) - ursa_d(b));
+  case 3: return ursa_bd(ursa_d(a) * ursa_d(b));
+  case 4: return ursa_bd(ursa_d(a) / ursa_d(b));
+  case 5: return ursa_bs(ursa_s(a) + ursa_s(b));
+  case 6: return ursa_bs(ursa_s(a) - ursa_s(b));
+  case 7: return ursa_bs(ursa_s(a) * ursa_s(b));
+  case 8: return ursa_bs(ursa_s(a) / ursa_s(b));
+  case 9: return ursa_bs((float) ursa_d(a));
+  case 10: return ursa_bd((double) ursa_s(a));
+  case 11: return ursa_i32(ursa_d(a));
+  case 12: return ursa_bd((double) (std::int32_t) (std::uint32_t) a);
+  case 13: return ursa_i32((double) ursa_s(a));
+  case 14: return ursa_bs((float) (std::int32_t) (std::uint32_t) a);
+  case 15: return ursa_i64(ursa_d(a));
+  case 16: return ursa_bd((double) (std::int64_t) a);
+  case 17: return ursa_i64s(ursa_s(a));
+  case 18: return ursa_bs((float) (std::int64_t) a);
+  case 19: return a ^ 0x8000000000000000ull;
+  case 20: return a & 0x7fffffffffffffffull;
+  case 21: return (a ^ 0x80000000u) & 0xffffffffu;
+  case 22: return a & 0x7fffffffu;
+  case 23: return ursa_d(a) > ursa_d(b) ? a : b;   // Op.float_max
+  case 24: return ursa_d(a) < ursa_d(b) ? a : b;   // Op.float_min
+  default:
+    if (op >= 32 && op < 64) {
+      int c = (int) (op & 7);
+      bool r = op < 48 ? ursa_cmp(c, ursa_d(a), ursa_d(b)) : ursa_cmp(c, ursa_s(a), ursa_s(b));
+      if ((op >= 40 && op < 48) || op >= 56) r = !r;
+      return r ? 1 : 0;
+    }
+    std::fprintf(stderr, "[ursa] %s: bad FPU operation %llu\n", unit, (unsigned long long) op);
+    std::abort();
+  }
 }
 static const char* ursa_reg_name(int idx, char* buf) {
   switch (idx) { case 0: return "cmd"; case 1: return "status"; case 2: return "pc"; case 3: return "ret"; }

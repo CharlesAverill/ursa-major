@@ -107,7 +107,8 @@ let compile_c_file sourcename ifile ofile =
                { HWFast.o_depth = Camlcoq.Nat.of_int !Ursaaux.option_hw_depth;
                  HWFast.o_branches = Camlcoq.Nat.of_int !Ursaaux.option_hw_branches;
                  HWFast.o_memport = !Ursaaux.option_hw_memport;
-                 HWFast.o_lports = Camlcoq.Nat.of_int !Ursaaux.option_hw_lports } csyntax
+                 HWFast.o_lports = Camlcoq.Nat.of_int !Ursaaux.option_hw_lports;
+                 HWFast.o_fports = Camlcoq.Nat.of_int !Ursaaux.option_hw_fports } csyntax
            else UrsaCompiler.transf_c_program_hw csyntax) with
     | Errors.OK (asm, designs) ->
         begin match Asmexpand.expand_program asm with
@@ -284,6 +285,8 @@ Ursa Major (heterogeneous compilation) options:
                  the block going on while they are [2]
   -fhw-inline-size=<n>  With -fhw-inline, inline callees of up to <n>
                  RTL instructions [400]
+  -fhw-fpu[=<n>]  Like -fhw-fast; floating-point operations go to <n>
+                 ports of a floating-point unit instead of the CPU [0; 2]
   -fhw-sched     Like -fhw-fast; reorder straight-line code so that loads
                  issue early (list scheduling) [off]
   -fhw-local-mem  Like -fhw-fast; the frame (if its address stays in the
@@ -479,6 +482,10 @@ let cmdline_actions =
       Exact "-fhw-local-globals", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_localmem := true; Ursaaux.option_hw_localglobals := true);
       Prefix "-fhw-inline-size=", Self (fun s ->
         Ursaaux.option_hw_inline_size := int_of_string (String.sub s 17 (String.length s - 17)));
+      Exact "-fhw-fpu", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_fports := 2);
+      Prefix "-fhw-fpu=", Self (fun s ->
+        Ursaaux.option_hw_fast := true;
+        Ursaaux.option_hw_fports := max 0 (int_of_string (String.sub s 9 (String.length s - 9))));
       Exact "-fhw-sched", Self (fun _ -> Ursaaux.option_hw_fast := true; Urssched.enabled := true);
       Exact "-fno-hw-sched", Self (fun _ -> Urssched.enabled := false);
       Exact "-fno-hw-memport", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := false);
