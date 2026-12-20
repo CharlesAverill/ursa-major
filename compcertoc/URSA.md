@@ -1,0 +1,28 @@
+# CompCertOC, ported to Rocq 9.3 for Ursa Major
+
+Source: SJTU-PLV, *compcertoc-pldi25-artifact* (commit `5aa7325`),
+directory `CompCertOC`: CompCertOC (Zhang, Wang, Liang, Shao, PLDI 2025),
+CompCertO with direct refinements, extended with big-step ("GS")
+simulations whose worlds are accessible from one external call to the
+next (`concur/CallconvBig.v`).
+
+Ursa Major uses `GS.forward_simulation cc_compcert` for the back end
+(`ursa/theories-oc/UrsaBackOC.v`): the accessibility lets the hardware
+units' state, which holds pointers, persist across MMIO calls under the
+current memory injection (docs/correctness.md).
+
+Changes for Rocq 9.3, beyond the artifact:
+* the Rocq 9.3 fixes of our Direct-CompCertO port (compcerto/), applied as
+  a patch (CompCertOC's `CompCertO` directory is that same code base):
+  the `rocq` driver in the Makefile, `intuition_solver` as before Coq
+  8.17 (lib/Coqlib.v), renamed automatic hypothesis names, notation
+  levels, the fixed `size_arguments` axiom;
+* `elimtype False` replaced by `exfalso`; the identifier `is` renamed
+  (now a keyword) in concur/CminorgenproofC.v; hypothesis names in
+  common/Memory.v, common/Separation.v, cfrontend/SimplLocalsproof.v;
+* not built: the other architectures, the multi-threaded linking
+  (`concur/ThreadLinking*.v`, `CMulti.v`, `AsmMulti.v`, `MultiLibs.v`)
+  and the `cdemo` examples, which Ursa Major does not use.
+
+`Print Assumptions Compiler.clight_semantic_preservation` lists only
+CompCert's parameters and standard classical axioms.

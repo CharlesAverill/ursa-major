@@ -1,0 +1,77 @@
+#!/bin/sh
+# Check the CompCertOC proofs (compcertoc/, with coqrel) and Ursa Major's
+# theories on top of them (ursa/theories-oc/) for `dune build`.
+#
+# compcertoc/ is SJTU-PLV's CompCertOC (PLDI 2025 artifact: CompCertO with
+# big-step simulations whose worlds are accessible across external calls),
+# ported to Rocq 9.3; see compcertoc/URSA.md.  Like build-compcert.sh, the build happens in a
+# persistent work tree, _build/ursa-compcertoc, kept in sync (rsync,
+# preserving timestamps) with the tracked sources, so it is incremental.
+# On success, writes the stamp file given as $1.
+#
+# usage: build-compcertoc.sh STAMP            (run by dune from _build/default)
+set -eu
+stamp=$(pwd)/$1
+src=$(cd ../.. && pwd)
+koika=$(realpath koika/coq)             # the vendored Koika, compiled by dune
+work=$src/_build/ursa-compcertoc
+mkdir -p "$work"
+(cd "$src" && git ls-files -z --cached --others --exclude-standard compcertoc ursa/theories-oc) |
+  rsync -a --from0 --files-from=- "$src" "$work"
+# Drop Rocq files that no longer exist in the source tree (and their products).
+for f in "$work"/ursa/theories-oc/*.v; do
+  [ -e "$f" ] || continue
+  b=$(basename "$f" .v)
+  [ -e "$src/ursa/theories-oc/$b.v" ] || rm -f "$f" "${f%.v}.vo" "${f%.v}.vok" "${f%.v}.vos" "${f%.v}.glob"
+done
+log=$work/build.log
+: >"$log"
+jobs=${URSA_JOBS:-4}
+
+# 1. coqrel
+cd "$work/compcertoc/coqrel"
+[ -f Makefile ] || rocq makefile -f _CoqProject -o Makefile >>"$log" 2>&1
+make -j"$jobs" >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
+
+# 2. CompCertOC
+cd "$work/compcertoc"
+# CompCertO's configure predates Rocq 9 and OCaml 5; checking the proofs
+# needs only the x86_64-linux configuration, which is fixed here.
+cmp -s "$src/ursa/build/compcerto-Makefile.config" Makefile.config ||
+  cp "$src/ursa/build/compcerto-Makefile.config" Makefile.config
+if [ ! -f .depend ] || [ -n "$(find . -name '*.v' -newer .depend | head -1)" ]; then
+  make depend >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
+fi
+make -j"$jobs" proof >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
+
+# 3. Ursa Major's theories on top of CompCertO (and the vendored Koika)
+cd "$work/ursa/theories-oc"
+{
+  for d in lib common x86_64 x86 backend cfrontend driver cparser cklr close concur export; do
+    echo "-R ../../compcertoc/$d compcert.$d"
+  done
+  echo "-R ../../compcertoc/coqrel coqrel"
+  echo "-R ../../compcertoc/flocq Flocq"
+  echo "-R ../../compcertoc/MenhirLib MenhirLib"
+  echo "-Q $koika Koika"
+  echo "-R . compcert.ursa"
+  echo "-arg -w -arg -all"
+  ls *.v
+} >_CoqProject.new
+cmp -s _CoqProject.new _CoqProject || { mv _CoqProject.new _CoqProject; rocq makefile -f _CoqProject -o Makefile.ursa >>"$log" 2>&1; }
+rm -f _CoqProject.new
+make -f Makefile.ursa -j"$jobs" >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
+
+# 4. The end-to-end theorem may only depend on the allowed axioms: CompCert's
+#    and CompCertO's parameters (implemented in OCaml) and classical axioms.
+#    An admitted lemma would appear here as a new axiom.
+if [ ! -f UrsaEnd.v ]; then
+  echo "CompCertOC proofs checked (log: $log)" >"$stamp"; exit 0
+fi
+printf 'Require compcert.ursa.UrsaEnd.\nPrint Assumptions compcert.ursa.UrsaEnd.ursa_correct.\n' >"$work/AxiomCheck.v"
+rocq c -q $(grep -v '^-arg\|\.v$' _CoqProject | tr '\n' ' ') "$work/AxiomCheck.v" >"$work/AxiomCheck.out" 2>&1 || { cat "$work/AxiomCheck.out"; exit 1; }
+grep -E "^[A-Za-z][A-Za-z0-9_.']* :" "$work/AxiomCheck.out" | awk '{print $1}' | sort >"$work/AxiomCheck.names"
+extra=$(comm -23 "$work/AxiomCheck.names" "$src/ursa/build/allowed-axioms.txt")
+[ -z "$extra" ] || { echo "ursa_correct depends on unexpected axioms: $extra"; exit 1; }
+
+echo "CompCertOC proofs checked; ursa_correct axioms: $(wc -l <"$work/AxiomCheck.names") allowed (log: $log)" >"$stamp"
