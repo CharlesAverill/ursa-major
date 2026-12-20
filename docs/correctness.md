@@ -509,12 +509,35 @@ holds because `tp` passes Allocation. Software functions are shared with
   block holds the units, idle, at `ursa_layout`. The running system
   realizes the device as the MMIO bus (§6), not as a C global, and the
   generated header does not declare `ursa_dev`.
-* **Kôika at the Asm level.** The second conjunct relates the units to
-  the Kôika circuits at the RTL level (`kproduct` with RTL `tp`).
-  Composing it with the back end would need a memory-resident Kôika
-  device: the per-step lemmas of Layers 2–3 (`tick_sim`, `answer_sim`)
-  applied to the cells of `ursa_dev_ident`, with `base` as the concrete
-  addresses of the Asm program. This step is not done.
+* **Kôika at the Asm level: blocked by the framework.** The second
+  conjunct relates the units to the Kôika circuits at the RTL level
+  (`kproduct` with RTL `tp`). It cannot be moved below the back end in
+  this version of CompCertO, for two reasons:
+  1. *Concrete addresses.* A Kôika register holds bits. A pointer
+     crosses the bus as `base b + ofs` (§2b.2). For a bit-level device
+     to commute with a pass, the pass's memory injection `f` must agree
+     with `base`: `base (f b) = base b - delta`. No CompCert CKLR
+     carries this, so every back-end proof would have to be redone
+     under a "concrete" injection.
+  2. *No accessibility across external calls.* `fsim_match_external`
+     gives each external call a fresh world, with no accessibility from
+     the previous call's world (§3.2). So a device copy on the Asm side,
+     ghost or a snapshot of the cells, cannot be related to its value at
+     the previous MMIO call. For the same reason, the Asm program cannot
+     be shown not to write the device block between MMIO calls. That
+     fact is known only through the bridge's `injp` protection, and it
+     does not survive composition.
+  Closing this needs a CompCertO whose simulations track world
+  accessibility across external calls, as in the later
+  concurrent/direct-refinement CompCertO work, together with an
+  injection that respects concrete addresses at the Asm level. The
+  device specification used at the Asm level (`mdev_asm` applies
+  `vtick`/`vread`/`vwrite`) is the one that Layers 2–3 prove the
+  circuits implement, for every `base`.
+* **Preconditions of the convention.** `cc_dev`'s `dw_ready` (the device
+  block holds idle units) is a precondition on incoming calls, like
+  `ro` and `wt_c` in CompCertO's own conventions. An open semantics has
+  no initial memory to discharge it from.
 * **Re-entrancy.** The environment must not touch the device area
   (`injp_acc_mod`). So a callback into the system that uses hardware
   while a unit is suspended in an outgoing call is not covered.
