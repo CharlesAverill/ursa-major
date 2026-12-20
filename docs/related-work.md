@@ -121,12 +121,22 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
   that our end-to-end theorem can be stated with a single, simple
   convention at the HW/SW boundary rather than CompCertO's full stack.
 
-### CompCertOC (Yale FLINT, TR) — multi-threaded/concurrent open modules
-<https://flint.cs.yale.edu/flint/publications/compcertoc-tr.pdf>
-* Relevant once hardware and software run *concurrently* (our
-  greedy event channel lets software service upcalls while the device is
-  still running — but the CPU thread is blocked in the stub, so we stay
-  sequential for now). *(unread, from abstract; PDF wanted, see papers-wanted.md)*
+### CompCertOC — Zhang, Wang, Liang, Shao (PLDI 2025): "Compositional Compiler Correctness for Concurrent Open Modules"
+<https://flint.cs.yale.edu/flint/publications/compcertoc-tr.pdf> ·
+artifact: SJTU-PLV/compcertoc-pldi25-artifact
+* CompCertO extended with *big-step* simulations (`GS.forward_simulation`)
+  whose worlds are accessible from one external call to the next. This
+  is how thread-local state survives yields in their thread linking.
+* **Reused directly.** It is vendored in `compcertoc/` (ported to Rocq
+  9.3, multi-threaded linking left out) and is the framework of Ursa
+  Major's end-to-end theorem. Accessible worlds let the hardware units,
+  which hold pointers, stay related to the circuits across every external
+  call. That is what makes it possible to put the Kôika circuits below
+  the back end (`docs/correctness.md` §3.2). Its back end
+  (`cc_compcert = ro @ wt_c @ cc_c_asm_injp_new @ asm_ext`) is used
+  unchanged.
+* Concurrency between the CPU and the units is still modelled
+  sequentially: the CPU thread is blocked in the stub while a unit runs.
 
 ### Patterson & Ahmed — The Next 700 Compiler Correctness Theorems (ICFP 2019); Linking types (SNAPL 2017)
 * Taxonomy of compositional compiler correctness theorems. Used to

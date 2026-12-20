@@ -7,25 +7,7 @@
 ; `dune test` runs the differential tests (ursa/tests).
 
 ; CompCert has no dune files; it is built by its Makefile (rule below).
-(data_only_dirs compcert compcerto compcertoc)
-
-; The CompCertO proofs (compcerto/: CompCert 3.13 with open simulation
-; conventions, ported to Rocq 9.3), checked by its Makefile.
-(rule
- (targets compcerto.proved)
- (deps
-  ursa/build/build-compcerto.sh
-  ursa/build/compcerto-Makefile.config
-  ursa/build/allowed-axioms.txt
-  (glob_files koika/coq/*.vo)
-  (glob_files_rec compcerto/*.v)
-  (glob_files_rec compcerto/*.vp)
-  (glob_files_rec compcerto/*Makefile*)
-  compcerto/configure
-  compcerto/coqrel/_CoqProject
-  (glob_files_rec ursa/theories-o/*.v))
- (action
-  (run sh %{dep:ursa/build/build-compcerto.sh} %{targets})))
+(data_only_dirs compcert compcertoc)
 
 ; The CompCertOC proofs (compcertoc/: CompCertO with big-step simulations,
 ; ported to Rocq 9.3) and Ursa Major's end-to-end theories on top of them.
@@ -33,7 +15,7 @@
  (targets compcertoc.proved)
  (deps
   ursa/build/build-compcertoc.sh
-  ursa/build/compcerto-Makefile.config
+  ursa/build/compcertoc-Makefile.config
   ursa/build/allowed-axioms.txt
   (glob_files koika/coq/*.vo)
   (glob_files_rec compcertoc/*.v)
@@ -75,5 +57,5 @@
  (name default)
  (deps
   dist
-  compcerto.proved
+  compcertoc.proved
   (alias_rec all)))

@@ -35,10 +35,10 @@ make -j"$jobs" >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 
 # 2. CompCertOC
 cd "$work/compcertoc"
-# CompCertO's configure predates Rocq 9 and OCaml 5; checking the proofs
+# CompCertOC's configure predates Rocq 9 and OCaml 5; checking the proofs
 # needs only the x86_64-linux configuration, which is fixed here.
-cmp -s "$src/ursa/build/compcerto-Makefile.config" Makefile.config ||
-  cp "$src/ursa/build/compcerto-Makefile.config" Makefile.config
+cmp -s "$src/ursa/build/compcertoc-Makefile.config" Makefile.config ||
+  cp "$src/ursa/build/compcertoc-Makefile.config" Makefile.config
 if [ ! -f .depend ] || [ -n "$(find . -name '*.v' -newer .depend | head -1)" ]; then
   make depend >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 fi

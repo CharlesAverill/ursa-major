@@ -12,8 +12,9 @@ units' state, which holds pointers, persist across MMIO calls under the
 current memory injection (docs/correctness.md).
 
 Changes for Rocq 9.3, beyond the artifact:
-* the Rocq 9.3 fixes of our Direct-CompCertO port (compcerto/), applied as
-  a patch (CompCertOC's `CompCertO` directory is that same code base):
+* the Rocq 9.3 fixes of our earlier port of Direct-CompCertO v3.13
+  (formerly `compcerto/` in this repository, see git history), applied
+  as a patch (CompCertOC's `CompCertO` directory is that same code base):
   the `rocq` driver in the Makefile, `intuition_solver` as before Coq
   8.17 (lib/Coqlib.v), renamed automatic hypothesis names, notation
   levels, the fixed `size_arguments` axiom;
