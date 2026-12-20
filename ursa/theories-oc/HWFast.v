@@ -383,6 +383,8 @@ Fixpoint edepth (e: kexpr) : nat :=
   | KEunop _ e1 => edepth e1
   | KEbinop (KMul | KMulFull) e1 e2 => 4 + Nat.max (edepth e1) (edepth e2)
   | KEbinop (KConcat) e1 e2 => Nat.max (edepth e1) (edepth e2)
+  (* a shift by a constant is wiring *)
+  | KEbinop (KLsl | KLsr | KAsr) e1 (KEconst _ _) => edepth e1
   | KEbinop _ e1 e2 => S (Nat.max (edepth e1) (edepth e2))
   | KEmux c e1 e2 => S (Nat.max (edepth c) (Nat.max (edepth e1) (edepth e2)))
   end.
