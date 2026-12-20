@@ -49,7 +49,10 @@ BAMBU_FLAGS = {"bambu": [], "bambu-ext": ["--memory-allocation-policy=NO_BRAM"]}
 TOOLS = ["gcc"] + list(URSA_FLAGS) + list(BAMBU_FLAGS) + ["vericert"]
 URSA_FLAGS.update(URSA_EXTRA)
 URSA_FLAGS.update(URSA_FLAGS_NARROW)
-SYNTH_DEVICE = ["--85k", "--package", "CABGA381"]   # Lattice ECP5 (open flow: Yosys + nextpnr)
+# Lattice ECP5 (open flow: Yosys + nextpnr), placed out of context (no I/O pads:
+# the accelerators' ports would not fit the package's pins, and on a board they
+# connect to the SoC, not to pins)
+SYNTH_DEVICE = ["--85k", "--package", "CABGA381", "--out-of-context"]
 
 
 def sh(cmd, cwd=None, env=None, timeout=3600):

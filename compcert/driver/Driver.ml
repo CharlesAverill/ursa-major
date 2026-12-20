@@ -298,8 +298,9 @@ Ursa Major (heterogeneous compilation) options:
   -fhw-narrow    Like -fhw-fast; registers of 32-bit values (int, float)
                  are written masked to 32 bits, halving them in synthesis [off]
   -fhw-store-ports=<n>  Like -fhw-fast; up to <n> stores per cycle [1]
-  -fhw-partition=<n>  Like -fhw-fast; a frame of up to <n> equal slots, whose
-                 address stays in the unit, becomes registers [0: off]
+  -fhw-partition=<n>  Like -fhw-fast; a frame of up to <n> equal slots (<n>/4
+                 if indexed by variables), whose address stays in the unit,
+                 becomes registers [0: off]
   -fhw-sched     Like -fhw-fast; reorder straight-line code so that loads
                  issue early (list scheduling) [off]
   -fhw-local-mem  Like -fhw-fast; the frame (if its address stays in the

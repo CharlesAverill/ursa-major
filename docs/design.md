@@ -381,13 +381,16 @@ performed by the adapter in port order, which is program order.
 
 **Frame partitioning** (`-fhw-partition=N`; Vitis' complete array
 partitioning, LLVM's SROA). A frame of at most N equal slots becomes
-one register per slot. Conditions:
+one register per slot, or at most N/4 slots if some index is a
+variable, since a variable index costs a mux tree. Conditions:
 - the frame's base address is used only through copies defined once;
 - the base and its copies are used only as the base of load and store
   addresses;
 - every frame access has the same size.
 
-The checks are in `HWFast.partition_of`. Within the symbolic chain the
+The checks are in `HWFast.partition_of`. The coalescing oracle gives
+the frame's copies registers of their own, so that it can follow
+them. Within the symbolic chain the
 slots are ordinary registers:
 - a constant index reads or writes its slot;
 - a variable index reads through a balanced mux tree and writes every

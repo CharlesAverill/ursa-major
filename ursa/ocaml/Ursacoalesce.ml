@@ -73,6 +73,27 @@ let coalesce (f: coq_function) (live: Regset.t PMap.t) : BinNums.positive PTree.
                  && Hashtbl.find_opt ndefs r = Some 1 && not (List.mem r f.fn_params) ->
               Hashtbl.replace pinned r (- (1 + Hashtbl.length pinned))
           | _ -> ()) code;
+      (* -fhw-partition: the copies of the frame's address (frame + c,
+         defined once) keep numbers of their own as well, so that
+         HWFast.partition_of can track them *)
+      if !Ursaaux.option_hw_partition > 0 then begin
+        let frame = Hashtbl.create 7 in
+        List.iter (fun (_, i) -> match i with
+            | Iop (Op.Oleal (Op.Ainstack _), [], r, _) when Hashtbl.mem pinned r -> Hashtbl.replace frame r ()
+            | _ -> ()) code;
+        let changed = ref true in
+        while !changed do
+          changed := false;
+          List.iter (fun (_, i) -> match i with
+              | Iop ((Op.Oleal (Op.Aindexed _) | Op.Omove), [b], r, _)
+                when Hashtbl.mem frame b && not (Hashtbl.mem frame r)
+                     && Hashtbl.find_opt ndefs r = Some 1 && not (List.mem r f.fn_params) ->
+                  Hashtbl.replace frame r ();
+                  Hashtbl.replace pinned r (- (1 + Hashtbl.length pinned));
+                  changed := true
+              | _ -> ()) code
+        done
+      end;
       (* greedy coloring, most constrained registers first *)
       let order =
         List.stable_sort (fun a b -> compare (RS.cardinal (nb b)) (RS.cardinal (nb a)))

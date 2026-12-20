@@ -312,7 +312,16 @@ Definition partition_of (maxslots: nat) (f: function) : option fpart :=
       | Some lg =>
           let n := Z.div (f.(fn_stacksize) + s - 1) s in
           let bits := bits_for n 8 in
-          if Z.ltb 0 n && Z.leb (two_power_nat bits) (Z.of_nat maxslots) &&
+          (* a variable index costs a mux tree: frames indexed that way
+             are limited to a quarter of the slots *)
+          let dyn := PTree.fold (fun d _ i =>
+                       d || match i with
+                            | Iload _ a args _ _ | Istore _ a args _ _ =>
+                                match frame_index al s lg a args with Some (inr _) => true | _ => false end
+                            | _ => false
+                            end) f.(fn_code) false in
+          let lim := if dyn then Z.div (Z.of_nat maxslots) 4 else Z.of_nat maxslots in
+          if Z.ltb 0 n && Z.leb (two_power_nat bits) lim &&
              PTree.fold (fun ok _ i => ok && frame_uses_ok al s lg i) f.(fn_code) true
           then Some (mkfpart s lg bits (Zpos (Pos.succ (max_reg_function f)) + 9 + 5 * 64 + 6 * 64 + 4 * 64) al)
           else None
