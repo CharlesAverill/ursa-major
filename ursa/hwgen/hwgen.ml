@@ -30,6 +30,8 @@ type design = {
   descs: (int * string) list;
   kinds: (int * string) list;     (* upcall node -> kind (load, store, call, ...) *)
   memport: int list;              (* lreq laddr lsize rdata resp sreq saddr sdata ssize (HWFast.v), or [] *)
+  loadports: int list list;
+  regions: (string * int * int * int) list;  (* on-chip memories: kind (frame|rom), base register, offset, size *)       (* extra load ports: req addr size data resp (HWFast.lport_of 1, 2, ...) *)
   rule: S.t;
 }
 
@@ -40,7 +42,7 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; upcalls = [];
-                    descs = []; kinds = []; memport = []; rule = S.List [] } in
+                    descs = []; kinds = []; memport = []; loadports = []; regions = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -54,6 +56,10 @@ let parse_design (s: S.t) : design =
               d := { !d with kinds = (int_of n, atom k) :: !d.kinds }
           | S.List (S.Atom "memport" :: rs) when List.length rs = 9 ->
               d := { !d with memport = List.map int_of rs }
+          | S.List [S.Atom "region"; k; r; o; z] ->
+              d := { !d with regions = !d.regions @ [(atom k, int_of r, int_of o, int_of z)] }
+          | S.List (S.Atom "loadport" :: rs) when List.length rs = 5 ->
+              d := { !d with loadports = !d.loadports @ [List.map int_of rs] }
           | S.List [S.Atom "rule"; r] -> d := { !d with rule = r }
           | s -> fail "unexpected design field %s" (S.to_string s))
         fields;
@@ -234,26 +240,69 @@ let bus_unit buf d =
        p "  // (HWFast.v): the store port first (posted), then the load port,\n";
        p "  // which answers after URSA_MEM_LATENCY cycles (the unit waits in the\n";
        p "  // load's state).\n";
-       p "  ursa_unit_stats* st = nullptr;\n  std::uint64_t mem_wait = 0;\n";
+       let lports = [lreq; laddr; lsize; rdata; resp] :: d.loadports in
+       p "  ursa_unit_stats* st = nullptr;\n  std::uint64_t mem_wait[%d] = {0};\n" (List.length lports);
+       (* on-chip memories (-fhw-local-mem): a frame BRAM and constant ROMs,
+          selected by address; bounds latched at START from the base
+          registers; two accesses per memory per cycle (dual port), one
+          cycle of latency *)
+       let nreg = List.length d.regions in
+       p "  // on-chip memories: %s\n" (String.concat ", " (List.map (fun (k, r, o, z) -> Printf.sprintf "%s x%d%+d [%d bytes]" k r (-o) z) d.regions));
+       p "  std::uint64_t rlo[%d] = {0}, rhi[%d] = {0}; int rused[%d] = {0};\n" (max 1 nreg) (max 1 nreg) (max 1 nreg);
+       (* copy-in at START and write-back at the end of the writable globals
+          kept on chip: one 8-byte word per cycle, plus the latency *)
+       let globals = List.filter (fun (k, _, _, _) -> k = "global") d.regions in
+       let copy = List.fold_left (fun c (_, _, _, z) -> c + (z + 7) / 8) 0 globals in
+       p "  std::uint64_t copy_in = 0; bool copied_out = true; bool dirty[%d] = {false};\n" (max 1 nreg);
+       p "  void latch() {\n";
+       if globals <> [] then
+         p "    copy_in = %d + ursa_mem_latency(); copied_out = false; for (auto& x : dirty) x = false;\n" copy;
+       List.iteri (fun i (_, r, o, z) ->
+           p "    rlo[%d] = get(%d) - (std::uint64_t)(%d); rhi[%d] = rlo[%d] + %d;\n" i (ix r) o i i z) d.regions;
+       p "  }\n";
+       p "  int region(std::uint64_t a, std::uint64_t n) {\n";
+       List.iteri (fun i _ -> p "    if (a >= rlo[%d] && a + n <= rhi[%d]) return %d;\n" i i i) d.regions;
+       p "    return -1;\n  }\n";
        p "  static void check_size(std::uint64_t n) {\n";
        p "    if (n != 1 && n != 2 && n != 4 && n != 8) { std::fprintf(stderr, \"[ursa] %s: bad memory request size %%llu\\n\", (unsigned long long) n); std::abort(); }\n  }\n" d.name;
        p "  void mem_service() {\n";
+       p "    for (int i = 0; i < %d; i++) rused[i] = 0;\n" (max 1 nreg);
        p "    if (get(%d) != 0) {\n" (ix sreq);
+       p "      { int g = region(get(%d), get(%d)); if (g >= 0) { rused[g]++; dirty[g] = true; if (st) st->mem_local++; } }\n" (ix saddr) (ix ssize);
        p "      std::uint64_t a = get(%d), n = get(%d), v = get(%d);\n      check_size(n);\n" (ix saddr) (ix ssize) (ix sdata);
        p "      std::memcpy((void*)(std::uintptr_t) a, &v, n);\n";
        p "      if (st) st->mem_stores++;\n";
        p "      if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: store %%llu byte(s) at 0x%%llx <- 0x%%llx\\n\", (unsigned long long) n, (unsigned long long) a, (unsigned long long) v);\n" d.name;
        p "      set(%d, 0);\n    }\n" (ix sreq);
-       p "    if (get(%d) != 0) {\n" (ix lreq);
-       p "      if (mem_wait < ursa_mem_latency()) { mem_wait++; if (st) st->mem_stall_cycles++; return; }\n";
-       p "      mem_wait = 0;\n";
-       p "      std::uint64_t a = get(%d), n = get(%d), v = 0;\n      check_size(n);\n" (ix laddr) (ix lsize);
-       p "      std::memcpy(&v, (const void*)(std::uintptr_t) a, n);\n";
-       p "      set(%d, v); set(%d, 1); set(%d, 0);\n" (ix rdata) (ix resp) (ix lreq);
-       p "      if (st) st->mem_loads++;\n";
-       p "      if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: load %%llu byte(s) at 0x%%llx -> 0x%%llx\\n\", (unsigned long long) n, (unsigned long long) a, (unsigned long long) v);\n" d.name;
-       p "    }\n  }\n";
-       p "  void step() { this->cycle(); cycles++; mem_service(); }\n"
+       p "    bool stalled = false;\n";
+       (* load ports: independent, each with its own latency (pipelined memory) *)
+       List.iteri (fun j lp ->
+           match lp with
+           | [q; a; z; v; r] ->
+               p "    if (get(%d) != 0) {\n" (ix q);
+               p "      int g = region(get(%d), get(%d));\n" (ix a) (ix z);
+               p "      if (g >= 0) { if (rused[g] < 2) { rused[g]++; mem_wait[%d] = ursa_mem_latency(); if (st) st->mem_local++; } else { stalled = true; } }\n" j;
+               p "      if (g >= 0 && mem_wait[%d] < ursa_mem_latency()) { }\n" j;
+               p "      else if (mem_wait[%d] < ursa_mem_latency()) { mem_wait[%d]++; stalled = true; }\n" j j;
+               p "      else {\n        mem_wait[%d] = 0;\n" j;
+               p "        std::uint64_t a = get(%d), n = get(%d), v = 0;\n        check_size(n);\n" (ix a) (ix z);
+               p "        std::memcpy(&v, (const void*)(std::uintptr_t) a, n);\n";
+               p "        set(%d, v); set(%d, 1); set(%d, 0);\n" (ix v) (ix r) (ix q);
+               p "        if (st) st->mem_loads++;\n";
+               p "        if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: load (port %d) %%llu byte(s) at 0x%%llx -> 0x%%llx\\n\", (unsigned long long) n, (unsigned long long) a, (unsigned long long) v);\n" d.name j;
+               p "      }\n    }\n"
+           | _ -> ()) lports;
+       p "    if (stalled && st) st->mem_stall_cycles++;\n";
+       p "  }\n";
+       p "  void step() {\n";
+       p "    if (copy_in > 0) { copy_in--; cycles++; return; }\n";
+       p "    this->cycle(); cycles++; mem_service();\n";
+       (* write-back of the globals the unit wrote to (dirty) *)
+       p "    if (!copied_out && get(%d) != 1) {\n      copied_out = true;\n" idx_status;
+       List.iteri (fun i (k, _, _, z) ->
+           if k = "global" then p "      if (dirty[%d]) cycles += %d + ursa_mem_latency();\n" i ((z + 7) / 8)) d.regions;
+       p "    }\n";
+       p "  }\n"
    | _ ->
        p "  void step() { this->cycle(); cycles++; }\n");
   p "};\n}\n";
@@ -304,7 +353,9 @@ let bus_unit buf d =
   p "  if (ursa_trace()) {\n";
   p "    if (idx == %d) std::fprintf(stderr, \"[ursa] cpu -> MMIO[0x%%08x] %s.cmd = %%s\\n\", %s_base, v == 1 ? \"START\" : v == 2 ? \"RESUME\" : \"NONE\");\n" idx_cmd d.name m;
   p "    else std::fprintf(stderr, \"[ursa]   cpu -> MMIO[0x%%08x] %s.%%s = 0x%%llx\\n\", %s_base + idx * 8, ursa_reg_name(idx, nb), (unsigned long long)v);\n" d.name m;
-  p "  }\n  %s_get().set(idx, v);\n}\n" m;
+  p "  }\n  %s_get().set(idx, v);\n" m;
+  if d.memport <> [] then p "  if (idx == %d && v == 1) %s_get().latch();\n" idx_cmd m;
+  p "}\n";
   p "static const int %s_registered = (%s_base = ursa_register(%d, \"%s\", %s_read, %s_write, &%s_stats), 1);\n"
     m m d.unit_id d.name m m m
 
@@ -325,6 +376,7 @@ struct ursa_unit_stats {
   std::uint64_t reads = 0, writes = 0, sim_ns = 0;
   std::uint64_t kinds[9] = {0};   // upcalls by kind, as in ursa_kind_names
   std::uint64_t mem_loads = 0, mem_stores = 0, mem_stall_cycles = 0;  // memory port
+  std::uint64_t mem_local = 0;   // of which on-chip (-fhw-local-mem)
   std::map<std::uint64_t, std::uint64_t> pc_cycles;  // URSA_PROFILE=1: busy cycles by state (RTL node)
 };
 static int ursa_profile() {
@@ -352,13 +404,14 @@ inline void ursa_dump_stats() {
     const ursa_unit_stats& s = *kv.second.stats;
     std::fprintf(f, "%s\n {\"id\": %d, \"name\": \"%s\", \"starts\": %llu, \"resumes\": %llu, "
                  "\"upcalls\": %llu, \"cycles\": %llu, \"mmio_reads\": %llu, \"mmio_writes\": %llu, "
-                 "\"sim_ns\": %llu, \"mem_loads\": %llu, \"mem_stores\": %llu, \"mem_stall_cycles\": %llu, "
+                 "\"sim_ns\": %llu, \"mem_loads\": %llu, \"mem_stores\": %llu, \"mem_stall_cycles\": %llu, \"mem_local\": %llu, "
                  "\"upcall_kinds\": {", first ? "" : ",", kv.first, kv.second.name,
                  (unsigned long long)s.starts, (unsigned long long)s.resumes,
                  (unsigned long long)s.upcalls, (unsigned long long)s.cycles,
                  (unsigned long long)s.reads, (unsigned long long)s.writes,
                  (unsigned long long)s.sim_ns, (unsigned long long)s.mem_loads,
-                 (unsigned long long)s.mem_stores, (unsigned long long)s.mem_stall_cycles);
+                 (unsigned long long)s.mem_stores, (unsigned long long)s.mem_stall_cycles,
+                 (unsigned long long)s.mem_local);
     for (int k = 0; k < 9; k++)
       std::fprintf(f, "%s\"%s\": %llu", k ? ", " : "", ursa_kind_names[k], (unsigned long long)s.kinds[k]);
     std::fprintf(f, "}");

@@ -30,7 +30,7 @@ Require Tailcall Inlining Renumber Constprop CSE Deadcode.
 Require Allocation Tunneling Linearize CleanupLabels Debugvar Stacking Asmgen.
 Require Import Compiler.
 Require Import KIR RTLtoKIR HWStub.
-Require HWAddr HWCoalesce HWFast.
+Require HWAddr HWCoalesce HWFast HWSched.
 
 Local Open Scope string_scope.
 Local Open Scope error_monad_scope.
@@ -190,7 +190,8 @@ Definition transf_rtl_program_hw_fast (p: RTL.program) : res (Asm.program * list
   do p1 <- transf_rtl_opt p;
   do p1a <- time "Hardware address hoisting"
               (HWAddr.transf_program_gen (HWFast.o_memport opts) is_hardware_function) p1;
-  do p1' <- time "Hardware register coalescing" (HWCoalesce.transf_program is_hardware_function) p1a;
+  let p1s := time "Hardware scheduling" (HWSched.transf_program is_hardware_function) p1a in
+  do p1' <- time "Hardware register coalescing" (HWCoalesce.transf_program is_hardware_function) p1s;
   do (p2, designs) <- ursa_split_fast p1';
   do asm <- transf_rtl_backend p2;
   OK (asm, designs).

@@ -46,7 +46,8 @@ Local Open Scope Z_scope.
 Record options : Type := mkoptions {
   o_depth: nat;      (**r combinational depth budget of a cycle; 0: no chaining *)
   o_branches: nat;   (**r branches a cycle can go through (if-conversion) *)
-  o_memport: bool    (**r the unit has memory ports *)
+  o_memport: bool;   (**r the unit has memory ports *)
+  o_lports: nat      (**r load ports (loads in flight at once); >= 1 with [o_memport] *)
 }.
 
 (** * Memory port registers *)
@@ -67,6 +68,28 @@ Definition mport_of (f: function) : mport :=
 Definition mport_regs (mp: mport) : list reg :=
   mp_lreq mp :: mp_laddr mp :: mp_lsize mp :: mp_rdata mp :: mp_resp mp ::
   mp_sreq mp :: mp_saddr mp :: mp_sdata mp :: mp_ssize mp :: nil.
+
+(** Load ports: port 0 is the load half of [mport]; ports 1, 2, ... are
+    five more registers each, after it. *)
+Record lport : Type := mklport { lp_req: reg; lp_addr: reg; lp_size: reg; lp_data: reg; lp_resp: reg }.
+
+Definition lport_of (f: function) (j: nat) : lport :=
+  match j with
+  | O => let mp := mport_of f in mklport (mp_lreq mp) (mp_laddr mp) (mp_lsize mp) (mp_rdata mp) (mp_resp mp)
+  | S j' =>
+      let b := Zpos (Pos.succ (max_reg_function f)) + 9 + 5 * Z.of_nat j' in
+      mklport (Z.to_pos b) (Z.to_pos (b + 1)) (Z.to_pos (b + 2)) (Z.to_pos (b + 3)) (Z.to_pos (b + 4))
+  end.
+
+Definition lport_regs (lp: lport) : list reg :=
+  lp_req lp :: lp_addr lp :: lp_size lp :: lp_data lp :: lp_resp lp :: nil.
+
+(** The registers of the extra load ports 1 .. n-1. *)
+Fixpoint extra_lport_regs (f: function) (n: nat) : list reg :=
+  match n with
+  | O | S O => nil
+  | S n' => extra_lport_regs f n' ++ lport_regs (lport_of f n')
+  end.
 
 Definition chunk_size (c: memory_chunk) : Z := size_chunk c.
 
@@ -157,37 +180,93 @@ Definition flush (env: PTree.t kexpr) (a: kaction) : kaction :=
 
 Definition goto (n: node) : kaction := set_pc pcw n.
 
-(** [chain fuel first env cd nb smem n]: the rest of a block, from [n].
-    [env] maps the registers written so far in this cycle to their new
-    value (expressions over the registers at the beginning of the
-    cycle); [cd] is the depth of the guarding branch conditions, [nb]
+(** Loads in flight: the destination, the chunk, and the port. *)
+Definition pending : Type := list (reg * memory_chunk * nat).
+
+(** The states of the unit: block heads (RTL nodes), and the wait
+    states of loads in flight, numbered above the nodes: [TW k n pend]
+    waits for the loads [pend], then goes on from [n]. *)
+Inductive target : Type :=
+  | TN (n: node)
+  | TW (k: positive) (n: node) (pend: pending).
+
+Definition pend_eq (p q: pending) : {p = q} + {p <> q}.
+Proof.
+  apply list_eq_dec. intros [[a b] c] [[a' b'] c'].
+  destruct (peq a a'); [|right; congruence].
+  destruct (chunk_eq b b'); [|right; congruence].
+  destruct (Nat.eq_dec c c'); [|right; congruence].
+  left; congruence.
+Defined.
+
+(** Wait states already numbered, and the next free number: the same
+    node with the same loads in flight is the same state (otherwise a
+    loop that always ends a cycle with a load in flight would unroll). *)
+Definition wkeys : Type := (list (node * pending * positive) * positive)%type.
+
+Fixpoint wfind (l: list (node * pending * positive)) (n: node) (pend: pending) : option positive :=
+  match l with
+  | nil => None
+  | (n', p', k) :: l' => if peq n n' && (if pend_eq pend p' then true else false) then Some k else wfind l' n pend
+  end.
+
+Definition wkey (w: wkeys) (n: node) (pend: pending) : positive * wkeys :=
+  match wfind (fst w) n pend with
+  | Some k => (k, w)
+  | None => (snd w, ((n, pend, snd w) :: fst w, Pos.succ (snd w)))
+  end.
+
+Definition pend_regs (pend: pending) : list reg := List.map (fun p => fst (fst p)) pend.
+
+(** Does [i] read or write a register whose load is in flight? *)
+Definition touches (pend: pending) (i: instruction) : bool :=
+  let rs := pend_regs pend in
+  existsb (fun r => In_dec peq r rs) (instr_uses i) ||
+  match instr_defs i with Some d => In_dec peq d rs | None => false end.
+
+(** [chain fuel first env cd nb smem pend key n]: the rest of a block,
+    from [n].  [env] maps the registers written so far in this cycle to
+    their new value (expressions over the registers at the beginning of
+    the cycle); [cd] is the depth of the guarding branch conditions, [nb]
     the number of branches the cycle can still go through; [smem]
-    records that the cycle has posted its store.  Returns the action
-    and the heads it can jump to. *)
-Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem: bool) (n: node)
-  : kaction * list node :=
-  let stop := (flush env (goto n), n :: nil) in
+    records that the cycle has posted its store; [pend] are the loads
+    issued in this cycle, whose values arrive later; [key] is the next
+    free number for a wait state.  Returns the action, the states it
+    can go to, and the next free number.
+
+    A load is issued on a free port and the block goes on (Bambu and
+    LegUp overlap memory accesses the same way); the block stops where
+    an instruction needs a value in flight, at a store (the adapter
+    performs stores before loads), or when the ports run out, and goes
+    to a wait state. *)
+Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem: bool)
+               (pend: pending) (key: wkeys) (n: node)
+  : kaction * list target * wkeys :=
+  let stop :=
+    match pend with
+    | nil => (flush env (goto n), TN n :: nil, key)
+    | _ => let (k, key') := wkey key n pend in (flush env (goto k), TW k n pend :: nil, key')
+    end in
   match fuel with
   | O => stop
   | S fuel' =>
-  (* a block goes on through merge points (their logic is duplicated
-     into the predecessors) and, [nb] times, through branches (both
-     sides, in an [if]); it ends at a memory load, an upcall, a
-     jump table, or when the depth budget is spent *)
   match f.(fn_code)!n with
   | None => stop
   | Some i =>
+  if touches pend i then stop else
   if fast_upcall i then
-    (* hand [n] to the CPU, in this very cycle *)
-    (flush env (KAseq (goto n) (set_status st_upcall)), nil)
+    match pend with
+    | nil => (flush env (KAseq (goto n) (set_status st_upcall)), nil, key)
+    | _ => stop
+    end
   else
   match i with
-  | Inop s => chain fuel' false env cd nb smem s
+  | Inop s => chain fuel' false env cd nb smem pend key s
   | Iop op args res s =>
       match tr_operation op args with
       | Some e =>
           let e' := w64 (subst env e) in
-          if fits first cd e' then chain fuel' false (PTree.set res e' env) cd nb smem s else stop
+          if fits first cd e' then chain fuel' false (PTree.set res e' env) cd nb smem pend key s else stop
       | None => stop
       end
   | Icond c args s1 s2 =>
@@ -198,22 +277,36 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
           match nb with
           | S nb' =>
               let cd' := S (Nat.max cd (edepth e')) in
-              let (a1, x1) := chain fuel' false env cd' nb' smem s1 in
-              let (a2, x2) := chain fuel' false env cd' nb' smem s2 in
-              (KAif e' a1 a2, x1 ++ x2)
+              match chain fuel' false env cd' nb' smem pend key s1 with
+              | (a1, x1, k1) =>
+                  match chain fuel' false env cd' nb' smem pend k1 s2 with
+                  | (a2, x2, k2) => (KAif e' a1 a2, x1 ++ x2, k2)
+                  end
+              end
           | O =>
-              (flush env (KAwrite KRpc (KEmux e' (pc_const pcw s1) (pc_const pcw s2))), s1 :: s2 :: nil)
+              match pend with
+              | nil => (flush env (KAwrite KRpc (KEmux e' (pc_const pcw s1) (pc_const pcw s2))),
+                        TN s1 :: TN s2 :: nil, key)
+              | _ => stop
+              end
           end
       | None => stop
       end
   | Ijumptable r tbl =>
-      (flush env (KAwrite KRpc (jumptable pcw (lo32 (subst env (rd r))) tbl 0)), tbl)
+      match pend with
+      | nil => (flush env (KAwrite KRpc (jumptable pcw (lo32 (subst env (rd r))) tbl 0)), List.map TN tbl, key)
+      | _ => stop
+      end
   | Ireturn o =>
-      let e := match o with Some r => subst env (rd r) | None => KEconst 64 0 end in
-      (flush env (KAseq (KAwrite KRret e) (set_status st_done)), nil)
+      match pend with
+      | nil =>
+          let e := match o with Some r => subst env (rd r) | None => KEconst 64 0 end in
+          (flush env (KAseq (KAwrite KRret e) (set_status st_done)), nil, key)
+      | _ => stop
+      end
   | Istore ch a args src s =>
-      match mem_addr a args with
-      | Some ea =>
+      match pend, mem_addr a args with
+      | nil, Some ea =>
           let ea' := subst env ea in
           let d := subst env (rd src) in
           if smem || negb (fits first cd ea') || negb (fits first cd d) then stop else
@@ -221,20 +314,24 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
                      (KAseq (wr (mp_saddr mp) ea')
                      (KAseq (wr (mp_sdata mp) d)
                             (wr (mp_ssize mp) (KEconst 64 (chunk_size ch))))) in
-          let (a', exits) := chain fuel' false env cd nb true s in
-          (KAseq req a', exits)
-      | None => stop
+          match chain fuel' false env cd nb true pend key s with
+          | (a', x, k) => (KAseq req a', x, k)
+          end
+      | _, _ => stop
       end
   | Iload ch a args dst s =>
-      (* only reached when not first: issue the load, wait in its state *)
       match mem_addr a args with
       | Some ea =>
           let ea' := subst env ea in
-          if negb (fits first cd ea') then stop else
-          (flush env (KAseq (wr (mp_lreq mp) (KEconst 64 1))
-                     (KAseq (wr (mp_laddr mp) ea')
-                     (KAseq (wr (mp_lsize mp) (KEconst 64 (chunk_size ch))) (goto n)))),
-           n :: nil)
+          let j := List.length pend in
+          if negb (fits first cd ea') || negb (Nat.ltb j (Nat.max 1 (o_lports opts))) then stop else
+          let lp := lport_of f j in
+          let req := KAseq (wr (lp_req lp) (KEconst 64 1))
+                     (KAseq (wr (lp_addr lp) ea')
+                            (wr (lp_size lp) (KEconst 64 (chunk_size ch)))) in
+          match chain fuel' false (PTree.remove dst env) cd nb smem (pend ++ (dst, ch, j) :: nil) key s with
+          | (a', x, k) => (KAseq req a', x, k)
+          end
       | None => stop
       end
   | _ => stop
@@ -245,41 +342,43 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
 Definition cmp_reg (r: reg) (op: kbinop) (k: Z) : kexpr := bin op (rd r) (KEconst 64 k).
 
 (** The state of head [n]. *)
-Definition block (fuel: nat) (n: node) : kaction * list node :=
-  let nb := o_branches opts in
-  match f.(fn_code)!n with
-  | Some (Iload ch a args dst s) =>
-      match mem_addr a args with
-      | Some ea =>
-          (* the load's state: complete it and chain on, or issue it, or wait *)
-          let (a', exits) :=
-            chain fuel false (PTree.set dst (load_ext ch (rd (mp_rdata mp))) (PTree.empty _)) O nb false s in
-          (KAif (cmp_reg (mp_resp mp) KNe 0)
-                (KAseq (wr (mp_resp mp) (KEconst 64 0)) a')
-                (KAif (cmp_reg (mp_lreq mp) KEq 0)
-                      (KAseq (wr (mp_lreq mp) (KEconst 64 1))
-                      (KAseq (wr (mp_laddr mp) ea)
-                             (wr (mp_lsize mp) (KEconst 64 (chunk_size ch)))))
-                      KAskip),
-           exits)
-      | None => chain fuel true (PTree.empty _) O nb false n
-      end
-  | _ => chain fuel true (PTree.empty _) O nb false n
+Definition block (fuel: nat) (key: wkeys) (n: node) : kaction * list target * wkeys :=
+  chain fuel true (PTree.empty _) O (o_branches opts) false nil key n.
+
+(** A wait state: once every load in flight has answered, take the
+    values and go on from [n]. *)
+Definition wait_block (fuel: nat) (key: wkeys) (n: node) (pend: pending) : kaction * list target * wkeys :=
+  let ready := List.fold_left (fun c p => bin KAnd c (cmp_reg (lp_resp (lport_of f (snd p))) KNe 0))
+                              pend (KEconst 1 1) in
+  let env0 := List.fold_left (fun e p =>
+                 match p with (dst, ch, j) => PTree.set dst (w64 (load_ext ch (rd (lp_data (lport_of f j))))) e end)
+                 pend (PTree.empty _) in
+  let clears := List.fold_left (fun a p => KAseq (wr (lp_resp (lport_of f (snd p))) (KEconst 64 0)) a)
+                               pend KAskip in
+  match chain fuel false env0 O (o_branches opts) false nil key n with
+  | (a', x, k) => (KAif ready (KAseq clears a') KAskip, x, k)
   end.
 
-(** Worklist: the states (block heads) reachable from the start. *)
-Fixpoint states (fuel blockfuel: nat) (todo: list node) (acc: PTree.t kaction) : PTree.t kaction :=
+Definition tkey (t: target) : positive := match t with TN n => n | TW k _ _ => k end.
+
+(** Worklist: the states reachable from the start. *)
+Fixpoint states (fuel blockfuel: nat) (todo: list target) (key: wkeys) (acc: PTree.t kaction)
+  : PTree.t kaction * wkeys :=
   match fuel with
-  | O => acc
+  | O => (acc, key)
   | S fuel' =>
       match todo with
-      | nil => acc
-      | n :: todo' =>
-          match acc!n with
-          | Some _ => states fuel' blockfuel todo' acc
+      | nil => (acc, key)
+      | t :: todo' =>
+          match acc!(tkey t) with
+          | Some _ => states fuel' blockfuel todo' key acc
           | None =>
-              let (a, exits) := block blockfuel n in
-              states fuel' blockfuel (exits ++ todo') (PTree.set n a acc)
+              match (match t with
+                     | TN n => block blockfuel key n
+                     | TW k n pend => wait_block blockfuel key n pend
+                     end) with
+              | (a, exits, key') => states fuel' blockfuel (exits ++ todo') key' (PTree.set (tkey t) a acc)
+              end
           end
       end
   end.
@@ -345,18 +444,30 @@ Fixpoint prologue (c: code) (fuel: nat) (n: node) : list (reg * operation) * nod
 Definition prologue_of (f: function) : list (reg * operation) * node :=
   prologue f.(fn_code) (List.length (PTree.elements f.(fn_code))) f.(fn_entrypoint).
 
+(** The states of [f] (without its prologue), with [pcw] bits of [pc],
+    and the next free wait-state number. *)
+Definition gen_states (opts: options) (f0 f: function) (pcw: nat) : PTree.t kaction * wkeys :=
+  let n := List.length (PTree.elements f.(fn_code)) in
+  let nsucc := PTree.fold (fun k _ i => k + S (List.length (successors_instr i)))%nat f.(fn_code) O in
+  let todo := f.(fn_entrypoint) :: upcall_succs opts f pcw in
+  (* wait states are new states: room for as many as one per node and successor *)
+  states opts f0 pcw (16 * (nsucc + List.length todo + 1)) (S n) (List.map TN todo)
+         (nil, Pos.succ (max_pc_function f0)) (PTree.empty _).
+
 Definition transl_function (opts: options) (id: ident) (f0: function) : kdesign :=
   let (pro, e) := prologue_of f0 in
   (* the function without its prologue (the stub executes it) *)
   let f := mkfunction f0.(fn_sig) f0.(fn_params) f0.(fn_stacksize) f0.(fn_code) e in
-  let pcw := pc_width f0 in
-  let n := List.length (PTree.elements f.(fn_code)) in
-  let nsucc := PTree.fold (fun k _ i => k + S (List.length (successors_instr i)))%nat f.(fn_code) O in
-  let todo := f.(fn_entrypoint) :: upcall_succs opts f pcw in
-  let sts := states opts f0 pcw (nsucc + List.length todo + 1) (S n) todo (PTree.empty _) in
+  (* [pc] holds nodes and wait states: generate once to count them *)
+  let pcw0 := pc_width f0 in
+  let kmax := snd (snd (gen_states opts f0 f 62)) in
+  let pcw := Nat.max pcw0 (Z.to_nat (Z.log2 (Zpos kmax)) + 1) in
+  let sts := fst (gen_states opts f0 f pcw) in
   {| kd_name := id;
      kd_pc_width := pcw;
-     kd_regs := used_regs f0 ++ (if o_memport opts then mport_regs (mport_of f0) else nil);
+     kd_regs := used_regs f0 ++ (if o_memport opts
+                                 then mport_regs (mport_of f0) ++ extra_lport_regs f0 (o_lports opts)
+                                 else nil);
      kd_entry := f.(fn_entrypoint);
      kd_rule := fast_rule pcw f.(fn_entrypoint) sts;
      kd_upcalls := fast_upcall_nodes opts f pcw |}.

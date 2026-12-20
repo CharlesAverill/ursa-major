@@ -72,6 +72,98 @@ let upcall_kind (i: RTL.instruction) =
   | RTL.Iop _ -> "op"
   | _ -> "other"
 
+(* -fhw-local-mem: the read-only globals of the program (size in bytes),
+   set by the driver before the designs are printed. *)
+let readonly_globals : (P.t, int) Hashtbl.t = Hashtbl.create 16
+let writable_globals : (P.t, int) Hashtbl.t = Hashtbl.create 16
+
+let init_size = function
+  | AST.Init_int8 _ -> 1 | AST.Init_int16 _ -> 2 | AST.Init_int32 _ | AST.Init_float32 _ -> 4
+  | AST.Init_int64 _ | AST.Init_float64 _ -> 8 | AST.Init_addrof _ -> 8
+  | AST.Init_space z -> Z.to_int z
+
+let set_program (p: Asm.program) =
+  Hashtbl.reset readonly_globals;
+  Hashtbl.reset writable_globals;
+  List.iter (fun (id, gd) ->
+      match gd with
+      | AST.Gvar v when v.AST.gvar_readonly && not v.AST.gvar_volatile ->
+          let n = List.fold_left (fun n i -> n + init_size i) 0 v.AST.gvar_init in
+          if n > 0 && List.exists (function AST.Init_space _ -> false | _ -> true) v.AST.gvar_init then
+            Hashtbl.replace readonly_globals id n
+      | AST.Gvar v when not v.AST.gvar_volatile ->
+          let n = List.fold_left (fun n i -> n + init_size i) 0 v.AST.gvar_init in
+          if n > 0 && n <= 65536 then Hashtbl.replace writable_globals id n
+      | _ -> ())
+    p.AST.prog_defs
+
+(* Can the frame live in an on-chip memory of the unit?  Only if its
+   address never reaches the CPU: no register derived from a frame address
+   is stored to memory, passed to a call or builtin, returned, or used by
+   an upcall node (which the CPU executes). *)
+let frame_private (f: RTL.coq_function) (frame_regs: P.t list) (upcalls: P.t list) =
+  let derived = Hashtbl.create 16 in
+  List.iter (fun r -> Hashtbl.replace derived r ()) frame_regs;
+  let is_d r = Hashtbl.mem derived r in
+  let changed = ref true in
+  while !changed do
+    changed := false;
+    Maps.PTree.fold (fun () _ i ->
+        match i with
+        | RTL.Iop (_, args, r, _) when List.exists is_d args && not (is_d r) ->
+            Hashtbl.replace derived r (); changed := true
+        | _ -> ()) f.RTL.fn_code ()
+  done;
+  let escapes = ref false in
+  Maps.PTree.fold (fun () n i ->
+      let uses = match i with
+        | RTL.Istore (_, _, _, src, _) -> [src]
+        | RTL.Icall (_, ros, args, _, _) | RTL.Itailcall (_, ros, args) ->
+            args @ (match ros with Datatypes.Coq_inl r -> [r] | _ -> [])
+        | RTL.Ibuiltin (_, args, _, _) -> AST.params_of_builtin_args args
+        | RTL.Ireturn (Some r) -> [r]
+        | _ -> [] in
+      let uses = if List.mem n upcalls then uses @ RTL.instr_uses i else uses in
+      if List.exists is_d uses then escapes := true) f.RTL.fn_code ();
+  not !escapes
+
+(* The on-chip memories of a unit: (kind, base register, offset, size). *)
+let regions (d: kdesign) (f: RTL.coq_function) =
+  if not !Ursaaux.option_hw_localmem then [] else begin
+    let (pro, _) = HWFast.prologue_of f in
+    let frame = List.filter_map (fun (r, op) ->
+        match op with Op.Oleal (Op.Ainstack ofs) -> Some (r, Z.to_int ofs) | _ -> None) pro in
+    let ss = Z.to_int f.RTL.fn_stacksize in
+    let fr =
+      match frame with
+      | (r, o) :: _ when ss > 0 && frame_private f (List.map fst frame) d.kd_upcalls -> [("frame", r, o, ss)]
+      | _ -> [] in
+    (* a unit that never hands control to the CPU during a call (no
+       upcalls past its prologue) can also keep writable globals on chip:
+       copied in at START, written back at the end (charged in cycles) *)
+    let pro_regs = List.map fst pro in
+    let no_upcalls = List.for_all (fun n ->
+        match Maps.PTree.get n f.RTL.fn_code with
+        | Some (RTL.Iop (Op.Oleal (Op.Aglobal _ | Op.Ainstack _), [], r, _)) -> List.mem r pro_regs
+        | _ -> false) d.kd_upcalls in
+    let roms = List.filter_map (fun (r, op) ->
+        match op with
+        | Op.Oleal (Op.Aglobal (id, ofs)) ->
+            (match Hashtbl.find_opt readonly_globals id with
+             | Some n -> Some ("rom", r, Z.to_int ofs, n)
+             | None ->
+                 match Hashtbl.find_opt writable_globals id with
+                 | Some n when no_upcalls -> Some ("global", r, Z.to_int ofs, n)
+                 | _ -> None)
+        | _ -> None) pro in
+    (* one memory per object *)
+    let seen = Hashtbl.create 8 in
+    List.filter (fun (k, r, o, z) ->
+        let key = (k, z, o) in ignore r;
+        if k <> "frame" then true else if Hashtbl.mem seen key then false else (Hashtbl.add seen key (); true))
+      (fr @ roms)
+  end
+
 let design oc ((d: kdesign), (f: RTL.coq_function)) =
   let name = extern_atom d.kd_name in
   fprintf oc "(design\n (name %s)\n (unit %ld)\n (pcwidth %d)\n (entry %ld)\n"
@@ -86,7 +178,15 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
     fprintf oc " (memport %ld %ld %ld %ld %ld %ld %ld %ld %ld)\n"
       (r mp.HWFast.mp_lreq) (r mp.HWFast.mp_laddr) (r mp.HWFast.mp_lsize)
       (r mp.HWFast.mp_rdata) (r mp.HWFast.mp_resp)
-      (r mp.HWFast.mp_sreq) (r mp.HWFast.mp_saddr) (r mp.HWFast.mp_sdata) (r mp.HWFast.mp_ssize)
+      (r mp.HWFast.mp_sreq) (r mp.HWFast.mp_saddr) (r mp.HWFast.mp_sdata) (r mp.HWFast.mp_ssize);
+    (* the extra load ports 1 .. n-1 (HWFast.lport_of) *)
+    List.iter (fun (k, r, o, z) -> fprintf oc " (region %s %ld %d %d)\n" k (P.to_int32 r) o z) (regions d f);
+    for j = 1 to !Ursaaux.option_hw_lports - 1 do
+      let lp = HWFast.lport_of f (Camlcoq.Nat.of_int j) in
+      fprintf oc " (loadport %ld %ld %ld %ld %ld)\n"
+        (r lp.HWFast.lp_req) (r lp.HWFast.lp_addr) (r lp.HWFast.lp_size)
+        (r lp.HWFast.lp_data) (r lp.HWFast.lp_resp)
+    done
   end;
   fprintf oc " (upcalls";
   List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) d.kd_upcalls;

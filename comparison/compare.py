@@ -29,10 +29,19 @@ URSA_FLAGS = {
     "ursa-fast": ["-fhw-fast"],
     "ursa-fast-inl": ["-fhw-fast", "-fhw-inline", "-fhw-inline-loops"],
 }
+# experiments (not run by default): load ports
+URSA_EXTRA = {
+    "ursa-fast-lp1": ["-fhw-fast", "-fhw-load-ports=1"],
+    "ursa-sched": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4"],
+    "ursa-sched-inl": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-inline", "-fhw-inline-loops"],
+    "ursa-lmem": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem"],
+    "ursa-lmem-inl": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem", "-fhw-inline", "-fhw-inline-loops"],
+}
 # Bambu: default (data the top function owns in on-chip memories), and
 # with every object in external memory, as Ursa Major's units have it
 BAMBU_FLAGS = {"bambu": [], "bambu-ext": ["--memory-allocation-policy=NO_BRAM"]}
 TOOLS = ["gcc"] + list(URSA_FLAGS) + list(BAMBU_FLAGS) + ["vericert"]
+URSA_FLAGS.update(URSA_EXTRA)
 SYNTH_DEVICE = ["--85k", "--package", "CABGA381"]   # Lattice ECP5 (open flow: Yosys + nextpnr)
 
 

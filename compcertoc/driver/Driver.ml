@@ -106,7 +106,8 @@ let compile_c_file sourcename ifile ofile =
              UrsaCompiler.transf_c_program_hw_fast
                { HWFast.o_depth = Camlcoq.Nat.of_int !Ursaaux.option_hw_depth;
                  HWFast.o_branches = Camlcoq.Nat.of_int !Ursaaux.option_hw_branches;
-                 HWFast.o_memport = !Ursaaux.option_hw_memport } csyntax
+                 HWFast.o_memport = !Ursaaux.option_hw_memport;
+                 HWFast.o_lports = Camlcoq.Nat.of_int !Ursaaux.option_hw_lports } csyntax
            else UrsaCompiler.transf_c_program_hw csyntax) with
     | Errors.OK (asm, designs) ->
         begin match Asmexpand.expand_program asm with
@@ -116,7 +117,7 @@ let compile_c_file sourcename ifile ofile =
     | Errors.Error msg ->
       let loc = file_loc sourcename in
         fatal_error loc "%a"  print_error msg in
-  if designs <> [] then ursa_process_designs sourcename designs;
+  if designs <> [] then begin PrintKIR.set_program asm; ursa_process_designs sourcename designs end;
   (* Dump Asm in binary and JSON format *)
   AsmToJSON.print_if asm sourcename;
   (* Print Asm in text form *)
@@ -279,6 +280,12 @@ Ursa Major (heterogeneous compilation) options:
                  branches (both sides computed, if-conversion) [2]
   -fno-hw-memport  Fast units without the memory port (loads and stores
                  are upcalls)
+  -fhw-load-ports=<n>  Like -fhw-fast; up to <n> loads in flight at once,
+                 the block going on while they are [2]
+  -fhw-sched     Like -fhw-fast; reorder straight-line code so that loads
+                 issue early (list scheduling) [off]
+  -fhw-local-mem  Like -fhw-fast; the frame (if its address stays in the
+                 unit) and read-only tables in on-chip memories [off]
   Environment: URSA_HWGEN (path of ursa-hwgen), URSA_TRACE=1 (trace the
                  CPU <-> hardware MMIO protocol when the program runs)
 |} ^
@@ -460,6 +467,13 @@ let cmdline_actions =
         Ursaaux.option_hw_fast := true;
         Ursaaux.option_hw_branches := int_of_string (String.sub s 14 (String.length s - 14)));
       Exact "-fhw-memport", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := true);
+      Prefix "-fhw-load-ports=", Self (fun s ->
+        Ursaaux.option_hw_fast := true;
+        Ursaaux.option_hw_lports := max 1 (int_of_string (String.sub s 16 (String.length s - 16))));
+      Exact "-fhw-local-mem", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_localmem := true);
+      Exact "-fno-hw-local-mem", Self (fun _ -> Ursaaux.option_hw_localmem := false);
+      Exact "-fhw-sched", Self (fun _ -> Ursaaux.option_hw_fast := true; Urssched.enabled := true);
+      Exact "-fno-hw-sched", Self (fun _ -> Urssched.enabled := false);
       Exact "-fno-hw-memport", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := false);
       Prefix "-fhardware-functions=", Self (fun s ->
         Ursaaux.add_hw_names (String.sub s 21 (String.length s - 21))) ]

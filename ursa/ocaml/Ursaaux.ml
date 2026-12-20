@@ -40,6 +40,8 @@ let option_hw_fast = ref false
 let option_hw_depth = ref 8
 let option_hw_branches = ref 2
 let option_hw_memport = ref true
+let option_hw_lports = ref 2   (* -fhw-load-ports=N: loads in flight at once *)
+let option_hw_localmem = ref false   (* -fhw-local-mem: frame BRAM and constant ROMs *)
 
 (* -fno-hw-inline: do not inline the callees of hardware functions into
    them (backend/Inliningaux.ml; a heuristic, the compiler stays verified). *)

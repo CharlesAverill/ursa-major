@@ -120,6 +120,7 @@ Extract Constant Compiler.time  => "Timing.time_coq".
 (* Ursa Major *)
 Extract Constant UrsaCompiler.is_hardware_function => "Ursaaux.is_hardware_function".
 Extract Constant HWCoalesce.coalesce => "Ursacoalesce.coalesce".
+Extract Constant HWSched.schedule => "Urssched.schedule".
 Extract Constant HWStub.mmio_read_ident => "fun k -> Camlcoq.intern_string (mmio_read_name k)".
 Extract Constant HWStub.unit_id_of =>
   "fun id -> Camlcoq.Z.of_sint (Ursaaux.unit_id_of (Camlcoq.extern_atom id))".
@@ -151,7 +152,7 @@ Cd "extraction".
 
 Separate Extraction
    Compiler.transf_c_program Compiler.transf_cminor_program
-   UrsaCompiler.transf_c_program_hw UrsaCompiler.transf_c_program_hw_fast HWFast.mport_of
+   UrsaCompiler.transf_c_program_hw UrsaCompiler.transf_c_program_hw_fast HWFast.mport_of HWFast.lport_of
    Cexec.do_initial_state Cexec.do_step Cexec.at_final_state
    Ctypes.build_composite_env Ctypes.layout_struct
    Initializers.transl_init Initializers.constval
