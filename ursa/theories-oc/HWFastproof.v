@@ -645,4 +645,275 @@ Qed.
 
 End STATE.
 
+(** * A fast unit's cycles refine the value-level unit's steps
+
+    The circuit lags behind the value-level unit within a block: the
+    circuit state [st] still encodes the block's head, while the unit
+    [x] is at a later node of the block's chain; the cycle that the
+    circuit will run is the rest of the chain from [x].  The measure is
+    the chain's remaining fuel. *)
+
+Section CYCLE.
+
+Variable sts: PTree.t kaction.
+Variable bf: nat.
+Hypothesis BF: bf <> O.
+Hypothesis STS_BLOCK: forall n a, sts!n = Some a -> a = fst (block opts f pcw bf n).
+Hypothesis STS_PC: forall n a, sts!n = Some a -> Ple n maxpc.
+Hypothesis STS_CLOSED:
+  forall n a, sts!n = Some a -> forall s, In s (snd (block opts f pcw bf n)) -> sts!s <> None.
+Hypothesis STS_ENTRY: sts!(f.(fn_entrypoint)) <> None.
+
+Notation rule := (fast_rule pcw f.(fn_entrypoint) sts).
+
+Lemma block_nomem n:
+  block opts f pcw bf n = chain opts f pcw bf true (PTree.empty _) O (o_branches opts) false n.
+Proof.
+  unfold block. destruct (f.(fn_code)!n) as [[]|]; try reflexivity.
+  unfold mem_addr. rewrite NOMEM. reflexivity.
+Qed.
+
+Lemma exec_rule_busy st n a:
+  st KRstatus = st_busy -> st KRpc = Zpos n -> sts!n = Some a ->
+  exec_kaction W st nil st rule = exec_kaction W st nil st a.
+Proof.
+  intros S PC A. unfold fast_rule. rewrite exec_if_eq, S.
+  replace (Z.eqb st_busy (mask ctl_width st_busy)) with true by reflexivity.
+  apply (dispatch_sts pcw W st n PC); auto. intros n0 j J. apply pc_fits. eapply STS_PC; eauto.
+Qed.
+
+Definition fmatch (i: nat) (st: kstate) (x: vunit) : Prop :=
+  (vu_status x <> st_busy /\ unit_enc base f x st)
+  \/ (exists first env cd nb n,
+        pinv st x env n /\
+        exec_kaction W st nil st rule =
+          exec_kaction W st nil st (fst (chain opts f pcw i first env cd nb false n)) /\
+        (forall s, In s (snd (chain opts f pcw i first env cd nb false n)) -> sts!s <> None)).
+
+Lemma at_head st x a:
+  unit_enc base f x st -> vu_status x = st_busy -> sts!(vu_pc x) = Some a ->
+  pinv st x (PTree.empty _) (vu_pc x) /\
+  exec_kaction W st nil st rule =
+    exec_kaction W st nil st (fst (chain opts f pcw bf true (PTree.empty _) O (o_branches opts) false (vu_pc x))) /\
+  (forall s, In s (snd (chain opts f pcw bf true (PTree.empty _) O (o_branches opts) false (vu_pc x))) -> sts!s <> None).
+Proof.
+  intros E B A. split; [|split].
+  - constructor; auto.
+    + rewrite (ue_status _ _ _ _ E). auto.
+    + apply (ue_cmd _ _ _ _ E).
+    + apply (ue_cmd_rng _ _ _ _ E).
+    + apply (ue_pc_rng _ _ _ _ E).
+    + apply (ue_ret _ _ _ _ E).
+    + apply env_ok_empty.
+    + intros r. rewrite upd_empty. apply (ue_regs _ _ _ _ E).
+  - rewrite (exec_rule_busy st (vu_pc x) a); auto.
+    + rewrite (STS_BLOCK _ _ A), block_nomem. auto.
+    + rewrite (ue_status _ _ _ _ E); auto.
+    + apply (ue_pc _ _ _ _ E).
+  - rewrite <- block_nomem. eapply STS_CLOSED; eauto.
+Qed.
+
+Lemma fmatch_head st x a:
+  unit_enc base f x st -> vu_status x = st_busy -> sts!(vu_pc x) = Some a -> fmatch bf st x.
+Proof.
+  intros E B A. right. exists true, (PTree.empty _), O, (o_branches opts), (vu_pc x). apply at_head with a; auto.
+Qed.
+
+Lemma fmatch_synced st x:
+  unit_enc base f x st -> (vu_status x = st_busy -> sts!(vu_pc x) <> None) -> exists i, fmatch i st x.
+Proof.
+  intros E H. destruct (zeq (vu_status x) st_busy) as [B|B].
+  - destruct (sts!(vu_pc x)) as [a|] eqn:A; [|exfalso; apply (H B); auto].
+    exists bf. eapply fmatch_head; eauto.
+  - exists O. left. auto.
+Qed.
+
+Lemma kcycle_exec st a w st1:
+  exec_kaction W st nil st rule = exec_kaction W st nil st a ->
+  exec_kaction W st nil st a = Some (w, st1) ->
+  kcycle W rule st = Some st1.
+Proof. intros E1 E2. unfold kcycle. rewrite E1, E2. auto. Qed.
+
+(** The end of a cycle that the unit reached by its own steps. *)
+Lemma res_fmatch st a x xs:
+  exec_kaction W st nil st rule = exec_kaction W st nil st a ->
+  (forall s, In s xs -> sts!s <> None) ->
+  res_ok st a x xs ->
+  exists st1 i, kcycle W rule st = Some st1 /\ fmatch i st1 x.
+Proof.
+  intros E CL (w & st1 & EX & ENC & IN). exists st1.
+  destruct (fmatch_synced st1 x ENC) as [i M].
+  - intros B. apply CL. auto.
+  - exists i; split; auto. eapply kcycle_exec; eauto.
+Qed.
+
+(** A head with code always makes progress in its cycle. *)
+Lemma head_step st x a m x':
+  unit_enc base f x st -> vu_status x = st_busy -> sts!(vu_pc x) = Some a ->
+  realizes base m -> vtick f m x x' ->
+  (exists st1 i, kcycle W rule st = Some st1 /\ fmatch i st1 x')
+  \/ (exists i, (i < bf)%nat /\ fmatch i st x').
+Proof.
+  intros E B A REAL T. destruct (at_head st x a E B A) as (P & EX & CL).
+  destruct (chain_step st x bf true (PTree.empty _) O (o_branches opts) (vu_pc x) P) as [[STOP NP] | STEP].
+  - exfalso. destruct NP as [NP|[NP|NP]]; try discriminate; try contradiction.
+    destruct (vtick_busy f m x x' B T) as (i & C & _). congruence.
+  - destruct (STEP m x' REAL T) as [R | (fuel' & env' & cd' & nb' & n' & LT & P' & EQ & INC)].
+    + left. eapply res_fmatch; eauto.
+    + right. exists fuel'. split; auto. right. exists false, env', cd', nb', n'. split; auto. split.
+      * rewrite EX. apply EQ.
+      * intros s IN. apply CL. apply INC; auto.
+Qed.
+
+Theorem fast_cycle i st x m x':
+  fmatch i st x -> realizes base m -> vtick f m x x' ->
+  (vu_status x <> st_busy -> vu_cmd x = cmd_resume -> sts!(vu_pc x) <> None) ->
+  (exists i', (i' < i)%nat /\ fmatch i' st x')
+  \/ (exists st1 i', kcycle W rule st = Some st1 /\ fmatch i' st1 x')
+  \/ (exists st1 st2 i', kcycle W rule st = Some st1 /\ kcycle W rule st1 = Some st2 /\ fmatch i' st2 x').
+Proof.
+  intros M REAL T RES. destruct M as [[NB E] | (first & env & cd & nb & n & P & EX & CL)].
+  - (* the unit is not busy: START or RESUME *)
+    right; left.
+    unfold kcycle, fast_rule, cmd_is. rewrite !exec_if_eq. rewrite (ue_status _ _ _ _ E), (ue_cmd _ _ _ _ E).
+    change (mask ctl_width st_busy) with 1. change (mask ctl_width cmd_start) with 1.
+    change (mask ctl_width cmd_resume) with 2.
+    inversion T as [y S C | y S C | y i0 S C U | y s S C | y op args res s e v S C TR EV
+                   | y c args s1 s2 e b S C TR EV | y r tbl n s S C R N | y o S C]; subst y x';
+      try (exfalso; apply NB; auto; fail).
+    + unfold st_busy in S. rewrite (proj2 (Z.eqb_neq _ _) S). unfold cmd_start in C. rewrite C. cbn [Z.eqb Pos.eqb].
+      unfold set_pc, set_status, clear_cmd, pc_const.
+      rewrite exec_seq, exec_write by auto. rewrite exec_seq, exec_write by (cbn; intuition discriminate).
+      rewrite exec_write by (cbn; intuition discriminate).
+      cbn [eval_kexpr snd].
+      set (st1 := kset (kset (kset st KRpc (mask (W KRpc) (mask pcw (Zpos (fn_entrypoint f)))))
+                             KRstatus (mask (W KRstatus) (mask ctl_width st_busy)))
+                       KRcmd (mask (W KRcmd) (mask ctl_width cmd_none))).
+      destruct (sts!(fn_entrypoint f)) as [a|] eqn:A; [|congruence].
+      exists st1, bf. split; auto. eapply fmatch_head; eauto.
+      assert (LE: Ple (fn_entrypoint f) maxpc).
+      { eapply STS_PC; eauto. }
+      constructor; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs]; unfold st1.
+      * rewrite kset_other, kset_same by discriminate. reflexivity.
+      * rewrite kset_same. reflexivity.
+      * rewrite !kset_other by discriminate. rewrite kset_same. apply mask_pc. auto.
+      * rewrite !kset_other by discriminate. apply (ue_ret _ _ _ _ E).
+      * intros r. rewrite !kset_other by discriminate. apply (ue_regs _ _ _ _ E).
+      * unfold st_busy; lia.
+      * unfold cmd_none; lia.
+      * auto.
+    + unfold st_busy in S. rewrite (proj2 (Z.eqb_neq _ _) S). unfold cmd_resume in C. rewrite C. cbn [Z.eqb Pos.eqb].
+      unfold set_status, clear_cmd.
+      rewrite exec_seq, exec_write by auto. rewrite exec_write by (cbn; intuition discriminate).
+      cbn [eval_kexpr snd].
+      set (st1 := kset (kset st KRstatus (mask (W KRstatus) (mask ctl_width st_busy)))
+                       KRcmd (mask (W KRcmd) (mask ctl_width cmd_none))).
+      destruct (sts!(vu_pc x)) as [a|] eqn:A; [|exfalso; apply (RES NB C); auto].
+      exists st1, bf. split; auto. eapply fmatch_head; eauto.
+      constructor; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs]; unfold st1.
+      * rewrite kset_other, kset_same by discriminate. reflexivity.
+      * rewrite kset_same. reflexivity.
+      * rewrite !kset_other by discriminate. apply (ue_pc _ _ _ _ E).
+      * rewrite !kset_other by discriminate. apply (ue_ret _ _ _ _ E).
+      * intros r. rewrite !kset_other by discriminate. apply (ue_regs _ _ _ _ E).
+      * unfold st_busy; lia.
+      * unfold cmd_none; lia.
+      * apply (ue_pc_rng _ _ _ _ E).
+  - (* the unit is in a chain *)
+    destruct (chain_step st x i first env cd nb n P) as [[STOP _] | STEP].
+    + (* the chain stops at [x]: the circuit catches up, then [x] is a head *)
+      destruct STOP as (w & st1 & EX1 & E1 & IN1).
+      assert (B: vu_status x = st_busy) by apply (pi_xstatus _ _ _ _ P).
+      destruct (sts!(vu_pc x)) as [a|] eqn:A; [|exfalso; eapply CL; eauto].
+      assert (K1: kcycle W rule st = Some st1) by (eapply kcycle_exec; eauto).
+      destruct (head_step st1 x a m x' E1 B A REAL T) as [(st2 & i' & K2 & M2) | (i' & _ & M2)].
+      * right; right. exists st1, st2, i'. auto.
+      * right; left. exists st1, i'. auto.
+    + destruct (STEP m x' REAL T) as [R | (fuel' & env' & cd' & nb' & n' & LT & P' & EQ & INC)].
+      * right; left. eapply res_fmatch; eauto.
+      * left. exists fuel'. split; auto. right. exists false, env', cd', nb', n'. split; auto. split.
+        -- rewrite EX. apply EQ.
+        -- intros s IN. apply CL. apply INC; auto.
+Qed.
+
+End CYCLE.
+
 End CHAIN.
+
+(** * The design emitted by the compiler *)
+
+Section DESIGN.
+
+Variable base: Values.block -> Z.
+Variable opts: options.
+Hypothesis NOMEM: o_memport opts = false.
+Variable id: ident.
+Variable f0: function.
+Hypothesis BOUNDS: stub_bounds_ok f0 = true.
+Hypothesis CHECK: fast_check opts f0 = true.
+
+Notation f := (fast_fn f0).
+Notation d := (HWFast.transl_function opts id f0).
+Notation sts := (fast_states opts f0).
+
+Lemma fast_fn_code: (fast_fn f0).(fn_code) = f0.(fn_code).
+Proof. reflexivity. Qed.
+
+Lemma fast_width: forall r, kreg_width d r = HWFast.W (pc_width f) r.
+Proof. intros r; destruct r; reflexivity. Qed.
+
+Lemma fast_rule_eq: kd_rule d = fast_rule (pc_width f) f.(fn_entrypoint) sts.
+Proof. reflexivity. Qed.
+
+Lemma fast_succb pc i s:
+  f.(fn_code)!pc = Some i -> In s (successors_instr i) -> Ple s (max_pc_function f).
+Proof. intros C IN. exact (bounds_succ f0 BOUNDS pc i s C IN). Qed.
+
+Lemma fast_sts_block n a: sts!n = Some a -> a = fst (block opts f (pc_width f) (block_fuel f0) n).
+Proof.
+  apply states_blocks. intros n0 a0 E. rewrite PTree.gempty in E. discriminate.
+Qed.
+
+Lemma fast_check_spec:
+  (forall n, In n (fast_todo opts f0) -> sts!n <> None) /\
+  (forall n a, sts!n = Some a ->
+     Ple n (max_pc_function f) /\
+     forall s, In s (snd (block opts f (pc_width f) (block_fuel f0) n)) -> sts!s <> None).
+Proof.
+  generalize CHECK. unfold fast_check. intros C. apply andb_prop in C. destruct C as [C1 C2].
+  rewrite forallb_forall in C1. rewrite PTree_Properties.for_all_correct in C2. split.
+  - intros n IN. specialize (C1 n IN). destruct (sts!n); congruence.
+  - intros n a E. specialize (C2 n a E). apply andb_prop in C2. destruct C2 as [L C2].
+    split. apply Pos.leb_le; auto.
+    intros s IN. rewrite forallb_forall in C2. specialize (C2 s IN). destruct (sts!s); congruence.
+Qed.
+
+Lemma fast_entry_in: sts!(f.(fn_entrypoint)) <> None.
+Proof. apply (proj1 fast_check_spec). cbn. auto. Qed.
+
+(** The resumption points of the stub are heads. *)
+Lemma fast_resume_in n: In n (upcall_succs opts f (pc_width f0)) -> sts!n <> None.
+Proof. intros IN. apply (proj1 fast_check_spec). cbn. auto. Qed.
+
+Theorem fast_design_cycle i st x m x':
+  fmatch base opts f sts i st x -> realizes base m -> vtick f m x x' ->
+  (vu_status x <> st_busy -> vu_cmd x = cmd_resume -> sts!(vu_pc x) <> None) ->
+  (exists i', (i' < i)%nat /\ fmatch base opts f sts i' st x')
+  \/ (exists st1 i', kcycle (kreg_width d) (kd_rule d) st = Some st1 /\ fmatch base opts f sts i' st1 x')
+  \/ (exists st1 st2 i', kcycle (kreg_width d) (kd_rule d) st = Some st1 /\
+                         kcycle (kreg_width d) (kd_rule d) st1 = Some st2 /\ fmatch base opts f sts i' st2 x').
+Proof.
+  intros M REAL T RES.
+  exact (fast_cycle base opts NOMEM f fast_succb sts (block_fuel f0) ltac:(discriminate)
+           fast_sts_block (fun n a E => proj1 (proj2 fast_check_spec n a E))
+           (fun n a E => proj2 (proj2 fast_check_spec n a E)) fast_entry_in i st x m x' M REAL T RES).
+Qed.
+
+(** A ready unit is synchronized: the circuit encodes it. *)
+Lemma fmatch_ready i st x: fmatch base opts f sts i st x -> vu_status x <> st_busy -> unit_enc base f x st.
+Proof.
+  intros [[_ E] | (first & env & cd & nb & n & P & _)] NB; auto.
+  exfalso. apply NB. apply (pi_xstatus _ _ _ _ _ _ P).
+Qed.
+
+End DESIGN.
