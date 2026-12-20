@@ -18,9 +18,8 @@ work=$src/_build/ursa-compcert
 mkdir -p "$work"
 
 # 1. Sync the sources (tracked or new, not ignored: generated files excluded).
-(cd "$src" && git ls-files -z --cached --others --exclude-standard \
-                 compcert ursa/theories ursa/ocaml ursa/include) |
-  rsync -a --from0 --files-from=- "$src" "$work"
+#    Files deleted from the source are deleted here too (sync-tree.sh).
+sh "$src/ursa/build/sync-tree.sh" "$src" "$work" compcert ursa/theories ursa/ocaml ursa/include
 
 # 2. Configure (once) and build.
 cd "$work/compcert"
@@ -33,6 +32,9 @@ jobs=${URSA_JOBS:-4}                    # memory: at most 4 Rocq jobs
 if [ ! -f .depend ] || [ -n "$(find . ../ursa/theories -name '*.v' -newer .depend | head -1)" ]; then
   make KOIKADIR="$koika" depend >"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
 fi
+# Likewise .depend.extr, the OCaml dependencies, which upstream recomputes
+# only after an extraction: recompute it on every build (it is cheap).
+rm -f .depend.extr
 make -j"$jobs" KOIKADIR="$koika" all >>"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
 make KOIKADIR="$koika" install >>"$work/build.log" 2>&1 || { tail -40 "$work/build.log"; exit 1; }
 

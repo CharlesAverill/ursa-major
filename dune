@@ -17,15 +17,12 @@
  (targets compcertoc.proved)
  (deps
   ursa/build/build-compcertoc.sh
+  ursa/build/sync-tree.sh
   ursa/build/compcertoc-Makefile.config
   ursa/build/allowed-axioms.txt
-  (glob_files koika/coq/*.vo)
-  (glob_files_rec compcertoc/*.v)
-  (glob_files_rec compcertoc/*.vp)
-  (glob_files_rec compcertoc/*Makefile*)
-  compcertoc/configure
-  compcertoc/coqrel/_CoqProject
-  (glob_files_rec ursa/theories-oc/*.v))
+  (glob_files_rec koika/coq/*.vo)
+  (source_tree compcertoc)
+  (source_tree ursa/theories-oc))
  (action
   (run sh %{dep:ursa/build/build-compcertoc.sh} %{targets})))
 
@@ -34,23 +31,12 @@
   (dir dist))
  (deps
   ursa/build/build-compcert.sh
-  (glob_files koika/coq/*.vo)
-  (glob_files_rec compcert/*.v)
-  (glob_files_rec compcert/*.vp)
-  (glob_files_rec compcert/*.vy)
-  (glob_files_rec compcert/*.ml)
-  (glob_files_rec compcert/*.mli)
-  (glob_files_rec compcert/*.mll)
-  (glob_files_rec compcert/*.mly)
-  (glob_files_rec compcert/*.c)
-  (glob_files_rec compcert/*.h)
-  (glob_files_rec compcert/*.S)
-  (glob_files_rec compcert/*Makefile*)
-  compcert/configure
-  compcert/VERSION
-  (glob_files ursa/theories/*.v)
-  (glob_files ursa/ocaml/*.ml)
-  (glob_files ursa/include/*.h))
+  ursa/build/sync-tree.sh
+  (glob_files_rec koika/coq/*.vo)
+  (source_tree compcert)
+  (source_tree ursa/theories)
+  (source_tree ursa/ocaml)
+  (source_tree ursa/include))
  (action
   (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist)))
 
@@ -61,14 +47,13 @@
   (dir dist-verified))
  (deps
   ursa/build/build-ccomp-oc.sh
+  ursa/build/sync-tree.sh
   compcertoc.proved
   dist
-  (glob_files_rec compcertoc/*.ml)
-  (glob_files_rec compcertoc/*.mli)
-  (glob_files_rec compcertoc/*.mll)
-  (glob_files_rec compcertoc/*.mly)
-  compcertoc/extraction/extraction.v
-  (glob_files ursa/ocaml/*.ml))
+  (glob_files_rec koika/coq/*.vo)
+  (source_tree compcertoc)
+  (source_tree ursa/theories-oc)
+  (source_tree ursa/ocaml))
  (action
   (run sh %{dep:ursa/build/build-ccomp-oc.sh} compcertoc.proved dist dist-verified)))
 

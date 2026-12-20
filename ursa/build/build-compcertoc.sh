@@ -16,14 +16,8 @@ src=$(cd ../.. && pwd)
 koika=$(realpath koika/coq)             # the vendored Koika, compiled by dune
 work=$src/_build/ursa-compcertoc
 mkdir -p "$work"
-(cd "$src" && git ls-files -z --cached --others --exclude-standard compcertoc ursa/theories-oc) |
-  rsync -a --from0 --files-from=- "$src" "$work"
-# Drop Rocq files that no longer exist in the source tree (and their products).
-for f in "$work"/ursa/theories-oc/*.v; do
-  [ -e "$f" ] || continue
-  b=$(basename "$f" .v)
-  [ -e "$src/ursa/theories-oc/$b.v" ] || rm -f "$f" "${f%.v}.vo" "${f%.v}.vok" "${f%.v}.vos" "${f%.v}.glob"
-done
+# Files deleted from the source are deleted here too (sync-tree.sh).
+sh "$src/ursa/build/sync-tree.sh" "$src" "$work" compcertoc ursa/theories-oc
 log=$work/build.log
 : >"$log"
 jobs=${URSA_JOBS:-4}

@@ -17,9 +17,10 @@ dest=$(pwd)/$3
 src=$(cd ../.. && pwd)
 koika=$(realpath koika/coq)
 work=$src/_build/ursa-compcertoc
-# Sync the OCaml sources too (the proofs rule syncs only when a .v changes).
-(cd "$src" && git ls-files -z --cached --others --exclude-standard compcertoc ursa/ocaml) |
-  rsync -a --from0 --files-from=- "$src" "$work"
+# The proofs rule has synced compcertoc and ursa/theories-oc only if a
+# file it depends on changed: sync again, with Ursa Major's OCaml glue.
+sh "$src/ursa/build/sync-tree.sh" "$src" "$work" compcertoc ursa/theories-oc
+sh "$src/ursa/build/sync-tree.sh" "$src" "$work" ursa/ocaml
 log=$work/ccomp.log
 : >"$log"
 jobs=${URSA_JOBS:-4}
@@ -30,6 +31,12 @@ cd "$work/compcertoc"
 menhir=$(ocamlfind query menhirLib 2>/dev/null || true)
 [ -n "$menhir" ] || menhir=$(dirname "$(command -v menhir)")/../lib/menhirLib
 inc="-R $work/ursa/theories-oc compcert.ursa -Q $koika Koika"
+# CompCertOC's extraction/STAMP depends only on CompCertOC's own .vo files:
+# extract again whenever Ursa Major's theories, or extraction.v, are newer.
+if [ -f extraction/STAMP ] &&
+   [ -n "$(find ../ursa/theories-oc -name '*.vo' -newer extraction/STAMP | head -1)" ]; then
+  rm -f extraction/STAMP
+fi
 make URSA_COQINCLUDES="$inc" extraction >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 # OCaml dependencies may change with the sources: recompute them.
 rm -f .depend.extr
