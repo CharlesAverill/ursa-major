@@ -110,3 +110,18 @@ These include DEBIE (185 hardware units in one program), Monocypher
 
 `--mode random` (random subsets of functions) has only been run on the
 smoke subset so far.
+
+## The verified compiler (`dist-verified`)
+
+`ursa_correct` is about the CompCertOC instance of Ursa Major, which
+`dune build` extracts to `_build/default/dist-verified/bin/ccomp`
+(docs/correctness.md §3.5). The same corpus in mode `each` (one function
+in hardware at a time), with that compiler: results are in
+`ursa/tests/fuzz/results/verified-each.json`.
+
+| programs | configurations | PASS | CRASH | MISMATCH |
+|---|---|---|---|---|
+| 96 | 1743 | 1742 | 1 (`rijndael_enc_encfile`, the benchmark overflow above) | 0 |
+
+All 96 programs compile with it. Its front end is CompCert 3.13's, with
+CompCert 3.18's handling of unknown pragmas.
