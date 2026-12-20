@@ -38,6 +38,7 @@
 
 Require Import Coqlib Maps AST Integers Op Registers RTL Memdata.
 Require Import KIR KIRwf RTLtoKIR.
+Require Errors RTLtyping.
 
 Local Open Scope Z_scope.
 
@@ -48,7 +49,8 @@ Record options : Type := mkoptions {
   o_branches: nat;   (**r branches a cycle can go through (if-conversion) *)
   o_memport: bool;   (**r the unit has memory ports *)
   o_lports: nat;     (**r load ports (loads in flight at once); >= 1 with [o_memport] *)
-  o_fports: nat      (**r floating-point unit ports (0: float operations are upcalls) *)
+  o_fports: nat;     (**r floating-point unit ports (0: float operations are upcalls) *)
+  o_narrow: bool     (**r 32-bit registers for 32-bit values *)
 }.
 
 (** * Memory port registers *)
@@ -207,6 +209,9 @@ Section TRANSL.
 Variable opts: options.
 Variable f: function.
 Variable pcw: nat.
+(** The registers that hold 32-bit values ([int], [float32]): written
+    masked to 32 bits, so that synthesis removes their upper halves. *)
+Variable narrow: PTree.t unit.
 Let mp := mport_of f.
 
 (** [cd] is the depth of the branch conditions that guard the current
@@ -242,8 +247,14 @@ Definition fast_upcall (i: instruction) : bool :=
 
 Definition wr (r: reg) (e: kexpr) : kaction := KAwrite (KRpseudo r) e.
 
+Definition narrowed (r: reg) (e: kexpr) : kexpr :=
+  match narrow!r with
+  | Some _ => KEunop (KZExt data_width) (KEunop (KSlice 0 32) e)
+  | None => e
+  end.
+
 Definition flush (env: PTree.t kexpr) (a: kaction) : kaction :=
-  PTree.fold (fun acc r e => KAseq (wr r e) acc) env a.
+  PTree.fold (fun acc r e => KAseq (wr r (narrowed r e)) acc) env a.
 
 Definition goto (n: node) : kaction := set_pc pcw n.
 
@@ -543,12 +554,26 @@ Definition prologue_of (f: function) : list (reg * operation) * node :=
 
 (** The states of [f] (without its prologue), with [pcw] bits of [pc],
     and the next free wait-state number. *)
+(** The registers of [f] whose type is a 32-bit one. *)
+Definition narrow_regs (opts: options) (f: function) : PTree.t unit :=
+  if o_narrow opts then
+    match RTLtyping.type_function f with
+    | Errors.OK env =>
+        List.fold_left (fun t r =>
+          match env r with
+          | Tint | Tsingle | Tany32 => PTree.set r tt t
+          | _ => t
+          end) (used_regs f) (PTree.empty _)
+    | Errors.Error _ => PTree.empty _
+    end
+  else PTree.empty _.
+
 Definition gen_states (opts: options) (f0 f: function) (pcw: nat) : PTree.t kaction * wkeys :=
   let n := List.length (PTree.elements f.(fn_code)) in
   let nsucc := PTree.fold (fun k _ i => k + S (List.length (successors_instr i)))%nat f.(fn_code) O in
   let todo := f.(fn_entrypoint) :: upcall_succs opts f pcw in
   (* wait states are new states: room for as many as one per node and successor *)
-  states opts f0 pcw (16 * (nsucc + List.length todo + 1)) (S n) (List.map TN todo)
+  states opts f0 pcw (narrow_regs opts f0) (16 * (nsucc + List.length todo + 1)) (S n) (List.map TN todo)
          (nil, Pos.succ (max_pc_function f0)) (PTree.empty _).
 
 Definition transl_function (opts: options) (id: ident) (f0: function) : kdesign :=

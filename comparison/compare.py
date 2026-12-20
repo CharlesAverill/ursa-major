@@ -36,6 +36,7 @@ URSA_FLAGS = {
     "ursa-opt-glob": OPT + ["-fhw-local-globals"],
     "ursa-opt-glob-inl": OPT + ["-fhw-local-globals"] + INL,
 }
+URSA_FLAGS_NARROW = {k + "-n": v + ["-fhw-narrow"] for k, v in URSA_FLAGS.items() if k != "ursa-hw"}
 # experiments (not run by default): one optimization at a time
 URSA_EXTRA = {
     "ursa-lp4": ["-fhw-fast", "-fhw-load-ports=4"],
@@ -47,6 +48,7 @@ URSA_EXTRA = {
 BAMBU_FLAGS = {"bambu": [], "bambu-ext": ["--memory-allocation-policy=NO_BRAM"]}
 TOOLS = ["gcc"] + list(URSA_FLAGS) + list(BAMBU_FLAGS) + ["vericert"]
 URSA_FLAGS.update(URSA_EXTRA)
+URSA_FLAGS.update(URSA_FLAGS_NARROW)
 SYNTH_DEVICE = ["--85k", "--package", "CABGA381"]   # Lattice ECP5 (open flow: Yosys + nextpnr)
 
 
@@ -115,7 +117,8 @@ def run_ursa(tool, k, work):
               if f.startswith("ursa_") and f.endswith(".v")]
         if rc == 0 and vs:
             bus = os.path.join(work, "unit_bus.v")
-            sh([sys.executable, os.path.join(HERE, "ursa_bus.py"), vs[0], bus])
+            kirs = [os.path.join(vdir, f) for f in os.listdir(vdir) if f.endswith(".kir")]
+            sh([sys.executable, os.path.join(HERE, "ursa_bus.py"), vs[0], bus] + kirs[:1])
             top = os.path.basename(vs[0])[:-2]
             syn = synth([bus], top, work)
         else:
@@ -200,6 +203,8 @@ def synth(files, top, work):
     for c in json.load(open(js))["modules"][top]["cells"].values():
         cells[c["type"]] = cells.get(c["type"], 0) + 1
     syn = {"yosys_cells": {t: cells.get(t, 0) for t in ("LUT4", "CCU2C", "TRELLIS_FF", "MULT18X18D", "DP16KD")}}
+    if os.environ.get("SYNTH_NOPNR"):   # area only (Yosys), no place and route
+        return syn
     rc, log = sh([os.path.join(b, "nextpnr-ecp5")] + SYNTH_DEVICE + ["--json", js, "--freq", "100"],
                  cwd=work, timeout=int(os.environ.get("PNR_TIMEOUT", "2400")))
     if rc == 124:

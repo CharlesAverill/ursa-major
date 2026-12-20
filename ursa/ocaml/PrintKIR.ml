@@ -194,6 +194,15 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
         (r lp.HWFast.lp_data) (r lp.HWFast.lp_resp)
     done
   end;
+  if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_narrow then begin
+    (* the registers written masked to 32 bits (HWFast.narrow_regs) *)
+    let opts = { HWFast.o_depth = Camlcoq.Nat.of_int 0; HWFast.o_branches = Camlcoq.Nat.of_int 0;
+                 HWFast.o_memport = true; HWFast.o_lports = Camlcoq.Nat.of_int 1;
+                 HWFast.o_fports = Camlcoq.Nat.of_int 0; HWFast.o_narrow = true } in
+    fprintf oc " (narrow";
+    List.iter (fun (r, _) -> fprintf oc " %ld" (P.to_int32 r)) (Maps.PTree.elements (HWFast.narrow_regs opts f));
+    fprintf oc ")\n"
+  end;
   fprintf oc " (upcalls";
   List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) d.kd_upcalls;
   fprintf oc ")\n";

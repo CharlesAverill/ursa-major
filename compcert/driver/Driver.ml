@@ -108,7 +108,8 @@ let compile_c_file sourcename ifile ofile =
                  HWFast.o_branches = Camlcoq.Nat.of_int !Ursaaux.option_hw_branches;
                  HWFast.o_memport = !Ursaaux.option_hw_memport;
                  HWFast.o_lports = Camlcoq.Nat.of_int !Ursaaux.option_hw_lports;
-                 HWFast.o_fports = Camlcoq.Nat.of_int !Ursaaux.option_hw_fports } csyntax
+                 HWFast.o_fports = Camlcoq.Nat.of_int !Ursaaux.option_hw_fports;
+                 HWFast.o_narrow = !Ursaaux.option_hw_narrow } csyntax
            else UrsaCompiler.transf_c_program_hw csyntax) with
     | Errors.OK (asm, designs) ->
         begin match Asmexpand.expand_program asm with
@@ -292,6 +293,8 @@ Ursa Major (heterogeneous compilation) options:
                  RTL instructions [400]
   -fhw-fpu[=<n>]  Like -fhw-fast; floating-point operations go to <n>
                  ports of a floating-point unit instead of the CPU [0; 2]
+  -fhw-narrow    Like -fhw-fast; registers of 32-bit values (int, float)
+                 are written masked to 32 bits, halving them in synthesis [off]
   -fhw-sched     Like -fhw-fast; reorder straight-line code so that loads
                  issue early (list scheduling) [off]
   -fhw-local-mem  Like -fhw-fast; the frame (if its address stays in the
@@ -515,6 +518,7 @@ let cmdline_actions =
       Prefix "-fhw-fpu=", Self (fun s ->
         Ursaaux.option_hw_fast := true;
         Ursaaux.option_hw_fports := max 0 (int_of_string (String.sub s 9 (String.length s - 9))));
+      Exact "-fhw-narrow", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_narrow := true);
       Exact "-fhw-sched", Self (fun _ -> Ursaaux.option_hw_fast := true; Urssched.enabled := true);
       Exact "-fno-hw-sched", Self (fun _ -> Urssched.enabled := false);
       Exact "-fno-hw-memport", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := false);

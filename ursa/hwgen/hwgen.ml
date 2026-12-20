@@ -59,6 +59,7 @@ let parse_design (s: S.t) : design =
               d := { !d with memport = List.map int_of rs }
           | S.List [S.Atom "region"; k; r; o; z] ->
               d := { !d with regions = !d.regions @ [(atom k, int_of r, int_of o, int_of z)] }
+          | S.List (S.Atom "narrow" :: _) -> ()   (* for synthesis wrappers (comparison/ursa_bus.py) *)
           | S.List (S.Atom "fpuport" :: rs) when List.length rs = 6 ->
               d := { !d with fpuports = !d.fpuports @ [List.map int_of rs] }
           | S.List (S.Atom "loadport" :: rs) when List.length rs = 5 ->

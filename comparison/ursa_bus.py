@@ -11,7 +11,11 @@ xN at 16 + N):
   bus_we, bus_idx[15:0], bus_wdata[63:0]   a write (wins over the unit's own)
   bus_ridx[15:0] -> bus_rdata[63:0]        a read
 
-  python3 ursa_bus.py IN.v OUT.v
+  python3 ursa_bus.py IN.v OUT.v [UNIT.kir]
+
+With the .kir file of the unit, the registers that -fhw-narrow writes
+masked to 32 bits (its "narrow" list) are also written masked by the
+bus, as the CPU stubs write 32-bit values zero-extended.
 """
 
 import re, sys
@@ -25,7 +29,11 @@ def index(name):
     return 16 + int(m.group(1)) if m else None
 
 
-def main(src, dst):
+def main(src, dst, kir=None):
+    narrow = set()
+    if kir:
+        for m in re.finditer(r"\(narrow((?: \d+)*)\)", open(kir).read()):
+            narrow |= {"x" + n for n in m.group(1).split()}
     v = open(src).read()
     regs = re.findall(r"^\s*reg\[(\d+):0\] (\w+)", v, re.M)
     width = {n: int(h) + 1 for h, n in regs}
@@ -43,7 +51,9 @@ def main(src, dst):
         if i is None or name not in width:
             return mo.group(0)
         w = width[name]
-        return (f"{ind}{name} <= (bus_we && bus_idx == 16'd{i}) ? bus_wdata[{w - 1}:0] : ({rhs});")
+        data = (f"{{{w - 32}'b0, bus_wdata[31:0]}}" if name in narrow and w > 32
+                else f"bus_wdata[{w - 1}:0]")
+        return (f"{ind}{name} <= (bus_we && bus_idx == 16'd{i}) ? {data} : ({rhs});")
 
     # only the assignments of the clocked else-branch (the reset branch
     # assigns constants and is left alone)
@@ -61,4 +71,4 @@ def main(src, dst):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(*sys.argv[1:4])

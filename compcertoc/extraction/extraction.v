@@ -180,7 +180,7 @@ Cd "extraction".
 
 Separate Extraction
    Compiler.transf_c_program Compiler.transf_cminor_program
-   UrsaCompiler.transf_c_program_hw UrsaCompiler.transf_c_program_hw_fast HWFast.mport_of HWFast.lport_of HWFast.fport_of
+   UrsaCompiler.transf_c_program_hw UrsaCompiler.transf_c_program_hw_fast HWFast.mport_of HWFast.lport_of HWFast.fport_of HWFast.narrow_regs
    (* Cexec.do_initial_state Cexec.do_step Cexec.at_final_state *)
    Ctypes.merge_attributes Ctypes.remove_attributes 
    Ctypes.build_composite_env Ctypes.layout_struct
