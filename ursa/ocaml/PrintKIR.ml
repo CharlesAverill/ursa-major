@@ -204,7 +204,7 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
     let opts = { HWFast.o_depth = Camlcoq.Nat.of_int 0; HWFast.o_branches = Camlcoq.Nat.of_int 0;
                  HWFast.o_memport = true; HWFast.o_lports = Camlcoq.Nat.of_int 1;
                  HWFast.o_fports = Camlcoq.Nat.of_int 0; HWFast.o_narrow = true;
-                 HWFast.o_sports = Camlcoq.Nat.of_int 1 } in
+                 HWFast.o_sports = Camlcoq.Nat.of_int 1; HWFast.o_partition = Camlcoq.Nat.of_int 0 } in
     fprintf oc " (narrow";
     List.iter (fun (r, _) -> fprintf oc " %ld" (P.to_int32 r)) (Maps.PTree.elements (HWFast.narrow_regs opts f));
     fprintf oc ")\n"

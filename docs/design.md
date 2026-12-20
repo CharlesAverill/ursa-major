@@ -376,6 +376,27 @@ of pipelined FloPoCo or HardFloat operators: 3 cycles for add, sub and
 mul; 10 or 20 for div; 2 for conversions; 1 for the rest. On a board,
 the ports would drive such a core.
 
+**Several stores per cycle** (`-fhw-store-ports=N`, default 1),
+performed by the adapter in port order, which is program order.
+
+**Frame partitioning** (`-fhw-partition=N`; Vitis' complete array
+partitioning, LLVM's SROA). A frame of at most N equal slots becomes
+one register per slot. Conditions:
+- the frame's base address is used only through copies defined once;
+- the base and its copies are used only as the base of load and store
+  addresses;
+- every frame access has the same size.
+
+The checks are in `HWFast.partition_of`. Within the symbolic chain the
+slots are ordinary registers:
+- a constant index reads or writes its slot;
+- a variable index reads through a balanced mux tree and writes every
+  slot through a comparison.
+
+Partitioned loads and stores use no memory port and do not end the
+block. md5's rounds then chain without waiting for `m[k]`. aes, with
+its callees inlined, goes from 489 to 355 cycles per call.
+
 **Narrow registers** (`-fhw-narrow`). Registers that RTL typing gives
 a 32-bit type are written masked to 32 bits, so synthesis drops their
 upper halves (md5's unit: −11% LUTs, −19% flip-flops).

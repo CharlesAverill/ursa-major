@@ -51,7 +51,8 @@ Record options : Type := mkoptions {
   o_lports: nat;     (**r load ports (loads in flight at once); >= 1 with [o_memport] *)
   o_fports: nat;     (**r floating-point unit ports (0: float operations are upcalls) *)
   o_narrow: bool;    (**r 32-bit registers for 32-bit values *)
-  o_sports: nat      (**r store ports (stores per cycle); >= 1 with [o_memport] *)
+  o_sports: nat;     (**r store ports (stores per cycle); >= 1 with [o_memport] *)
+  o_partition: nat   (**r frames of up to this many slots become registers (0: off) *)
 }.
 
 (** * Memory port registers *)
@@ -171,6 +172,170 @@ Fixpoint extra_sport_regs (f: function) (n: nat) : list reg :=
   | S n' => let p := sport_of f n' in extra_sport_regs f n' ++ (sp_req p :: sp_addr p :: sp_data p :: sp_size p :: nil)
   end.
 
+(** * Frame partitioning ([-fhw-partition=N])
+
+    A small frame whose address stays in the unit becomes registers, one
+    per slot (Vitis' complete array partitioning, LLVM's SROA).  The
+    frame's base addresses are tracked through their copies
+    ([alias]: register -> offset from the stack pointer; each defined
+    once, as [stack(ofs)] or [alias + c]); every other use of them must
+    be as the base of a load or store address, and every such access has
+    the same size [s].  Slot [j] holds the bytes [j*s .. j*s+s-1] of the
+    frame, as the value last stored there. *)
+Record fpart : Type := mkfpart {
+  fpp_size: Z;              (**r slot size, in bytes *)
+  fpp_log: Z;               (**r log2 of the slot size *)
+  fpp_bits: nat;            (**r the slots are 2^fpp_bits registers *)
+  fpp_slot0: Z;             (**r register of slot 0 *)
+  fpp_alias: PTree.t Z      (**r frame addresses: register -> offset *)
+}.
+
+Definition ndefs_map (f: function) : PTree.t nat :=
+  PTree.fold (fun m _ i =>
+    match instr_defs i with
+    | Some d => PTree.set d (S (match m!d with Some k => k | None => O end)) m
+    | None => m
+    end) f.(fn_code) (PTree.empty _).
+
+Definition frame_aliases (f: function) : PTree.t Z :=
+  let nd := ndefs_map f in
+  let once r := match nd!r with Some (S O) => negb (In_dec peq r f.(fn_params)) | _ => false end in
+  let step al :=
+    PTree.fold (fun al _ i =>
+      match i with
+      | Iop (Oleal (Ainstack ofs)) nil d _ =>
+          if once d then PTree.set d (Ptrofs.signed ofs) al else al
+      | Iop (Oleal (Aindexed c)) (r :: nil) d _ =>
+          match al!r, al!d with
+          | Some o, None => if once d then PTree.set d (o + c) al else al
+          | _, _ => al
+          end
+      | Iop Omove (r :: nil) d _ =>
+          match al!r, al!d with
+          | Some o, None => if once d then PTree.set d o al else al
+          | _, _ => al
+          end
+      | _ => al
+      end) f.(fn_code) al in
+  Nat.iter (List.length (PTree.elements f.(fn_code))) step (PTree.empty _).
+
+(** The frame slot of an access, if it is one: [Some (inl j)] for a
+    constant slot, [Some (inr e)] for slot [e] (an expression of the
+    other address argument). *)
+Definition frame_index (al: PTree.t Z) (s lg: Z) (a: addressing) (args: list reg)
+  : option (Z + kexpr) :=
+  match a, args with
+  | Ainstack ofs, nil =>
+      let o := Ptrofs.signed ofs in
+      if Z.eqb (Z.modulo o s) 0 then Some (inl (Z.div o s)) else None
+  | Aindexed ofs, r :: nil =>
+      match al!r with
+      | Some o => if Z.eqb (Z.modulo (o + ofs) s) 0 then Some (inl (Z.div (o + ofs) s)) else None
+      | None => None
+      end
+  | Aindexed2scaled sc ofs, r :: ri :: nil =>
+      match al!r with
+      | Some o =>
+          if Z.eqb sc s && Z.eqb (Z.modulo (o + ofs) s) 0
+          then Some (inr (bin KPlus (rd ri) (z64c (Z.div (o + ofs) s)))) else None
+      | None => None
+      end
+  | Aindexed2 ofs, r :: ri :: nil =>
+      match al!r with
+      | Some o =>
+          if Z.eqb (Z.modulo (o + ofs) s) 0
+          then Some (inr (bin KPlus (bin KLsr (rd ri) (z64c lg)) (z64c (Z.div (o + ofs) s)))) else None
+      | None => None
+      end
+  | _, _ => None
+  end.
+
+Definition is_frame_access (al: PTree.t Z) (a: addressing) (args: list reg) : bool :=
+  match a, args with
+  | Ainstack _, nil => true
+  | _, r :: _ => match al!r with Some _ => true | None => false end
+  | _, _ => false
+  end.
+
+(** The size of the first frame access, if any. *)
+Definition frame_size (al: PTree.t Z) (f: function) : option Z :=
+  PTree.fold (fun acc _ i =>
+    match acc with
+    | Some _ => acc
+    | None =>
+        match i with
+        | Iload ch a args _ _ | Istore ch a args _ _ =>
+            if is_frame_access al a args then Some (size_chunk ch) else None
+        | _ => None
+        end
+    end) f.(fn_code) None.
+
+Definition frame_uses_ok (al: PTree.t Z) (s lg: Z) (i: instruction) : bool :=
+  let isal r := match al!r with Some _ => true | None => false end in
+  let access ch a args :=
+    if is_frame_access al a args then
+      Z.eqb (size_chunk ch) s &&
+      (match frame_index al s lg a args with Some _ => true | None => false end) &&
+      negb (existsb isal (List.tl args))
+    else negb (existsb isal args) in
+  match i with
+  | Iop (Oleal (Ainstack _)) nil d _ => isal d
+  | Iop (Oleal (Aindexed _)) (r :: nil) d _ => if isal d then true else negb (isal r)
+  | Iop Omove (r :: nil) d _ => if isal d then true else negb (isal r)
+  | Iload _ (Ainstack _) _ _ _ | Istore _ (Ainstack _) _ _ _ => false
+  | Iload ch a args _ _ => access ch a args
+  | Istore ch a args src _ => negb (isal src) && access ch a args
+  | _ => negb (existsb isal (instr_uses i))
+  end.
+
+Fixpoint log2_exact (s: Z) (fuel: nat) : option Z :=
+  match fuel with
+  | O => None
+  | S fuel' => if Z.eqb s 1 then Some 0 else
+               if Z.eqb (Z.modulo s 2) 0 then option_map Z.succ (log2_exact (Z.div s 2) fuel') else None
+  end.
+
+Fixpoint bits_for (n: Z) (fuel: nat) : nat :=
+  match fuel with
+  | O => O
+  | S fuel' => if Z.leb n 1 then O else S (bits_for (Z.div (n + 1) 2) fuel')
+  end.
+
+Definition partition_of (maxslots: nat) (f: function) : option fpart :=
+  if Nat.eqb maxslots 0 then None else
+  let al := frame_aliases f in
+  match frame_size al f with
+  | None => None
+  | Some s =>
+      match log2_exact s 4 with
+      | None => None
+      | Some lg =>
+          let n := Z.div (f.(fn_stacksize) + s - 1) s in
+          let bits := bits_for n 8 in
+          if Z.ltb 0 n && Z.leb (two_power_nat bits) (Z.of_nat maxslots) &&
+             PTree.fold (fun ok _ i => ok && frame_uses_ok al s lg i) f.(fn_code) true
+          then Some (mkfpart s lg bits (Zpos (Pos.succ (max_reg_function f)) + 9 + 5 * 64 + 6 * 64 + 4 * 64) al)
+          else None
+      end
+  end.
+
+Definition part_regs (p: option fpart) : list reg :=
+  match p with
+  | Some fp => List.map (fun j => Z.to_pos (fpp_slot0 fp + Z.of_nat j)) (List.seq 0 (Nat.pow 2 (fpp_bits fp)))
+  | None => nil
+  end.
+
+(** The value a load of [ch] reads from a slot holding [v]. *)
+Definition slot_val (ch: memory_chunk) (v: kexpr) : kexpr :=
+  match ch with
+  | Mint8signed => z64 (KEunop (KSExt 32) (KEunop (KSlice 0 8) v))
+  | Mint8unsigned => z64 (KEunop (KSlice 0 8) v)
+  | Mint16signed => z64 (KEunop (KSExt 32) (KEunop (KSlice 0 16) v))
+  | Mint16unsigned => z64 (KEunop (KSlice 0 16) v)
+  | Mint32 | Mfloat32 | Many32 => z64 (KEunop (KSlice 0 32) v)
+  | _ => v
+  end.
+
 Definition chunk_size (c: memory_chunk) : Z := size_chunk c.
 
 (** The register representation of a loaded value, from its bytes
@@ -232,6 +397,7 @@ Variable pcw: nat.
 (** The registers that hold 32-bit values ([int], [float32]): written
     masked to 32 bits, so that synthesis removes their upper halves. *)
 Variable narrow: PTree.t unit.
+Variable part: option fpart.
 Let mp := mport_of f.
 
 (** [cd] is the depth of the branch conditions that guard the current
@@ -332,6 +498,44 @@ Definition touches (pend: pending) (i: instruction) : bool :=
   existsb (fun r => In_dec peq r rs) (instr_uses i) ||
   match instr_defs i with Some d => In_dec peq d rs | None => false end.
 
+(** Frame partitioning: the slot accessed, and slot selection. *)
+Definition part_access (a: addressing) (args: list reg) : option (fpart * (Z + kexpr)) :=
+  match part with
+  | Some fp =>
+      match frame_index (fpp_alias fp) (fpp_size fp) (fpp_log fp) a args with
+      | Some x => Some (fp, x)
+      | None => None
+      end
+  | None => None
+  end.
+
+Definition slot_reg (fp: fpart) (j: Z) : reg := Z.to_pos (fpp_slot0 fp + j).
+
+Fixpoint slot_tree (env: PTree.t kexpr) (fp: fpart) (idx: kexpr) (bits: nat) (lo: Z) : kexpr :=
+  match bits with
+  | O => subst env (rd (slot_reg fp lo))
+  | S b => KEmux (KEunop (KSlice b 1) idx)
+                 (slot_tree env fp idx b (lo + two_power_nat b))
+                 (slot_tree env fp idx b lo)
+  end.
+
+Definition slot_read (env: PTree.t kexpr) (fp: fpart) (x: Z + kexpr) : option kexpr :=
+  match x with
+  | inl j => if Z.leb 0 j && Z.ltb j (two_power_nat (fpp_bits fp)) then Some (subst env (rd (slot_reg fp j))) else None
+  | inr e => Some (slot_tree env fp (subst env e) (fpp_bits fp) 0)
+  end.
+
+Definition slot_write (env: PTree.t kexpr) (fp: fpart) (x: Z + kexpr) (v: kexpr) : option (PTree.t kexpr) :=
+  match x with
+  | inl j => if Z.leb 0 j && Z.ltb j (two_power_nat (fpp_bits fp)) then Some (PTree.set (slot_reg fp j) v env) else None
+  | inr e =>
+      let idx := subst env e in
+      Some (List.fold_left (fun env' j =>
+              let r := slot_reg fp (Z.of_nat j) in
+              PTree.set r (KEmux (bin KEq idx (z64c (Z.of_nat j))) v (subst env (rd r))) env')
+            (List.seq 0 (Nat.pow 2 (fpp_bits fp))) env)
+  end.
+
 (** [chain fuel first env cd nb smem pend key n]: the rest of a block,
     from [n].  [env] maps the registers written so far in this cycle to
     their new value (expressions over the registers at the beginning of
@@ -428,6 +632,16 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
       | _ => stop
       end
   | Istore ch a args src s =>
+      match part_access a args with
+      | Some (fp, x) =>
+          let v := subst env (rd src) in
+          match slot_write env fp x v with
+          | Some env' =>
+              if negb (fits first cd v) then stop else
+              chain fuel' false env' cd nb smem pend key s
+          | None => stop
+          end
+      | None =>
       match pend, mem_addr a args with
       | nil, Some ea =>
           let ea' := subst env ea in
@@ -443,7 +657,17 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
           end
       | _, _ => stop
       end
+      end
   | Iload ch a args dst s =>
+      match part_access a args with
+      | Some (fp, x) =>
+          match slot_read env fp x with
+          | Some v =>
+              let e' := w64 (slot_val ch v) in
+              if fits first cd e' then chain fuel' false (PTree.set dst e' env) cd nb smem pend key s else stop
+          | None => stop
+          end
+      | None =>
       match mem_addr a args with
       | Some ea =>
           let ea' := subst env ea in
@@ -457,6 +681,7 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
           | (a', x, k) => (KAseq req a', x, k)
           end
       | None => stop
+      end
       end
   | _ => stop
   end
@@ -594,7 +819,8 @@ Definition gen_states (opts: options) (f0 f: function) (pcw: nat) : PTree.t kact
   let nsucc := PTree.fold (fun k _ i => k + S (List.length (successors_instr i)))%nat f.(fn_code) O in
   let todo := f.(fn_entrypoint) :: upcall_succs opts f pcw in
   (* wait states are new states: room for as many as one per node and successor *)
-  states opts f0 pcw (narrow_regs opts f0) (16 * (nsucc + List.length todo + 1)) (S n) (List.map TN todo)
+  states opts f0 pcw (narrow_regs opts f0) (partition_of (if o_memport opts then o_partition opts else O) f0)
+         (16 * (nsucc + List.length todo + 1)) (S n) (List.map TN todo)
          (nil, Pos.succ (max_pc_function f0)) (PTree.empty _).
 
 Definition transl_function (opts: options) (id: ident) (f0: function) : kdesign :=
@@ -611,7 +837,8 @@ Definition transl_function (opts: options) (id: ident) (f0: function) : kdesign 
      kd_regs := used_regs f0 ++ (if o_memport opts
                                  then mport_regs (mport_of f0) ++ extra_lport_regs f0 (o_lports opts)
                                  else nil) ++ fport_all_regs f0 (o_fports opts)
-                               ++ (if o_memport opts then extra_sport_regs f0 (o_sports opts) else nil);
+                               ++ (if o_memport opts then extra_sport_regs f0 (o_sports opts) else nil)
+                               ++ part_regs (partition_of (if o_memport opts then o_partition opts else O) f0);
      kd_entry := f.(fn_entrypoint);
      kd_rule := fast_rule pcw f.(fn_entrypoint) sts;
      kd_upcalls := fast_upcall_nodes opts f pcw |}.
