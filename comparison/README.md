@@ -83,11 +83,11 @@ counts do not include.
 | kernel | ursa-hw (verified) | ursa-fast | ursa-opt | ursa-opt-inl | ursa-opt-glob | bambu | bambu-ext | vericert |
 |---|---|---|---|---|---|---|---|---|
 | sha256 | 6611 (474 upcalls) | 865 | **373** | 373 | 373 | 384 | 660 | fails |
-| md5 | 1026 (109 upcalls) | 254 | 135 | 135 | 135 | **100** | 158 | fails |
-| aes | 295 (105 upcalls) | 146 (40 upcalls) | 146 (40 upcalls) | 648 | 146 (40 upcalls) | **393** | 1122 | fails |
-| tiny-aes | 2 (1 upcall: all of it) | 2 (1 upcall) | 2 (1 upcall) | 2115 | 2 (1 upcall) | **1650** | 2288 | fails |
+| md5 | 1026 (109 upcalls) | 254 | 127 | 127 | 127 | **100** | 158 | fails |
+| aes | 295 (105 upcalls) | 146 (40 upcalls) | 146 (40 upcalls) | **355** | 146 (40 upcalls) | 393 | 1122 | fails |
+| tiny-aes | 2 (1 upcall: all of it) | 2 (1 upcall) | 2 (1 upcall) | 2075 | 2 (1 upcall) | **1650** | 2288 | fails |
 | matrix1 | 17352 (4103 upcalls) | 6112 | 2112 | 2112 | 1316 | **1112** | 4522 | fails |
-| adpcm-enc | 830 (208 upcalls) | 291 (16 upcalls) | 171 (16 upcalls) | 268 | 171 (16 upcalls) | **194** | fails | fails |
+| adpcm-enc | 830 (208 upcalls) | 291 (16 upcalls) | 166 (16 upcalls) | 259 | 166 (16 upcalls) | **194** | fails | fails |
 | fir2dim | 2947 (893 upcalls) | 1476 (293 upcalls) | **1186 (2 upcalls)** | 1186 (2 upcalls) | 1186 (2 upcalls) | 2082 | 2572 | fails |
 | iir | 252 (87 upcalls) | 172 (84 upcalls) | 208 (48 volatile) | 208 (48 volatile) | 208 (48 volatile) | **119** | 178 | fails |
 
@@ -103,17 +103,19 @@ both run:
 | kernel | Ursa, best | bambu-ext |
 |---|---|---|
 | sha256 | 373 | 660 |
-| md5 | 135 | 158 |
-| aes | 648 | 1122 |
-| tiny-aes | 2115 | 2288 |
+| md5 | 127 | 158 |
+| aes | 355 | 1122 |
+| tiny-aes | 2075 | 2288 |
 | matrix1 | 1316 | 4522 |
 | fir2dim | 1186 | 2572 |
 
 On adpcm-enc, bambu-ext fails. Against Bambu's default (frame arrays,
-tables and globals in BRAMs it owns), Ursa wins on sha256 and fir2dim,
-and is 1.2–1.6× slower on the other kernels:
-- md5, aes, tiny-aes, matrix1 and adpcm-enc;
-- iir, where the 48 volatile upcalls stay on the CPU.
+tables and globals in BRAMs it owns), Ursa wins on sha256, aes and
+fir2dim. It is 1.2–1.3× slower on md5, tiny-aes, matrix1 and
+adpcm-enc. On iir, the 48 volatile upcalls stay on the CPU. Bambu's
+default never pays for moving its globals in and out: they live in the
+accelerator for good. `-fhw-local-globals` charges both copies on
+every call.
 
 ### The optimizations, one at a time
 
@@ -128,6 +130,9 @@ verified one. Each idea comes from an HLS compiler:
 | `-fhw-local-globals` | in units without upcalls, also writable globals, copied in at START and written back if dirty (both charged in cycles) | Vitis-style local buffers | matrix1 2112 → 1316 |
 | `-fhw-fpu[=N]` | float operations go to an FPU through ports, like loads | Bambu (FloPoCo units), Vitis (FP cores) | fir2dim: 293 upcalls → 2 |
 | `-fhw-inline-size=N` | raises the size limit of `-fhw-inline` | | aes: everything in hardware, 648 |
+| `-fhw-store-ports=N` | several stores per cycle, performed in program order | Bambu (multiple memory channels) | aes (inlined) 648 → 489 |
+| `-fhw-partition=N` | a small frame whose address stays in the unit becomes registers (N slots, N/4 with variable indices) | Vitis (`array_partition complete`), LLVM SROA | aes (inlined) 489 → 355; md5 135 → 127 |
+| `-fhw-narrow` | 32-bit registers for 32-bit values | Bambu (bit-value analysis) | md5's unit: −11% LUTs, −19% FFs |
 
 ### What is left
 

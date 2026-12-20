@@ -171,3 +171,8 @@ CompCert 3.18's handling of unknown pragmas.
 fix, the cap on hoisted globals in the verified pipeline, and making
 `-fhw-inline` opt-in. Rerun of both campaigns: verified compiler
 **1743/1743 PASS**; `-fhw-fast` **1743/1743 PASS**.
+
+**The HLS-style optimizations (2026-12-20).** `-fhw-fast -fhw-sched
+-fhw-load-ports=4 -fhw-local-mem`: **1743/1743 PASS**. A run with every
+flag (store ports, local globals, FPU, narrowing, inlining) is in
+progress.

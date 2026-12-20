@@ -42,6 +42,9 @@ URSA_EXTRA = {
     "ursa-lp4": ["-fhw-fast", "-fhw-load-ports=4"],
     "ursa-sched": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4"],
     "ursa-lmem": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem"],
+    # chaining depth budget (Fmax against cycles)
+    "ursa-opt-n-c4": OPT + ["-fhw-narrow", "-fhw-chain=4"],
+    "ursa-opt-n-c12": OPT + ["-fhw-narrow", "-fhw-chain=12"],
 }
 # Bambu: default (data the top function owns in on-chip memories), and
 # with every object in external memory, as Ursa Major's units have it
