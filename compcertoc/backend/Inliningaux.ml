@@ -96,7 +96,10 @@ let hw_inline_analysis (p: program) =
     (* the instructions the unit executes itself (calls are checked apart) *)
     let native i =
       match i with
-      | Inop _ | Ireturn _ | Ijumptable _ | Icall (_, Coq_inr _, _, _, _) -> true
+      | Inop _ | Ireturn _ | Ijumptable _ | Icall (_, Coq_inr _, _, _, _)
+      | Itailcall (_, Coq_inr _, _) -> true
+      (* addresses of globals and of the frame: hoisted by HWAddr *)
+      | Iop (Op.Oleal (Op.Aglobal _ | Op.Ainstack _), [], _, _) -> true
       | Iop (op, args, _, _) -> RTLtoKIR.tr_operation op args <> None
       | Icond (c, args, _, _) -> RTLtoKIR.tr_condition c args <> None
       | Iload _ | Istore _ -> memport
@@ -140,6 +143,18 @@ let hw_inline_analysis (p: program) =
             match Hashtbl.find_opt funs c with
             | Some g -> friendly g && not (recursive c) && List.for_all ok (callees g)
             | None -> false in
+          if not b && Sys.getenv_opt "URSA_HW_INLINE_DEBUG" <> None then begin
+            let name = Camlcoq.extern_atom c in
+            match Hashtbl.find_opt funs c with
+            | None -> Printf.eprintf "hw-inline: %s: no definition\n" name
+            | Some g ->
+                let bad = PTree.fold (fun l pc i -> if native i then l else pc :: l) g.fn_code [] in
+                Printf.eprintf "hw-inline: %s: size %d, loop %b, recursive %b, %d non-native instrs%s, callees not ok: %s\n"
+                  name (size g) (has_loop g) (recursive c) (List.length bad)
+                  (match bad with pc :: _ -> Printf.sprintf " (e.g. node %s)" (Int64.to_string (Camlcoq.P.to_int64 pc)) | [] -> "")
+                  (String.concat ", " (List.map Camlcoq.extern_atom
+                     (List.filter (fun x -> Hashtbl.find_opt memo x = Some false) (callees g))))
+          end;
           Hashtbl.replace memo c b; b in
     let rec visit f =
       List.iter (fun c ->

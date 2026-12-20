@@ -1,0 +1,62 @@
+{
+ "comment": "Kernels of the HLS comparison (README.md). 'src': the corpus directory holding the kernel's sources (relative to ursa/tests/fuzz/corpora); 'top': the function moved to hardware; 'cflags': extra flags for every tool; 'float': uses floating point. 'bambu_param_size': the sizes of the top function's pointer parameters (Bambu's co-simulation maps only these bytes).",
+ "kernels": [
+  {
+   "name": "sha256",
+   "src": "crypto-algorithms",
+   "top": "sha256_transform",
+   "cflags": [],
+   "bambu_param_size": "ctx:112,data:64"
+  },
+  {
+   "name": "md5",
+   "src": "crypto-algorithms",
+   "top": "md5_transform",
+   "cflags": [],
+   "bambu_param_size": "ctx:96,data:64"
+  },
+  {
+   "name": "aes",
+   "src": "crypto-algorithms",
+   "top": "aes_encrypt",
+   "cflags": [],
+   "bambu_param_size": "in:16,out:16,key:240"
+  },
+  {
+   "name": "tiny-aes",
+   "src": "tiny-AES-c",
+   "top": "AES_ECB_encrypt",
+   "cflags": [
+    "-DECB=1",
+    "-DAES128=1"
+   ],
+   "bambu_param_size": "ctx:176,buf:16"
+  },
+  {
+   "name": "matrix1",
+   "src": "tacle-bench/bench/kernel/matrix1",
+   "top": "matrix1_main",
+   "cflags": []
+  },
+  {
+   "name": "adpcm-enc",
+   "src": "tacle-bench/bench/sequential/adpcm_enc",
+   "top": "adpcm_enc_encode",
+   "cflags": []
+  },
+  {
+   "name": "fir2dim",
+   "src": "tacle-bench/bench/kernel/fir2dim",
+   "top": "fir2dim_main",
+   "cflags": [],
+   "float": true
+  },
+  {
+   "name": "iir",
+   "src": "tacle-bench/bench/kernel/iir",
+   "top": "iir_main",
+   "cflags": [],
+   "float": true
+  }
+ ]
+}
