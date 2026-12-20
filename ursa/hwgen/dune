@@ -2,4 +2,4 @@
  (name hwgen)
  (public_name ursa-hwgen)
  (package ursa-major)
- (libraries koika.common koika.cuttlebone koika.backends parsexp sexplib0 zarith))
+ (libraries koika.common koika.cuttlebone koika.backends ursa_koika parsexp sexplib0 zarith))

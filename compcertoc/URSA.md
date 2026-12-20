@@ -32,7 +32,8 @@ Changes for Ursa Major's `ccomp` (built by `ursa/build/build-ccomp-oc.sh`
 into `dist`, the default compiler, extracted from the same definitions as
 the proof):
 * `extraction/extraction.v`: extracts `UrsaCompiler.transf_c_program_hw`
-  and implements Ursa Major's four parameters, as in `compcert/`;
+  and implements Ursa Major's four parameters and the register
+  coalescing oracle (`HWCoalesce.coalesce`), as in `compcert/`;
 * `driver/Driver.ml`, `cfrontend/C2C.ml`: the `hardware` attribute, the
   MMIO declarations, hardware generation and simulator linking, ported
   from `compcert/` to CompCert 3.13's API;

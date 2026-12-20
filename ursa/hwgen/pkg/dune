@@ -1,0 +1,11 @@
+; The Kôika package of a hardware unit, extracted from the proved
+; definitions (ursa/theories-oc/KoikaPackage.v): ursa-hwgen hands it to
+; Kôika's backends.  Extracted after the proofs are checked.
+(rule
+ (targets ursa_koika.ml ursa_koika.mli)
+ (action
+  (run sh %{dep:../../build/extract-hwgen.sh} %{dep:../../../compcertoc.proved} %{dep:UrsaKoikaExtraction.v})))
+
+(library
+ (name ursa_koika)
+ (flags (:standard -w -a)))

@@ -73,17 +73,6 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
       | Some i -> fprintf oc " (upcall-desc %ld %S)\n" (P.to_int32 n) (instr_text n i)
       | None -> ())
     d.kd_upcalls;
-  (* Control-flow and register information of the RTL function, for
-     ursa-hwgen's register allocation (strict liveness). *)
-  let regs l = String.concat " " (List.map (fun r -> Int32.to_string (P.to_int32 r)) l) in
-  fprintf oc " (params %s)\n" (regs f.RTL.fn_params);
-  List.iter (fun (n, i) ->
-      let defs = match i with
-        | RTL.Ibuiltin (_, _, res, _) -> AST.params_of_builtin_res res
-        | _ -> (match RTL.instr_defs i with Some r -> [r] | None -> []) in
-      fprintf oc " (node %ld (uses %s) (defs %s) (succs %s))\n" (P.to_int32 n)
-        (regs (RTL.instr_uses i)) (regs defs) (regs (RTL.successors_instr i)))
-    (Maps.PTree.elements f.RTL.fn_code);
   fprintf oc " (rule\n %a))\n" action d.kd_rule
 
 let print_designs filename (ds: (kdesign * RTL.coq_function) list) =

@@ -49,8 +49,13 @@ theorem's axioms against an allowlist. The default compiler,
 `_build/default/dist/bin/ccomp`, is extracted from exactly the proved
 definitions (CompCertOC, CompCert 3.13 base). The same Ursa Major passes
 on CompCert 3.18 are built too, as `dist-3.18/bin/ccomp`; `dune test`
-runs the tests with both. See [`docs/correctness.md`](docs/correctness.md)
-§3 for the chain and its assumptions.
+runs the tests with both. The generator `ursa-hwgen` converts the
+designs to Kôika with the extraction of the proved conversion
+(`KoikaPackage.v`), and the hardware register allocation is a proved
+pass of `ccomp` (`HWCoalesce.v`). What remains trusted is mostly the
+`.kir` printer, Kôika's Verilog and C++ printers, the bus, and the
+address-placement assumption. See [`docs/correctness.md`](docs/correctness.md)
+§3 and §6 for the chain and its assumptions.
 
 ## Repository layout
 
@@ -63,7 +68,7 @@ runs the tests with both. See [`docs/correctness.md`](docs/correctness.md)
 | [`compcertoc/`](compcertoc/) | CompCertOC (SJTU-PLV, PLDI 2025 artifact), ported to Rocq 9.3, for the end-to-end proof |
 | `ursa/theories-oc/` | Rocq on CompCertOC: the split proofs, front end, back end, the assembly-level Kôika lifting and the end-to-end theorem `ursa_correct` |
 | `ursa/ocaml/` | OCaml glue linked into `ccomp` (attribute table, KIR printer) |
-| `ursa/hwgen/` | `ursa-hwgen`: KIR → Kôika → Cuttlesim C++ / Verilog, and the simulated MMIO bus |
+| `ursa/hwgen/` | `ursa-hwgen`: KIR → Kôika (the extracted, proved conversion, `ursa/hwgen/pkg`) → Cuttlesim C++ / Verilog, and the simulated MMIO bus |
 | `ursa/include/` | `ursa.h` |
 | `ursa/tests/` | differential tests (all-software vs. HW/SW), fuzzing harness and corpus definition |
 | `ursa/build/` | the dune ↔ CompCert-Makefile bridge |

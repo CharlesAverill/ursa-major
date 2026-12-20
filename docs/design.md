@@ -36,16 +36,19 @@ That is the correctness theorem we are working towards (`docs/correctness.md`).
                                                                       │ (unchanged RTL optimizations:
                                                                       │  tailcall, inlining, constprop,
                                                                       │  CSE, deadcode …)
+                                                                      │ HWCoalesce: validated register
+                                                                      │ coalescing of hardware functions
                          ┌────────────────────────────────────────────┤
                          │ hardware functions                         │ software functions
                          ▼                                            ▼
         RTLtoKIR (Coq, ursa/theories/RTLtoKIR.v):                 HWStub (ursa/theories/HWStub.v):
         RTL CFG → FSMD expressed as one Kôika rule        hardware fn body := MMIO driver loop
         + an *upcall table*                              (calls Ursa runtime; services upcalls)
-                         │                                            │
-              KIR → Kôika uaction (OCaml, trivial)                    │ rest of CompCert back end
-                         │                                            ▼
-              Kôika: typecheck, verified compile to circuits      x86-64 assembly
+                         │  .kir file                                 │
+              ursa-hwgen: KIR → Kôika typed rule                      │ rest of CompCert back end
+              (extracted, proved: KoikaPackage.v)                     ▼
+                         │                                       x86-64 assembly
+              Kôika: verified compile to circuits
                          │
           ┌──────────────┴──────────────┐
           ▼                             ▼
@@ -58,9 +61,13 @@ That is the correctness theorem we are working towards (`docs/correctness.md`).
 * `KIR` is a tiny first-order IR (registers, bit-vector expressions,
   writes, `if`, sequencing) that is **a syntactic subset of Kôika's untyped
   `uaction`**, defined inside the CompCert tree so it can be extracted
-  together with CompCert. The conversion KIR → Kôika is a one-to-one
-  constructor mapping (done in OCaml for the binary; mirrored in Coq in
-  `ursa/theories/KIRtoKoika.v` (planned) for the proofs, where both CompCert and Kôika are loaded).
+  together with CompCert. The conversion KIR → Kôika's typed syntax
+  (`ursa/theories-oc/KIRtoKoika.v`, after `KIRopt.v` builds 64-bit
+  products from 32-bit multipliers) is proved, and `ursa-hwgen` runs its
+  extraction (`KoikaPackage.v`, extracted into `ursa/hwgen/pkg`): it
+  reads the `.kir` file that `ccomp` writes, checks that the design
+  prints back to the same text, and hands the package to Kôika's
+  backends.
 
 ## 2. Hardware architecture (one unit per hardware function)
 
@@ -247,22 +254,23 @@ number, so `static` functions with the same name in two files coexist.
 
 CompCert's RTL uses a fresh pseudo-register for every temporary, so a
 unit with one 64-bit Kôika register per pseudo-register is large and slow
-to generate. `ursa-hwgen` colors the interference graph of the function
-(the KIR file carries each RTL node's uses, defs and successors):
+to generate. Before the split, `ccomp` coalesces the registers of each
+hardware function (`HWCoalesce.v`), by translation validation:
 
-* liveness is *strict*: every instruction reads its arguments and writes
-  its result, even a dead one, because the unit executes all of them;
-* a definition interferes with every register live after it;
-* the parameters (written by the CPU before START) interfere with each
-  other and with everything live at the entry.
+* an OCaml oracle (`ursa/ocaml/Ursacoalesce.ml`) colors the interference
+  graph, per register type: a definition interferes with every register
+  live after it, and the parameters with each other and with everything
+  live at the entry;
+* liveness is *strict*: every instruction reads its arguments, even when
+  its result is dead, because the unit executes all of them;
+* a checker in Rocq accepts the renaming only if no two registers that
+  share a name are both live at any node, and if the renamed function
+  type-checks; otherwise the function is left unchanged.
 
-The MMIO interface does not change: register index `16 + r` still names
-pseudo-register `r`, and the bus maps it to its physical register. The
-stubs therefore only read and write pseudo-registers that are live at
-the upcall (the instruction's uses, and the live set saved around
-calls), and these never share a physical register. The allocation is
-unverified (see correctness.md §6). `ursa-hwgen -no-regalloc` turns it
-off, and `URSA_HWGEN_STATS=1` prints the register counts.
+`HWCoalesceproof.v` proves the pass correct (an RTL forward simulation,
+composed into `ursa_correct`). The stubs and the MMIO interface are
+generated after the pass, from the renamed function, so nothing else
+changes. `URSA_HWGEN_STATS=1` prints each unit's register count.
 
 ## 6. Limitations (current)
 
@@ -270,8 +278,8 @@ off, and `URSA_HWGEN_STATS=1` prints the register counts.
   extracted typechecker and Cuttlesim analyses look up registers in
   association lists). **Hardware register allocation** (§5b) keeps this
   small: OpenSSL's unrolled `sha256_block_data_order` (1539 RTL nodes,
-  1166 pseudo-registers) gets 24 physical registers, and `ursa-hwgen`
-  takes 3 s instead of more than 10 minutes.
+  1166 pseudo-registers) needs a few dozen registers, and `ursa-hwgen`
+  takes seconds instead of more than 10 minutes.
 * Values are 64-bit registers; all memory goes through upcalls (slow, but
   correct). Planned: keep non-escaping stack slots in on-chip registers
   (Vericert does this for the whole stack frame).

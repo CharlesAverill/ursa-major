@@ -10,7 +10,7 @@
 From Stdlib Require Import ZArith Lia List Bool.
 From Koika Require Import Vect Environments TypedSemantics.
 From compcert Require Coqlib.
-From compcert.ursa Require Import KIR KIRwf UrsaUnit.
+From compcert.ursa Require Import KIR KIRwf KIRopt UrsaUnit.
 From compcert.ursa Require Import UrsaBits KIRtoKoika.
 Import ListNotations.
 Local Open Scope Z_scope.
@@ -94,7 +94,9 @@ Qed.
 
 Definition kenv := Environments.env_t (REnv kn) (R kn krw).
 
-Definition krule := conva kn kmap krw (kd_rule d).
+(** The circuit: the design's rule with 64-bit products built from
+    32-bit multipliers (KIRopt), converted to Kôika. *)
+Definition krule := conva kn kmap krw (oact (kreg_width d) (kd_rule d)).
 
 (** One clock cycle of the converted rule (the register file is unchanged
     if the conversion failed, which the compiler excludes). *)
@@ -112,7 +114,9 @@ Theorem krel_cycle st st' e:
   krel st e -> krel st' (kcyc e).
 Proof.
   intros WF K REL. unfold kcyc.
-  destruct (conva_wf kn kmap krw (kreg_width d) kmap_rw (kd_mapped d) kmap_mapped _ WF) as [b B].
+  destruct (oact_props _ _ _ WF) as [WF' _].
+  rewrite <- (oact_kcycle _ _ _ _ WF) in K.
+  destruct (conva_wf kn kmap krw (kreg_width d) kmap_rw (kd_mapped d) kmap_mapped _ WF') as [b B].
   unfold krule. rewrite B. intros r i M.
   eapply cycle_ok; eauto. apply kmap_rw. apply kmap_inj.
 Qed.

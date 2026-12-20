@@ -8,15 +8,12 @@
 (*                                                                     *)
 (*  Usage: ursa-hwgen prog.kir -o prog.ursa/                           *)
 (*                                                                     *)
-(*  The KIR -> Koika step is a constructor-for-constructor mapping     *)
-(*  onto Koika's untyped syntax; everything after it (type checking,   *)
-(*  compilation to circuits) is Koika's own.                           *)
+(*  The KIR -> Koika step is the proved conversion, extracted from     *)
+(*  ursa/theories-oc/KoikaPackage.v; everything after it (circuit      *)
+(*  compilation, C++ and Verilog printing) is Koika's own.             *)
 (*                                                                     *)
 (* *********************************************************************)
 
-open Common
-module E = Cuttlebone.Extr
-module P = E.PrimUntyped
 module S = Sexplib0.Sexp
 
 let fail fmt = Printf.ksprintf (fun s -> prerr_endline ("ursa-hwgen: " ^ s); exit 2) fmt
@@ -32,9 +29,6 @@ type design = {
   upcalls: int list;
   descs: (int * string) list;
   rule: S.t;
-  params: int list;
-  nodes: (int * int list * int list * int list) list;   (* node, uses, defs, succs *)
-  mutable slot: (int, int) Hashtbl.t;   (* pseudo-register -> physical register *)
 }
 
 let atom = function S.Atom a -> a | s -> fail "expected atom, got %s" (S.to_string s)
@@ -44,8 +38,7 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; upcalls = [];
-                    descs = []; rule = S.List []; params = []; nodes = [];
-                    slot = Hashtbl.create 1 } in
+                    descs = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -56,187 +49,118 @@ let parse_design (s: S.t) : design =
           | S.List [S.Atom "upcall-desc"; n; txt] ->
               d := { !d with descs = (int_of n, atom txt) :: !d.descs }
           | S.List [S.Atom "rule"; r] -> d := { !d with rule = r }
-          | S.List (S.Atom "params" :: rs) -> d := { !d with params = List.map int_of rs }
-          | S.List [S.Atom "node"; n; S.List (S.Atom "uses" :: u); S.List (S.Atom "defs" :: df);
-                    S.List (S.Atom "succs" :: sc)] ->
-              d := { !d with nodes = (int_of n, List.map int_of u, List.map int_of df,
-                                      List.map int_of sc) :: !d.nodes }
           | s -> fail "unexpected design field %s" (S.to_string s))
         fields;
       !d
   | s -> fail "expected (design ...), got %s" (S.to_string s)
 
-(* ---------- Hardware register allocation ----------
+let slot_name _d r = Printf.sprintf "x%d" r
 
-   CompCert's RTL has one pseudo-register per temporary: an unrolled
-   SHA-256 round function has >1000.  Pseudo-registers that are never
-   live at the same time share a physical register (graph coloring on
-   *strict* liveness: an instruction reads its arguments even when its
-   result is dead, because the hardware executes it).  The MMIO register
-   indices stay those of the pseudo-registers -- the bus maps them to
-   physical registers -- so the stubs are unchanged.  Interference:
-   - a definition interferes with every register live after it (also
-     when the definition itself is dead: the hardware still writes it);
-   - parameters (all written by the CPU before START) interfere with each
-     other and with everything live at the entry.
-   Unverified optimization (correctness.md section 6); disable with
-   -no-regalloc. *)
+(* ---------- KIR, as the proved definitions have it ----------
 
-module IS = Set.Make (Int)
+   The design is read into the KIR syntax extracted with the package
+   builder (ursa/theories-oc/KoikaPackage.v, extracted to Ursa_koika), and
+   printed back: the text must be the one ccomp wrote (PrintKIR), so the
+   reader and ccomp's printer agree on this design. *)
 
-let allocate d =
-  let tbl = Hashtbl.create 97 in
-  if d.nodes = [] then List.iter (fun r -> Hashtbl.replace tbl r r) d.regs
-  else begin
-    let info = Hashtbl.create 97 in
-    List.iter (fun (n, u, df, sc) -> Hashtbl.replace info n (IS.of_list u, IS.of_list df, sc)) d.nodes;
-    let live_in = Hashtbl.create 97 and live_out = Hashtbl.create 97 in
-    let get h n = Option.value (Hashtbl.find_opt h n) ~default:IS.empty in
-    let changed = ref true in
-    while !changed do
-      changed := false;
-      List.iter (fun (n, _, _, _) ->
-          let (u, df, sc) = Hashtbl.find info n in
-          let out = List.fold_left (fun acc s -> IS.union acc (get live_in s)) IS.empty sc in
-          let inn = IS.union u (IS.diff out df) in
-          if not (IS.equal inn (get live_in n)) || not (IS.equal out (get live_out n)) then begin
-            Hashtbl.replace live_in n inn; Hashtbl.replace live_out n out; changed := true
-          end) d.nodes
-    done;
-    let adj = Hashtbl.create 97 in
-    let neighbours r = Option.value (Hashtbl.find_opt adj r) ~default:IS.empty in
-    let edge a b = if a <> b then begin
-        Hashtbl.replace adj a (IS.add b (neighbours a));
-        Hashtbl.replace adj b (IS.add a (neighbours b)) end in
-    List.iter (fun (n, _, _, _) ->
-        let (_, df, _) = Hashtbl.find info n in
-        IS.iter (fun x -> IS.iter (fun y -> edge x y) (get live_out n)) df) d.nodes;
-    let ps = IS.union (IS.of_list d.params) (get live_in d.entry) in
-    IS.iter (fun x -> IS.iter (fun y -> edge x y) ps) ps;
-    (* greedy coloring, most constrained registers first *)
-    let order = List.sort (fun a b -> compare (IS.cardinal (neighbours b)) (IS.cardinal (neighbours a)))
-        (List.sort_uniq compare d.regs) in
-    List.iter (fun r ->
-        let used = IS.fold (fun x acc -> match Hashtbl.find_opt tbl x with
-            | Some c -> IS.add c acc | None -> acc) (neighbours r) IS.empty in
-        let rec pick c = if IS.mem c used then pick (c + 1) else c in
-        Hashtbl.replace tbl r (pick 0)) order
-  end;
-  d.slot <- tbl
+module K = Ursa_koika
 
-let slot d r = match Hashtbl.find_opt d.slot r with Some s -> s | None -> r
-let slot_name d r = Printf.sprintf "x%d" (slot d r)
+let rec pos_of_z (v: Z.t) : K.positive =
+  if Z.equal v Z.one then K.XH
+  else if Z.is_odd v then K.XI (pos_of_z (Z.shift_right v 1))
+  else K.XO (pos_of_z (Z.shift_right v 1))
 
-(* ---------- KIR -> Koika untyped syntax ---------- *)
+let rec z_of_pos : K.positive -> Z.t = function
+  | K.XH -> Z.one
+  | K.XO p -> Z.shift_left (z_of_pos p) 1
+  | K.XI p -> Z.succ (Z.shift_left (z_of_pos p) 1)
 
-let bits_of_z w (v: Z.t) = Array.init w (fun i -> Z.testbit v i)
+let pos_of_int n = if n <= 0 then fail "bad positive %d" n else pos_of_z (Z.of_int n)
 
-let mkreg name w = { reg_name = name; reg_init = Bits (Array.make w false) }
+let kz_of_z (v: Z.t) : K.z =
+  match Z.sign v with 0 -> K.Z0 | 1 -> K.Zpos (pos_of_z v) | _ -> K.Zneg (pos_of_z (Z.neg v))
 
-type unit_regs = {
-  r_cmd: reg_signature; r_status: reg_signature; r_pc: reg_signature;
-  r_ret: reg_signature; r_pseudo: (int, reg_signature) Hashtbl.t;
-}
+let z_of_kz : K.z -> Z.t = function
+  | K.Z0 -> Z.zero | K.Zpos p -> z_of_pos p | K.Zneg p -> Z.neg (z_of_pos p)
 
-let make_regs d =
-  let tbl = Hashtbl.create 17 and phys = Hashtbl.create 17 in
-  List.iter (fun r ->
-      let n = slot_name d r in
-      let sg = match Hashtbl.find_opt phys n with
-        | Some sg -> sg | None -> let sg = mkreg n 64 in Hashtbl.replace phys n sg; sg in
-      Hashtbl.replace tbl r sg) d.regs;
-  (* reset values: IDLE, no command, pc = 1 (the value-level units of the
-     proof start there, UrsaCircuit.kinit) *)
-  { r_cmd = mkreg "cmd" 2; r_status = mkreg "status" 2;
-    r_pc = { reg_name = "pc"; reg_init = Bits (bits_of_z d.pcw Z.one) };
-    r_ret = mkreg "ret" 64; r_pseudo = tbl }
-
-let all_regs ur =
-  [ur.r_cmd; ur.r_status; ur.r_pc; ur.r_ret]
-  @ (Hashtbl.fold (fun _ v acc -> v :: acc) ur.r_pseudo []
-     |> List.sort_uniq (fun a b -> compare a.reg_name b.reg_name))
-
-let reg ur = function
-  | S.Atom "cmd" -> ur.r_cmd
-  | S.Atom "status" -> ur.r_status
-  | S.Atom "pc" -> ur.r_pc
-  | S.Atom "ret" -> ur.r_ret
-  | S.List [S.Atom "r"; n] ->
-      (match Hashtbl.find_opt ur.r_pseudo (int_of n) with
-       | Some r -> r
-       | None -> fail "unknown pseudo-register %s" (atom n))
+let kreg_of = function
+  | S.Atom "cmd" -> K.KRcmd
+  | S.Atom "status" -> K.KRstatus
+  | S.Atom "pc" -> K.KRpc
+  | S.Atom "ret" -> K.KRret
+  | S.List [S.Atom "r"; n] -> K.KRpseudo (pos_of_int (int_of n))
   | s -> fail "bad register %s" (S.to_string s)
 
-let const w v =
-  let tau, x = Cuttlebone.Util.extr_value_of_value (Bits (bits_of_z w v)) in
-  E.UConst (tau, x)
+let binops = [
+  "and", K.KAnd; "or", K.KOr; "xor", K.KXor; "lsl", K.KLsl; "lsr", K.KLsr; "asr", K.KAsr;
+  "plus", K.KPlus; "minus", K.KMinus; "mul", K.KMul; "mulfull", K.KMulFull;
+  "concat", K.KConcat; "eq", K.KEq; "ne", K.KNe;
+  "lts", K.KLt true; "ltu", K.KLt false; "les", K.KLe true; "leu", K.KLe false;
+  "gts", K.KGt true; "gtu", K.KGt false; "ges", K.KGe true; "geu", K.KGe false ]
 
-let binop = function
-  | "and" -> P.UBits2 P.UAnd | "or" -> P.UBits2 P.UOr | "xor" -> P.UBits2 P.UXor
-  | "lsl" -> P.UBits2 P.ULsl | "lsr" -> P.UBits2 P.ULsr | "asr" -> P.UBits2 P.UAsr
-  | "plus" -> P.UBits2 P.UPlus | "minus" -> P.UBits2 P.UMinus | "mulfull" -> P.UBits2 P.UMul
-  | "concat" -> P.UBits2 P.UConcat
-  | "eq" -> P.UEq false | "ne" -> P.UEq true
-  | "lts" -> P.UBits2 (P.UCompare (true, E.CLt)) | "ltu" -> P.UBits2 (P.UCompare (false, E.CLt))
-  | "les" -> P.UBits2 (P.UCompare (true, E.CLe)) | "leu" -> P.UBits2 (P.UCompare (false, E.CLe))
-  | "gts" -> P.UBits2 (P.UCompare (true, E.CGt)) | "gtu" -> P.UBits2 (P.UCompare (false, E.CGt))
-  | "ges" -> P.UBits2 (P.UCompare (true, E.CGe)) | "geu" -> P.UBits2 (P.UCompare (false, E.CGe))
-  | op -> fail "unknown binop %s" op
-
-(* Width of a KIR expression (KIR is explicitly sized). *)
-let rec width ur (s: S.t) : int =
+let rec kexpr_of (s: S.t) : K.kexpr =
   match s with
-  | S.List [S.Atom "const"; w; _] -> int_of w
-  | S.List [S.Atom "read"; r] ->
-      (match typ_of_value (reg ur r).reg_init with Bits_t n -> n | _ -> fail "non-bits register")
-  | S.List [S.Atom "not"; e] -> width ur e
-  | S.List [S.Atom ("sext" | "zext"); w; e] -> max (int_of w) (width ur e)
-  | S.List [S.Atom "slice"; _; w; _] -> int_of w
-  | S.List [S.Atom "mux"; _; a; _] -> width ur a
-  | S.List [S.Atom ("eq" | "ne" | "lts" | "ltu" | "les" | "leu" | "gts" | "gtu" | "ges" | "geu"); _; _] -> 1
-  | S.List [S.Atom "concat"; a; b] -> width ur a + width ur b
-  | S.List [S.Atom "mulfull"; a; b] -> width ur a + width ur b
-  | S.List [S.Atom _; a; _] -> width ur a
+  | S.List [S.Atom "const"; w; v] -> K.KEconst (int_of w, kz_of_z (Z.of_string (atom v)))
+  | S.List [S.Atom "read"; r] -> K.KEread (kreg_of r)
+  | S.List [S.Atom "not"; e] -> K.KEunop (K.KNot, kexpr_of e)
+  | S.List [S.Atom "sext"; w; e] -> K.KEunop (K.KSExt (int_of w), kexpr_of e)
+  | S.List [S.Atom "zext"; w; e] -> K.KEunop (K.KZExt (int_of w), kexpr_of e)
+  | S.List [S.Atom "slice"; o; w; e] -> K.KEunop (K.KSlice (int_of o, int_of w), kexpr_of e)
+  | S.List [S.Atom "mux"; c; a; b] -> K.KEmux (kexpr_of c, kexpr_of a, kexpr_of b)
+  | S.List [S.Atom op; a; b] ->
+      (match List.assoc_opt op binops with
+       | Some o -> K.KEbinop (o, kexpr_of a, kexpr_of b)
+       | None -> fail "unknown operator %s" op)
   | s -> fail "bad expression %s" (S.to_string s)
 
-let rec expr ur (s: S.t) = E.UAPos (Pos.StrPos (S.to_string s), expr' ur s)
-and expr' ur (s: S.t) =
+let rec kaction_of (s: S.t) : K.kaction =
   match s with
-  | S.List [S.Atom "const"; w; v] -> const (int_of w) (Z.of_string (atom v))
-  | S.List [S.Atom "read"; r] -> E.URead (E.P0, reg ur r)
-  | S.List [S.Atom "not"; e] -> E.UUnop (P.UBits1 P.UNot, expr ur e)
-  | S.List [S.Atom "sext"; w; e] -> E.UUnop (P.UBits1 (P.USExt (int_of w)), expr ur e)
-  | S.List [S.Atom "zext"; w; e] -> E.UUnop (P.UBits1 (P.UZExtL (int_of w)), expr ur e)
-  | S.List [S.Atom "slice"; o; w; e] ->
-      E.UUnop (P.UBits1 (P.USlice (int_of o, int_of w)), expr ur e)
-  | S.List [S.Atom "mux"; c; a; b] -> E.UIf (expr ur c, expr ur a, expr ur b)
-  | S.List [S.Atom "mul"; a; b] when width ur a = 64 ->
-      (* 64-bit modular product from three 32x32->64 multipliers:
-         a*b mod 2^64 = lo(a)lo(b) + ((lo(a)hi(b) + hi(a)lo(b)) mod 2^32) << 32 *)
-      let sl o w e = E.UUnop (P.UBits1 (P.USlice (o, w)), e) in
-      let mul x y = E.UBinop (P.UBits2 P.UMul, x, y) in
-      let add x y = E.UBinop (P.UBits2 P.UPlus, x, y) in
-      let ea = expr ur a and eb = expr ur b in
-      let la = sl 0 32 ea and ha = sl 32 32 ea and lb = sl 0 32 eb and hb = sl 32 32 eb in
-      let cross = add (sl 0 32 (mul la hb)) (sl 0 32 (mul ha lb)) in
-      add (mul la lb) (E.UBinop (P.UBits2 P.UConcat, cross, const 32 Z.zero))
-  | S.List [S.Atom "mul"; a; b] ->
-      (* KIR's modular product = low half of Koika's full product *)
-      E.UUnop (P.UBits1 (P.USlice (0, width ur a)),
-               E.UBinop (P.UBits2 P.UMul, expr ur a, expr ur b))
-  | S.List [S.Atom op; a; b] -> E.UBinop (binop op, expr ur a, expr ur b)
-  | s -> fail "bad expression %s" (S.to_string s)
-
-let rec action ur (s: S.t) =
-  let short = let t = S.to_string s in if String.length t > 300 then String.sub t 0 300 ^ "..." else t in
-  E.UAPos (Pos.StrPos short, action' ur s)
-and action' ur (s: S.t) =
-  match s with
-  | S.List [S.Atom "skip"] -> E.USugar E.USkip
-  | S.List [S.Atom "write"; r; e] -> E.UWrite (E.P0, reg ur r, expr ur e)
-  | S.List [S.Atom "seq"; a; b] -> E.USeq (action ur a, action ur b)
-  | S.List [S.Atom "if"; c; a; b] -> E.UIf (expr ur c, action ur a, action ur b)
+  | S.List [S.Atom "skip"] -> K.KAskip
+  | S.List [S.Atom "write"; r; e] -> K.KAwrite (kreg_of r, kexpr_of e)
+  | S.List [S.Atom "seq"; a; b] -> K.KAseq (kaction_of a, kaction_of b)
+  | S.List [S.Atom "if"; c; a; b] -> K.KAif (kexpr_of c, kaction_of a, kaction_of b)
   | s -> fail "bad action %s" (S.to_string s)
+
+(* The printer of ursa/ocaml/PrintKIR.ml, on the extracted syntax. *)
+let atomi n = S.Atom (string_of_int n)
+
+let sexp_of_kreg = function
+  | K.KRcmd -> S.Atom "cmd" | K.KRstatus -> S.Atom "status" | K.KRpc -> S.Atom "pc"
+  | K.KRret -> S.Atom "ret" | K.KRpseudo p -> S.List [S.Atom "r"; S.Atom (Z.to_string (z_of_pos p))]
+
+let rec sexp_of_kexpr = function
+  | K.KEconst (w, v) -> S.List [S.Atom "const"; atomi w; S.Atom (Z.to_string (z_of_kz v))]
+  | K.KEread r -> S.List [S.Atom "read"; sexp_of_kreg r]
+  | K.KEunop (K.KNot, e) -> S.List [S.Atom "not"; sexp_of_kexpr e]
+  | K.KEunop (K.KSExt w, e) -> S.List [S.Atom "sext"; atomi w; sexp_of_kexpr e]
+  | K.KEunop (K.KZExt w, e) -> S.List [S.Atom "zext"; atomi w; sexp_of_kexpr e]
+  | K.KEunop (K.KSlice (o, w), e) -> S.List [S.Atom "slice"; atomi o; atomi w; sexp_of_kexpr e]
+  | K.KEbinop (op, a, b) ->
+      let name = fst (List.find (fun (_, o) -> o = op) binops) in
+      S.List [S.Atom name; sexp_of_kexpr a; sexp_of_kexpr b]
+  | K.KEmux (c, a, b) -> S.List [S.Atom "mux"; sexp_of_kexpr c; sexp_of_kexpr a; sexp_of_kexpr b]
+
+let rec sexp_of_kaction = function
+  | K.KAskip -> S.List [S.Atom "skip"]
+  | K.KAwrite (r, e) -> S.List [S.Atom "write"; sexp_of_kreg r; sexp_of_kexpr e]
+  | K.KAseq (a, b) -> S.List [S.Atom "seq"; sexp_of_kaction a; sexp_of_kaction b]
+  | K.KAif (c, a, b) -> S.List [S.Atom "if"; sexp_of_kexpr c; sexp_of_kaction a; sexp_of_kaction b]
+
+let kdesign_of (d: design) : K.kdesign =
+  let rule = kaction_of d.rule in
+  if sexp_of_kaction rule <> d.rule then
+    fail "%s: the design read does not print back to the text ccomp wrote" d.name;
+  { K.kd_name = pos_of_int (max 1 d.unit_id); kd_pc_width = d.pcw;
+    kd_regs = List.map pos_of_int d.regs; kd_entry = pos_of_int d.entry; kd_rule = rule;
+    kd_upcalls = List.map pos_of_int d.upcalls }
+
+(* ---------- KIR -> Kôika: the proved conversion ----------
+
+   KoikaPackage.kpackage: the rule is KoikaUnit.krule (KIRopt's 64-bit
+   multiplications, then KIRtoKoika.conva), with the reset state, the
+   register widths and the scheduler of the proofs (KoikaUnit.krel_cycle).
+   Kôika's backends take it as their own package type (Obj.magic: the
+   records are field-for-field copies of koika/coq/Interop.v's). *)
 
 (* Unique per unit, so that the C++ models of same-named (static)
    functions of different files do not clash at link time. *)
@@ -246,27 +170,17 @@ let modname d =
   let parts = List.filter (( <> ) "") (String.split_on_char '_' d.name) in
   Printf.sprintf "ursa_%s_%x" (String.concat "_" parts) d.unit_id
 
-let compile_unit d : Pos.t Cuttlebone.Compilation.compile_unit =
-  let ur = make_regs d in
-  let ast = action ur d.rule in
-  let typed =
-    match Cuttlebone.Compilation.typecheck_rule Pos.Unknown ast with
-    | Ok a -> a
-    | Error (pos, err) ->
-        let what = match err with
-          | Cuttlebone.Util.UnboundVariable _ -> "unbound variable"
-          | Cuttlebone.Util.TypeMismatch { expected; actual } ->
-              Printf.sprintf "type mismatch: expected %s, got %s"
-                (typ_to_string expected) (typ_to_string actual)
-          | _ -> "ill-typed rule" in
-        let where = match pos with Pos.StrPos s -> s | _ -> "?" in
-        fail "Koika rejected the rule of %s: %s\n  in: %s" d.name what where in
-  { c_modname = modname d;
-    c_registers = all_regs ur;
-    c_rules = [("step", (`InternalRule, typed))];
-    c_scheduler = E.Cons ("step", E.Done);
-    c_cpp_preamble = None;
-    c_pos_of_pos = (fun p -> p) }
+let coq_string s = List.init (String.length s) (String.get s)
+
+let package d : (unit, char list, unit, unit, int, K.empty_set) Cuttlebone.Extr.koika_package_t =
+  let kd = kdesign_of d in
+  if not (K.kd_wf kd) then fail "%s: the design is not well-sized (KIRwf.kd_wf)" d.name;
+  match K.kpackage (coq_string (modname d)) kd with
+  | Some kp -> Obj.magic kp
+  | None -> fail "%s: the design does not convert to Kôika" d.name
+
+let sim_package : K.empty_set Cuttlebone.Extr.sim_package_t = Obj.magic K.ksim
+let verilog_package : K.empty_set Cuttlebone.Extr.verilog_package_t = Obj.magic K.kverilog
 
 (* ---------- MMIO bus (simulation) ---------- *)
 
@@ -405,30 +319,26 @@ static const char* ursa_status_name(std::uint64_t s) {
 (* ---------- main ---------- *)
 
 let () =
-  let input = ref "" and outdir = ref "" and verilog = ref true and regalloc = ref false in
+  let input = ref "" and outdir = ref "" and verilog = ref true in
   Arg.parse
     [ "-o", Arg.Set_string outdir, "DIR output directory";
-      "-no-verilog", Arg.Clear verilog, " do not generate Verilog";
-      "-regalloc", Arg.Set regalloc, " unverified: share physical registers again (ccomp already coalesces, Rename.v)" ]
+      "-no-verilog", Arg.Clear verilog, " do not generate Verilog" ]
     (fun s -> input := s) "ursa-hwgen prog.kir -o DIR";
   if !input = "" || !outdir = "" then fail "usage: ursa-hwgen prog.kir -o DIR";
   let text = In_channel.with_open_text !input In_channel.input_all in
   let sexps = match Parsexp.Many.parse_string text with
     | Ok l -> l | Error e -> fail "parse error: %s" (Parsexp.Parse_error.message e) in
   let designs = List.map parse_design sexps in
-  List.iter (fun d -> if !regalloc then allocate d
-              else List.iter (fun r -> Hashtbl.replace d.slot r r) d.regs) designs;
   if Sys.getenv_opt "URSA_HWGEN_STATS" <> None then
     List.iter (fun d ->
-        let phys = List.sort_uniq compare (List.map (slot d) d.regs) in
-        Printf.eprintf "ursa-hwgen: %s: %d pseudo-registers -> %d physical, %d nodes\n"
-          d.name (List.length d.regs) (List.length phys) (List.length d.nodes)) designs;
+        Printf.eprintf "ursa-hwgen: %s: %d registers\n" d.name (List.length d.regs)) designs;
   (try Sys.mkdir !outdir 0o755 with Sys_error _ -> ());
   List.iter (fun d ->
-      let cu = compile_unit d in
-      Backends.Cpp.main !outdir `Hpp (Backends.Cpp.input_of_compile_unit cu);
+      let kp = package d in
+      Backends.Cpp.main !outdir `Hpp (Backends.Cpp.input_of_sim_package kp sim_package);
       if !verilog then
-        Backends.Rtl.main !outdir cu.c_modname (Cuttlebone.Graphs.graph_of_compile_unit cu))
+        Backends.Rtl.main !outdir (modname d)
+          (Cuttlebone.Graphs.graph_of_verilog_package kp verilog_package))
     designs;
   let buf = Buffer.create 4096 in
   bus buf designs;

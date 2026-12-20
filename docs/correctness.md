@@ -270,7 +270,8 @@ Layer 1) whose devices are the *generated circuits*:
 * the state of a unit is a KIR register state (`kstate`: `cmd`,
   `status`, `pc`, `ret`, pseudo-registers as integers of their widths);
   at reset every unit is in `kinit` (`pc = 1`, everything else 0), and
-  `hwgen` gives the Kôika registers these reset values;
+  the Kôika package `hwgen` generates has these reset values
+  (`KoikaUnit.kreset`, §2c.2);
 * a clock cycle is one execution of the unit's rule,
   `kcycle (kreg_width kd) (kd_rule kd)`, where `kd` is the design the
   compiler emitted for that unit;
@@ -375,6 +376,19 @@ register's width. Operands whose widths Kôika requires to agree are cast
 by a decidable width test; the conversion fails if a test fails or a
 register is missing.
 
+The circuit is `KoikaUnit.krule`: `conva` of the design's rule after
+`KIRopt.oact`, which rewrites every 64-bit `KMul` into three 32×32→64
+products, `lo(a)lo(b) + ((lo(a)hi(b) + hi(a)lo(b)) mod 2^32) << 32`, so
+that neither the hardware nor the simulator needs a 128-bit multiplier.
+`KIRopt.oact_kcycle` proves the rewritten rule computes the same cycle
+(`kcycle`) as the original, on every state, and that it is still
+well-sized.
+
+`KoikaPackage.kpackage` wraps `krule` as Kôika's package (registers
+`index kn` with names `cmd`, `status`, `pc`, `ret`, `x<r>`, widths `krw`,
+reset values `kreset`, scheduler `ksched`): what `ursa-hwgen` gives
+Kôika's backends is the extraction of this definition (§6).
+
 `KIRwf.kd_wf` is the same test, done statically on KIR, without Kôika.
 `HWStub.transl_stub` runs it, so the compiler refuses a design that would
 not convert. No test program triggers this. `conva_wf` proves that a
@@ -397,6 +411,9 @@ design passing it converts.
 * **Cycle** (`cycle_ok`): `commit_update` of the rule's log yields the
   state of `kcycle`, on every register the unit has. It is closed under
   the global context: no axioms.
+* **Multiplier** (`KIRopt.oact_kcycle`): the 64-bit product rewrite
+  preserves `kcycle`; `KoikaUnit.krel_cycle` composes it with
+  `cycle_ok`.
 * **Product** (`UrsaLayer3.koika_fsim`): lock-step simulation of the
   value-level product by the Kôika product. Layer 2's KIR states serve
   as witnesses: `unit_tick`, the bus lemmas, and the canonical encoding
@@ -428,11 +445,12 @@ registers. Pointers cross the bus as concrete addresses `base b + ofs` of
 the assembly program's memory. The theorem holds for every `base`.
 
 `dune build` checks that `Print Assumptions ursa_correct` lists only the
-axioms in `ursa/build/allowed-axioms.txt`: 39 names. These are CompCert's
+axioms in `ursa/build/allowed-axioms.txt`: 40 names. These are CompCert's
 parameters implemented in OCaml, the classical axioms CompCert uses
 (functional extensionality, excluded middle, proof irrelevance, the
-classical reals of Flocq), and Ursa Major's four uninterpreted
-parameters (§2.1). An admitted lemma would show up as a new axiom and
+classical reals of Flocq), Ursa Major's four uninterpreted
+parameters (§2.1), and the register coalescing oracle
+`HWCoalesce.coalesce`, whose output is checked (§3.1). An admitted lemma would show up as a new axiom and
 fail the build.
 
 ### 3.1 The chain
@@ -440,10 +458,20 @@ fail the build.
 | stage | theorem | convention |
 |---|---|---|
 | Clight → RTL `p13` (front end, RTL optimizations), MMIO reserved | `UrsaFrontOC.front_gs`, `reserve_fsim` | `cc_front` |
-| `p13` → split `tp` ⊗ value-level units | `UrsaSplitproof.ursa_split_correct` (Layer 1), made big-step by CompCertOC's `NEWSIM` | `wt_c @ cc_ready` |
+| `p13` → `p14`: register coalescing of the hardware functions | `HWCoalesceproof.transf_program_correct_reserved` | `cc_id` |
+| `p14` → split `tp` ⊗ value-level units | `UrsaSplitproof.ursa_split_correct` (Layer 1), composed with the row above and made big-step by CompCertOC's `NEWSIM` | `wt_c @ cc_ready` |
 | `tp` ⊗ value-level units → `asm` ⊗ Kôika circuits | `UrsaKAsmProof.kasm_fsim` applied to `UrsaBackOC.backend_gs` | `cc_compcert_k` |
 
 They compose by CompCertOC's vertical composition `st_fsim_vcomp`.
+
+* `HWCoalesce` renames the pseudo-registers of each hardware function so
+  that registers never live at the same time share a name: fewer
+  registers in the generated unit. An OCaml oracle colors the
+  interference graph; a Rocq checker accepts the renaming only if no two
+  registers that share a name are both (strictly) live at a node, and if
+  the renamed function type-checks, else the function is kept. The proof
+  is a lock-step simulation in which source and renamed registers agree
+  on the live registers.
 
 * `cc_front` is the composition of the front-end passes' conventions, as
   in CompCertOC's own `clight_semantic_preservation`: `ro @ c_injp @
@@ -588,9 +616,9 @@ relation `encodes v z` (`ursa/theories/RTLtoKIRproof.v`) is:
 "if the argument registers encode `v1, v2` then one KIR evaluation of the
 generated expression encodes `eval_operation op [v1; v2]`". Proved for a
 first batch of operations (`Omove`, `Ointconst`, `Olongconst`, `Osub`,
-`Omul`, `Oand`, `Oor`, `Oxor`) and for every integer comparison and mask
-test (`tr_condition_correct_int`) ✅. The remaining integer operations
-follow the same pattern ⬜.
+`Omul`, `Oand`, `Oor`, `Oxor`) in `RTLtoKIRproof.v`, and for every
+operation and condition `RTLtoKIR` translates in `UrsaCircuit.v` ✅ (see
+"Integers and floats" below).
 
 **Pointers are the hard part.** The hardware computes with concrete
 addresses (it adds offsets to pointers, compares them, copies them).
@@ -650,24 +678,34 @@ Remaining obligations on this side:
 * ✅ **Write-once** (`RTLtoKIRproof.unit_rule_write_once`): the
   generated rule never writes a register twice on any path, so `kcycle`
   never fails.
-* **Kôika circuits → Verilog:** Kôika's compiler to circuits is verified;
-  its Verilog printer and the Cuttlesim C++ backend are *not* — they are
-  in the trusted base, like CompCert's assembler and linker.
+* **Kôika circuits → Verilog:** `ursa-hwgen` compiles the package with
+  Kôika's extracted compiler to circuits (`Compiler.compile_scheduler`,
+  verified by Kôika's `CompilerCorrectness`); its Verilog printer and the
+  Cuttlesim C++ backend are *not* verified — they are in the trusted
+  base, like CompCert's assembler and linker. Composing `ursa_correct`
+  with Kôika's circuit theorem would move the trusted base down to the
+  Verilog printer; this is not done.
 
 ## 6. Trusted computing base
 
 * CompCert's TCB (parser before C AST? no — CompCert's elaborator, the
   assembler, linker, the OCaml extraction).
 * `C2C` recognizes the `hardware` attribute (unverified OCaml, trivial).
-* The OCaml printer `ursa/hwgen` that emits the Kôika design. It mirrors
-  `KIRtoKoika.conv` constructor for constructor (Kôika's own type checker
-  re-checks its output), but it is not the extracted conversion. This includes the
-  hardware register allocation (design.md §5b). Its proof obligation is
-  the standard one: two pseudo-registers that share a physical register
-  are never both live (strictly) at the same node, and every register the
-  stub reads at an upcall is live there. This suits translation
-  validation, as for CompCert's own register allocator (an unverified
-  coloring with a verified checker).
+* The `.kir` interface between `ccomp` and `ursa-hwgen`. The conversion
+  to Kôika that `ursa-hwgen` runs is the extraction of the proved
+  `KoikaPackage.kpackage` (§2c.2). What is trusted is that the text
+  `ccomp` writes (`ursa/ocaml/PrintKIR.ml`, a printer of the KIR tree)
+  denotes the design ccomp computed. `ursa-hwgen` reads it into the
+  extracted KIR syntax and checks that it prints back to the same text,
+  so its reader is checked on every design.
+* The extracted package records reach Kôika's backends through
+  `Obj.magic`, as in Kôika's own interop: `KoikaPackage.v` copies Kôika's
+  record definitions field for field, and both are extracted with
+  Kôika's settings (except that `Z` keeps its Rocq definition, which
+  the records do not contain).
+* Register allocation is no longer trusted: it is the proved RTL pass
+  `HWCoalesce` (§3.1); only its oracle is unverified, and its output is
+  checked.
 * Kôika's Verilog/Cuttlesim backends; the MMIO bus (`ursa_sim.cpp`) in
   simulation, or the bus fabric on a real SoC.
 * **Realized memories** (§2b.2): the addresses at which the system
@@ -714,7 +752,9 @@ Remaining obligations on this side:
 | `ursa/theories/KIRwf.v` | static width check `kd_wf`, run by the compiler | ✅ (definitions) |
 | `ursa/theories/UrsaBits.v` | Kôika bit-vector primitives as integers | ✅ no admits |
 | `ursa/theories/KIRtoKoika.v` | conversion to Kôika typed syntax; `conv_ok`, `conva_ok`, `cycle_ok` (against Kôika's `interp_cycle`), `conva_wf` | ✅ no admits, no axioms |
+| `ursa/theories/KIRopt.v` | 64-bit products from 32-bit multipliers; `oact_kcycle` | ✅ no admits |
 | `ursa/theories/KoikaUnit.v` | a design's Kôika register file, reset, bus, `krel` | ✅ no admits |
+| `ursa/theories/HWCoalesce.v` | register coalescing of hardware functions (definitions; the proof is in the CompCertOC copy) | ✅ (definitions) |
 | `ursa/theories/UrsaLayer3.v` | Kôika device product `kproduct`; `koika_fsim`; **`ursa_split_koika_correct`** (Layers 1 + 2 + 3) | ✅ no admits |
 
 **On CompCertOC** (`ursa/theories-oc/`, checked by `dune build`; the
@@ -732,4 +772,11 @@ files above have copies there, adapted to CompCert 3.13's API):
 | `UrsaBackOC.v` | back end under `cc_compcert` (`backend_gs`) | ✅ no admits |
 | `UrsaKAsm.v` | the assembly program next to the Kôika circuits, `kproduct_asm` | ✅ (definitions) |
 | `UrsaKAsmProof.v` | `kasm_fsim` (lifting through the back end), `cc_compcert_k`, the RTL side conditions | ✅ no admits |
+| `HWCoalesce.v`, `HWCoalesceproof.v` | validated register coalescing; `transf_program_correct` | ✅ no admits |
+| `KoikaPackage.v` | the Kôika package of a unit, extracted for `ursa-hwgen` (`ursa/hwgen/pkg`) | ✅ (definitions) |
 | `UrsaEnd.v` | **`ursa_correct`** (end to end) | ✅ no admits, axioms checked by the build |
+
+**OCaml** (unverified, outside the theorem): `ursa/ocaml/Ursacoalesce.ml`
+(the coalescing oracle, checked), `ursa/ocaml/PrintKIR.ml` (the `.kir`
+printer), `ursa/hwgen/hwgen.ml` (the `.kir` reader, checked by
+re-printing, and the MMIO bus of the simulation).
