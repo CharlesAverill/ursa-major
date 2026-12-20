@@ -96,7 +96,7 @@ with state shared through the interface**, linked to the CPU-side program
 by an operator through which a verified compiler for the CPU side lifts
 (`kasm_fsim`). The split is verified once, at RTL.
 
-**The 3.18 instance.** `ccomp` itself is built from CompCert 3.18
+**The 3.18 instance.** An alternative `ccomp` (`dist-3.18`) is built from CompCert 3.18
 (`compcert/`) and the same Ursa Major sources (`ursa/theories`). That
 copy contains an earlier, self-contained port of CompCertO's framework
 (`LanguageInterface.v`, `OpenSmallstep.v`, `OpenLinking.v`,
@@ -544,10 +544,10 @@ holds because `tp` passes Allocation.
   `transf_c_program_hw` as defined on CompCertOC (based on CompCert
   3.13). `dune build` extracts a `ccomp` from exactly these definitions,
   with CompCertOC's driver and Ursa Major's OCaml glue
-  (`ursa/build/build-ccomp-oc.sh`), into `_build/default/dist-verified`.
-  `dune test` runs the differential tests and the smoke fuzz with it, as
-  well as with the default `dist/bin/ccomp`. The default compiler is the
-  CompCert 3.18 instance of the same Ursa Major sources (`ursa/theories`):
+  (`ursa/build/build-ccomp-oc.sh`), into `_build/default/dist`: it is
+  the default compiler. `dune test` runs the differential tests and the
+  smoke fuzz with it, and with the alternative `dist-3.18/bin/ccomp`,
+  the CompCert 3.18 instance of the same Ursa Major sources (`ursa/theories`):
   newer CompCert, with position-independent code and 3.18's fixes. Its
   Ursa-specific passes are identical, but its CompCert passes are 3.18's,
   so the theorem covers it only through that correspondence.
@@ -683,8 +683,8 @@ Remaining obligations on this side:
   it during the polls.
 * The extraction of `ccomp` to OCaml, and the unverified OCaml parts of
   the driver (as for CompCert). The theorem is about the
-  `dist-verified` compiler; the default `dist` compiler is the CompCert
-  3.18 instance (§3.5).
+  default `dist` compiler; the alternative `dist-3.18` compiler is the
+  CompCert 3.18 instance (§3.5).
 * Unit numbers (`HWStub.unit_id_of`, a hash) must be distinct on the
   hardware functions of a program. `ursa_split` checks this and refuses
   the program otherwise, so the central lemma assumes nothing about the

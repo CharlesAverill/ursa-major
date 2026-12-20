@@ -111,10 +111,10 @@ These include DEBIE (185 hardware units in one program), Monocypher
 `--mode random` (random subsets of functions) has only been run on the
 smoke subset so far.
 
-## The verified compiler (`dist-verified`)
+## The verified compiler (`dist`, the default)
 
 `ursa_correct` is about the CompCertOC instance of Ursa Major, which
-`dune build` extracts to `_build/default/dist-verified/bin/ccomp`
+`dune build` extracts to `_build/default/dist/bin/ccomp`, the default
 (docs/correctness.md §3.5). The same corpus in mode `each` (one function
 in hardware at a time), with that compiler: results are in
 `ursa/tests/fuzz/results/verified-each.json`.

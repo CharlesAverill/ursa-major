@@ -45,11 +45,11 @@ C program is simulated by the compiled assembly program running next to
 the generated Kôika circuits, which answer its MMIO calls. The state of
 the circuits is passed through the interface, so callbacks into the
 program while a unit is suspended are covered. `dune build` checks the
-theorem's axioms against an allowlist, and extracts the compiler the
-theorem is about to `_build/default/dist-verified/bin/ccomp` (CompCertOC,
-CompCert 3.13 base). The default `dist/bin/ccomp` is the CompCert 3.18
-instance of the same Ursa Major sources; `dune test` runs the tests with
-both. See [`docs/correctness.md`](docs/correctness.md)
+theorem's axioms against an allowlist. The default compiler,
+`_build/default/dist/bin/ccomp`, is extracted from exactly the proved
+definitions (CompCertOC, CompCert 3.13 base). The same Ursa Major passes
+on CompCert 3.18 are built too, as `dist-3.18/bin/ccomp`; `dune test`
+runs the tests with both. See [`docs/correctness.md`](docs/correctness.md)
 §3 for the chain and its assumptions.
 
 ## Repository layout
@@ -79,16 +79,18 @@ opam install --switch=ursa-major rocq-core.9.3.1 rocq-stdlib menhir dune zarith 
 eval $(opam env --switch=ursa-major)
 # also needed: g++ and Boost (Cuttlesim's wide integers), rsync, git
 
-dune build          # Kôika, ursa-hwgen, and CompCert + Ursa Major (via its Makefile)
+dune build          # Kôika, ursa-hwgen, the proofs, and ccomp (CompCertOC; and 3.18)
 dune test           # differential tests (see below)
 ```
 
-`dune build` installs the compiler in `_build/default/dist`:
-`dist/bin/ccomp` (with `ursa-hwgen` next to it) and its runtime in
-`dist/lib/compcert`. CompCert's own Makefile does the CompCert part, in an
-incremental work tree (`_build/ursa-compcert`). Developers can also use
-`cd compcert && ./configure -ignore-rocq-version x86_64-linux && make -j8`
-in place (then pass `-stdlib compcert/runtime` and set `URSA_HWGEN`).
+`dune build` checks the proofs and installs the compiler in
+`_build/default/dist`: `dist/bin/ccomp` (with `ursa-hwgen` next to it) and
+its runtime in `dist/lib/compcert`. This `ccomp` is extracted from the
+proved CompCertOC instance. The CompCert 3.18 instance is installed the
+same way in `_build/default/dist-3.18`. CompCert's own Makefiles do the
+CompCert parts, in incremental work trees (`_build/ursa-compcertoc`,
+`_build/ursa-compcert`) that are kept in sync with the sources, deletions
+included.
 
 ## Running on the simulator
 

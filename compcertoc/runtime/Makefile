@@ -36,15 +36,20 @@ LIB=libcompcert.a
 
 INCLUDES=include/float.h include/stdarg.h include/stdbool.h \
   include/stddef.h include/varargs.h include/stdalign.h \
-  include/stdnoreturn.h
+  include/stdnoreturn.h include/ursa.h
 
 VPATH=$(ARCH)
 
 ifeq ($(strip $(HAS_RUNTIME_LIB)),true)
-all: $(LIB)
+all: include/ursa.h $(LIB)
 else
-all:
+all: include/ursa.h
 endif
+
+# Ursa Major: ursa.h lives in ../../ursa/include; copy it next to the
+# standard headers so that in-tree (-stdlib) and installed ccomp find it.
+include/ursa.h: ../../ursa/include/ursa.h
+	cp $< $@
 
 $(LIB): $(OBJS)
 	rm -f $(LIB)

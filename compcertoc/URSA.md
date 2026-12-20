@@ -29,7 +29,8 @@ Changes for Rocq 9.3, beyond the artifact:
 CompCert's parameters and standard classical axioms.
 
 Changes for Ursa Major's `ccomp` (built by `ursa/build/build-ccomp-oc.sh`
-into `dist-verified`, extracted from the same definitions as the proof):
+into `dist`, the default compiler, extracted from the same definitions as
+the proof):
 * `extraction/extraction.v`: extracts `UrsaCompiler.transf_c_program_hw`
   and implements Ursa Major's four parameters, as in `compcert/`;
 * `driver/Driver.ml`, `cfrontend/C2C.ml`: the `hardware` attribute, the
@@ -40,5 +41,6 @@ into `dist-verified`, extracted from the same definitions as the proof):
 * `cparser/Lexer.mll`, `cfrontend/CPragmas.ml`: unknown pragmas are
   dropped by the lexer, as in CompCert 3.18, so `_Pragma` inside a
   declaration is accepted;
+* `runtime/Makefile`: installs `ursa.h` with the standard headers;
 * `cparser/ErrorReports.ml`: CompCert 3.18's version, for the current
   Menhir library (which no longer has `MenhirLib.General`).

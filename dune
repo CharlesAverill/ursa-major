@@ -1,11 +1,14 @@
 ; Ursa Major: `dune build` builds everything:
 ;   - Koika (koika/, its own dune files) and ursa-hwgen (ursa/hwgen);
-;   - Ursa Major's CompCert (compcert/ + ursa/{theories,ocaml,include}),
-;     by CompCert's Makefile, driven by ursa/build/build-compcert.sh,
-;     installed into _build/default/dist:
+;   - the CompCertOC proofs and the end-to-end theorem (compcertoc.proved);
+;   - the default compiler, ccomp extracted from that same, verified
+;     instance (compcertoc/ + ursa/{theories-oc,ocaml,include}), by
+;     ursa/build/build-ccomp-oc.sh, installed into _build/default/dist:
 ;        dist/bin/ccomp  dist/bin/ursa-hwgen  dist/lib/compcert  dist/share
-;   - the CompCertOC proofs and the end-to-end theorem (compcertoc.proved),
-;     and the ccomp extracted from that instance, in dist-verified/.
+;   - the same Ursa Major passes on CompCert 3.18 (compcert/ +
+;     ursa/theories), by ursa/build/build-compcert.sh, in dist-3.18/
+;     (newer CompCert; the theorem covers it only through the shared
+;     Ursa Major sources, see docs/correctness.md section 3.5).
 ; `dune test` runs the differential tests (ursa/tests).
 
 ; CompCert has no dune files; it is built by its Makefile (rule below).
@@ -28,7 +31,7 @@
 
 (rule
  (targets
-  (dir dist))
+  (dir dist-3.18))
  (deps
   ursa/build/build-compcert.sh
   ursa/build/sync-tree.sh
@@ -38,30 +41,30 @@
   (source_tree ursa/ocaml)
   (source_tree ursa/include))
  (action
-  (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist)))
+  (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist-3.18)))
 
-; The compiler that `ursa_correct` is about: ccomp extracted from the
-; CompCertOC instance (ursa/theories-oc), installed like dist/.
+; The default compiler, the one `ursa_correct` is about: ccomp extracted
+; from the CompCertOC instance (ursa/theories-oc).
 (rule
  (targets
-  (dir dist-verified))
+  (dir dist))
  (deps
   ursa/build/build-ccomp-oc.sh
   ursa/build/sync-tree.sh
   compcertoc.proved
-  dist
   (glob_files_rec koika/coq/*.vo)
   (source_tree compcertoc)
   (source_tree ursa/theories-oc)
-  (source_tree ursa/ocaml))
+  (source_tree ursa/ocaml)
+  (source_tree ursa/include))
  (action
-  (run sh %{dep:ursa/build/build-ccomp-oc.sh} compcertoc.proved dist dist-verified)))
+  (run sh %{dep:ursa/build/build-ccomp-oc.sh} compcertoc.proved %{exe:ursa/hwgen/hwgen.exe} dist)))
 
 ; `dune build` = everything (directory targets are not in @all).
 (alias
  (name default)
  (deps
   dist
+  dist-3.18
   compcertoc.proved
-  dist-verified
   (alias_rec all)))

@@ -9,6 +9,8 @@
 # then copied to the dune directory target given as $2.
 #
 # usage: build-compcert.sh HWGEN_EXE DIST_DIR      (run by dune from _build/default)
+# dune installs it as dist-3.18 (the default compiler, dist, is the
+# verified CompCertOC instance: build-ccomp-oc.sh).
 set -eu
 hwgen=$(realpath "$1")
 dist=$2
