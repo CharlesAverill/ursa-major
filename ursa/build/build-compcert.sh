@@ -27,7 +27,7 @@ cd "$work/compcert"
 if [ ! -f Makefile.config ] || [ configure -nt Makefile.config ]; then
   ./configure -ignore-rocq-version -prefix "$work/dist" x86_64-linux
 fi
-jobs=$(nproc 2>/dev/null || echo 4)
+jobs=${URSA_JOBS:-4}                    # memory: at most 4 Rocq jobs
 # CompCert's Makefile builds .depend only when it is missing: refresh it
 # when a Rocq source is newer (e.g. a new file in ursa/theories).
 if [ ! -f .depend ] || [ -n "$(find . ../ursa/theories -name '*.v' -newer .depend | head -1)" ]; then

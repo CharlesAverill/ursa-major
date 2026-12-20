@@ -53,6 +53,9 @@ Require Import LanguageInterface.
 Require Import Smallstep.
 Require Import UrsaGenv.
 Require Import UrsaDevice.
+Require Import Invariant.
+Require CallconvAlgebra.
+Require Import UrsaTyping.
 
 
 Module RegsetF := FSetFacts.Facts(Regset).
@@ -246,6 +249,38 @@ Qed.
 
 (** ** The split, abstractly *)
 
+(** ** Exact types *)
+
+Lemma exact_kind t: typ_exact t = true -> xtype_of_kind (mmio_kind_of_typ t) = t.
+Proof. destruct t; cbn; congruence. Qed.
+
+Lemma regs_exact_spec env n r:
+  regs_exact env n = true -> (Pos.to_nat r <= n)%nat -> typ_exact (env r) = true.
+Proof.
+  induction n as [|n IH]; intros E L.
+  - pose proof (Pos2Nat.is_pos r). lia.
+  - cbn in E. apply andb_true_iff in E as [E1 E2].
+    destruct (Nat.eq_dec (Pos.to_nat r) (S n)) as [EQ|NE].
+    + replace r with (Pos.of_succ_nat n); auto.
+      apply Pos2Nat.inj. rewrite SuccNat2Pos.id_succ. auto.
+    + apply IH; auto. lia.
+Qed.
+
+Lemma types_exact_reg f env r:
+  types_exact f env = true -> Ple r (max_reg_function f) -> typ_exact (env r) = true.
+Proof.
+  unfold types_exact. intros E L. apply andb_true_iff in E as [E _].
+  eapply regs_exact_spec; eauto. apply Pos2Nat.inj_le. auto.
+Qed.
+
+Lemma ret_kind_exact f env k:
+  types_exact f env = true -> ret_kind (fn_sig f) = Some k -> xtype_of_kind k = proj_sig_res (fn_sig f).
+Proof.
+  unfold types_exact, ret_kind, proj_sig_res. intros E R. apply andb_true_iff in E as [_ E].
+  unfold proj_sig_res in E.
+  destruct (sig_res (fn_sig f)); try discriminate; inv R; first [apply exact_kind; auto | reflexivity].
+Qed.
+
 Section PRESERVATION.
 
 Variables p tp: RTL.program.
@@ -267,7 +302,9 @@ Record hw_data (id: ident) (f tf: function) (env: regenv) (live: PMap.t Regset.t
   hd_stack: tf.(fn_stacksize) = f.(fn_stacksize);
   hd_shape: stub_shape (stub_params id f env) tf.(fn_code) f live upcalls tf.(fn_entrypoint) sn;
   hd_complete: forall n i, f.(fn_code)!n = Some i -> needs_upcall i = true -> In n upcalls;
-  hd_mmio: mmio_decls_ok tp = true
+  hd_mmio: mmio_decls_ok tp = true;
+  hd_tf: type_function f = OK env;
+  hd_exact: types_exact f env = true
 }.
 
 Inductive match_fundef: fundef -> fundef -> Prop :=
@@ -407,7 +444,7 @@ Qed.
 
 (** ** Target execution *)
 
-Let tsem := vproduct units (RTL.semantics tp).
+Let tsem := vproduct_t units (RTL.semantics tp).
 Notation TL := (tsem se).
 
 Lemma tstep_rtl s t s' d:
@@ -566,18 +603,19 @@ Qed.
 Lemma exec_read_answer stk sp k idx dst succ rs m d f':
   units u = Some f' ->
   (Int.unsigned (Int.repr idx) = kreg_index KRstatus -> vready (d u)) ->
+  Val.has_type (vread (d u) (Int.unsigned (Int.repr idx))) (xtype_of_kind k) ->
   Plus TL (Callstate (Stackframe dst tf sp succ rs :: stk)
                      (rd_vf k)
                      (Vint u :: Vint (Int.repr idx) :: nil) m, d) E0
        (State stk tf sp succ (rs # dst <- (vread (d u) (Int.unsigned (Int.repr idx)))) m, d).
 Proof.
-  intros U R.
+  intros U R TY.
   destruct (mmio_read_fn k mmio_ok) as (b & FS & TFS & FF).
   eapply plus_left.
   - eapply pstep_mmio.
     + cbn. econstructor. exact FF.
     + rewrite TFS. eapply mmio_query_read; eauto.
-    + rewrite TFS. eapply vanswer_read; eauto.
+    + rewrite TFS. eapply vanswer_t_read; eauto.
     + constructor.
   - apply star_one. tstep. constructor.
   - reflexivity.
@@ -586,11 +624,12 @@ Qed.
 Lemma exec_read stk sp n k idx dst succ rs m d:
   read_at P c n k idx dst succ ->
   (Int.unsigned (Int.repr idx) = kreg_index KRstatus -> vready (d u)) ->
+  Val.has_type (vread (d u) (Int.unsigned (Int.repr idx))) (xtype_of_kind k) ->
   Plus TL (State stk tf sp n rs m, d) E0
        (State stk tf sp succ (((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr idx)))
                                  # dst <- (vread (d u) (Int.unsigned (Int.repr idx)))) m, d).
 Proof.
-  intros R ST. eapply plus_trans. eapply exec_read_call; eauto.
+  intros R ST TY. eapply plus_trans. eapply exec_read_call; eauto.
   eapply exec_read_answer; eauto. eapply hd_unit; eauto. reflexivity.
 Qed.
 
@@ -615,7 +654,7 @@ Proof.
       * cbn. econstructor. exact FF.
       * rewrite TFS. eapply mmio_query_write; eauto.
       * cbn. rewrite TFS. rewrite Regmap.gso, Regmap.gss, Regmap.gss, Regmap.gso, Regmap.gso by auto.
-        eapply vanswer_write; eauto. eapply hd_unit; eauto.
+        eapply vanswer_t_write; eauto. eapply hd_unit; eauto.
       * constructor.
     + eapply star_one. tstep. constructor.
     + reflexivity.
@@ -688,12 +727,13 @@ Qed.
 Lemma exec_reads stk sp l n succ rs m d:
   reads_at P c n l succ ->
   (forall r, In r l -> Ple r mr) ->
+  (forall r, In r l -> Val.has_type (vu_regs (d u)) # r (env r)) ->
   exists rs',
      Star TL (State stk tf sp n rs m, d) E0 (State stk tf sp succ rs' m, d)
   /\ (forall r, In r l -> rs' # r = (vu_regs (d u)) # r)
   /\ (forall r, ~ In r l -> Ple r mr -> rs' # r = rs # r).
 Proof.
-  revert n rs. induction l as [|r l IH]; intros n rs R B; cbn [reads_at] in R.
+  revert n rs. induction l as [|r l IH]; intros n rs R B TY; cbn [reads_at] in R.
   - subst. exists rs. split. apply star_refl. split; intros; [contradiction|auto].
   - destruct R as (n' & R1 & R2).
     assert (Br: Ple r mr) by (apply B; auto with coqlib).
@@ -702,6 +742,9 @@ Proof.
     exists rs2. split.
     + eapply star_trans. apply plus_star. eapply exec_read. exact R1.
       intros E. rewrite pseudo_index in E by (apply reg_small; auto). unfold kreg_index in E. lia.
+      rewrite vread_pseudo by (apply reg_small; auto).
+      rewrite exact_kind by (eapply types_exact_reg; eauto; eapply hd_exact; eauto).
+      apply TY; auto with coqlib.
       exact S2. reflexivity.
     + split.
       * intros r' [<- | IN']. destruct (In_dec peq r l) as [IN'|NIN]; auto.
@@ -768,7 +811,7 @@ Lemma exec_poll stk sp rs m d:
        (State stk tf sp (sn_isdone sn) (rs # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))) m, d).
 Proof.
   intros R. generalize (exec_read_answer stk sp MK_i64 (kreg_index KRstatus) (sr4 f) (sn_isdone sn) rs m d f
-                          (hd_unit _ _ _ _ _ _ _ HW) (fun _ => R)).
+                          (hd_unit _ _ _ _ _ _ _ HW) (fun _ => R) ltac:(rewrite vread_status; exact I)).
   rewrite vread_status. auto.
 Qed.
 
@@ -833,7 +876,7 @@ Proof.
   { split. rewrite ST. unfold st_upcall, st_busy. lia. auto. }
   set (rs1 := rs # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))).
   generalize (exec_read stk sp (sn_upcall sn) MK_i64 (kreg_index KRpc) (sr5 f) (sn_disp sn) rs1 m d UP).
-  intros RD. specialize (RD (fun E => ltac:(discriminate E))).
+  intros RD. specialize (RD (fun E => ltac:(discriminate E)) ltac:(rewrite vread_pc; exact I)).
   set (rs2 := ((rs1 # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRpc))))
                 # (sr5 f) <- (vread (d u) (Int.unsigned (Int.repr (kreg_index KRpc))))) in RD.
   destruct (exec_dispatch stk sp upcalls (sn_disp sn) pc i rs2 m d DISP) as (site & S & SV).
@@ -851,11 +894,12 @@ Qed.
 
 Lemma exec_done stk sp rs m d b m':
   vu_status (d u) = st_done -> vu_cmd (d u) = cmd_none ->
+  (forall k, ret_kind (fn_sig f) = Some k -> Val.has_type (vu_ret (d u)) (xtype_of_kind k)) ->
   sp = Vptr b Ptrofs.zero -> Mem.free m b 0 f.(fn_stacksize) = Some m' ->
   Plus TL (pending stk sp rs m, d) E0
        (Returnstate stk (match ret_kind (fn_sig f) with None => Vundef | Some _ => vu_ret (d u) end) m', d).
 Proof.
-  intros ST CM SP FR. subst sp.
+  intros ST CM RTY SP FR. subst sp.
   destruct SH as [_ _ _ _ ISD _ _ _ DONE].
   assert (R: vready (d u)).
   { split. rewrite ST. unfold st_done, st_busy. lia. auto. }
@@ -868,6 +912,7 @@ Proof.
   destruct (ret_kind (fn_sig f)) as [k|].
   - destruct DONE as (n' & RD & RET).
     eapply star_trans. apply plus_star. eapply exec_read. exact RD. intros E; discriminate E.
+    rewrite vread_ret. apply RTY; auto.
     apply star_one. tstep. eapply exec_Ireturn_val. exact RET.
     rewrite (hd_stack _ _ _ _ _ _ _ HW). exact FR.
     change (sp_ret P) with (sr6 f). cbn. rewrite Regmap.gss, vread_ret. reflexivity.
@@ -1014,7 +1059,7 @@ Proof.
   intros C NU IN. unfold service_uses in IN. rewrite nodup_regs_in in IN.
   apply in_app_or in IN. destruct IN as [IN|IN].
   - eapply max_reg_function_use; eauto.
-  - destruct i; try contradiction. eapply saved_bounded; eauto.
+  - destruct i; try contradiction. apply filter_In in IN as [IN _]. eapply saved_bounded; eauto.
 Qed.
 
 (** After the unit stopped at an upcall instruction: dispatch, then read
@@ -1022,6 +1067,7 @@ Qed.
 Lemma upcall_prefix sp pc i m stk' rs' d:
   unit_at (d u) f pc ->
   f.(fn_code)!pc = Some i -> needs_upcall i = true ->
+  (forall r, In r (service_uses (live_after live pc) i) -> Val.has_type (vu_regs (d u)) # r (env r)) ->
   exists exec rs3 d2,
      Plus TL (pending id f tf sn stk' sp rs' m, d) E0 (State stk' tf sp exec rs3 m, d2)
   /\ exec_at P tf.(fn_code) (live_after live pc) i exec (sn_loop sn)
@@ -1030,7 +1076,7 @@ Lemma upcall_prefix sp pc i m stk' rs' d:
   /\ vu_regs (d2 u) = vu_regs (d u)
   /\ (forall r, In r (service_uses (live_after live pc) i) -> rs3 # r = (vu_regs (d u)) # r).
 Proof.
-  intros UA C NU.
+  intros UA C NU TYU.
   destruct (exec_normalize id f tf env live upcalls sn HW stk' sp rs' m d pc UA)
     as (d1 & S1 & O1 & ST1 & CM1 & PC1 & RG1).
   set (x2 := mkvunit st_upcall (vu_cmd (d1 u)) (vu_pc (d1 u)) (vu_ret (d1 u)) (vu_regs (d1 u))).
@@ -1046,6 +1092,7 @@ Proof.
   destruct (exec_reads id f tf env live upcalls sn HW stk' sp _ site exec rs2 m d2 RD)
     as (rs3 & S3 & IN3 & _).
   intros r IN. eapply uses_bounded; eauto.
+  intros r IN. rewrite RG2. auto.
   exists exec, rs3, d2. split.
   { eapply star_plus_trans. exact S1.
     eapply plus_left. apply (exec_tick id f tf env live upcalls sn HW).
@@ -1121,16 +1168,27 @@ Lemma hw_step stk sp pc rs m t s' stk' rs' d:
   match_stackframes stk stk' ->
   others_ready d u -> unit_at (d u) f pc ->
   agree (L pc) (vu_regs (d u)) rs ->
+  wt_regset env rs ->
   RTL.step ge (State stk f sp pc rs m) t s' ->
   exists s2', Plus TL (pending id f tf sn stk' sp rs' m, d) t s2' /\ match_states s' s2'.
 Proof.
-  intros MS OR UA AG STEP.
+  intros MS OR UA AG WTRS STEP.
   assert (USES: forall i r, f.(fn_code)!pc = Some i -> In r (instr_uses i) -> (vu_regs (d u)) # r = rs # r).
   { intros i r C IN. apply AG. eapply livein_uses; eauto. }
   assert (AFTER: forall i s r, f.(fn_code)!pc = Some i -> In s (successors_instr i) ->
                  Regset.In r (L s) -> ~ instr_kills i r -> (vu_regs (d u)) # r = rs # r).
   { intros i s0 r C SUCC IN NK. apply AG. eapply livein_after; eauto.
     eapply livein_succ; eauto. }
+  assert (TYU: forall i, f.(fn_code)!pc = Some i ->
+                 forall r, In r (service_uses (live_after live pc) i) -> Val.has_type (vu_regs (d u)) # r (env r)).
+  { intros i C r IN. unfold service_uses in IN. rewrite nodup_regs_in in IN. apply in_app_or in IN.
+    assert (E: (vu_regs (d u)) # r = rs # r).
+    { destruct IN as [IN|IN].
+      - eapply USES; eauto.
+      - destruct i; try contradiction. apply filter_In in IN as [IN NE].
+        apply negb_true_iff, Pos.eqb_neq in NE.
+        apply AG. eapply livein_after; [exact C | apply elements_in; exact IN | cbn; auto]. }
+    rewrite E. apply WTRS. }
   assert (UPC: forall i, f.(fn_code)!pc = Some i -> needs_upcall i = true ->
     exists exec rs3 d2,
        Plus TL (pending id f tf sn stk' sp rs' m, d) E0 (State stk' tf sp exec rs3 m, d2)
@@ -1140,7 +1198,7 @@ Proof.
     /\ (forall r, In r (instr_uses i) -> rs3 # r = rs # r)
     /\ (forall r, In r (service_uses (live_after live pc) i) -> rs3 # r = (vu_regs (d u)) # r)).
   { intros i C NU.
-    destruct (upcall_prefix sp pc i m stk' rs' d UA C NU)
+    destruct (upcall_prefix sp pc i m stk' rs' d UA C NU (TYU i C))
       as (exec & rs3 & d2 & S & EX & O2 & ST2 & CM2 & PC2 & RG2 & IN3).
     exists exec, rs3, d2. split; auto. split; auto. split. eapply others_ready_same; eauto.
     split. apply ready_upcall; auto. split. rewrite ST2. unfold st_upcall, st_busy. lia.
@@ -1226,7 +1284,8 @@ Proof.
       * eapply msf_hw; eauto.
         intros r IN NE. rewrite SV3.
         -- apply AG. eapply livein_after; [exact C | apply elements_in; exact IN | cbn; auto].
-        -- unfold service_uses. rewrite nodup_regs_in. apply in_or_app; auto.
+        -- unfold service_uses. rewrite nodup_regs_in. apply in_or_app. right.
+           apply filter_In. split; auto. apply negb_true_iff, Pos.eqb_neq. auto.
       * intros u'. destruct (Int.eq_dec u' u). subst; auto. apply OR2; auto.
   - (* Itailcall *)
     match type of C with _ = Some ?i => assert (NU: needs_upcall i = true) by reflexivity end.
@@ -1297,8 +1356,14 @@ Proof.
     assert (T: vtick f m (d1 u) x2) by (apply vtick_return; auto; rewrite PC1; auto).
     assert (ST2: vu_status (vupd d1 u x2 u) = st_done) by (rewrite vupd_same; auto).
     assert (CM2: vu_cmd (vupd d1 u x2 u) = cmd_none) by (rewrite vupd_same; cbn; auto).
+    assert (RTY: forall k, ret_kind (fn_sig f) = Some k -> Val.has_type (vu_ret (vupd d1 u x2 u)) (xtype_of_kind k)).
+    { intros k RK. rewrite (ret_kind_exact f env k (hd_exact _ _ _ _ _ _ _ HW) RK).
+      rewrite vupd_same. cbn. generalize (wt_instrs _ _ WT _ _ C). intros WI. inv WI.
+      - unfold ret_kind in RK. match goal with H: sig_res (fn_sig f) = Tvoid |- _ => rewrite H in RK end. discriminate.
+      - cbn. rewrite RG1, (USES _ arg C) by (cbn; auto).
+        match goal with H: env arg = _ |- _ => rewrite <- H end. apply WTRS. }
     generalize (exec_done id f tf env live upcalls sn HW stk' (Vptr blk Ptrofs.zero) rs' m (vupd d1 u x2) blk mret
-                  ST2 CM2 eq_refl FR). intros DN.
+                  ST2 CM2 RTY eq_refl FR). intros DN.
     assert (RV: match ret_kind (fn_sig f) with None => Vundef | Some _ => vu_ret (vupd d1 u x2 u) end
                 = regmap_optget or Vundef rs).
     { rewrite vupd_same. cbn. generalize (wt_instrs _ _ WT _ _ C). intros WI. inv WI.
@@ -1387,10 +1452,11 @@ End HWSTEP.
 (** ** Simulation of every source step *)
 
 Lemma step_sim s1 t s1' s2:
+  (forall stk f sp pc rs m env, s1 = State stk f sp pc rs m -> type_function f = OK env -> wt_regset env rs) ->
   RTL.step ge s1 t s1' -> match_states s1 s2 ->
   exists s2', Plus TL s2 t s2' /\ match_states s1' s2'.
 Proof.
-  intros STEP MS. inv MS.
+  intros WTS STEP MS. inv MS.
   - (* a function that runs on the CPU *)
     inv STEP.
     + eexists; split. apply plus_one. tstep. eapply exec_Inop; eauto. constructor; auto.
@@ -1427,7 +1493,7 @@ Proof.
     + eexists; split. apply plus_one. tstep. constructor. constructor; auto.
     + eapply hw_return; eauto.
   - (* hardware functions *)
-    eapply hw_step; eauto.
+    eapply hw_step; eauto. eapply WTS; eauto. eapply hd_tf; eauto.
 Qed.
 
 End WITH_SE.
@@ -1445,7 +1511,9 @@ Proof. intros u. split; cbn; unfold st_idle, st_busy, cmd_none; congruence. Qed.
 Hypothesis SKEL: erase_program p = erase_program tp.
 
 Theorem split_fsim:
-  forward_simulation cc_id cc_id (reserve_mmio (RTL.semantics p)) (vproduct units (RTL.semantics tp)).
+  forward_simulation cc_id cc_id
+    (restrict (reserve_mmio (RTL.semantics p)) wt_c wt_c (pt_inv p))
+    (vproduct_t units (RTL.semantics tp)).
 Proof.
   constructor.
   eapply Forward_simulation with (fsim_order := fun (_ _: unit) => False)
@@ -1457,7 +1525,7 @@ Proof.
       destruct (funct_translated se1 (cq_vf q1)) as [|fd tfd MF]; auto.
       inv MF; auto.
     + (* initial states *)
-      intros q1 q2 s1 Hq INIT. cbn in Hq. subst q2. cbn in INIT. inv INIT.
+      intros q1 q2 s1 Hq [INIT _]. cbn in Hq. subst q2. cbn in INIT. inv INIT.
       edestruct find_function_translated as (tfd & TF & MF); eauto.
       exists tt, (Callstate nil vf vargs m, dev0). split.
       * constructor; [|apply dev0_init]. inv MF.
@@ -1465,21 +1533,24 @@ Proof.
         -- erewrite <- hd_sig; eauto. constructor; auto.
       * constructor. constructor. apply dev0_ready.
     + (* final states *)
-      intros i s1 s2 r1 MS FIN. cbn in FIN. inv FIN. inv MS. match goal with H: match_stackframes nil _ |- _ => inv H end.
+      intros i s1 s2 r1 MS [FIN _]. cbn in FIN. inv FIN. inv MS. match goal with H: match_stackframes nil _ |- _ => inv H end.
       exists (cr r m). split. constructor. constructor. reflexivity.
     + (* outgoing calls *)
-      intros i s1 s2 q1 MS [EXT NMMIO]. cbn in EXT. inv EXT. inv MS.
+      intros i s1 s2 q1 MS [[EXT NMMIO] _]. cbn in EXT. inv EXT. inv MS.
       edestruct find_function_translated as (tfd & TF & MF); eauto. inv MF.
       exists tt, (cq vf sg vargs m). split.
       { constructor. cbn. econstructor. exact TF. exact NMMIO. }
       split. reflexivity. split. reflexivity.
-      intros r1 r2 s1' Hr AFT. cbn in Hr. subst r2. inv AFT.
+      intros r1 r2 s1' Hr [AFT _]. cbn in Hr. subst r2. inv AFT.
       exists tt, (Returnstate stk' vres m', d). split.
       * constructor. cbn. constructor.
       * constructor; auto.
     + (* steps *)
-      intros s1 t s1' STEP i s2 MS.
-      destruct (step_sim se1 VALID s1 t s1' s2 STEP MS) as (s2' & P2 & M2).
+      intros s1 t s1' [STEP ([se' sg] & SI & IS1 & IS2)] i s2 MS.
+      assert (WTS: forall stk f sp pc rs m env, s1 = State stk f sp pc rs m ->
+                     type_function f = OK env -> wt_regset env rs).
+      { intros. subst. cbn in IS1. eapply pt_state_regs; eauto. }
+      destruct (step_sim se1 VALID s1 t s1' s2 WTS STEP MS) as (s2' & P2 & M2).
       exists tt, s2'. split; auto.
   - intros []. constructor. intros [] [].
 Qed.
@@ -1607,8 +1678,9 @@ Proof.
   - destruct g; constructor. apply match_fundef_same.
   - constructor.
     destruct (transl_stub_shape id f (upcall_nodes f) stub T)
-      as (env & live & WT & LV & BD & LB & SG & PR & SS & sn & SH).
-    apply match_fundef_hw with id env live (upcall_nodes f) sn. constructor; auto.
+      as (env & live & TF & TE & LV & BD & LB & SG & PR & SS & sn & SH).
+    apply match_fundef_hw with id env live (upcall_nodes f) sn. constructor; auto;
+      try exact (type_function_correct _ _ TF).
     + exact (units_of_spec designs (transl_function id f) f IN DISTINCT).
     + intros; eapply upcall_nodes_complete; eauto.
     + apply split_mmio. intro E; rewrite E in IN; contradiction.
@@ -1636,11 +1708,11 @@ Qed.
 
 (** ** The central lemma *)
 
-Theorem ursa_split_correct p tp designs:
+Theorem ursa_split_correct_typed p tp designs:
   ursa_split p = OK (tp, designs) ->
   forward_simulation cc_id cc_id
-    (reserve_mmio (RTL.semantics p))
-    (vproduct (units_of designs) (RTL.semantics tp)).
+    (restrict (reserve_mmio (RTL.semantics p)) wt_c wt_c (pt_inv p))
+    (vproduct_t (units_of designs) (RTL.semantics tp)).
 Proof.
   unfold ursa_split. intros H.
   destruct (mmap split_def (prog_defs p)) as [l|] eqn:M; cbn [bind] in H; [|discriminate].
@@ -1662,6 +1734,56 @@ Proof.
     + apply split_skel with (designs := d :: ds); auto. all: try (rewrite <- DS; auto).
 Qed.
 
+(** The source program is well typed when the split program is: software
+    functions are shared, and [transl_stub] type-checks every hardware
+    function. *)
+
+Lemma ursa_split_wt p tp designs:
+  ursa_split p = OK (tp, designs) -> wt_program tp -> wt_program p.
+Proof.
+  unfold ursa_split. intros H WT.
+  destruct (mmap split_def (prog_defs p)) as [l|] eqn:M; cbn [bind] in H; [|discriminate].
+  cbv zeta in H.
+  apply mmap_inversion in M.
+  assert (DEFS: list_forall2 (dsplit (List.concat (List.map snd l))) (prog_defs p) (List.map fst l)).
+  { apply split_defs_rel; auto.
+    intros r IN x IX. apply in_concat. exists (snd r). split; auto. apply in_map; auto. }
+  destruct (List.concat (List.map snd l)) as [|d ds] eqn:DS.
+  - inv H. auto.
+  - destruct (negb (mmio_decls_ok p)); [discriminate|].
+    destruct (negb (uids_distinct _)); [discriminate|].
+    inv H. intros i f IN.
+    exploit list_forall2_in_left; [exact DEFS | exact IN |].
+    intros ([i' g'] & IN' & E & G).
+    cbn in E, G. subst i'. inv G.
+    + eapply WT; eauto.
+    + destruct (transl_stub_shape _ _ _ _ H1) as (env & live & TF & _).
+      econstructor. apply type_function_correct; eauto.
+Qed.
+
+(** For a well-typed source program, the typing invariant is discharged
+    by [source_invariant_fsim], and the typed-read device is forgotten
+    with [vproduct_t_fsim]. *)
+
+Theorem ursa_split_correct p tp designs:
+  ursa_split p = OK (tp, designs) ->
+  wt_program p ->
+  forward_simulation (wt_c @ cc_id) (wt_c @ cc_id)
+    (reserve_mmio (RTL.semantics p))
+    (vproduct (units_of designs) (RTL.semantics tp)).
+Proof.
+  intros S WT.
+  eapply (CallconvAlgebra.open_fsim_ccref _ _ _ _
+            (proj1 (CallconvAlgebra.cc_compose_id_right (wt_c @ cc_id)%cc))
+            _ _ _ _
+            (proj2 (CallconvAlgebra.cc_compose_id_right (wt_c @ cc_id)%cc))).
+  eapply compose_forward_simulations.
+  - apply source_invariant_fsim with (IS := pt_inv p).
+    + apply pt_reserve_preserves; auto.
+    + eapply ursa_split_correct_typed; eauto.
+  - apply vproduct_t_fsim.
+Qed.
+
 (** ** Composition with a CPU-side compiler *)
 
 (** If the RTL program produced by the split is compiled further by a back
@@ -1672,21 +1794,23 @@ Qed.
 
 Corollary ursa_split_compose_cc p tp designs (Ltp: semantics li_c li_c) ccA ccB:
   ursa_split p = OK (tp, designs) ->
+  wt_program p ->
   mmio_transparent (vtick_q (units_of designs)) (vanswer (units_of designs)) ccA ->
   forward_simulation ccA ccB (RTL.semantics tp) Ltp ->
-  forward_simulation (cc_id @ ccA) (cc_id @ ccB)
+  forward_simulation ((wt_c @ cc_id) @ ccA) ((wt_c @ cc_id) @ ccB)
     (reserve_mmio (RTL.semantics p)) (vproduct (units_of designs) Ltp).
 Proof.
-  intros S HT F. eapply compose_forward_simulations.
+  intros S WT HT F. eapply compose_forward_simulations.
   - apply ursa_split_correct; eauto.
   - apply product_fsim_cc; auto.
 Qed.
 
 Corollary ursa_split_compose p tp designs (Ltp: semantics li_c li_c):
   ursa_split p = OK (tp, designs) ->
+  wt_program p ->
   forward_simulation cc_id cc_id (RTL.semantics tp) Ltp ->
-  forward_simulation (cc_id @ cc_id) (cc_id @ cc_id)
+  forward_simulation ((wt_c @ cc_id) @ cc_id) ((wt_c @ cc_id) @ cc_id)
     (reserve_mmio (RTL.semantics p)) (vproduct (units_of designs) Ltp).
 Proof.
-  intros S F. apply ursa_split_compose_cc with tp; auto. apply cc_id_mmio_transparent.
+  intros S WT F. apply ursa_split_compose_cc with tp; auto. apply cc_id_mmio_transparent.
 Qed.

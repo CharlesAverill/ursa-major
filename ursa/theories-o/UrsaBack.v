@@ -72,6 +72,18 @@ Proof.
   apply Asmgenproof.transf_program_match; auto.
 Qed.
 
+(** Register allocation type-checks its input, so a program accepted by
+    the back end is well typed. *)
+Lemma transf_rtl_backend_wt tp asm:
+  transf_rtl_backend tp = OK asm -> RTLtyping.wt_program tp.
+Proof.
+  intros T.
+  destruct (transf_rtl_backend_inv _ _ T)
+    as (p14 & p15 & p16 & p17 & p18 & p19 & p20 & M13 & M14 & _).
+  assert (E14: p14 = tp) by (unfold match_if, unusedglob_enabled in M13; auto). subst p14.
+  eapply Allocproof.wt_prog; eauto.
+Qed.
+
 Theorem backend_fsim tp asm:
   transf_rtl_backend tp = OK asm ->
   forward_simulation cc_compcert_dom cc_compcert_cod (RTL.semantics tp) (Asm.semantics asm).

@@ -237,8 +237,13 @@ Definition ret_kind (sg: signature) : option mmio_kind :=
     have the same numbers -- i.e. on the CPU stack, and writes it back
     afterwards. *)
 Definition service (sg: signature) (saved: list reg) (i: instruction) (loop: node) : bm node :=
+  (* the call's result register is not read: it is written back from the
+     result of the call *)
   let uses := nodup_regs (instr_uses i ++
-                          match i with Icall _ _ _ _ _ => saved | _ => nil end) in
+                          match i with
+                          | Icall _ _ _ res _ => List.filter (fun r => negb (Pos.eqb r res)) saved
+                          | _ => nil
+                          end) in
   bdo exec <-
     match i with
     | Iop op args res s =>
@@ -320,10 +325,26 @@ Definition stub_bounds_ok (f: function) : bool :=
   (* so does the entry point *)
   Pos.leb f.(fn_entrypoint) (max_pc_function f).
 
+(** The stubs move a register with the transfer of its (principal) type:
+    the type must be exact, not [Tany32]/[Tany64], for the value to cross
+    the bus unchanged. *)
+Definition typ_exact (t: typ) : bool :=
+  match t with Tany32 | Tany64 => false | _ => true end.
+
+Fixpoint regs_exact (env: RTLtyping.regenv) (n: nat) : bool :=
+  match n with
+  | O => true
+  | S k => typ_exact (env (Pos.of_succ_nat k)) && regs_exact env k
+  end.
+
+Definition types_exact (f: function) (env: RTLtyping.regenv) : bool :=
+  regs_exact env (Pos.to_nat (max_reg_function f)) && typ_exact (proj_sig_res f.(fn_sig)).
+
 Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res function :=
   if negb (stub_bounds_ok f) then Error (msg "function too large for a hardware unit") else
   if negb (kd_wf (transl_function id f)) then Error (msg "ill-sized hardware design (internal error)") else
   do env <- RTLtyping.type_function f;
+  if negb (types_exact f env) then Error (msg "hardware function with an untyped register") else
   match Liveness.analyze (strict_function f) with
   | None => Error (msg "liveness analysis failed")
   | Some live =>

@@ -1024,7 +1024,7 @@ Proof.
   intros C NU IN. unfold service_uses in IN. rewrite nodup_regs_in in IN.
   apply in_app_or in IN. destruct IN as [IN|IN].
   - eapply max_reg_function_use; eauto.
-  - destruct i; try contradiction. eapply saved_bounded; eauto.
+  - destruct i; try contradiction. apply filter_In in IN as [IN _]. eapply saved_bounded; eauto.
 Qed.
 
 (** After the unit stopped at an upcall instruction: dispatch, then read
@@ -1235,7 +1235,8 @@ Proof.
       * eapply msf_hw; eauto.
         intros r IN NE. rewrite SV3.
         -- apply AG. eapply livein_after; [exact C | apply elements_in; exact IN | cbn; auto].
-        -- unfold service_uses. rewrite nodup_regs_in. apply in_or_app; auto.
+        -- unfold service_uses. rewrite nodup_regs_in. apply in_or_app. right.
+           apply filter_In. split; auto. apply negb_true_iff, Pos.eqb_neq. auto.
       * intros u'. destruct (Int.eq_dec u' u). subst; auto. apply OR2; auto.
   - (* Itailcall *)
     match type of C with _ = Some ?i => assert (NU: needs_upcall i = true) by reflexivity end.

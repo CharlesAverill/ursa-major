@@ -13,6 +13,7 @@ Require Import Coqlib Maps Errors AST Integers Floats Values Memory Globalenvs E
 Require Import Op Registers RTL LanguageInterface Smallstep.
 Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice UrsaCircuit UrsaUnit UrsaSplitproof UrsaLayer2.
 Require KoikaUnit.
+Require Invariant.
 From Stdlib Require Import Classical.
 
 Local Open Scope Z_scope.
@@ -254,11 +255,12 @@ Qed.
     hardware functions. *)
 Theorem ursa_split_koika_correct base p tp designs:
   ursa_split p = OK (tp, designs) ->
-  forward_simulation (cc_id @ cc_id) (cc_id @ cc_id)
+  RTLtyping.wt_program p ->
+  forward_simulation ((Invariant.cc_inv Invariant.wt_c @ cc_id) @ cc_id) ((Invariant.cc_inv Invariant.wt_c @ cc_id) @ cc_id)
     (reserve_mmio (RTL.semantics p))
     (kproduct base designs (RTL.semantics tp)).
 Proof.
-  intros S.
+  intros S WT.
   eapply compose_forward_simulations.
   - eapply ursa_split_correct; eauto.
   - apply koika_fsim.

@@ -33,6 +33,7 @@ Require Import UrsaDevice.
 Require Import UrsaCircuit.
 Require Import UrsaUnit.
 Require Import UrsaSplitproof.
+Require Invariant.
 
 From Stdlib Require Import Classical.
 
@@ -302,11 +303,12 @@ End CDEVICE.
     the split program running next to the generated circuits. *)
 Theorem ursa_split_circuits_correct base p tp designs:
   ursa_split p = OK (tp, designs) ->
-  forward_simulation (cc_id @ cc_id) (cc_id @ cc_id)
+  RTLtyping.wt_program p ->
+  forward_simulation ((Invariant.cc_inv Invariant.wt_c @ cc_id) @ cc_id) ((Invariant.cc_inv Invariant.wt_c @ cc_id) @ cc_id)
     (reserve_mmio (RTL.semantics p))
     (cproduct base designs (RTL.semantics tp)).
 Proof.
-  intros S.
+  intros S WT.
   eapply compose_forward_simulations.
   - eapply ursa_split_correct; eauto.
   - apply circuit_fsim. eapply ursa_split_designs_ok; eauto.

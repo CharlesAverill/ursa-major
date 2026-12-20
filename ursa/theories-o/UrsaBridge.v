@@ -394,24 +394,6 @@ Hypothesis BOUNDS: forall u f, H u = Some f -> stub_bounds_ok f = true.
 (** The MMIO functions are declared in [tp]. *)
 Hypothesis MMIO: mmio_decls_ok tp = true.
 
-Inductive vanswer_t (se: Genv.symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
-  | vanswer_t_read d k b sg u i m f:
-      Genv.find_symbol se (mmio_read_ident k) = Some b ->
-      H u = Some f ->
-      (Int.unsigned i = kreg_index KRstatus -> vready (d u)) ->
-      Val.has_type (vread (d u) (Int.unsigned i)) (xtype_of_kind k) ->
-      vanswer_t se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
-                     (cr (vread (d u) (Int.unsigned i)) m) d
-  | vanswer_t_write d k b sg u i v m f x':
-      Genv.find_symbol se (mmio_write_ident k) = Some b ->
-      H u = Some f ->
-      vwrite f (d u) (Int.unsigned i) v = Some x' ->
-      vanswer_t se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: v :: nil) m)
-                     (cr Vundef m) (vupd d u x').
-
-Definition vproduct_t {liB} (L: semantics li_c liB) : semantics li_c liB :=
-  product vdev vinit (vtick_q H) vanswer_t L.
-
 (** ** The device relation *)
 
 Definition in_area (ofs: Z) : Prop :=
@@ -778,7 +760,7 @@ Variables se1 se2: Genv.symtbl.
 Variable wB: dworld.
 Hypothesis Hse: match_senv cc_dev wB se1 se2.
 
-Let L1 := vproduct_t (RTL.semantics tp).
+Let L1 := vproduct_t H (RTL.semantics tp).
 Let L2 := mproduct (mdev_c H lay) (RTL.semantics tp).
 
 Lemma b_stbls w: injp_acc_mod (dw_area wB) (dw_w wB) w -> match_stbls injp w se1 se2.
@@ -946,7 +928,7 @@ Qed.
 Lemma b_answer s d q1 r1 d' s' s2:
   bmatch se1 wB (s, d) s2 ->
   RTL.at_external (Genv.globalenv se1 tp) s q1 -> mmio_query se1 q1 ->
-  vanswer_t se1 d q1 r1 d' -> RTL.after_external s r1 s' ->
+  vanswer_t H se1 d q1 r1 d' -> RTL.after_external s r1 s' ->
   exists s2', Plus (L2 se2) s2 E0 s2' /\ bmatch se1 wB (s', d') s2'.
 Proof.
   intros M A Q AN AF.
@@ -1016,7 +998,7 @@ Qed.
 End SIM.
 
 Theorem bridge_fsim:
-  forward_simulation (cc_c injp) cc_dev (vproduct_t (RTL.semantics tp)) (mproduct (mdev_c H lay) (RTL.semantics tp)).
+  forward_simulation (cc_c injp) cc_dev (vproduct_t H (RTL.semantics tp)) (mproduct (mdev_c H lay) (RTL.semantics tp)).
 Proof.
   constructor.
   eapply Forward_simulation with (fsim_order := fun (_ _: unit) => False)

@@ -237,7 +237,10 @@ Definition exec_at (saved: list reg) (i: instruction) (exec: node) (loop: node) 
   end.
 
 Definition service_uses (saved: list reg) (i: instruction) : list reg :=
-  nodup_regs (instr_uses i ++ match i with Icall _ _ _ _ _ => saved | _ => nil end).
+  nodup_regs (instr_uses i ++ match i with
+                              | Icall _ _ _ res _ => List.filter (fun r => negb (Pos.eqb r res)) saved
+                              | _ => nil
+                              end).
 
 Definition service_at (site: node) (saved: list reg) (i: instruction) (loop: node) : Prop :=
   exists exec, reads_at site (service_uses saved i) exec /\ exec_at saved i exec loop.
@@ -538,6 +541,7 @@ Proof.
   destruct (stub_bounds_ok f) eqn:B; cbn [negb] in H; [|discriminate].
   destruct (KIRwf.kd_wf (transl_function id f)); cbn [negb] in H; [|discriminate].
   destruct (type_function f) as [env|] eqn:T; cbn [bind] in H; [|discriminate].
+  destruct (types_exact f env) eqn:TE; cbn [negb] in H; [|discriminate].
   destruct (analyze (strict_function f)) as [live|] eqn:A; [|discriminate].
   match type of H with
   | (if negb ?b then _ else _) = _ => destruct b eqn:R; cbn [negb] in H; [|discriminate]

@@ -237,7 +237,10 @@ Definition exec_at (saved: list reg) (i: instruction) (exec: node) (loop: node) 
   end.
 
 Definition service_uses (saved: list reg) (i: instruction) : list reg :=
-  nodup_regs (instr_uses i ++ match i with Icall _ _ _ _ _ => saved | _ => nil end).
+  nodup_regs (instr_uses i ++ match i with
+                              | Icall _ _ _ res _ => List.filter (fun r => negb (Pos.eqb r res)) saved
+                              | _ => nil
+                              end).
 
 Definition service_at (site: node) (saved: list reg) (i: instruction) (loop: node) : Prop :=
   exists exec, reads_at site (service_uses saved i) exec /\ exec_at saved i exec loop.
@@ -524,7 +527,8 @@ Definition stub_params (id: ident) (f: function) (env: regenv) : sparams :=
 Lemma transl_stub_shape id f upcalls tf:
   transl_stub id f upcalls = OK tf ->
   exists env live,
-     wt_function f env
+     type_function f = OK env
+  /\ types_exact f env = true
   /\ Liveness.analyze (strict_function f) = Some live
   /\ stub_bounds_ok f = true
   /\ (forall r, In r (live_at_entry f live ++ List.concat (List.map (live_after live) upcalls)) ->
@@ -538,6 +542,7 @@ Proof.
   destruct (stub_bounds_ok f) eqn:B; cbn [negb] in H; [|discriminate].
   destruct (KIRwf.kd_wf (transl_function id f)); cbn [negb] in H; [|discriminate].
   destruct (type_function f) as [env|] eqn:T; cbn [bind] in H; [|discriminate].
+  destruct (types_exact f env) eqn:TE; cbn [negb] in H; [|discriminate].
   destruct (analyze (strict_function f)) as [live|] eqn:A; [|discriminate].
   match type of H with
   | (if negb ?b then _ else _) = _ => destruct b eqn:R; cbn [negb] in H; [|discriminate]
@@ -547,8 +552,8 @@ Proof.
   | match ?m with pair _ _ => _ end = _ => destruct m as [entry s] eqn:S
   end.
   injection H; intros <-.
-  exists env, live. split; [apply type_function_correct; auto|].
-  split; auto. split; auto. split.
+  exists env, live. split; auto.
+  split; auto. split; auto. split; auto. split.
   { intros r IN. rewrite forallb_forall in R. apply R in IN. apply Pos.leb_le in IN. auto. }
   split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|].
   exact (stub_code_shape (stub_params id f env) f live upcalls _ _ _ S

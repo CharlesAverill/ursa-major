@@ -34,6 +34,8 @@ Require Import HWStub.
 Require Import UrsaDevice.
 Require Import UrsaCompiler.
 Require UrsaLayer3.
+Require UrsaBack.
+Require UrsaSplitproof.
 
 (** ** Conventions that reflect MMIO calls *)
 
@@ -260,7 +262,7 @@ Theorem ursa_rtl_system_correct base p asm designs:
   exists p1 tp,
     SimplExpr.transl_program p = OK p1 /\
     transf_rtl_backend tp = OK asm /\
-    forward_simulation cc_c_level cc_c_level
+    forward_simulation (cc_c_level @ wt_c) (cc_c_level @ wt_c)
       (reserve_mmio (Clight.semantics1 p1))
       (UrsaLayer3.kproduct base designs (RTL.semantics tp)).
 Proof.
@@ -269,15 +271,14 @@ Proof.
     as (p1 & p2 & p3 & p4 & p5 & p6 & p7 & p8 & p9 & p10 & p11 & p12 & p13 & tp &
         P1 & M1 & M2 & M3 & M4 & M5 & M6 & M7 & M8 & M9 & M10 & M11 & M12 & S & B).
   exists p1, tp. split; auto. split; auto.
-  pose proof (UrsaLayer3.ursa_split_koika_correct base p13 tp designs S) as L3.
-  assert (L3': forward_simulation cc_id cc_id
+  assert (WT: RTLtyping.wt_program p13).
+  { eapply UrsaSplitproof.ursa_split_wt; eauto. eapply UrsaBack.transf_rtl_backend_wt; eauto. }
+  pose proof (UrsaLayer3.ursa_split_koika_correct base p13 tp designs S WT) as L3.
+  assert (L3': forward_simulation wt_c wt_c
                  (reserve_mmio (RTL.semantics p13))
                  (UrsaLayer3.kproduct base designs (RTL.semantics tp))).
   { eapply open_fsim_ccref; [| | exact L3]; cbn;
-      rewrite cc_compose_id_left; reflexivity. }
-  assert (E1: ccref (cc_c_level @ cc_id)%cc cc_c_level) by (rewrite cc_compose_id_right; reflexivity).
-  assert (E2: ccref cc_c_level (cc_c_level @ cc_id)%cc) by (rewrite cc_compose_id_right; reflexivity).
-  eapply (open_fsim_ccref _ _ _ _ E1 _ _ _ _ E2).
+      rewrite !cc_compose_id_right; reflexivity. }
   eapply compose_forward_simulations; [|exact L3'].
   apply reserve_fsim. apply cc_c_level_mmio_reflect.
   eapply front_fsim; eauto.

@@ -399,4 +399,47 @@ Inductive vanswer (se: symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
 Definition vproduct {liB} (L: semantics li_c liB) : semantics li_c liB :=
   product vdev vinit vtick_q vanswer L.
 
+(** Reads that return a value of the read function's result type (the
+    hardware moves each register with the transfer of its type). *)
+Inductive vanswer_t (se: symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
+  | vanswer_t_read d k b sg u i m f:
+      Genv.find_symbol se (mmio_read_ident k) = Some b ->
+      H u = Some f ->
+      (Int.unsigned i = kreg_index KRstatus -> vready (d u)) ->
+      Val.has_type (vread (d u) (Int.unsigned i)) (xtype_of_kind k) ->
+      vanswer_t se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
+                     (cr (vread (d u) (Int.unsigned i)) m) d
+  | vanswer_t_write d k b sg u i v m f x':
+      Genv.find_symbol se (mmio_write_ident k) = Some b ->
+      H u = Some f ->
+      vwrite f (d u) (Int.unsigned i) v = Some x' ->
+      vanswer_t se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: v :: nil) m)
+                     (cr Vundef m) (vupd d u x').
+
+Lemma vanswer_t_vanswer se d q r d': vanswer_t se d q r d' -> vanswer se d q r d'.
+Proof. intros A. inv A; econstructor; eauto. Qed.
+
+Definition vproduct_t {liB} (L: semantics li_c liB) : semantics li_c liB :=
+  product vdev vinit vtick_q vanswer_t L.
+
+(** Typed reads are reads: the typed product refines the untyped one. *)
+Lemma vproduct_t_fsim {liB} (L: semantics li_c liB):
+  forward_simulation cc_id cc_id (vproduct_t L) (vproduct L).
+Proof.
+  constructor.
+  eapply Forward_simulation with (fsim_order := fun (_ _: unit) => False)
+                                 (fsim_match_states := fun _ _ _ (_: unit) (s1: pstate vdev L) (s2: pstate vdev L) => s1 = s2).
+  - reflexivity.
+  - intros se1 se2 w Hse VALID. cbn in Hse. subst se2. constructor.
+    + intros q1 q2 Hq. cbn in Hq. subst. reflexivity.
+    + intros q1 q2 s1 Hq INIT. cbn in Hq. subst. exists tt, s1. auto.
+    + intros i s1 s2 r1 E F. subst. exists r1. split; auto. reflexivity.
+    + intros i s1 s2 q1 E A. subst. exists tt, q1. split; auto. split; [reflexivity|]. split; [reflexivity|].
+      intros r1 r2 s1' Hr AF. cbn in Hr. subst. exists tt, s1'. auto.
+    + intros s1 t s1' STEP i s2 E. subst. exists tt, s1'. split; auto. left. apply plus_one.
+      destruct STEP; [econstructor 1|econstructor 2|econstructor 3]; eauto.
+      eapply vanswer_t_vanswer; eauto.
+  - intros i. destruct i. constructor. intros y Hy. contradiction.
+Qed.
+
 End VDEVICE.
