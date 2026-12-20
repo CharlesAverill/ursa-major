@@ -1,11 +1,32 @@
 # Roadmap
 
-## Phase 1: correctness (current)
+## Phase 1: correctness — done (December 2026)
 
 Proof of concept, differential testing and fuzzing on real code, and the
-mechanized correctness proof ([correctness.md](correctness.md)).
+mechanized correctness proof ([correctness.md](correctness.md)):
 
-## Phase 2: performance (after correctness)
+* `ursa_correct` (`ursa/theories-oc/UrsaEnd.v`) is proved with no
+  admits, on CompCertOC; the build checks its axioms against an
+  allowlist.
+* The default `ccomp` (`dune build` → `_build/default/dist`) is extracted
+  from exactly the proved definitions.
+* Hardware register allocation (`HWCoalesce`, validated) and the KIR →
+  Kôika conversion run by `ursa-hwgen` (`KoikaPackage`, extracted) are
+  proved; so is the 64-bit multiplier rewrite (`KIRopt`).
+* Fuzzing with the final compiler: [fuzzing.md](fuzzing.md).
+
+What stays trusted is listed in correctness.md §6. Verification work
+that could still shrink it, not scheduled:
+
+* compose with Kôika's own circuit-compiler theorem
+  (`Koika.CompilerCorrectness`), to trust only the Verilog printer;
+* a proved printer/reader pair for the `.kir` file, or `ccomp` calling
+  Kôika's backends itself (one process, no text interface);
+* discharge `realizes` (address placement) against a concrete memory
+  layout, or keep pointers opaque in hardware (correctness.md §4);
+* a model of the bus fabric of a real SoC (evaluation.md).
+
+## Phase 2: performance (next)
 
 **Goal: once the compiler is correct, measure the performance of the
 generated HW/SW systems and optimize it as much as possible.**
@@ -29,10 +50,9 @@ generated HW/SW systems and optimize it as much as possible.**
    store. This is the dominant cost today.
 2. **DMA / shared memory.** Let units access CPU memory directly (a
    memory port with a coherence story) instead of upcalls for memory.
-3. **Hardware register allocation.** *Done (unverified; design.md §5b):*
-   graph coloring in `ursa-hwgen`, e.g. 1166 → 24 registers for OpenSSL's
-   SHA-256. Remaining: a verified checker (translation validation), and
-   using the coloring to also reduce MMIO saves around calls.
+3. **Hardware register allocation.** *Done and proved (design.md §5b):*
+   validated coalescing in `ccomp` (`HWCoalesce`). Remaining: use it to
+   also reduce MMIO saves around calls.
 4. **More than one RTL instruction per cycle.** Schedule independent
    operations in the same state (chaining, the HLS scheduling problem;
    see Vericert's hyperblock work) and pipeline loops.

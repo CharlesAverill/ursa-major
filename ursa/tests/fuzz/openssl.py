@@ -17,6 +17,7 @@ Only that one object is recompiled, so a configuration takes seconds,
 not the ~10 minutes of a full libcrypto build.
 """
 
+import hashlib
 import os
 import shlex
 import shutil
@@ -70,8 +71,32 @@ def run(cmd, cwd, timeout=600, env=None):
         return "timeout", e.stdout or b"", e.stderr or b""
 
 
+def _compiler_fingerprint():
+    """The compiler the build used: a build by another ccomp or ursa-hwgen
+    is stale (builds never reuse outputs of other inputs)."""
+    h = hashlib.sha256()
+    for var in ("CCOMP", "URSA_HWGEN", "STDLIB"):
+        path = os.environ.get(var, "")
+        h.update(var.encode() + b"=" + path.encode() + b"\n")
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                h.update(f.read())
+    return h.hexdigest()
+
+
 def ensure_built(log=print):
-    """Configure and build OpenSSL with ccomp (once; ~15 minutes)."""
+    """Configure and build OpenSSL with ccomp (once per compiler; ~15 minutes)."""
+    stamp = os.path.join(BUILD, ".ursa-compiler")
+    fp = _compiler_fingerprint()
+    if os.path.isdir(BUILD):
+        try:
+            with open(stamp) as f:
+                old = f.read().strip()
+        except OSError:
+            old = None
+        if old != fp:
+            log("OpenSSL was built by another compiler: rebuilding")
+            shutil.rmtree(BUILD)
     if os.path.exists(os.path.join(BUILD, "libcrypto.a")) and \
        all(os.path.exists(os.path.join(BUILD, "test", t)) for _, t, _ in TARGETS):
         return True
@@ -85,6 +110,8 @@ def ensure_built(log=print):
         if rc != 0:
             log(err.decode(errors="replace")[-2000:])
             return False
+    with open(stamp, "w") as f:
+        f.write(fp + "\n")
     log("building OpenSSL with ccomp (once, ~15 min)")
     jobs = str(max(1, (os.cpu_count() or 2) // 2))
     run(["make", "-k", "-j" + jobs, "build_libs"], BUILD, 7200, env)
