@@ -33,6 +33,10 @@ generated HW/SW systems and optimize it as much as possible.**
 
 ### Measurement
 
+*Framework done:* `ursa/perf` ([performance.md](performance.md)): the
+suite, the `ursa-stats-1` counters, simulator and board targets, cost
+models, reports.
+
 * Cost model per hardware call: cycles in the unit, number of upcalls,
   MMIO transactions per upcall, CPU time in the stub. Cuttlesim already
   counts cycles (`URSA_TRACE`), so extend it into a summary report.

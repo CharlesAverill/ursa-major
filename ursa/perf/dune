@@ -1,0 +1,29 @@
+; `dune build @perf`: the performance suite on the simulator (perf.py,
+; docs/performance.md), with the default compiler.  Results and the
+; report are written to _build/default/ursa/perf/.  Not part of
+; `dune test`: timings need an otherwise idle machine.  It always reruns
+; ((universe)): a measurement is never reused.
+
+(data_only_dirs results runner)
+
+(rule
+ (alias perf)
+ (deps
+  perf.py
+  suite.json
+  targets.json
+  platforms.json
+  runner/ursa-run.c
+  (universe)
+  %{workspace_root}/dist
+  ../tests/fuzz/corpus.py)
+ (action
+  (setenv
+   URSA_PERF_CCOMP
+   %{workspace_root}/dist/bin/ccomp
+   (setenv
+    URSA_CORPORA
+    %{workspace_root}/../../ursa/tests/fuzz/corpora
+    (progn
+     (run python3 perf.py run -n 10 --out perf-local-sim.json)
+     (run python3 perf.py report perf-local-sim.json --md perf-local-sim.md))))))

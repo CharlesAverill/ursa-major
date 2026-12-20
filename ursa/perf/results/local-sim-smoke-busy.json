@@ -1,0 +1,555 @@
+{
+ "format": "ursa-perf-1",
+ "meta": {
+  "date": "2026-12-20T06:58:26",
+  "target": "local-sim",
+  "target_config": {
+   "kind": "local",
+   "ccomp": "$ROOT/_build/default/dist/bin/ccomp",
+   "gcc": "gcc",
+   "cc_runner": "gcc"
+  },
+  "commit": "77361f04",
+  "host_cpu": "Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz",
+  "host": "Linux-6.17.9-76061709-generic-x86_64-with-glibc2.35",
+  "reps": 3,
+  "seed": 1,
+  "ccomp_sha256": "8031244923d2ffc46eb9c41c4236251de0660444163552db3f296eb721d278b2"
+ },
+ "results": [
+  {
+   "workload": "sha256",
+   "program": "crypto/sha256",
+   "hw": [
+    "sha256_transform"
+   ],
+   "role": "kernel",
+   "variants": {
+    "sw-gcc": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 5887888,
+       "utime_ns": 4841000,
+       "stime_ns": 968000,
+       "maxrss_kb": 1428,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": null,
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 5894164,
+       "utime_ns": 4844000,
+       "stime_ns": 968000,
+       "maxrss_kb": 1428,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": null,
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 5907444,
+       "utime_ns": 4843000,
+       "stime_ns": 968000,
+       "maxrss_kb": 1428,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 7058496,
+       "utime_ns": 6976000,
+       "stime_ns": 0,
+       "maxrss_kb": 1432,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": null,
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 7127537,
+       "utime_ns": 7042000,
+       "stime_ns": 0,
+       "maxrss_kb": 1432,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": null,
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 7006599,
+       "utime_ns": 5931000,
+       "stime_ns": 988000,
+       "maxrss_kb": 1432,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 2102441940,
+       "utime_ns": 2100959000,
+       "stime_ns": 0,
+       "maxrss_kb": 3648,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 568143586,
+          "name": "sha256_transform",
+          "starts": 15629,
+          "resumes": 13378424,
+          "upcalls": 13378424,
+          "cycles": 109262339,
+          "mmio_reads": 42276445,
+          "mmio_writes": 39056871,
+          "sim_ns": 1144650900
+         }
+        ]
+       },
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 2087302014,
+       "utime_ns": 2084547000,
+       "stime_ns": 1998000,
+       "maxrss_kb": 3488,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 568143586,
+          "name": "sha256_transform",
+          "starts": 15629,
+          "resumes": 13378424,
+          "upcalls": 13378424,
+          "cycles": 109262339,
+          "mmio_reads": 42276445,
+          "mmio_writes": 39056871,
+          "sim_ns": 1136670497
+         }
+        ]
+       },
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 2083763582,
+       "utime_ns": 2082275000,
+       "stime_ns": 999000,
+       "maxrss_kb": 3544,
+       "out_sha": "1c8fa08df39e9ee9cfc09cc210f263016452db9b8d927813285e2b7b57cd7b80",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 568143586,
+          "name": "sha256_transform",
+          "starts": 15629,
+          "resumes": 13378424,
+          "upcalls": 13378424,
+          "cycles": 109262339,
+          "mmio_reads": 42276445,
+          "mmio_writes": 39056871,
+          "sim_ns": 1136663847
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "workload": "fir2dim",
+   "program": "dsp/fir2dim",
+   "hw": [
+    "fir2dim_main"
+   ],
+   "role": "kernel",
+   "variants": {
+    "sw-gcc": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 527916,
+       "utime_ns": 0,
+       "stime_ns": 458000,
+       "maxrss_kb": 1176,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 561831,
+       "utime_ns": 489000,
+       "stime_ns": 0,
+       "maxrss_kb": 1176,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 548318,
+       "utime_ns": 477000,
+       "stime_ns": 0,
+       "maxrss_kb": 1176,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 540092,
+       "utime_ns": 471000,
+       "stime_ns": 0,
+       "maxrss_kb": 1176,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 549396,
+       "utime_ns": 479000,
+       "stime_ns": 0,
+       "maxrss_kb": 1176,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 598706,
+       "utime_ns": 0,
+       "stime_ns": 517000,
+       "maxrss_kb": 1176,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1324329,
+       "utime_ns": 1251000,
+       "stime_ns": 0,
+       "maxrss_kb": 3484,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 729215812,
+          "name": "fir2dim_main",
+          "starts": 1,
+          "resumes": 929,
+          "upcalls": 930,
+          "cycles": 2980,
+          "mmio_reads": 3202,
+          "mmio_writes": 2627,
+          "sim_ns": 57081
+         }
+        ]
+       },
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1331717,
+       "utime_ns": 0,
+       "stime_ns": 1259000,
+       "maxrss_kb": 3484,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 729215812,
+          "name": "fir2dim_main",
+          "starts": 1,
+          "resumes": 929,
+          "upcalls": 930,
+          "cycles": 2980,
+          "mmio_reads": 3202,
+          "mmio_writes": 2627,
+          "sim_ns": 56443
+         }
+        ]
+       },
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 1414366,
+       "utime_ns": 0,
+       "stime_ns": 1333000,
+       "maxrss_kb": 3528,
+       "out_sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 729215812,
+          "name": "fir2dim_main",
+          "starts": 1,
+          "resumes": 929,
+          "upcalls": 930,
+          "cycles": 2980,
+          "mmio_reads": 3202,
+          "mmio_writes": 2627,
+          "sim_ns": 56662
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  },
+  {
+   "workload": "debie",
+   "program": "space/debie",
+   "hw": [
+    "ClassifyEvent"
+   ],
+   "role": "control",
+   "variants": {
+    "sw-gcc": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 26841673,
+       "utime_ns": 26734000,
+       "stime_ns": 0,
+       "maxrss_kb": 1476,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": null,
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 26892806,
+       "utime_ns": 25765000,
+       "stime_ns": 990000,
+       "maxrss_kb": 1540,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": null,
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 26964819,
+       "utime_ns": 25876000,
+       "stime_ns": 995000,
+       "maxrss_kb": 1540,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "sw-ccomp": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 32461324,
+       "utime_ns": 31398000,
+       "stime_ns": 981000,
+       "maxrss_kb": 1540,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": null,
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 35561978,
+       "utime_ns": 35453000,
+       "stime_ns": 0,
+       "maxrss_kb": 1540,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": null,
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 32289699,
+       "utime_ns": 32206000,
+       "stime_ns": 0,
+       "maxrss_kb": 1540,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": null,
+       "valid": true
+      }
+     ]
+    },
+    "hw": {
+     "runs": [
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 51415940,
+       "utime_ns": 49362000,
+       "stime_ns": 1974000,
+       "maxrss_kb": 3656,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 184118292,
+          "name": "ClassifyEvent",
+          "starts": 2532,
+          "resumes": 70366,
+          "upcalls": 72898,
+          "cycles": 283265,
+          "mmio_reads": 286263,
+          "mmio_writes": 283731,
+          "sim_ns": 3304930
+         }
+        ]
+       },
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 51378679,
+       "utime_ns": 50274000,
+       "stime_ns": 1005000,
+       "maxrss_kb": 3688,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 184118292,
+          "name": "ClassifyEvent",
+          "starts": 2532,
+          "resumes": 70366,
+          "upcalls": 72898,
+          "cycles": 283265,
+          "mmio_reads": 286263,
+          "mmio_writes": 283731,
+          "sim_ns": 3295797
+         }
+        ]
+       },
+       "valid": true
+      },
+      {
+       "rep": 0,
+       "rc": 0,
+       "signal": 0,
+       "ns": 50907612,
+       "utime_ns": 48832000,
+       "stime_ns": 1993000,
+       "maxrss_kb": 3816,
+       "out_sha": "05734f9bbc9ea0ef62a5802ee30ef796c1f0649e96d93da743fe0ea5cf59ce02",
+       "stats": {
+        "format": "ursa-stats-1",
+        "target": "cuttlesim",
+        "units": [
+         {
+          "id": 184118292,
+          "name": "ClassifyEvent",
+          "starts": 2532,
+          "resumes": 70366,
+          "upcalls": 72898,
+          "cycles": 283265,
+          "mmio_reads": 286263,
+          "mmio_writes": 283731,
+          "sim_ns": 3237955
+         }
+        ]
+       },
+       "valid": true
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

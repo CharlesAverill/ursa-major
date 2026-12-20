@@ -131,6 +131,13 @@ identical output and exit status.
   (`--mode all`), or in random subsets (`--mode random`). The corpus is
   fetched at pinned commits. Results: [`docs/fuzzing.md`](docs/fuzzing.md).
 
+## Performance
+
+`ursa/perf/perf.py` (or `dune build @perf`) builds a suite of corpus
+workloads all-software (gcc, ccomp) and HW/SW, times them, collects the
+hardware units' counters and estimates times on FPGA platforms; the same
+tools target a board over ssh. See [`docs/performance.md`](docs/performance.md).
+
 ## Merging upstream CompCert
 
 ```sh

@@ -1,0 +1,16 @@
+{
+  "comment": "Workloads: a corpus program (ursa/tests/fuzz/corpus.py) and the functions moved to hardware in the 'hw' variant. 'role' is 'kernel' (hardware expected to help eventually) or 'control' (negative control). docs/performance.md.",
+  "workloads": [
+    {"name": "sha256",     "program": "crypto/sha256",     "hw": ["sha256_transform"],          "role": "kernel"},
+    {"name": "aes",        "program": "crypto/aes",        "hw": ["aes_encrypt", "aes_decrypt"], "role": "kernel"},
+    {"name": "tiny-aes",   "program": "crypto/tiny-aes",   "hw": ["Cipher", "InvCipher"],       "role": "kernel"},
+    {"name": "md5",        "program": "crypto/md5",        "hw": ["md5_transform"],             "role": "kernel"},
+    {"name": "fir2dim",    "program": "dsp/fir2dim",       "hw": ["fir2dim_main"],              "role": "kernel"},
+    {"name": "iir",        "program": "dsp/iir",           "hw": ["iir_main"],                  "role": "kernel"},
+    {"name": "fft",        "program": "dsp/fft",           "hw": ["fft_main"],                  "role": "kernel"},
+    {"name": "adpcm-enc",  "program": "dsp/adpcm_enc",     "hw": ["adpcm_enc_encode"],          "role": "kernel"},
+    {"name": "matrix1",    "program": "kernel/matrix1",    "hw": ["matrix1_main"],              "role": "kernel"},
+    {"name": "rosace",     "program": "flight/rosace-th1", "hw": ["aircraft_dynamics"],         "role": "kernel"},
+    {"name": "debie",      "program": "space/debie",       "hw": ["ClassifyEvent"],             "role": "control"}
+  ]
+}

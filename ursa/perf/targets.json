@@ -1,0 +1,23 @@
+{
+  "comment": "Where programs are built and run (docs/performance.md). 'local': this machine, hardware units simulated by Cuttlesim. 'ssh': a board; programs are built here with the cross tools named below and run there by ursa-run. Paths may use $ROOT (the repository) and ${VAR} (environment).",
+  "targets": {
+    "local-sim": {
+      "kind": "local",
+      "ccomp": "$ROOT/_build/default/dist/bin/ccomp",
+      "gcc": "gcc",
+      "cc_runner": "gcc"
+    },
+    "kv260": {
+      "kind": "ssh",
+      "comment": "AMD Kria KV260 (Cortex-A53 + FPGA), not yet available: fill in host, the aarch64 ccomp and the board's MMIO runtime. Untested.",
+      "host": "${URSA_BOARD_HOST}",
+      "remote_dir": "/tmp/ursa-perf",
+      "ccomp": "${URSA_BOARD_CCOMP}",
+      "ccomp_flags": [],
+      "gcc": "aarch64-linux-gnu-gcc",
+      "cc_runner": "aarch64-linux-gnu-gcc",
+      "run_prefix": ["taskset", "-c", "2"],
+      "meter": null
+    }
+  }
+}
