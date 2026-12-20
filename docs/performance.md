@@ -179,6 +179,18 @@ What this says:
 * The wall time of a one-call workload varies by about ±20% between
   variants with identical counters (matrix1: 0.51 vs 0.41 estimated).
   Compare those by their counters.
+* **Ideas from HLS compilers** (2026-12-20; `comparison/README.md`
+  has the measurements against Bambu and Vericert). Several loads in
+  flight (`-fhw-load-ports`), list scheduling (`-fhw-sched`), on-chip
+  memories (`-fhw-local-mem`, `-fhw-local-globals`), an FPU
+  (`-fhw-fpu`) and narrow registers (`-fhw-narrow`):
+  - sha256: 865 → 373 cycles per call;
+  - md5: 254 → 135;
+  - matrix1: 6112 → 1316;
+  - fir2dim: 1476 with 293 upcalls → 1186 with 2 upcalls.
+
+  The best all-hardware configuration beats Bambu with the same
+  external memory on every kernel both compile.
 * `cycles/call` assumes the depth budget (`-fhw-chain=8`) fits the
   clock. The budget has to be calibrated against synthesis, since
   deeper chains lower the clock frequency. For sha256: depth 4: 1089

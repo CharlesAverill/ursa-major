@@ -216,6 +216,14 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
   fprintf oc " (rule\n %a))\n" action d.kd_rule
 
 let print_designs filename (ds: (kdesign * RTL.coq_function) list) =
+  (* URSA_DUMP_RTL=1: the RTL of each hardware function as HWFast gets it
+     (after inlining, scheduling, coalescing), next to the .kir *)
+  (match Sys.getenv_opt "URSA_DUMP_RTL" with
+   | Some v when v <> "" && v <> "0" ->
+       let oc = open_out (Filename.remove_extension filename ^ ".rtl") in
+       List.iter (fun ((d: kdesign), f) -> PrintRTL.print_function oc d.kd_name f) ds;
+       close_out oc
+   | _ -> ());
   let oc = open_out filename in
   List.iter (design oc) ds;
   close_out oc

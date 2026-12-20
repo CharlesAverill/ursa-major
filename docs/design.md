@@ -303,9 +303,7 @@ departures from one-instruction-per-cycle:
   `lreq laddr lsize rdata resp` for loads and `sreq saddr sdata ssize`
   for stores. A memory adapter services them between cycles: the
   simulator's bus does here, an AXI master would on a board. A store is
-  posted. A load is issued at the end of a block. The load's own state
-  waits for `resp` (`URSA_MEM_LATENCY` cycles in the simulator), then
-  chains on from the loaded value. `HWAddr` with `mem = true` also
+  posted. `HWAddr` with `mem = true` also
   rewrites loads and stores addressed through the stack or a global onto
   the hoisted base registers, so every access can use the ports.
 
@@ -320,13 +318,69 @@ its own, so that this is the case.
 **Inlining callees** (`-fhw-inline`, off by default, in both compilers:
 `backend/Inliningaux.ml`). The functions that hardware functions call
 are inlined into them, if they are not hardware functions themselves,
-not recursive, at most 400 RTL instructions, free of loops
+not recursive, at most 400 RTL instructions (`-fhw-inline-size`), free of loops
 (`-fhw-inline-loops` lifts that), and the unit can execute all their
 instructions (loads and stores only with `-fhw-fast`'s ports). A call
 then no longer costs an upcall. Hardware functions are never inlined
 into their callers, or their unit would never be called. This is CompCert's
 inlining heuristic (`Inlining.should_inline`, a parameter of the proof),
 so the compiler stays verified.
+
+**Several loads in flight** (`-fhw-load-ports=N`, default 2; port 0 is
+the load half above, ports 1.. are five more registers each,
+`HWFast.lport_of`). A load is issued on a free port and the block goes
+on. The block stops at the first instruction that reads or writes a
+register whose value is in flight, at a store (the adapter performs a
+cycle's store before its loads, so a store cannot follow a load that
+is in flight), or when the ports run out. It then goes to a *wait
+state*, which waits until every response is there, takes the values,
+and chains on. Wait states are numbered above the RTL nodes, and one is
+shared by every path that reaches the same node with the same loads in
+flight, so loops do not unroll. A load issued in cycle t has its data in
+cycle t + `URSA_MEM_LATENCY`.
+
+**List scheduling** (`-fhw-sched`; `HWSched.v` is an untrusted OCaml
+oracle, `ursa/ocaml/Urssched.ml`). The code CompCert produces
+alternates loads and their uses, so the block above would stop at the
+first use. Before register coalescing, which would add false
+dependences, each straight-line run is reordered, as Bambu's and
+LegUp's schedulers do. A run is made of operations and loads, each node
+with a single predecessor. In the new order, HWAddr's base addresses
+come first, then the loads and the operations their addresses depend
+on, then the rest. Only register dependences are kept: a run has no
+stores, so loads can swap.
+
+**On-chip memories** (`-fhw-local-mem`; `PrintKIR.regions`, served by
+the adapter). Accesses whose address falls in one of these regions go
+to a memory of the unit (one cycle, two accesses per memory per cycle,
+dual-port BRAM) instead of external memory:
+- the frame, if no value derived from its address reaches the CPU
+  (stored, passed to a call or a builtin, returned, or used by an
+  upcall);
+- read-only globals, as ROMs;
+- with `-fhw-local-globals`, in units without upcalls, also writable
+  globals. These are copied in at START and written back at the end if
+  the unit stored into them; both copies are charged one 8-byte word
+  per cycle.
+
+Region bounds are latched at START from the hoisted base registers.
+None of this changes what the program computes; the simulator's
+memory stays the real one.
+
+**Floating-point unit** (`-fhw-fpu[=N]`, `HWFast.fpu_op`). Float
+operations go to N ports of an FPU outside the circuit. A port is a
+request (operation code, two operands) and a response, used like a
+load port. The simulator computes the operation with the host's IEEE
+arithmetic (SSE, bit-exact with the CPU's code), after the latencies
+of pipelined FloPoCo or HardFloat operators: 3 cycles for add, sub and
+mul; 10 or 20 for div; 2 for conversions; 1 for the rest. On a board,
+the ports would drive such a core.
+
+**Narrow registers** (`-fhw-narrow`). Registers that RTL typing gives
+a 32-bit type are written masked to 32 bits, so synthesis drops their
+upper halves (md5's unit: −11% LUTs, −19% flip-flops).
+
+`-fhw-inline-size=N` raises the inlining limit (400 by default).
 
 `URSA_PROFILE=1` records the busy cycles per state (RTL node) in the
 `URSA_STATS` file (`pc_cycles`), which is how the hot blocks were found.
