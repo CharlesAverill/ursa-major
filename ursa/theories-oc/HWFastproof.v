@@ -1071,6 +1071,80 @@ Proof.
     eapply vchain_cycle; eauto.
 Qed.
 
+(** Determinism of the fast value-level unit, and prefixes of chains
+    (for the split: the CPU-side RTL function runs the block one step
+    at a time). *)
+
+Lemma ckind_next_busy fuel first env cd nb x m x1 fuel' env' cd' nb':
+  ckind opts f fuel first env cd nb (vu_pc x) = KNext fuel' env' cd' nb' ->
+  vu_status x = st_busy -> vtick f m x x1 -> vu_status x1 = st_busy.
+Proof.
+  intros K B T. destruct (vtick_busy f m x x1 B T) as (i & C & S).
+  unfold ckind in K. destruct fuel as [|fuel]; [discriminate|]. rewrite C in K.
+  rewrite fast_upcall_nomem in K by auto. unfold vstep_instr in S.
+  destruct (needs_upcall i) eqn:U; [discriminate|].
+  destruct i; try discriminate.
+  - subst x1. reflexivity.
+  - destruct S as (e & v & _ & _ & ->). reflexivity.
+  - destruct S as (e & b & _ & _ & ->). reflexivity.
+Qed.
+
+Lemma vchain_det m fuel first env cd nb x x1 x2:
+  vu_status x = st_busy ->
+  vchain m fuel first env cd nb x x1 -> vchain m fuel first env cd nb x x2 -> x1 = x2.
+Proof.
+  intros B V1. revert x2. induction V1 as [fuel first env cd nb x K | fuel first env cd nb x x' K T
+                                          | fuel first env cd nb x x1 x' fuel' env' cd' nb' K T V IH];
+  intros x2 V2; inversion V2; subst; try congruence.
+  - eapply vtick_busy_det; eauto.
+  - match goal with K1: ckind _ _ _ _ _ _ _ _ = KNext ?a ?b ?c ?d,
+                    K2: ckind _ _ _ _ _ _ _ _ = KNext ?a' ?b' ?c' ?d' |- _ =>
+      rewrite K1 in K2; injection K2; intros; subst end.
+    match goal with T1: vtick f m x x1, T2: vtick f m x ?y |- _ =>
+      assert (y = x1) by (eapply vtick_busy_det; eauto); subst y end.
+    apply IH; auto. eapply ckind_next_busy; eauto.
+Qed.
+
+Lemma vfast_det m x x1 x2: vfast m x x1 -> vfast m x x2 -> x1 = x2.
+Proof.
+  intros V1 V2. destruct V1 as [x x' NB T | x B N | x x' B N C]; inversion V2; subst; try congruence.
+  - inversion T; inversion H0; subst; try congruence;
+      exfalso; unfold cmd_start, cmd_resume in *; congruence.
+  - eapply vchain_det; eauto.
+Qed.
+
+(** A prefix of a chain: the unit went from [x0] (at position [P0]) to
+    [x] (at position [P]) by steps that continue the chain. *)
+Inductive vprefix (m: mem) :
+  nat -> bool -> PTree.t kexpr -> nat -> nat -> vunit ->
+  nat -> bool -> PTree.t kexpr -> nat -> nat -> vunit -> Prop :=
+  | vprefix_refl fuel first env cd nb x:
+      vprefix m fuel first env cd nb x fuel first env cd nb x
+  | vprefix_step fuel first env cd nb x x1 fuel' env' cd' nb' fuel2 first2 env2 cd2 nb2 x2:
+      ckind opts f fuel first env cd nb (vu_pc x) = KNext fuel' env' cd' nb' ->
+      vtick f m x x1 ->
+      vprefix m fuel' false env' cd' nb' x1 fuel2 first2 env2 cd2 nb2 x2 ->
+      vprefix m fuel first env cd nb x fuel2 first2 env2 cd2 nb2 x2.
+
+Lemma vprefix_chain m fuel first env cd nb x fuel2 first2 env2 cd2 nb2 x2 x':
+  vprefix m fuel first env cd nb x fuel2 first2 env2 cd2 nb2 x2 ->
+  vchain m fuel2 first2 env2 cd2 nb2 x2 x' ->
+  vchain m fuel first env cd nb x x'.
+Proof.
+  induction 1; intros V; auto. eapply vchain_next; eauto.
+Qed.
+
+Lemma vprefix_snoc m fuel first env cd nb x fuel2 first2 env2 cd2 nb2 x2 x3 fuel' env' cd' nb':
+  vprefix m fuel first env cd nb x fuel2 first2 env2 cd2 nb2 x2 ->
+  ckind opts f fuel2 first2 env2 cd2 nb2 (vu_pc x2) = KNext fuel' env' cd' nb' ->
+  vtick f m x2 x3 ->
+  vprefix m fuel first env cd nb x fuel' false env' cd' nb' x3.
+Proof.
+  induction 1; intros K T.
+  - eapply vprefix_step; eauto. constructor.
+  - eapply vprefix_step; eauto.
+Qed.
+
 (** Runs: the steps of the unit between two interactions with the CPU,
     each in a realized memory, are cycles of the circuit. *)
 

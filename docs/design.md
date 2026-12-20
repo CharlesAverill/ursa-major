@@ -282,9 +282,11 @@ in a prologue at the function's entry, into a fresh register, and
 rewrites the uses into additions the unit performs. For sha256 this
 removes 45% of the upcalls.
 
-**Fast units** (`ccomp -fhw-fast`, `HWFast.v`; not yet proved, so off by
-default; `ursa_correct` covers only the default translation). Three
-departures from one-instruction-per-cycle:
+**Fast units** (`ccomp -fhw-fast`, `HWFast.v`; not yet proved end to
+end, so off by default; `ursa_correct` covers only the default
+translation; without memory ports, the circuits and the device level are
+proved, see correctness.md §3c). Three departures from
+one-instruction-per-cycle:
 
 * *Chaining.* The unit's state is the head of a block. A cycle executes
   the whole block: register reads are replaced by the expressions that
@@ -308,6 +310,11 @@ departures from one-instruction-per-cycle:
   chains on from the loaded value. `HWAddr` with `mem = true` also
   rewrites loads and stores addressed through the stack or a global onto
   the hoisted base registers, so every access can use the ports.
+
+A return also writes `pc` (the return's node, as in the one-step
+unit). The compiler checks that the state set is closed
+(`HWFast.fast_check`: the entry, the resumption points after upcalls and
+every exit of a block are heads).
 
 The stub (`HWStub.transl_stub_pro`) computes the prologue's base
 addresses itself, before START, and sends them with the registers live

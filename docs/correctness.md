@@ -607,44 +607,95 @@ Each optimization is a ccomp flag. The default compiler is the one
 | address hoisting, frame and globals | (default) | fewer upcalls | **proved** (`HWAddrproof`, `mem = false`) |
 | address hoisting, loads and stores | `-fhw-fast` (ports) | needed by the ports | **proved** (`HWAddrproof`, `mem = true`) |
 | inlining callees into hardware functions | `-fhw-inline` | neutral; 25× on tiny-aes with `-fhw-inline-loops` | **free**: CompCert's inlining heuristic is a parameter of its proof |
-| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | planned |
-| if-conversion | `-fhw-branches=N` | 5–10% | planned (same proof as chaining) |
+| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | circuit and device levels **proved** (`HWFastproof`, `UrsaFastLift`, no memory ports); split (step 3) open |
+| if-conversion | `-fhw-branches=N` | 5–10% | as chaining (same proof) |
 | memory ports | `-fhw-fast` | the end-to-end gain | planned |
 
-**Plan for `-fhw-fast`**, a theorem `ursa_fast_correct` of the same
-shape as `ursa_correct`, for `transf_c_program_hw_fast`:
+**Status of `-fhw-fast` without memory ports** (`o_memport = false`).
+The chain from the split's value-level product to the circuits is
+proved; what remains is the split itself (step 3 below).
 
-1. **Circuit, one cycle = a chain of RTL steps.** A value-level
-   relation `vchain` mirrors `HWFast.chain`: the RTL steps of a
-   block, through the branch actually taken. The cycle's action
-   substitutes expressions for the registers written earlier in the
-   cycle (`subst`). Lemma: `eval (subst env e) st = eval e (st ⊕ env)`,
-   where `st ⊕ env` is the state with the chain's pending writes. Then
-   by induction on `chain`: if `vchain x₀ x'` and `st` encodes `x₀`,
-   the cycle's result encodes `x'`. The existing per-instruction lemmas
-   (`tr_operation_correct`, `tr_condition_correct`) do the arithmetic.
-2. **Device, a fast unit refines the one-step unit.** At the product
-   level, the fast circuit lags behind the value-level unit within a
-   block. The source is at `xⱼ`, a prefix of the chain from `x₀`, and
-   the circuit still encodes `x₀`. It catches up in one cycle when the
-   source reaches the block's end. The measure is the chain's
-   remaining fuel. The CPU cannot observe the lag, given two facts.
-   First, a status read answers only when the unit is ready, which no
-   mid-block state is. Second, the stubs make every other access
-   while the unit is ready; the fast chain's device answers only then.
-   `vtick` is deterministic, so the source's path is the chain's.
-3. **Split, the stub of `transl_stub_pro`.** The CPU runs the
-   prologue (base addresses), and the unit starts after it. A global
-   base register that nothing else writes is not saved around calls.
-   The invariant that makes this sound: such a register holds the
-   same address in every activation, and every activation writes that
-   address.
-4. **Memory ports.** The unit's loads read the memory of the pending
-   MMIO query. Its stores are buffered in the device state and released
-   in the reply to the status read that ends the run. In CompCertO an
-   external call may return a changed memory, so the product is
-   unchanged. The stub sends its frame's address to the unit, so the
-   frame is reachable, and the calling conventions allow the change.
+* *Circuit level* (`ursa/theories-oc/HWFastproof.v`). `subst_eval`:
+  evaluating a substituted expression is evaluating the original in the
+  state with the pending writes made (every pending value is a 64-bit
+  zero-extension, `HWFast.w64`). `exec_flush`: flushing writes each
+  pending register once, then runs the tail. `dispatch_correct` and
+  `dispatch_miss`: the dispatch tree selects the state of `pc`, or does
+  nothing when `pc` is not a head. `ckind` is the control of
+  `HWFast.chain` at the value level (stop before the node, end with its
+  step, or go on at a new position). `chain_kind`: one RTL step of the
+  value-level unit (`UrsaDevice.vtick`) inside a cycle either ends the
+  cycle's action with a state encoding the result, or leaves the cycle's
+  action equal to the rest of the chain from the new node, whose pending
+  writes, applied to the state at the start of the cycle, encode the
+  new unit (`pinv`).
+  - **The fast value-level unit** `vfast`: a clock cycle of a busy unit
+    at a head runs the whole chain of its block (`vchain`), through
+    `vtick` steps, all in the memory of the cycle; a busy unit whose
+    `pc` is not a head does nothing; START and RESUME are `vtick`'s.
+    `vfast_det` (deterministic), `vprefix` (prefixes of chains, for the
+    split).
+  - `vfast_cycle` / `fast_design_vfast`: the circuit of the emitted
+    design (`HWFast.transl_function`) refines `vfast` **cycle for
+    cycle**: if `st` encodes `x` (`UrsaUnit.unit_enc`), the memory is
+    realized and `vfast m x x'`, then `kcycle st = Some st'` and `st'`
+    encodes `x'`.
+  - The lagging form is proved too: `fast_cycle` / `fast_design_cycle`
+    relate one `vtick` step to zero, one or two cycles (`fmatch`, with
+    the chain's fuel as measure), and `fast_run` / `fast_design_run`
+    iterate it over the steps between two interactions with the CPU.
+    They are not used by the end-to-end proof, see below.
+* *Device level* (`ursa/theories-oc/UrsaFastLift.v`). The device of
+  fast value-level units `vproduct_f` (ticks are `vfast`, bus accesses
+  are those of `vanswer_t`). `tick_sim_f` / `answer_sim_f`: the Kôika
+  circuits of the fast designs simulate it, as in Layer 3.
+  **`kasm_fsim_fast`**: a `cc_compcert` simulation of the back end lifts
+  to `vproduct_f opts (units_of designs) L1` ⊑
+  `kproduct_asm base designs L2`, with the same convention
+  `cc_compcert_k` as `ursa_correct`. `ursa_split_fast_designs`: the
+  designs of `ursa_split_fast` pass the checks this needs.
+
+Two changes to `HWFast.v` (mirrored in `ursa/theories/`), neither
+changing what a stub observes: a return also writes `pc` (the node of
+the return, as the one-step unit has it), and the compiler validates
+the state set (`fast_check`, in `UrsaCompiler.split_def_fast`): the
+entry and the resumption points are heads, every exit of a block is a
+head, heads fit `pc`. The worklist of `states` is bounded by fuel; the
+check makes the proof independent of that bound, and never fails.
+
+**Why the device takes whole blocks, not the lag.** One cycle of the
+circuit covers several `vtick`s. If those `vtick`s happened at
+different ticks of the product, each in its own memory, then the
+cycle's result would be right only if *all* those memories were
+realized, while `ktick` constrains a cycle only by the memory of its own
+tick: the lagging relation does not lift. In `vproduct_f` all the steps
+of a cycle see one memory, and the lag moves into the split, where it is
+harmless: while the unit runs, the CPU only polls, so the memory does
+not change.
+
+**Remaining for `ursa_fast_correct`:**
+
+3. **Split** (`ursa_split_fast` ⊑ `vproduct_f`), the analogue of
+   `UrsaSplitproof` for `transl_stub_pro`. The relation `ms_hw` becomes
+   lagging: the device holds the unit at the head of the block, the
+   source RTL function is at a node of it, and a `vprefix` in the current
+   memory leads from the one to the other (with `agree` on the live
+   registers at the ghost unit). A source step inside the block is
+   matched by no step; the step that ends the block by the polling loop
+   and one `vfast` tick (`vprefix_chain`). Native steps keep the memory,
+   so the prefix stays valid. Also: the prologue (the stub executes the
+   same `Oleal` instructions as the source, then sends their registers),
+   the unit starting at `fast_entry` (`fast_fn`), resumption only at
+   heads (`fast_resume_in`: the stub resumes at successors of upcalls,
+   which `fast_check` makes heads), and the global base registers not
+   saved around calls: such a register holds the same address in every
+   activation, and every activation writes that address.
+4. **Memory ports.** As planned: the unit's loads read the memory of the
+   pending MMIO query, its stores are buffered in the device state and
+   released in the reply to the status read that ends the run. `vfast`
+   then also carries the buffered stores.
+5. **Composition**: front end, `HWAddr` (`mem = false`), `HWCoalesce`,
+   step 3, back end, `kasm_fsim_fast`, as in `UrsaEnd.ursa_correct`.
 
 ## 4. Joining the *values*: CompCert `val` vs. hardware bits
 
