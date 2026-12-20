@@ -199,6 +199,43 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
         (r lp.HWFast.lp_data) (r lp.HWFast.lp_resp)
     done
   end;
+  if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport then begin
+    (* For synthesis wrappers (comparison/ursa_bus.py): the registers the
+       memory and FPU adapters read (memout) and write (memin), wired to
+       them directly on a board, and the partition slots, which nothing
+       outside the unit accesses (internal). *)
+    let r x = P.to_int32 x in
+    let mp = HWFast.mport_of f in
+    let outs = ref [mp.HWFast.mp_lreq; mp.HWFast.mp_laddr; mp.HWFast.mp_lsize;
+                    mp.HWFast.mp_sreq; mp.HWFast.mp_saddr; mp.HWFast.mp_sdata; mp.HWFast.mp_ssize]
+    and ins = ref [mp.HWFast.mp_lreq; mp.HWFast.mp_rdata; mp.HWFast.mp_resp; mp.HWFast.mp_sreq] in
+    for j = 1 to !Ursaaux.option_hw_lports - 1 do
+      let lp = HWFast.lport_of f (Camlcoq.Nat.of_int j) in
+      outs := !outs @ [lp.HWFast.lp_req; lp.HWFast.lp_addr; lp.HWFast.lp_size];
+      ins := !ins @ [lp.HWFast.lp_req; lp.HWFast.lp_data; lp.HWFast.lp_resp]
+    done;
+    for j = 1 to !Ursaaux.option_hw_sports - 1 do
+      let sp = HWFast.sport_of f (Camlcoq.Nat.of_int j) in
+      outs := !outs @ [sp.HWFast.sp_req; sp.HWFast.sp_addr; sp.HWFast.sp_data; sp.HWFast.sp_size];
+      ins := !ins @ [sp.HWFast.sp_req]
+    done;
+    for j = 0 to !Ursaaux.option_hw_fports - 1 do
+      let fp = HWFast.fport_of f (Camlcoq.Nat.of_int j) in
+      outs := !outs @ [fp.HWFast.fp_req; fp.HWFast.fp_op; fp.HWFast.fp_a; fp.HWFast.fp_b];
+      ins := !ins @ [fp.HWFast.fp_req; fp.HWFast.fp_res; fp.HWFast.fp_resp]
+    done;
+    let present x = List.mem x d.kd_regs in
+    fprintf oc " (memout";
+    List.iter (fun x -> if present x then fprintf oc " %ld" (r x)) !outs;
+    fprintf oc ")\n (memin";
+    List.iter (fun x -> if present x then fprintf oc " %ld" (r x)) !ins;
+    fprintf oc ")\n";
+    let top = r (RTL.max_reg_function f) in
+    let ports = !outs @ !ins in
+    fprintf oc " (internal";
+    List.iter (fun x -> if r x > top && not (List.mem x ports) then fprintf oc " %ld" (r x)) d.kd_regs;
+    fprintf oc ")\n"
+  end;
   if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_narrow then begin
     (* the registers written masked to 32 bits (HWFast.narrow_regs) *)
     let opts = { HWFast.o_depth = Camlcoq.Nat.of_int 0; HWFast.o_branches = Camlcoq.Nat.of_int 0;

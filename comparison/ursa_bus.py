@@ -15,7 +15,12 @@ xN at 16 + N):
 
 With the .kir file of the unit, the registers that -fhw-narrow writes
 masked to 32 bits (its "narrow" list) are also written masked by the
-bus, as the CPU stubs write 32-bit values zero-extended.
+bus, as the CPU stubs write 32-bit values zero-extended. The registers
+in its "internal" list (memory, FPU and store ports, partition slots:
+never accessed by the CPU) get no bus access. The memory and FPU
+adapters' registers ("memout", "memin") get direct ports: outputs
+mo_xN for the requests, and a write port (mi_we_xN, mi_xN) each for
+what the adapters write back.
 """
 
 import re, sys
@@ -29,26 +34,42 @@ def index(name):
     return 16 + int(m.group(1)) if m else None
 
 
+def regset(text, tag):
+    out = set()
+    for m in re.finditer(r"\(" + tag + r"((?: \d+)*)\)", text):
+        out |= {"x" + n for n in m.group(1).split()}
+    return out
+
+
 def main(src, dst, kir=None):
-    narrow = set()
+    narrow = internal = memout = memin = set()
     if kir:
-        for m in re.finditer(r"\(narrow((?: \d+)*)\)", open(kir).read()):
-            narrow |= {"x" + n for n in m.group(1).split()}
+        text = open(kir).read()
+        narrow, internal = regset(text, "narrow"), regset(text, "internal")
+        memout, memin = regset(text, "memout"), regset(text, "memin")
+    # the CPU's bus reaches the unit's own registers; the memory and FPU
+    # adapters have direct ports (memout: outputs; memin: a write port each)
+    nobus = internal | memout | memin
     v = open(src).read()
     regs = re.findall(r"^\s*reg\[(\d+):0\] (\w+)", v, re.M)
     width = {n: int(h) + 1 for h, n in regs}
     m = re.search(r"module (\w+)\(input wire\[0:0\] CLK, input wire\[0:0\] RST_N\);", v)
     if not m:
         sys.exit("unexpected module header")
+    ports = "".join(f",\n\toutput wire[{width[n] - 1}:0] mo_{n}" for n in sorted(memout) if n in width)
+    ports += "".join(f",\n\tinput wire mi_we_{n}, input wire[{width[n] - 1}:0] mi_{n}"
+                     for n in sorted(memin) if n in width)
     v = v.replace(m.group(0),
                   f"module {m.group(1)}(input wire[0:0] CLK, input wire[0:0] RST_N,\n"
                   "\tinput wire bus_we, input wire[15:0] bus_idx, input wire[63:0] bus_wdata,\n"
-                  "\tinput wire[15:0] bus_ridx, output reg[63:0] bus_rdata);")
+                  "\tinput wire[15:0] bus_ridx, output reg[63:0] bus_rdata" + ports + ");")
 
     def wr(mo):
         ind, name, rhs = mo.group(1), mo.group(2), mo.group(3)
+        if name in memin and name in width:
+            return f"{ind}{name} <= mi_we_{name} ? mi_{name} : ({rhs});"
         i = index(name)
-        if i is None or name not in width:
+        if i is None or name not in width or name in nobus:
             return mo.group(0)
         w = width[name]
         data = (f"{{{w - 32}'b0, bus_wdata[31:0]}}" if name in narrow and w > 32
@@ -63,10 +84,11 @@ def main(src, dst, kir=None):
     body = re.sub(r"^(\s*)(\w+) <= (.*);$", wr, body, flags=re.M)
     cases = "\n".join(f"\t\t16'd{index(n)}: bus_rdata = {{{{{64 - width[n]}{{1'b0}}}}, {n}}};"
                       if width[n] < 64 else f"\t\t16'd{index(n)}: bus_rdata = {n};"
-                      for n in width if index(n) is not None)
+                      for n in width if index(n) is not None and n not in nobus)
     reader = ("\talways @(*) begin\n\t\tcase (bus_ridx)\n" + cases +
               "\n\t\tdefault: bus_rdata = 64'b0;\n\t\tendcase\n\tend\n")
-    body = body.replace("endmodule", reader + "endmodule")
+    outs = "".join(f"\tassign mo_{n} = {n};\n" for n in sorted(memout) if n in width)
+    body = body.replace("endmodule", reader + outs + "endmodule")
     open(dst, "w").write(head + sep + body)
 
 
