@@ -187,3 +187,29 @@ A budget on inlined call trees (8 × `-fhw-inline-size`) and inlining into
 hardware functions only fixed that timeout. Two later runs:
 - with every flag: **1743/1743 PASS**;
 - the same plus `-fhw-unroll`: **1743/1743 PASS**.
+
+**Scheduling with renaming (2026-12-21).** Run f8 used every flag plus
+`-fhw-unroll`, with the scheduler of 32e668c5 (memory disambiguation,
+dead-store elimination, register renaming, segment scheduling). It gave
+**1741 PASS and 2 build timeouts**: base64's `base64_test` and
+monocypher's `crypto_eddsa_check_equation`. No output was wrong.
+
+The cause was compile time on large functions (base64_test is 12,600
+RTL nodes after unrolling and inlining):
+- *The main cause: register pressure.* Unbounded list scheduling moved
+  every independent instruction of the unrolled loop to the start of its
+  run. After renaming, all their results were live at once: 6,188 unit
+  registers, which Kôika's compiler, quadratic in registers, could not
+  finish. The scheduler now moves an instruction up by at most
+  `-fhw-sched-window` positions (48), which gives 78 registers.
+- *Quadratic or worse costs in the compiler*, also fixed:
+  - `stub_bounds_ok` (`max_pc_function` once per instruction);
+  - HWFast's per-state recomputation of `max_reg_function` and of the
+    state set;
+  - the scheduler's dependence lists;
+  - the coalescing oracle's hashing.
+- *An orphaned process.* A timed-out build left an orphaned `ursa-hwgen`
+  running for 3 hours at 12 GB. The harness now kills the whole process
+  group.
+
+base64_test now builds in 68 s.

@@ -781,11 +781,48 @@ not change.
 **Remaining** (each stays opt-in, outside the proved configuration):
 
 4. **Memory ports** (`o_memport`), the end-to-end gain of `-fhw-fast`.
-   As planned: the unit's loads read the memory of the pending MMIO
-   query, and its stores are buffered in the device state. The buffered
-   stores are released in the reply to the status read that ends the
-   run, and `vfast` then also carries them. `HWAddr` with `mem = true`
-   is already proved.
+   `HWAddr` with `mem = true` is already proved. The rest needs four
+   changes to the model. Today the bus adapter of `ursa-hwgen`, which
+   serves the port registers between cycles, is outside the semantics.
+   - *The adapter in the semantics.* A Rocq model of `mem_service` (one
+     load port and one store port; no on-chip regions, FPU ports or
+     narrowing) becomes part of the device's tick (`ktick`) at the
+     Kôika level and at the assembly level (`kproduct_asm`). It is then
+     trusted the way the MMIO bus model is, and `ursa-hwgen` must
+     implement it.
+   - *Deterministic latency.* With a nondeterministic adapter (a load
+     answered at any later cycle), the forward simulation would still
+     hold. But the device would no longer be deterministic, so the
+     simulation would no longer flip into the backward one that gives
+     the guarantee. So the latency is a parameter: a fixed function, and
+     the theorem holds for every one. The value-level unit models it
+     exactly, with a wait counter in its state. The split absorbs the
+     waits as extra iterations of the polling loop: target-only steps,
+     which a forward simulation allows.
+   - *Addresses.* Today the theorem holds for any pointer encoding
+     `base`, because the unit never dereferences an address; upcalls do.
+     A port does dereference one, so the adapter decodes an integer
+     address back to a CompCert pointer. That needs `base` to be a
+     layout: blocks are disjoint and within the address space. Then
+     `cc_compcert_k`'s relation between the two device states must
+     carry the decoding through the back end's memory injection.
+   - *Stores.* The adapter writes to memory while the CPU polls. The CPU
+     accesses no memory then: the polling loop only makes MMIO calls. So
+     the value-level unit buffers its stores in the device state; its
+     loads read the memory of the pending query overlaid with the
+     buffer, and the buffer is released into the memory of the reply to
+     the status read that ends the run, or that reports an upcall. That
+     reply is an external call's reply, which may change memory that is
+     visible to the environment. The unit's frame is visible: the stub
+     sends its address.
+
+   The proof then repeats the layers for this unit:
+   - the value-level unit `vfast_m`;
+   - the circuit refinement (wait states, `wait_block`, the port
+     registers);
+   - the device lift (`kasm_fsim_fast` with the adapter);
+   - the split, where loads and stores are no longer upcalls.
+
 5. **FPU ports and narrowing**: extensions of the reference model
    `HWFast0`.
 6. **The RTL passes**: `-fhw-inline` would follow from CompCert's
