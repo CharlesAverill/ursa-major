@@ -213,3 +213,15 @@ RTL nodes after unrolling and inlining):
   group.
 
 base64_test now builds in 68 s.
+
+Run f9, with the same flags as f8, the fixes above, and the prologue
+stub that saves every live register around calls: **1742 PASS and 1
+build timeout**, in 3,916 s (f8: 5,734 s). No output was wrong.
+- base64 and monocypher now pass.
+- The timeout is TACLeBench ammunition's `ammunition_arithm_test`. Its
+  stub now saves the prologue's global-address registers around each of
+  its many calls: 96,186 RTL nodes, against 19,308 before. CompCert's
+  register allocator (IRC's George coalescing) does not finish on it.
+  The fix is to recompute those registers after a call rather than save
+  them: a global's address is a constant, and the frame address is the
+  same within an activation.
