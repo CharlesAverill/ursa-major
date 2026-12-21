@@ -420,6 +420,26 @@ register allocation took 23 s instead of 0.8 s). Unverified for now: a
 proof would reuse Inlining's, which holds for any function environment
 compatible with the program.
 
+**Loop unrolling** (`-fhw-unroll[=N]`, `HWUnroll`, an OCaml oracle in
+`ursa/ocaml/Ursunroll.ml`). This pass fully unrolls loops whose trip
+count is a compile-time constant, as LegUp, Vivado and Bambu can do
+under a pragma or a size threshold. It runs on the RTL that RTLgen
+produced, before CompCert's optimizations, which then fold each copy's
+induction variable, so array indices and addresses become constants.
+
+A loop is unrolled when:
+- it is innermost (the pass repeats, so outer loops follow);
+- it has one back edge and a single exit, a conditional branch that
+  dominates the latch;
+- simulating the iteration's dominator chain with CompCert's abstract
+  evaluator (`ValueAOp`), from the constants just before the loop,
+  decides that branch exactly and leaves within 256 iterations;
+- the unrolled code is at most N instructions (1000 by default).
+
+Results: tiny-aes, 2075 → 1444 cycles per call (Bambu's default: 1650);
+adpcm-enc 257 → 245; iir 208 → 193. matrix1 gets about 4% slower
+(2112 → 2202): its unrolled inner loop is a read-modify-write of `*p_c`.
+
 `URSA_PROFILE=1` records the busy cycles per state (RTL node) in the
 `URSA_STATS` file (`pc_cycles`), which is how the hot blocks were found.
 

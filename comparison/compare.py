@@ -45,6 +45,9 @@ URSA_EXTRA = {
     # chaining depth budget (Fmax against cycles)
     "ursa-opt-n-c4": OPT + ["-fhw-narrow", "-fhw-chain=4"],
     "ursa-opt-n-c12": OPT + ["-fhw-narrow", "-fhw-chain=12"],
+    "ursa-unr": OPT + ["-fhw-unroll"],
+    "ursa-unr-inl": OPT + INL + ["-fhw-unroll"],
+    "ursa-unr-glob-inl": OPT + ["-fhw-local-globals"] + INL + ["-fhw-unroll"],
 }
 # Bambu: default (data the top function owns in on-chip memories), and
 # with every object in external memory, as Ursa Major's units have it

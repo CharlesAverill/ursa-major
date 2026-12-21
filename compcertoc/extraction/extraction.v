@@ -138,6 +138,7 @@ Extract Constant UrsaCompiler.is_hardware_function => "Ursaaux.is_hardware_funct
 Extract Constant HWCoalesce.coalesce => "Ursacoalesce.coalesce".
 Extract Constant HWSched.schedule => "Urssched.schedule".
 Extract Constant HWInline.hw_funenv => "Urshwinline.hw_funenv".
+Extract Constant HWUnroll.unroll => "Ursunroll.unroll".
 Extract Constant HWStub.mmio_read_ident => "fun k -> Camlcoq.intern_string (Camlcoq.camlstring_of_coqstring (mmio_read_name k))".
 Extract Constant HWStub.unit_id_of =>
   "fun id -> Camlcoq.Z.of_sint (Ursaaux.unit_id_of (Camlcoq.extern_atom id))".

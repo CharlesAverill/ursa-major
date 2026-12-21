@@ -304,6 +304,9 @@ Ursa Major (heterogeneous compilation) options:
                  becomes registers [0: off]
   -fhw-sched     Like -fhw-fast; reorder straight-line code so that loads
                  issue early (list scheduling) [off]
+  -fhw-unroll[=<n>]  Like -fhw-fast; fully unroll the loops with a constant
+                 trip count whose unrolled code is at most <n> RTL
+                 instructions [0: off; 1000]
   -fhw-local-mem  Like -fhw-fast; the frame (if its address stays in the
                  unit) and read-only tables in on-chip memories [off]
   -fhw-local-globals  Like -fhw-local-mem; also the writable globals of units
@@ -532,6 +535,10 @@ let cmdline_actions =
       Prefix "-fhw-partition=", Self (fun s ->
         Ursaaux.option_hw_fast := true;
         Ursaaux.option_hw_partition := max 0 (int_of_string (String.sub s 15 (String.length s - 15))));
+      Exact "-fhw-unroll", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursunroll.budget := 1000);
+      Prefix "-fhw-unroll=", Self (fun s ->
+        Ursaaux.option_hw_fast := true;
+        Ursunroll.budget := max 0 (int_of_string (String.sub s 12 (String.length s - 12))));
       Exact "-fhw-sched", Self (fun _ -> Ursaaux.option_hw_fast := true; Urssched.enabled := true);
       Exact "-fno-hw-sched", Self (fun _ -> Urssched.enabled := false);
       Exact "-fno-hw-memport", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := false);

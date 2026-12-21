@@ -258,7 +258,7 @@ DRIVER=Compopts.v Compiler.v Complements.v
 
 # Ursa Major: heterogeneous (HW/SW) compilation
 
-URSA=LanguageInterface.v OpenSmallstep.v OpenLinking.v OpenGenv.v RTLopen.v KIR.v KIRwf.v RTLtoKIR.v HWStub.v UrsaStubspec.v UrsaDevice.v HWAddr.v HWCoalesce.v HWFast.v HWSched.v HWInline.v UrsaCompiler.v \
+URSA=LanguageInterface.v OpenSmallstep.v OpenLinking.v OpenGenv.v RTLopen.v KIR.v KIRwf.v RTLtoKIR.v HWStub.v UrsaStubspec.v UrsaDevice.v HWAddr.v HWCoalesce.v HWFast.v HWSched.v HWInline.v HWUnroll.v UrsaCompiler.v \
   Device.v RTLtoKIRproof.v UrsaSplitproof.v UrsaCircuit.v UrsaUnit.v UrsaLayer2.v \
   UrsaBits.v KIRtoKoika.v KIRopt.v KoikaUnit.v UrsaLayer3.v
 
