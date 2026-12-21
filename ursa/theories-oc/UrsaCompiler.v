@@ -162,6 +162,8 @@ Definition split_def_fast (d: ident * globdef RTL.fundef unit)
   | (id, Gfun (Internal f)) =>
       if is_hardware_function id then
         let kd := HWFast.transl_function opts id f in
+        if negb (HWFast.fast_check opts f) then
+          Error (MSG "hardware function " :: CTX id :: MSG ": incomplete fast unit (internal error)" :: nil) else
         match transl_stub_pro id f kd (fst (HWFast.prologue_of f)) with
         | OK stub => OK ((id, Gfun (Internal stub)), (kd, f) :: nil)
         | Error msg => Error (MSG "hardware function " :: CTX id :: MSG ": " :: msg)
