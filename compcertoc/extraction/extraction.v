@@ -137,7 +137,7 @@ Extract Constant Initializers.block_to_ident => "(fun (n,x) -> x)".
 Extract Constant UrsaCompiler.is_hardware_function => "Ursaaux.is_hardware_function".
 Extract Constant HWCoalesce.coalesce => "Ursacoalesce.coalesce".
 Extract Constant HWSched.schedule => "Urssched.schedule".
-Extract Constant HWInline.hw_funenv => "Urshwinline.hw_funenv".
+Extract Constant HWInline.hw_inline_set => "Urshwinline.hw_inline_set".
 Extract Constant HWUnroll.unroll => "Ursunroll.unroll".
 (* [max_reg_function], memoized for the last function (functions are
    immutable): HWFast computes its port numbers from it at every step *)

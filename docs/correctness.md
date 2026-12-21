@@ -606,8 +606,8 @@ Each optimization is a ccomp flag. The default compiler is the one
 |---|---|---|---|
 | address hoisting, frame and globals | (default) | fewer upcalls | **proved** (`HWAddrproof`, `mem = false`) |
 | address hoisting, loads and stores | `-fhw-fast` (ports) | needed by the ports | **proved** (`HWAddrproof`, `mem = true`) |
-| inlining callees into hardware functions | `-fhw-inline` | neutral; 25× on tiny-aes with `-fhw-inline-loops` | **free**: CompCert's inlining heuristic is a parameter of its proof |
-| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | **proved end to end** (`UrsaFastEnd.ursa_fast_correct`; no memory ports, FPU, narrowing, `-fhw-inline`, `-fhw-unroll` or `-fhw-sched`) |
+| inlining callees into hardware functions | `-fhw-inline` | neutral; 25× on tiny-aes with `-fhw-inline-loops` | **proved** (`HWInlineproof`, in `ursa_fast_correct`) |
+| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | **proved end to end** (`UrsaFastEnd.ursa_fast_correct`; no memory ports, FPU, narrowing, `-fhw-unroll` or `-fhw-sched`) |
 | if-conversion | `-fhw-branches=N` | 5–10% | as chaining (same proof) |
 | memory ports | `-fhw-fast` | the end-to-end gain | planned |
 
@@ -753,10 +753,11 @@ not change.
   It has four hypotheses: `o_memport`, `o_narrow` and
   `o_rtlopt` are `false`, and `o_fports` is `0`. The new option
   `o_rtlopt` says whether the unverified RTL passes of hardware
-  functions run: `HWInline`, `HWUnroll` and `HWSched`, the OCaml
-  oracles of `-fhw-inline`, `-fhw-unroll` and `-fhw-sched`. ccomp sets
-  it only when one of those flags is given. Without them the pipeline is
-  `ursa_correct`'s:
+  functions run: `HWUnroll` and `HWSched`, the OCaml oracles of
+  `-fhw-unroll` and `-fhw-sched`. ccomp sets it only when one of those
+  flags is given. Without them the pipeline is `ursa_correct`'s:
+  - the hardware inlining pass when `-fhw-inline` is given (`o_hwinline`,
+    see below);
   - the front end and the RTL optimizations;
   - `HWAddr` with `mem = false`, then `HWCoalesce`;
   - `ursa_split_fast` in place of `ursa_split`;
@@ -767,15 +768,31 @@ not change.
   - `kasm_fsim_fast` in place of `kasm_fsim`. Its side conditions come
     from `ursa_split_fast_designs` and `ursa_split_fast_mmio`.
 
+  *Hardware inlining* (`HWInline`, `HWInlineproof`). The pass inlines
+  the callees that the hardware inlining analysis chooses (an OCaml
+  oracle, `hw_inline_set`) into hardware functions only, with CompCert's
+  inliner. It builds the function environment in Rocq, as
+  `Inlining.funenv_program` does, so the environment is compatible with
+  the program (`hw_funenv_compat`) whatever the oracle answers. The
+  other functions go through the inliner with the empty environment.
+
+  `HWInlineproof` is CompCertOC's inlining proof (`InliningproofC`)
+  with `funenv_program cunit` replaced by any compatible environment,
+  one per function. Its convention is `c_injp`, the convention of the
+  RTL self-simulation that CompCertOC's front end places after RTLgen,
+  and the pass takes that place (`front_gs_hw`).
+
   `dune build` checks the axioms of both theorems. Those of
-  `ursa_fast_correct` are `ursa_correct`'s plus the three oracle
-  parameters (`HWInline.hw_funenv`, `HWSched.schedule`,
-  `HWUnroll.unroll`). The pipeline names them, but under
-  `o_rtlopt = false` it never calls them.
+  `ursa_fast_correct` are `ursa_correct`'s plus three oracle
+  parameters:
+  - `HWInline.hw_inline_set`: any answer is sound;
+  - `HWSched.schedule` and `HWUnroll.unroll`: the pipeline names them,
+    but under `o_rtlopt = false` it never calls them.
 
   So the configurations of `-fhw-fast` proved correct are chaining
-  (`-fhw-depth`) and if-conversion (`-fhw-branches`), without memory
-  ports, `-fhw-fpu`, `-fhw-narrow`, `-fhw-inline`, `-fhw-unroll` or
+  (`-fhw-depth`), if-conversion (`-fhw-branches`) and inlining
+  (`-fhw-inline`, `-fhw-inline-loops`, `-fhw-inline-size`). They exclude
+  memory ports, `-fhw-fpu`, `-fhw-narrow`, `-fhw-unroll` and
   `-fhw-sched`.
 
 **Remaining** (each stays opt-in, outside the proved configuration):
@@ -825,9 +842,8 @@ not change.
 
 5. **FPU ports and narrowing**: extensions of the reference model
    `HWFast0`.
-6. **The RTL passes**: `-fhw-inline` would follow from CompCert's
-   inlining proof (it holds for any compatible `fenv`). `-fhw-unroll`
-   and `-fhw-sched` would need translation validators.
+6. **The RTL passes** `-fhw-unroll` and `-fhw-sched`: translation
+   validators.
 
 ## 4. Joining the *values*: CompCert `val` vs. hardware bits
 
@@ -1012,6 +1028,7 @@ files above have copies there, adapted to CompCert 3.13's API):
 | `UrsaFastLift.v` | fast units at the device level, `kasm_fsim_fast` | ✅ no admits |
 | `UrsaStubspecPro.v` | structural specification of the prologue stubs (`transl_stub_pro_shape`) | ✅ no admits |
 | `UrsaSplitFastproof.v` | the split with fast units, **`ursa_split_fast_correct`** | ✅ no admits |
+| `HWInline.v`, `HWInlineproof.v` | hardware inlining; CompCertOC's inlining proof for any compatible environment | ✅ no admits |
 | `UrsaFastEnd.v` | **`ursa_fast_correct`** (`-fhw-fast`, end to end) | ✅ no admits, axioms checked by the build |
 
 **OCaml** (unverified, outside the theorem): `ursa/ocaml/Ursacoalesce.ml`

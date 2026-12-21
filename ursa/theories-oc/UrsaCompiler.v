@@ -190,10 +190,10 @@ Definition ursa_split_fast (p: RTL.program) : res (RTL.program * list (kdesign *
   end.
 
 Definition transf_rtl_program_hw_fast (p: RTL.program) : res (Asm.program * list (kdesign * RTL.function)) :=
-  (* the unverified RTL passes of hardware functions, when asked for *)
-  do p0 <- (if HWFast.o_rtlopt opts
+  do p0 <- (if HWFast.o_hwinline opts
             then time "Hardware inlining" (HWInline.transf_program is_hardware_function) p
             else OK p);
+  (* the unverified RTL passes of hardware functions, when asked for *)
   let p0u := if HWFast.o_rtlopt opts
              then time "Hardware unrolling" (HWUnroll.transf_program is_hardware_function) p0
              else p0 in

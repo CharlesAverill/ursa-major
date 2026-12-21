@@ -221,14 +221,8 @@ let static_called_once id io =
 
 (* To be considered: heuristics based on size of function? *)
 
-(* set by HWInline (-fhw-fast): the hardware inlining set alone is
-   inlined, into hardware functions; the standard pass that follows then
-   ignores the set *)
-let hw_phase = ref false
-
 let should_inline (io: inlining_info) (id: ident) (f: coq_function) =
   if Ursaaux.is_hardware_function id then false
-  else if !hw_phase then Hashtbl.mem hw_inline_set id
   else if Hashtbl.mem hw_inline_set id && not !Ursaaux.option_hw_fast then true
   else if !Clflags.option_finline then begin
     match C2C.atom_inline id with

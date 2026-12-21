@@ -284,8 +284,8 @@ removes 45% of the upcalls.
 
 **Fast units** (`ccomp -fhw-fast`, `HWFast.v`; off by default).
 `ursa_correct` covers the default translation. `ursa_fast_correct`
-covers `-fhw-fast` with chaining and if-conversion. It does not cover
-memory ports, the FPU, narrowing, `-fhw-inline`, `-fhw-unroll` or
+covers `-fhw-fast` with chaining, if-conversion and `-fhw-inline`. It
+does not cover memory ports, the FPU, narrowing, `-fhw-unroll` or
 `-fhw-sched` (correctness.md §3c). Three departures from
 one-instruction-per-cycle:
 

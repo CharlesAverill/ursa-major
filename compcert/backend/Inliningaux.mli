@@ -18,5 +18,8 @@ val inlining_analysis: RTL.program -> inlining_info
 
 val should_inline: inlining_info -> AST.ident -> RTL.coq_function -> bool
 
-(* Ursa Major: set by HWInline (-fhw-fast) while it builds its function environment *)
-val hw_phase: bool ref
+(* Ursa Major: the hardware inlining analysis (-fhw-inline) and the set it
+   computes, the functions to inline into hardware functions (the oracle
+   of HWInline, through Urshwinline) *)
+val hw_inline_analysis: RTL.program -> unit
+val hw_inline_set: (AST.ident, unit) Hashtbl.t

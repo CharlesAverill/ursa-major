@@ -72,10 +72,11 @@ check_axioms() {
   [ -z "$extra" ] || { echo "$1 depends on unexpected axioms: $extra"; exit 1; }
 }
 check_axioms ursa_correct UrsaEnd "$src/ursa/build/allowed-axioms.txt"
-# -fhw-fast: the same axioms, plus the OCaml oracles of the unverified RTL
-# passes. The pipeline names them, but the theorem's hypothesis
-# (o_rtlopt = false) leaves them unused.
-{ cat "$src/ursa/build/allowed-axioms.txt"; printf 'HWInline.hw_funenv\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed-fast.txt"
+# -fhw-fast: the same axioms, plus three OCaml oracles:
+# - the inlining choice of -fhw-inline: any answer is sound (HWInlineproof);
+# - the unverified RTL passes (-fhw-unroll, -fhw-sched): the pipeline names
+#   them, but the theorem's hypothesis (o_rtlopt = false) leaves them unused.
+{ cat "$src/ursa/build/allowed-axioms.txt"; printf 'HWInline.hw_inline_set\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed-fast.txt"
 fast=""
 if [ -f UrsaFastEnd.v ]; then
   check_axioms ursa_fast_correct UrsaFastEnd "$work/allowed-fast.txt"
