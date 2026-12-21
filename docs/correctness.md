@@ -607,7 +607,7 @@ Each optimization is a ccomp flag. The default compiler is the one
 | address hoisting, frame and globals | (default) | fewer upcalls | **proved** (`HWAddrproof`, `mem = false`) |
 | address hoisting, loads and stores | `-fhw-fast` (ports) | needed by the ports | **proved** (`HWAddrproof`, `mem = true`) |
 | inlining callees into hardware functions | `-fhw-inline` | neutral; 25× on tiny-aes with `-fhw-inline-loops` | **free**: CompCert's inlining heuristic is a parameter of its proof |
-| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | circuit and device levels **proved** (`HWFastproof`, `UrsaFastLift`, no memory ports); split (step 3) open |
+| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | split, device and circuit levels **proved** (`UrsaSplitFastproof`, `UrsaFastLift`, `HWFastproof`, no memory ports); composition (step 5) open |
 | if-conversion | `-fhw-branches=N` | 5–10% | as chaining (same proof) |
 | memory ports | `-fhw-fast` | the end-to-end gain | planned |
 
@@ -624,8 +624,9 @@ validates the closure of the state set over nodes and wait states
 alike. The theorems below take these three hypotheses.
 
 **Status of `-fhw-fast` without memory ports** (`o_memport = false`).
-The chain from the split's value-level product to the circuits is
-proved; what remains is the split itself (step 3 below).
+The split (step 3) and the chain from the split's value-level product
+to the circuits are proved; what remains is to compose them with the
+front and back ends (step 5 below).
 
 * *Circuit level* (`ursa/theories-oc/HWFastproof.v`). `subst_eval`:
   evaluating a substituted expression is evaluating the original in the
@@ -685,29 +686,71 @@ of a cycle see one memory, and the lag moves into the split, where it is
 harmless: while the unit runs, the CPU only polls, so the memory does
 not change.
 
+* *Split* (`ursa/theories-oc/UrsaSplitFastproof.v`, step 3, proved,
+  no admits). **`ursa_split_fast_correct`**: for `ursa_split_fast opts p
+  = OK (tp, designs)` and a well-typed `p`,
+
+  ```
+  forward_simulation (wt_c @ cc_ready) (wt_c @ cc_ready)
+    (reserve_mmio (RTL.semantics p))
+    (vproduct_f opts (units_of designs) (RTL.semantics tp))
+  ```
+
+  under the three hypotheses of the proved configuration; its axioms are
+  those of `ursa_split_correct`. It is the analogue of `UrsaSplitproof`
+  for `transl_stub_pro`, and copies its stub-execution lemmas (they are
+  stated for the product of one-step units). `UrsaStubspecPro.v`
+  describes the generated stubs (`stub_shape_pro`,
+  `transl_stub_pro_shape`). The new parts:
+  - *The unit lags.* `ms_hw` holds the unit at the head `h` of a block
+    (busy there, or told to start or resume there, `unit_atf`), the
+    source at node `pc` of `h`'s chain, and a ghost `vprefix` in the
+    current memory from the unit at `h` (`xhead`) to a unit at `pc`
+    that agrees with the source on the registers live at `pc`. The
+    simulation index is the remaining chain fuel.
+  - `hw_block`: a source step that continues the chain (`ckind` is
+    `KNext`) is matched by no target step, with a smaller index
+    (`vprefix_snoc`). A source step that ends the chain (`KEnd`) is
+    matched by the polling loop and the cycle of the block
+    (`exec_cycle`: one `vfast` tick, after the START or RESUME tick if
+    any, `vprefix_chain`). The unit then stops at a head (an exit of
+    the block: `exit_head`, from `vprefix_exits` and `fast_check`), or
+    for an upcall, which the stub serves as before and then resumes at
+    the instruction's successor (a head: `resume_head`), or at the
+    return. Native source steps keep the memory, so the prefix stays a
+    run of the unit in the memory of the cycle.
+  - `hw_step`: when the chain stops before `pc` (`KStop`, out of
+    budget), the unit first runs the block up to `pc`, which is then a
+    head, and a fresh chain never stops before its first step
+    (`ckind_fresh`).
+  - *The prologue.* The stub runs the prologue's `Oleal` instructions in
+    lock step with the source (`ms_pro`, `pro_step`; `prologue_spec`),
+    then sends the parameters, the registers live at entry and the
+    prologue's registers, which cover the registers live after the
+    prologue (`live_pro`), and starts the unit at `fast_entry`
+    (`send_start`).
+
+  The proof showed that `-fhw-fast`'s stubs did not save the
+  prologue's global-address registers around a call. That relied on
+  nothing but re-entrant activations of the same stub writing the
+  unit's registers during the call, which the interface convention does
+  not guarantee: the environment may hand back any ready device state.
+  `stub_code_pro` now saves every register live across a call, as
+  `stub_code` does.
+
 **Remaining for `ursa_fast_correct`:**
 
-3. **Split** (`ursa_split_fast` ⊑ `vproduct_f`), the analogue of
-   `UrsaSplitproof` for `transl_stub_pro`. The relation `ms_hw` becomes
-   lagging: the device holds the unit at the head of the block, the
-   source RTL function is at a node of it, and a `vprefix` in the current
-   memory leads from the one to the other (with `agree` on the live
-   registers at the ghost unit). A source step inside the block is
-   matched by no step; the step that ends the block by the polling loop
-   and one `vfast` tick (`vprefix_chain`). Native steps keep the memory,
-   so the prefix stays valid. Also: the prologue (the stub executes the
-   same `Oleal` instructions as the source, then sends their registers),
-   the unit starting at `fast_entry` (`fast_fn`), resumption only at
-   heads (`fast_resume_in`: the stub resumes at successors of upcalls,
-   which `fast_check` makes heads), and the global base registers not
-   saved around calls: such a register holds the same address in every
-   activation, and every activation writes that address.
 4. **Memory ports.** As planned: the unit's loads read the memory of the
    pending MMIO query, its stores are buffered in the device state and
    released in the reply to the status read that ends the run. `vfast`
    then also carries the buffered stores.
 5. **Composition**: front end, `HWAddr` (`mem = false`), `HWCoalesce`,
-   step 3, back end, `kasm_fsim_fast`, as in `UrsaEnd.ursa_correct`.
+   `ursa_split_fast_correct`, back end, `kasm_fsim_fast`, as in
+   `UrsaEnd.ursa_correct`. The fast pipeline also runs `HWInline`
+   (free: a parameter of CompCert's inlining proof), `HWUnroll` and
+   `HWSched` (unverified: they would need validators or proofs), so the
+   composed theorem will cover `-fhw-fast` without `-fhw-unroll` and
+   `-fhw-sched`.
 
 ## 4. Joining the *values*: CompCert `val` vs. hardware bits
 
@@ -887,6 +930,11 @@ files above have copies there, adapted to CompCert 3.13's API):
 | `HWCoalesce.v`, `HWCoalesceproof.v` | validated register coalescing; `transf_program_correct` | ✅ no admits |
 | `KoikaPackage.v` | the Kôika package of a unit, extracted for `ursa-hwgen` (`ursa/hwgen/pkg`) | ✅ (definitions) |
 | `UrsaEnd.v` | **`ursa_correct`** (end to end) | ✅ no admits, axioms checked by the build |
+| `HWFast0.v`, `HWFast0proof.v` | the reference model of `-fhw-fast` without ports, FPU or narrowing; `HWFast` coincides with it there | ✅ no admits |
+| `HWFastproof.v` | fast units at the circuit level (`vfast_cycle`, `fast_design_vfast`) | ✅ no admits |
+| `UrsaFastLift.v` | fast units at the device level, `kasm_fsim_fast` | ✅ no admits |
+| `UrsaStubspecPro.v` | structural specification of the prologue stubs (`transl_stub_pro_shape`) | ✅ no admits |
+| `UrsaSplitFastproof.v` | the split with fast units, **`ursa_split_fast_correct`** | ✅ no admits |
 
 **OCaml** (unverified, outside the theorem): `ursa/ocaml/Ursacoalesce.ml`
 (the coalescing oracle, checked), `ursa/ocaml/PrintKIR.ml` (the `.kir`

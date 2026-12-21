@@ -316,20 +316,10 @@ Definition stub_code_pro (f: function) (live: PMap.t Regset.t) (upcalls: list no
     | Some k => bdo n <- emit (Ireturn (Some r_ret)); mmio_read k (kreg_index KRret) r_ret n
     end;
   (* UPCALL: read [pc] and dispatch *)
-  (* a register that holds a global base address of the prologue and is
-     written nowhere else (coalescing may reuse its number after its last
-     use) has the same value in every activation of the unit: a call does
-     not save it *)
-  let ndefs (r: reg) : nat :=
-    PTree.fold (fun k _ i => match instr_defs i with
-                             | Some d => if Pos.eqb d r then S k else k
-                             | None => k end) f.(fn_code) O in
-  let globs := List.map fst (List.filter (fun ro => match snd ro with
-                                                    | Oleal (Aglobal _ _) => Nat.eqb (ndefs (fst ro)) 1
-                                                    | _ => false end) pro) in
-  bdo n_disp <- dispatch f.(fn_sig)
-                  (fun n => List.filter (fun r => negb (List.existsb (Pos.eqb r) globs)) (live_after live n))
-                  f.(fn_code) upcalls loop;
+  (* every register live across a call is saved: the environment may
+     change the unit's registers while the call runs (a register of the
+     prologue holding a global address included) *)
+  bdo n_disp <- dispatch f.(fn_sig) (live_after live) f.(fn_code) upcalls loop;
   bdo n_upcall <- mmio_read MK_i64 (kreg_index KRpc) r_pc n_disp;
   bdo n_isup <- emit (Icond (Ccompluimm Ceq (Int64.repr st_upcall)) (r_status :: nil) n_upcall loop);
   bdo n_isdone <- emit (Icond (Ccompluimm Ceq (Int64.repr st_done)) (r_status :: nil) n_done n_isup);
