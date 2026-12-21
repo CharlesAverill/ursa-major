@@ -287,7 +287,8 @@ Ursa Major (heterogeneous compilation) options:
   -fhw-load-ports=<n>  Like -fhw-fast; up to <n> loads in flight at once,
                  the block going on while they are [2]
   -fhw-inline-size=<n>  With -fhw-inline, inline callees of up to <n>
-                 RTL instructions [400]
+                 RTL instructions, and of up to 8*<n> with their own
+                 callees inlined [400]
   -fhw-fpu[=<n>]  Like -fhw-fast; floating-point operations go to <n>
                  ports of a floating-point unit instead of the CPU [0; 2]
   -fhw-narrow    Like -fhw-fast; registers of 32-bit values (int, float)

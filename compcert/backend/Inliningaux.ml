@@ -70,7 +70,7 @@ let fun_inline_analysis id io fn =
    functions are inlined into them, so that a call is not an upcall to
    the CPU.  Excluded: hardware functions themselves (they must stay
    calls, to reach their unit), recursive functions, functions of more
-   than [hw_inline_max ()] (-fhw-inline-size, 400) RTL instructions, functions with loops (a loop
+   than [hw_inline_max ()] (-fhw-inline-size, 400) RTL instructions or 8 times that with their callees inlined, functions with loops (a loop
    runs faster on the CPU than in a unit), and functions with an
    instruction the unit would hand back to the CPU (an operation without
    hardware, a builtin, a call to a function not inlined; a load or store
@@ -133,6 +133,20 @@ let hw_inline_analysis (p: program) =
               (callees f) in
       reach c in
     (* [c] can be inlined, and so can everything it calls *)
+    (* the size of [c] with its callees inlined, each call site
+       counting: no function grows past 8 times -fhw-inline-size (a call
+       tree inlined whole can be tens of thousands of instructions, and
+       the unit's build time grows with it) *)
+    let expanded = Hashtbl.create 17 in
+    let exp_size c =
+      match Hashtbl.find_opt expanded c, Hashtbl.find_opt funs c with
+      | Some n, _ -> n
+      | None, Some g ->
+          let n = List.fold_left (fun n y ->
+              n + (match Hashtbl.find_opt expanded y with Some m -> m | None -> 0))
+              (size g) (callees g) in
+          Hashtbl.replace expanded c n; n
+      | None, None -> 0 in
     let memo = Hashtbl.create 17 in
     let rec ok c =
       match Hashtbl.find_opt memo c with
@@ -142,6 +156,7 @@ let hw_inline_analysis (p: program) =
             not (Ursaaux.is_hardware_function c) &&
             match Hashtbl.find_opt funs c with
             | Some g -> friendly g && not (recursive c) && List.for_all ok (callees g)
+                        && exp_size c <= 8 * hw_inline_max ()
             | None -> false in
           if not b && Sys.getenv_opt "URSA_HW_INLINE_DEBUG" <> None then begin
             let name = Camlcoq.extern_atom c in
@@ -155,6 +170,9 @@ let hw_inline_analysis (p: program) =
                   (String.concat ", " (List.map Camlcoq.extern_atom
                      (List.filter (fun x -> Hashtbl.find_opt memo x = Some false) (callees g))))
           end;
+          if b && Sys.getenv_opt "URSA_HW_INLINE_DEBUG" <> None then
+            Printf.eprintf "hw-inline: %s: inlined, size %d, expanded %d\n%!"
+              (Camlcoq.extern_atom c) (size (Hashtbl.find funs c)) (exp_size c);
           Hashtbl.replace memo c b; b in
     let rec visit f =
       List.iter (fun c ->
@@ -163,7 +181,24 @@ let hw_inline_analysis (p: program) =
             match Hashtbl.find_opt funs c with Some g -> visit g | None -> ()
           end)
         (callees f) in
-    Hashtbl.iter (fun id f -> if Ursaaux.is_hardware_function id then visit f) funs
+    (* a hardware function's own call sites take the same budget:
+       smallest expansions first, until it is spent (the others stay
+       calls) *)
+    let root f =
+      let budget = ref (8 * hw_inline_max () - size f) in
+      let sites = List.filter ok (callees f) in
+      let sites = List.stable_sort (fun a b -> compare (exp_size a) (exp_size b)) sites in
+      List.iter (fun c ->
+          let n = exp_size c in
+          if Hashtbl.mem hw_inline_set c then budget := !budget - n
+          else if n <= !budget then begin
+            budget := !budget - n;
+            Hashtbl.replace hw_inline_set c ();
+            match Hashtbl.find_opt funs c with Some g -> visit g | None -> ()
+          end else if Sys.getenv_opt "URSA_HW_INLINE_DEBUG" <> None then
+            Printf.eprintf "hw-inline: %s: over the budget of its caller\n%!" (Camlcoq.extern_atom c))
+        sites in
+    Hashtbl.iter (fun id f -> if Ursaaux.is_hardware_function id then root f) funs
   end
 
 let inlining_analysis (p: program) =
@@ -186,9 +221,15 @@ let static_called_once id io =
 
 (* To be considered: heuristics based on size of function? *)
 
+(* set by HWInline (-fhw-fast): the hardware inlining set alone is
+   inlined, into hardware functions; the standard pass that follows then
+   ignores the set *)
+let hw_phase = ref false
+
 let should_inline (io: inlining_info) (id: ident) (f: coq_function) =
   if Ursaaux.is_hardware_function id then false
-  else if Hashtbl.mem hw_inline_set id then true
+  else if !hw_phase then Hashtbl.mem hw_inline_set id
+  else if Hashtbl.mem hw_inline_set id && not !Ursaaux.option_hw_fast then true
   else if !Clflags.option_finline then begin
     match C2C.atom_inline id with
     | C2C.Inline -> true

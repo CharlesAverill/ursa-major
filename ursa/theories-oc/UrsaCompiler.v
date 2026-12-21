@@ -30,7 +30,7 @@ Require Tailcall Inlining Renumber Constprop CSE Deadcode.
 Require Allocation Tunneling Linearize CleanupLabels Debugvar Stacking Asmgen.
 Require Import Compiler.
 Require Import KIR RTLtoKIR HWStub.
-Require HWAddr HWCoalesce HWFast HWSched.
+Require HWAddr HWCoalesce HWFast HWSched HWInline.
 
 Local Open Scope string_scope.
 Local Open Scope error_monad_scope.
@@ -187,12 +187,13 @@ Definition ursa_split_fast (p: RTL.program) : res (RTL.program * list (kdesign *
   end.
 
 Definition transf_rtl_program_hw_fast (p: RTL.program) : res (Asm.program * list (kdesign * RTL.function)) :=
-  do p1 <- transf_rtl_opt p;
+  do p0 <- time "Hardware inlining" (HWInline.transf_program is_hardware_function) p;
+  do p1 <- transf_rtl_opt p0;
   do p1a <- time "Hardware address hoisting"
               (HWAddr.transf_program_gen (HWFast.o_memport opts) is_hardware_function) p1;
   let p1s := time "Hardware scheduling" (HWSched.transf_program is_hardware_function) p1a in
   do p1' <- time "Hardware register coalescing" (HWCoalesce.transf_program is_hardware_function) p1s;
-  do (p2, designs) <- ursa_split_fast p1';
+  do (p2, designs) <- time "Hardware translation" ursa_split_fast p1';
   do asm <- transf_rtl_backend p2;
   OK (asm, designs).
 

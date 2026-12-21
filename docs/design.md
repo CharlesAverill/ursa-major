@@ -404,7 +404,21 @@ its callees inlined, goes from 489 to 355 cycles per call.
 a 32-bit type are written masked to 32 bits, so synthesis drops their
 upper halves (md5's unit: −11% LUTs, −19% flip-flops).
 
-`-fhw-inline-size=N` raises the inlining limit (400 by default).
+`-fhw-inline-size=N` raises the inlining limit (400 by default). A
+callee is inlined only if its size, with its own callees inlined (each
+call site counting), is at most 8·N. A hardware function's own call sites
+share a budget of 8·N: they are taken smallest first, and the rest stay
+calls. Before the budget, monocypher's `crypto_eddsa_check_equation`
+inlined to about 44,000 instructions and took 12 minutes to compile.
+
+Under `-fhw-fast`, the chosen callees are inlined into the hardware
+functions only, by `HWInline` (CompCert's inliner, run right after
+RTLgen with Inliningaux's decision set to the hardware set). The
+verified pipeline inlines them in every caller, because its decision
+depends on the callee alone; that grew the CPU code too (monocypher:
+register allocation took 23 s instead of 0.8 s). Unverified for now: a
+proof would reuse Inlining's, which holds for any function environment
+compatible with the program.
 
 `URSA_PROFILE=1` records the busy cycles per state (RTL node) in the
 `URSA_STATS` file (`pc_cycles`), which is how the hot blocks were found.

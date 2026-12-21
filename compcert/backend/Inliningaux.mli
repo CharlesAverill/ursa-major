@@ -17,3 +17,6 @@ type inlining_info
 val inlining_analysis: RTL.program -> inlining_info
 
 val should_inline: inlining_info -> AST.ident -> RTL.coq_function -> bool
+
+(* Ursa Major: set by HWInline (-fhw-fast) while it builds its function environment *)
+val hw_phase: bool ref
