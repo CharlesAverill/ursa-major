@@ -175,6 +175,43 @@ later than Bambu counts it.
 
 ## Synthesis
 
-(Running: `compare.py run --synth`; numbers will appear here.) So far:
-- our `-fhw-fast` matrix1 unit reaches 61 MHz on the ECP5;
-- the md5 unit is about 21k LUT4 and 3.9k carry cells.
+The designs are synthesized for a Lattice ECP5 (LFE5U-85F) with the open
+flow (Yosys `synth_ecp5`, then nextpnr-ecp5, placed out of context;
+`compare.py run --synth`, `PNR_TIMEOUT=5400`). Ursa's units are wrapped
+the way a board would wire them (`ursa_bus.py`):
+- the CPU's register bus reaches only the unit's own registers;
+- the memory, FPU and store ports become direct ports;
+- partition slots are internal.
+
+Ursa runs with `ursa-opt-n` (the all-hardware flags plus
+`-fhw-narrow`), using the compiler from before `-fhw-unroll` and
+memory disambiguation. Time is cycles per call divided by Fmax.
+
+| kernel | Ursa cycles | Ursa MHz | Ursa LUT4 | Ursa µs | Bambu µs (MHz, LUT4) | Bambu-ext µs (MHz, LUT4) |
+|---|---|---|---|---|---|---|
+| sha256 | 373 | 63.7 | 8.6k | **5.9** | 9.0 (42.6, 20.5k) | 6.7 (98.7, 4.2k) |
+| md5 | 121 | (place-and-route timeout) | | | 2.0 (50.8, 20.2k) | 3.3 (47.6, 17.2k) |
+| aes | 146 + 40 upcalls | 71.3 | 17.1k | 2.0 + upcalls | 9.6 (40.9, 27.2k) | 25.9 (43.3, 27.1k) |
+| tiny-aes (`-inl`) | 2075 | 75.2 | 8.2k | 27.6 | 17.5 (94.1, 5.7k) | 26.1 (87.7, 6.1k) |
+| matrix1 | 2112 | 68.7 | 3.2k | 30.7 | 4.9 (logic folded away) | 50.5 (89.6, 0.8k) |
+| adpcm-enc | 166 + 16 upcalls | (timeout) | | | 3.3 (59.2, 10.1k) | (fails) |
+| fir2dim | 1186 + 2 upcalls | 71.0 | 5.5k | **16.7** | 23.6 (88.2, 0.5k) | 40.0 (64.3, 8.0k) |
+| iir | 208 + 48 upcalls | 94.1 | 2.9k | 2.2 + upcalls | 1.4 (86.5, 0.3k) | 2.7 (67.2, 3.2k) |
+
+Findings:
+- **Clock speed.** Ursa's units run at 64–94 MHz, close to Bambu's
+  external-memory designs (43–99 MHz). sha256's critical path is
+  mostly routing: 11.4 ns of 15.7 ns. It runs from a chain of adds and a
+  compare through the `pc` next-state logic to the enables of every
+  register. Letting Yosys re-encode `pc` one-hot gives 64 → 69 MHz.
+  That needs the CPU to stop writing `pc` when it resumes the unit (a
+  stub protocol change). A smaller chaining budget (`-fhw-chain=4`)
+  costs cycles and gains no Fmax on sha256. On matrix1 it gives
+  65 → 81 MHz, but 2112 → 3512 cycles.
+- **Area.** Fixing the wrapper took matrix1's unit from 8.9k to 3.2k
+  LUT4. Ursa is smaller than Bambu on sha256 and aes, and 2–10× larger
+  on the small kernels: Bambu shares functional units and registers
+  (binding), and Ursa does not yet.
+- **Limits.** Inlining can produce units too large for the device: aes
+  with `-inl` needs 124k LUT4, more than the 85k the device has. md5
+  and adpcm-enc did not finish place-and-route within 90 minutes.

@@ -344,11 +344,35 @@ oracle, `ursa/ocaml/Urssched.ml`). The code CompCert produces
 alternates loads and their uses, so the block above would stop at the
 first use. Before register coalescing, which would add false
 dependences, each straight-line run is reordered, as Bambu's and
-LegUp's schedulers do. A run is made of operations and loads, each node
-with a single predecessor. In the new order, HWAddr's base addresses
-come first, then the loads and the operations their addresses depend
-on, then the rest. Only register dependences are kept: a run has no
-stores, so loads can swap.
+LegUp's schedulers do. A run is made of operations, loads and stores,
+each node with a single predecessor. Within a run:
+- *Memory disambiguation*: register dependences are kept, and a store
+  stays in order with every load and store whose address may overlap
+  its own. CompCert's value analysis decides this, as its CSE does
+  (`ValueDomain.pdisjoint` on the abstract addresses): accesses to two
+  different globals, or to two disjoint parts of one, may swap. Loads
+  always may.
+- *Dead-store elimination*: a store that a later store of the same
+  chunk to the same address (same addressing, same registers, not
+  redefined in between) overwrites, with no load in between that may
+  read it, becomes a nop.
+- *Register renaming*: every definition of a register that the run
+  defines again later gets a fresh register, up to its last
+  definition, which keeps the original one. This removes the
+  write-after-read and write-after-write dependences between the copies
+  of an unrolled loop or of inlined code, which reuse registers.
+- *Scheduling*: the run is emitted the way HWFast cuts it into states.
+  A state chains instructions until one touches the result of a load
+  in flight, issues up to `-fhw-load-ports` loads, and stores (up to
+  `-fhw-store-ports`) only while no load is in flight. So each segment
+  first takes every ready instruction other than a load (HWAddr's base
+  addresses first, the stores within the port budget), then the ready
+  loads, the most critical first (by the number of loads on their
+  longest dependence path), up to the port count; the next segment
+  starts when they have answered. (An earlier version put the loads
+  and their address computations first; on AES with inlining, where
+  every value feeds a later S-box lookup, that kept the source order:
+  541 cycles per call, 263 now.)
 
 **On-chip memories** (`-fhw-local-mem`; `PrintKIR.regions`, served by
 the adapter). Accesses whose address falls in one of these regions go

@@ -183,5 +183,7 @@ timeout**:
   and 3,388 unit states (a 4 MB `.kir`, and 11 minutes to build);
 - with the default inlining limit, all 198 monocypher functions pass.
 
-Compile time grows with the size of the inlined function; there is no
-budget on the total.
+A budget on inlined call trees (8 × `-fhw-inline-size`) and inlining into
+hardware functions only fixed that timeout. Two later runs:
+- with every flag: **1743/1743 PASS**;
+- the same plus `-fhw-unroll`: **1743/1743 PASS**.
