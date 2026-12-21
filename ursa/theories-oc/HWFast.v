@@ -2,7 +2,8 @@
 (*                                                                     *)
 (*              Ursa Major: heterogeneous CompCert                     *)
 (*                                                                     *)
-(*  Fast hardware units (prototype, not yet proved; ccomp -fhw-fast).  *)
+(*  Fast hardware units (ccomp -fhw-fast).  Proved in a configuration: *)
+(*  UrsaFastEnd.ursa_fast_correct.                                     *)
 (*                                                                     *)
 (*  RTLtoKIR executes one RTL instruction per cycle and hands every    *)
 (*  memory access to the CPU (an upcall).  This translation differs    *)
@@ -52,7 +53,8 @@ Record options : Type := mkoptions {
   o_fports: nat;     (**r floating-point unit ports (0: float operations are upcalls) *)
   o_narrow: bool;    (**r 32-bit registers for 32-bit values *)
   o_sports: nat;     (**r store ports (stores per cycle); >= 1 with [o_memport] *)
-  o_partition: nat   (**r frames of up to this many slots become registers (0: off) *)
+  o_partition: nat;  (**r frames of up to this many slots become registers (0: off) *)
+  o_rtlopt: bool     (**r the unverified RTL passes of hardware functions run (HWInline, HWUnroll, HWSched) *)
 }.
 
 (** * Memory port registers *)

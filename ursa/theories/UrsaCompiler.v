@@ -147,7 +147,8 @@ Definition transf_c_program_hw (p: Csyntax.program) : res (Asm.program * list (k
   do p6 <- RTLgen.transl_program p5;
   transf_rtl_program_hw p6.
 
-(** * Fast hardware units (prototype, not yet proved: ccomp -fhw-fast)
+(** * Fast hardware units (ccomp -fhw-fast; proved without memory ports,
+    FPU ports, narrowing and the RTL oracles: UrsaFastEnd.ursa_fast_correct)
 
     The same pipeline with the translation of HWFast (chaining, memory
     port) in place of RTLtoKIR.  [ursa_correct] covers
@@ -190,12 +191,19 @@ Definition ursa_split_fast (p: RTL.program) : res (RTL.program * list (kdesign *
   end.
 
 Definition transf_rtl_program_hw_fast (p: RTL.program) : res (Asm.program * list (kdesign * RTL.function)) :=
-  do p0 <- time "Hardware inlining" (HWInline.transf_program is_hardware_function) p;
-  let p0u := time "Hardware unrolling" (HWUnroll.transf_program is_hardware_function) p0 in
+  (* the unverified RTL passes of hardware functions, when asked for *)
+  do p0 <- (if HWFast.o_rtlopt opts
+            then time "Hardware inlining" (HWInline.transf_program is_hardware_function) p
+            else OK p);
+  let p0u := if HWFast.o_rtlopt opts
+             then time "Hardware unrolling" (HWUnroll.transf_program is_hardware_function) p0
+             else p0 in
   do p1 <- transf_rtl_opt p0u;
   do p1a <- time "Hardware address hoisting"
               (HWAddr.transf_program_gen (HWFast.o_memport opts) is_hardware_function) p1;
-  let p1s := time "Hardware scheduling" (HWSched.transf_program is_hardware_function) p1a in
+  let p1s := if HWFast.o_rtlopt opts
+             then time "Hardware scheduling" (HWSched.transf_program is_hardware_function) p1a
+             else p1a in
   do p1' <- time "Hardware register coalescing" (HWCoalesce.transf_program is_hardware_function) p1s;
   do (p2, designs) <- time "Hardware translation" ursa_split_fast p1';
   do asm <- transf_rtl_backend p2;

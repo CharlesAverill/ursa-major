@@ -1872,6 +1872,27 @@ Proof.
       econstructor. apply type_function_correct; eauto.
 Qed.
 
+(** When there is hardware, the MMIO functions are declared in the split
+    program. *)
+Lemma ursa_split_fast_mmio p tp designs:
+  ursa_split_fast opts p = OK (tp, designs) -> designs <> nil -> mmio_decls_ok tp = true.
+Proof.
+  unfold ursa_split_fast. intros H NE.
+  destruct (mmap (split_def_fast opts) (prog_defs p)) as [l|] eqn:M; cbn [bind] in H; [|discriminate].
+  cbv zeta in H.
+  apply mmap_inversion in M.
+  assert (DEFS: list_forall2 (dsplit (List.concat (List.map snd l))) (prog_defs p) (List.map fst l)).
+  { apply split_defs_rel; auto.
+    intros r IN x IX. apply in_concat. exists (snd r). split; auto. apply in_map; auto. }
+  destruct (List.concat (List.map snd l)) as [|d ds] eqn:DS.
+  - inv H. congruence.
+  - destruct (negb (mmio_decls_ok p)) eqn:MP; [discriminate|].
+    destruct (negb (uids_distinct (List.map (fun d0 => kd_name (fst d0)) (d :: ds)))) eqn:UD; [discriminate|].
+    inv H. apply negb_false_iff in MP.
+    eapply split_mmio with (p := p) (designs := d :: ds); eauto; try congruence.
+    all: try (rewrite <- DS; auto).
+Qed.
+
 (** For a well-typed source program, the typing invariant is discharged
     by [source_invariant_fsim]. *)
 Theorem ursa_split_fast_correct p tp designs:

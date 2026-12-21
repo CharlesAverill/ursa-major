@@ -607,7 +607,7 @@ Each optimization is a ccomp flag. The default compiler is the one
 | address hoisting, frame and globals | (default) | fewer upcalls | **proved** (`HWAddrproof`, `mem = false`) |
 | address hoisting, loads and stores | `-fhw-fast` (ports) | needed by the ports | **proved** (`HWAddrproof`, `mem = true`) |
 | inlining callees into hardware functions | `-fhw-inline` | neutral; 25× on tiny-aes with `-fhw-inline-loops` | **free**: CompCert's inlining heuristic is a parameter of its proof |
-| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | split, device and circuit levels **proved** (`UrsaSplitFastproof`, `UrsaFastLift`, `HWFastproof`, no memory ports); composition (step 5) open |
+| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | **proved end to end** (`UrsaFastEnd.ursa_fast_correct`; no memory ports, FPU, narrowing, `-fhw-inline`, `-fhw-unroll` or `-fhw-sched`) |
 | if-conversion | `-fhw-branches=N` | 5–10% | as chaining (same proof) |
 | memory ports | `-fhw-fast` | the end-to-end gain | planned |
 
@@ -624,9 +624,9 @@ validates the closure of the state set over nodes and wait states
 alike. The theorems below take these three hypotheses.
 
 **Status of `-fhw-fast` without memory ports** (`o_memport = false`).
-The split (step 3) and the chain from the split's value-level product
-to the circuits are proved; what remains is to compose them with the
-front and back ends (step 5 below).
+Proved end to end: **`UrsaFastEnd.ursa_fast_correct`** (step 5
+below), from the split (step 3) and the chain from the split's
+value-level product to the circuits.
 
 * *Circuit level* (`ursa/theories-oc/HWFastproof.v`). `subst_eval`:
   evaluating a substituted expression is evaluating the original in the
@@ -738,19 +738,59 @@ not change.
   `stub_code_pro` now saves every register live across a call, as
   `stub_code` does.
 
-**Remaining for `ursa_fast_correct`:**
+* *End to end* (`ursa/theories-oc/UrsaFastEnd.v`, step 5, proved, no
+  admits). **`ursa_fast_correct`** is `ursa_correct`'s statement for
+  `transf_c_program_hw_fast opts`, with the same simulation convention:
 
-4. **Memory ports.** As planned: the unit's loads read the memory of the
-   pending MMIO query, its stores are buffered in the device state and
-   released in the reply to the status read that ends the run. `vfast`
-   then also carries the buffered stores.
-5. **Composition**: front end, `HWAddr` (`mem = false`), `HWCoalesce`,
-   `ursa_split_fast_correct`, back end, `kasm_fsim_fast`, as in
-   `UrsaEnd.ursa_correct`. The fast pipeline also runs `HWInline`
-   (free: a parameter of CompCert's inlining proof), `HWUnroll` and
-   `HWSched` (unverified: they would need validators or proofs), so the
-   composed theorem will cover `-fhw-fast` without `-fhw-unroll` and
-   `-fhw-sched`.
+  ```
+  transf_c_program_hw_fast opts p = OK (asm, designs) ->
+  exists p1, SimplExpr.transl_program p = OK p1 /\ forall base,
+    GS.forward_simulation (cc_front @ cc_unit_world (wt_c @ cc_ready)%cc @ cc_compcert_k base designs)
+      (reserve_mmio (Clight.semantics1 p1))
+      (kproduct_asm base designs (Asm.semantics asm))
+  ```
+
+  It has four hypotheses: `o_memport`, `o_narrow` and
+  `o_rtlopt` are `false`, and `o_fports` is `0`. The new option
+  `o_rtlopt` says whether the unverified RTL passes of hardware
+  functions run: `HWInline`, `HWUnroll` and `HWSched`, the OCaml
+  oracles of `-fhw-inline`, `-fhw-unroll` and `-fhw-sched`. ccomp sets
+  it only when one of those flags is given. Without them the pipeline is
+  `ursa_correct`'s:
+  - the front end and the RTL optimizations;
+  - `HWAddr` with `mem = false`, then `HWCoalesce`;
+  - `ursa_split_fast` in place of `ursa_split`;
+  - the back end.
+
+  The proof is `ursa_correct`'s, with two substitutions:
+  - `ursa_split_fast_correct` in place of `ursa_split_correct`;
+  - `kasm_fsim_fast` in place of `kasm_fsim`. Its side conditions come
+    from `ursa_split_fast_designs` and `ursa_split_fast_mmio`.
+
+  `dune build` checks the axioms of both theorems. Those of
+  `ursa_fast_correct` are `ursa_correct`'s plus the three oracle
+  parameters (`HWInline.hw_funenv`, `HWSched.schedule`,
+  `HWUnroll.unroll`). The pipeline names them, but under
+  `o_rtlopt = false` it never calls them.
+
+  So the configurations of `-fhw-fast` proved correct are chaining
+  (`-fhw-depth`) and if-conversion (`-fhw-branches`), without memory
+  ports, `-fhw-fpu`, `-fhw-narrow`, `-fhw-inline`, `-fhw-unroll` or
+  `-fhw-sched`.
+
+**Remaining** (each stays opt-in, outside the proved configuration):
+
+4. **Memory ports** (`o_memport`), the end-to-end gain of `-fhw-fast`.
+   As planned: the unit's loads read the memory of the pending MMIO
+   query, and its stores are buffered in the device state. The buffered
+   stores are released in the reply to the status read that ends the
+   run, and `vfast` then also carries them. `HWAddr` with `mem = true`
+   is already proved.
+5. **FPU ports and narrowing**: extensions of the reference model
+   `HWFast0`.
+6. **The RTL passes**: `-fhw-inline` would follow from CompCert's
+   inlining proof (it holds for any compatible `fenv`). `-fhw-unroll`
+   and `-fhw-sched` would need translation validators.
 
 ## 4. Joining the *values*: CompCert `val` vs. hardware bits
 
@@ -935,6 +975,7 @@ files above have copies there, adapted to CompCert 3.13's API):
 | `UrsaFastLift.v` | fast units at the device level, `kasm_fsim_fast` | ✅ no admits |
 | `UrsaStubspecPro.v` | structural specification of the prologue stubs (`transl_stub_pro_shape`) | ✅ no admits |
 | `UrsaSplitFastproof.v` | the split with fast units, **`ursa_split_fast_correct`** | ✅ no admits |
+| `UrsaFastEnd.v` | **`ursa_fast_correct`** (`-fhw-fast`, end to end) | ✅ no admits, axioms checked by the build |
 
 **OCaml** (unverified, outside the theorem): `ursa/ocaml/Ursacoalesce.ml`
 (the coalescing oracle, checked), `ursa/ocaml/PrintKIR.ml` (the `.kir`

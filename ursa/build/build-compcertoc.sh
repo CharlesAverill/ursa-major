@@ -62,10 +62,24 @@ make -f Makefile.ursa -j"$jobs" >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 if [ ! -f UrsaEnd.v ]; then
   echo "CompCertOC proofs checked (log: $log)" >"$stamp"; exit 0
 fi
-printf 'Require compcert.ursa.UrsaEnd.\nPrint Assumptions compcert.ursa.UrsaEnd.ursa_correct.\n' >"$work/AxiomCheck.v"
-rocq c -q $(grep -v '^-arg\|\.v$' _CoqProject | tr '\n' ' ') "$work/AxiomCheck.v" >"$work/AxiomCheck.out" 2>&1 || { cat "$work/AxiomCheck.out"; exit 1; }
-grep -E "^[A-Za-z][A-Za-z0-9_.']* :" "$work/AxiomCheck.out" | awk '{print $1}' | sort >"$work/AxiomCheck.names"
-extra=$(comm -23 "$work/AxiomCheck.names" "$src/ursa/build/allowed-axioms.txt")
-[ -z "$extra" ] || { echo "ursa_correct depends on unexpected axioms: $extra"; exit 1; }
+# check_axioms THEOREM FILE ALLOWED: the axioms of compcert.ursa.FILE.THEOREM
+# are among those listed in ALLOWED.
+check_axioms() {
+  printf 'Require compcert.ursa.%s.\nPrint Assumptions compcert.ursa.%s.%s.\n' "$2" "$2" "$1" >"$work/AxiomCheck.v"
+  rocq c -q $(grep -v '^-arg\|\.v$' _CoqProject | tr '\n' ' ') "$work/AxiomCheck.v" >"$work/AxiomCheck.out" 2>&1 || { cat "$work/AxiomCheck.out"; exit 1; }
+  grep -E "^[A-Za-z][A-Za-z0-9_.']* :" "$work/AxiomCheck.out" | awk '{print $1}' | sort >"$work/AxiomCheck.$1"
+  extra=$(comm -23 "$work/AxiomCheck.$1" "$3")
+  [ -z "$extra" ] || { echo "$1 depends on unexpected axioms: $extra"; exit 1; }
+}
+check_axioms ursa_correct UrsaEnd "$src/ursa/build/allowed-axioms.txt"
+# -fhw-fast: the same axioms, plus the OCaml oracles of the unverified RTL
+# passes. The pipeline names them, but the theorem's hypothesis
+# (o_rtlopt = false) leaves them unused.
+{ cat "$src/ursa/build/allowed-axioms.txt"; printf 'HWInline.hw_funenv\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed-fast.txt"
+fast=""
+if [ -f UrsaFastEnd.v ]; then
+  check_axioms ursa_fast_correct UrsaFastEnd "$work/allowed-fast.txt"
+  fast="; ursa_fast_correct axioms: $(wc -l <"$work/AxiomCheck.ursa_fast_correct") allowed"
+fi
 
-echo "CompCertOC proofs checked; ursa_correct axioms: $(wc -l <"$work/AxiomCheck.names") allowed (log: $log)" >"$stamp"
+echo "CompCertOC proofs checked; ursa_correct axioms: $(wc -l <"$work/AxiomCheck.ursa_correct") allowed$fast (log: $log)" >"$stamp"

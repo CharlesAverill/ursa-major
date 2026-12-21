@@ -111,7 +111,8 @@ let compile_c_file sourcename ifile ofile =
                  HWFast.o_fports = Camlcoq.Nat.of_int !Ursaaux.option_hw_fports;
                  HWFast.o_narrow = !Ursaaux.option_hw_narrow;
                  HWFast.o_sports = Camlcoq.Nat.of_int !Ursaaux.option_hw_sports;
-                 HWFast.o_partition = Camlcoq.Nat.of_int !Ursaaux.option_hw_partition } csyntax
+                 HWFast.o_partition = Camlcoq.Nat.of_int !Ursaaux.option_hw_partition;
+                 HWFast.o_rtlopt = !Ursaaux.option_hw_inline || !Ursunroll.budget > 0 || !Urssched.enabled } csyntax
            else UrsaCompiler.transf_c_program_hw csyntax) with
     | Errors.OK (asm, designs) ->
         begin match Asmexpand.expand_program asm with

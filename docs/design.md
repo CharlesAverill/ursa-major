@@ -282,10 +282,11 @@ in a prologue at the function's entry, into a fresh register, and
 rewrites the uses into additions the unit performs. For sha256 this
 removes 45% of the upcalls.
 
-**Fast units** (`ccomp -fhw-fast`, `HWFast.v`; not yet proved end to
-end, so off by default; `ursa_correct` covers only the default
-translation; without memory ports, the circuits and the device level are
-proved, see correctness.md §3c). Three departures from
+**Fast units** (`ccomp -fhw-fast`, `HWFast.v`; off by default).
+`ursa_correct` covers the default translation. `ursa_fast_correct`
+covers `-fhw-fast` with chaining and if-conversion. It does not cover
+memory ports, the FPU, narrowing, `-fhw-inline`, `-fhw-unroll` or
+`-fhw-sched` (correctness.md §3c). Three departures from
 one-instruction-per-cycle:
 
 * *Chaining.* The unit's state is the head of a block. A cycle executes
