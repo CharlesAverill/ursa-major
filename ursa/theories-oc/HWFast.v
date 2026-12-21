@@ -639,7 +639,8 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
       match pend with
       | nil =>
           let e := match o with Some r => subst env (rd r) | None => KEconst 64 0 end in
-          (flush env (KAseq (KAwrite KRret e) (set_status st_done)), nil, key)
+          (* [pc] names the return, as in the one-step unit *)
+          (flush env (KAseq (goto n) (KAseq (KAwrite KRret e) (set_status st_done))), nil, key)
       | _ => stop
       end
   | Istore ch a args src s =>
@@ -834,22 +835,77 @@ Definition gen_states (opts: options) (f0 f: function) (pcw: nat) : PTree.t kact
          (16 * (nsucc + List.length todo + 1)) (S n) (List.map TN todo)
          (nil, Pos.succ (max_pc_function f0)) (PTree.empty _).
 
+(** The unit starts after the prologue. *)
+Definition fast_entry (f0: function) : node := snd (prologue_of f0).
+
+(** The function without its prologue (the stub executes it). *)
+Definition fast_fn (f0: function) : function :=
+  mkfunction f0.(fn_sig) f0.(fn_params) f0.(fn_stacksize) f0.(fn_code) (fast_entry f0).
+
+(** The fuel of a block: the number of instructions, plus one. *)
+Definition block_fuel (f0: function) : nat := S (List.length (PTree.elements f0.(fn_code))).
+
+(** [pc] holds nodes and wait states: generate once to count them
+    (the wait states are numbered from [max_pc + 1] up to the next free
+    number, excluded). *)
+Definition fast_pcw (opts: options) (f0: function) : nat :=
+  let kmax := snd (snd (gen_states opts f0 (fast_fn f0) 62)) in
+  Nat.max (pc_width f0) (Z.to_nat (Z.log2 (Zpos (Pos.pred kmax))) + 1).
+
+Definition fast_gen (opts: options) (f0: function) : PTree.t kaction * wkeys :=
+  gen_states opts f0 (fast_fn f0) (fast_pcw opts f0).
+
+Definition fast_states (opts: options) (f0: function) : PTree.t kaction :=
+  fst (fast_gen opts f0).
+
+Definition fast_part (opts: options) (f0: function) : option fpart :=
+  partition_of (if o_memport opts then o_partition opts else O) f0.
+
+(** The heads the unit must have: the entry, and where the stub resumes
+    the unit after an upcall. *)
+Definition fast_todo (opts: options) (f0: function) : list node :=
+  fast_entry f0 :: upcall_succs opts (fast_fn f0) (fast_pcw opts f0).
+
 Definition transl_function (opts: options) (id: ident) (f0: function) : kdesign :=
-  let (pro, e) := prologue_of f0 in
-  (* the function without its prologue (the stub executes it) *)
-  let f := mkfunction f0.(fn_sig) f0.(fn_params) f0.(fn_stacksize) f0.(fn_code) e in
-  (* [pc] holds nodes and wait states: generate once to count them *)
-  let pcw0 := pc_width f0 in
-  let kmax := snd (snd (gen_states opts f0 f 62)) in
-  let pcw := Nat.max pcw0 (Z.to_nat (Z.log2 (Zpos kmax)) + 1) in
-  let sts := fst (gen_states opts f0 f pcw) in
+  let pcw := fast_pcw opts f0 in
   {| kd_name := id;
      kd_pc_width := pcw;
      kd_regs := used_regs f0 ++ (if o_memport opts
                                  then mport_regs (mport_of f0) ++ extra_lport_regs f0 (o_lports opts)
                                  else nil) ++ fport_all_regs f0 (o_fports opts)
                                ++ (if o_memport opts then extra_sport_regs f0 (o_sports opts) else nil)
-                               ++ part_regs (partition_of (if o_memport opts then o_partition opts else O) f0);
-     kd_entry := f.(fn_entrypoint);
-     kd_rule := fast_rule pcw f.(fn_entrypoint) sts;
-     kd_upcalls := fast_upcall_nodes opts f pcw |}.
+                               ++ part_regs (fast_part opts f0);
+     kd_entry := fast_entry f0;
+     kd_rule := fast_rule pcw (fast_entry f0) (fast_states opts f0);
+     kd_upcalls := fast_upcall_nodes opts (fast_fn f0) pcw |}.
+
+(** * Validation
+
+    The worklist of [states] is bounded by fuel.  The compiler checks
+    that the states are closed: the heads [fast_todo] are states, and so
+    is every exit of every state's block (a node's block, or a wait
+    state's, found in the final wait-state table), and every state fits
+    the [pc] register.  A unit whose state set were not closed would be
+    refused; this never happens. *)
+Definition fast_check (opts: options) (f0: function) : bool :=
+  let pcw := fast_pcw opts f0 in
+  let '(sts, key) := fast_gen opts f0 in
+  let f := fast_fn f0 in
+  let narrow := narrow_regs opts f0 in
+  let part := fast_part opts f0 in
+  let has (k: positive) := match sts!k with Some _ => true | None => false end in
+  let exits (k: positive) : option (list target) :=
+    if Pos.leb k (max_pc_function f0) then
+      Some (snd (fst (block opts f0 pcw narrow part (block_fuel f0) key k)))
+    else
+      match List.find (fun e => Pos.eqb (snd e) k) (fst key) with
+      | Some (n, pend, _) => Some (snd (fst (wait_block opts f0 pcw narrow part (block_fuel f0) key n pend)))
+      | None => None
+      end in
+  List.forallb has (fast_todo opts f0) &&
+  PTree_Properties.for_all sts
+    (fun k _ => Z.ltb (Zpos k) (two_power_nat pcw) &&
+                match exits k with
+                | Some l => List.forallb (fun t => has (tkey t)) l
+                | None => false
+                end).
