@@ -611,6 +611,18 @@ Each optimization is a ccomp flag. The default compiler is the one
 | if-conversion | `-fhw-branches=N` | 5–10% | as chaining (same proof) |
 | memory ports | `-fhw-fast` | the end-to-end gain | planned |
 
+**The proved configuration.** `HWFast` has since gained load and store
+ports, wait states, FPU ports, narrowing and frame partitioning. The
+proofs are stated about a reference model, `HWFast0`: `chain0`,
+`block0` and `states0`, the translation without any of those features.
+`HWFast0proof` shows that `HWFast`'s translation coincides with
+`HWFast0` when `o_memport = false`, `o_fports = 0` and
+`o_narrow = false` (then nothing is ever in flight and no wait state is
+made): `chain_eq`, `block_eq`, `states_eq`, `fast_states_eq`, and
+`fast_pcw_eq` (the `pc` width is then `pc_width`). `fast_check`
+validates the closure of the state set over nodes and wait states
+alike. The theorems below take these three hypotheses.
+
 **Status of `-fhw-fast` without memory ports** (`o_memport = false`).
 The chain from the split's value-level product to the circuits is
 proved; what remains is the split itself (step 3 below).
