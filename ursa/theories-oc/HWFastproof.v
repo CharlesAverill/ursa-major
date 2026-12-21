@@ -1239,7 +1239,7 @@ Lemma chain0_code f1 f2 pcw:
 Proof.
   intros C M. induction fuel as [|fuel IH]; intros; cbn [chain0]; auto.
   rewrite C. destruct (fn_code f2)!n as [i|]; auto.
-  unfold mport_of. rewrite M.
+  unfold mport_of, mrf. rewrite M.
   destruct (fast_upcall0 opts i); auto.
   destruct i; auto;
     repeat (first [rewrite IH
@@ -1274,7 +1274,7 @@ Proof.
   rewrite forallb_forall in C1. rewrite PTree_Properties.for_all_correct in C2. split.
   - intros n IN. specialize (C1 n IN). destruct (sts0!n); congruence.
   - intros n a E. specialize (C2 n a E). apply andb_prop in C2. destruct C2 as [_ C2].
-    destruct (Pos.leb n (max_pc_function f0)) eqn:L; [|discriminate].
+    unfold mpf in C2. destruct (Pos.leb n (max_pc_function f0)) eqn:L; [|discriminate].
     split. apply Pos.leb_le; auto.
     rewrite block_eq in C2 by (auto using narrow_regs_none). rewrite block0_fn.
     intros s IN. rewrite forallb_forall in C2.

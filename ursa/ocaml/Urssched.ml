@@ -87,8 +87,10 @@ let dead_stores (instrs: instruction array) (addrs: aaddr array) =
   Array.mapi (fun j i ->
       match i with
       | Istore (c, a, args, _, s) ->
+          (* bounded, so that long runs stay linear: past the bound the
+             store is kept *)
           let rec scan k =
-            if k >= n then false else
+            if k >= n || k > j + 256 then false else
             match instrs.(k) with
             | Istore (c', a', args', _, _) when c' = c && a' = a && args' = args -> true
             | Iload _ when not (disjoint addrs.(j) addrs.(k)) -> false
@@ -127,23 +129,27 @@ let rename_run (instrs: instruction array) (fresh: unit -> P.t) =
    registers it writes since their last definition, and the memory
    accesses it may conflict with).  Linear in the registers, so that
    the runs of unrolled or inlined code (thousands of instructions) stay
-   cheap; quadratic only in the memory accesses. *)
+   cheap; quadratic only in the memory accesses (a load is checked
+   against the earlier stores only). *)
 let dependences (instrs: instruction array) (addrs: aaddr array) : int list array =
   let n = Array.length instrs in
   let last_def = Hashtbl.create 64 and readers = Hashtbl.create 64 in
-  let mems = ref [] in
+  let loads = ref [] and stores = ref [] in
+  let mark = Array.make n (-1) in
   Array.init n (fun i ->
       let ins = instrs.(i) in
       let ps = ref [] in
-      let add j = if not (List.mem j !ps) then ps := j :: !ps in
+      let add j = if mark.(j) <> i then (mark.(j) <- i; ps := j :: !ps) in
       List.iter (fun r -> match Hashtbl.find_opt last_def r with Some j -> add j | None -> ()) (uses ins);
       List.iter (fun r ->
           (match Hashtbl.find_opt last_def r with Some j -> add j | None -> ());
           List.iter add (try Hashtbl.find readers r with Not_found -> []))
         (defs ins);
-      if is_load ins || is_store ins then begin
-        List.iter (fun j -> if depends (instrs.(j), addrs.(j)) (ins, addrs.(i)) then add j) !mems;
-        mems := i :: !mems
+      let check j = if not (disjoint addrs.(j) addrs.(i)) then add j in
+      if is_load ins then begin
+        List.iter check !stores; loads := i :: !loads
+      end else if is_store ins then begin
+        List.iter check !stores; List.iter check !loads; stores := i :: !stores
       end;
       List.iter (fun r -> Hashtbl.replace readers r (i :: (try Hashtbl.find readers r with Not_found -> []))) (uses ins);
       List.iter (fun r -> Hashtbl.replace last_def r i; Hashtbl.replace readers r []) (defs ins);
@@ -171,6 +177,14 @@ let is_mem_store = function
    the ready loads, the most critical first, up to the port count.  The
    next segment starts once those loads have answered.  A load is
    critical by the number of loads on its longest dependence path. *)
+(* An instruction may move up by at most this many positions: only the
+   instructions within the window of the first one not yet emitted are
+   candidates.  Without a bound, the independent instructions of an
+   unrolled loop all move to the start of the run, and their results, in
+   distinct registers after renaming, are all live at once: thousands of
+   unit registers. *)
+let window = ref 48
+
 let schedule_run (instrs: instruction array) (addrs: aaddr array) : instruction array =
   let n = Array.length instrs in
   let preds = dependences instrs addrs in
@@ -189,32 +203,46 @@ let schedule_run (instrs: instruction array) (addrs: aaddr array) : instruction 
   let module S = Set.Make (Int) in
   (* the predecessors that keep each instruction from being emitted now *)
   let unsat = Array.map List.length preds in
-  let emitted = Array.make n false in
-  let ready = ref S.empty in          (* instructions with unsat = 0, not emitted *)
-  Array.iteri (fun i u -> if u = 0 then ready := S.add i !ready) unsat;
-  let release i = unsat.(i) <- unsat.(i) - 1; if unsat.(i) = 0 then ready := S.add i !ready in
+  (* the instructions with unsat = 0, not emitted, by kind: memory loads,
+     memory stores, the others *)
+  let rl = ref S.empty and rs = ref S.empty and ro = ref S.empty in
+  let set i = if is_mem_load instrs.(i) then rl else if is_mem_store instrs.(i) then rs else ro in
+  Array.iteri (fun i u -> if u = 0 then (set i) := S.add i !(set i)) unsat;
+  let release i = unsat.(i) <- unsat.(i) - 1; if unsat.(i) = 0 then (set i) := S.add i !(set i) in
   let seg = ref [] in                 (* the loads emitted in this segment *)
   let out = ref [] in
+  let emitted = Array.make n false in
+  let frontier = ref 0 in             (* the first instruction not yet emitted *)
+  let near i = i < !frontier + !window in
   let emit i =
-    emitted.(i) <- true; ready := S.remove i !ready; out := instrs.(i) :: !out;
+    (set i) := S.remove i !(set i); out := instrs.(i) :: !out;
+    emitted.(i) <- true;
+    while !frontier < n && emitted.(!frontier) do incr frontier done;
     List.iter (fun s -> if not (hard i s) then release s) succs.(i);
     if is_mem_load instrs.(i) then seg := i :: !seg in
   (* the base addresses that HWAddr places at the entry stay first, so
      that they remain the stub's prologue (HWFast.prologue_of) *)
-  S.iter (fun i -> if is_base instrs.(i) then emit i) !ready;
+  S.iter (fun i -> if is_base instrs.(i) then emit i) !ro;
   let count = ref (List.length !out) in
   while !count < n do
-    (* everything but the loads, as long as something is ready *)
+    (* everything but the loads, as long as something is ready (the
+       lowest index first) *)
     let stores = ref 0 in
     let rec loop () =
-      match S.find_first_opt (fun _ -> true)
-              (S.filter (fun i -> not (is_mem_load instrs.(i))
-                                  && (not (is_mem_store instrs.(i)) || !stores < sports)) !ready) with
+      let o = match S.min_elt_opt !ro with Some i when near i -> Some i | _ -> None in
+      let st = if !stores < sports
+               then (match S.min_elt_opt !rs with Some i when near i -> Some i | _ -> None)
+               else None in
+      let pick = match o, st with
+        | Some a, Some b -> if a < b then Some a else Some b
+        | Some a, None | None, Some a -> Some a
+        | None, None -> None in
+      match pick with
       | Some i -> if is_mem_store instrs.(i) then incr stores; emit i; incr count; loop ()
       | None -> () in
     loop ();
     (* the loads, most critical first *)
-    let loads = S.elements (S.filter (fun i -> is_mem_load instrs.(i)) !ready) in
+    let loads = List.filter near (S.elements !rl) in
     let loads = List.stable_sort (fun a b -> compare height.(b) height.(a)) loads in
     List.iteri (fun k i -> if k < lports then (emit i; incr count)) loads;
     (* the loads answer: what needs their values may go *)

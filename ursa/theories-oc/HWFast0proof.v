@@ -139,7 +139,7 @@ Qed.
 
 Theorem fast_pcw_eq: fast_pcw opts f0 = pc_width f0.
 Proof.
-  unfold fast_pcw. rewrite gen_states_eq. simpl. rewrite Pos.pred_succ.
+  unfold fast_pcw, memo2. rewrite gen_states_eq. simpl. rewrite Pos.pred_succ.
   unfold pc_width. apply Nat.max_id.
 Qed.
 
@@ -147,11 +147,11 @@ Theorem fast_states_eq:
   fast_states opts f0 =
   states0 opts f0 (pc_width f0) (sfuel0 f0) (block_fuel f0) (fast_todo opts f0) (PTree.empty _).
 Proof.
-  unfold fast_states, fast_gen, sfuel0, fast_todo. rewrite gen_states_eq. simpl.
+  unfold fast_states, fast_gen, memo2, sfuel0, fast_todo. rewrite gen_states_eq. simpl.
   rewrite fast_pcw_eq. reflexivity.
 Qed.
 
 Theorem fast_key_eq: snd (fast_gen opts f0) = (nil, Pos.succ (max_pc_function f0)).
-Proof. unfold fast_gen. rewrite gen_states_eq. reflexivity. Qed.
+Proof. unfold fast_gen, memo2. rewrite gen_states_eq. reflexivity. Qed.
 
 End FUNCTION.

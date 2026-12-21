@@ -208,13 +208,13 @@ Proof. intros r; reflexivity. Qed.
 
 Lemma bounds_max: Zpos maxpc < two_p 62.
 Proof.
-  generalize BOUNDS. unfold stub_bounds_ok. intros B.
+  generalize BOUNDS. unfold stub_bounds_ok, stub_bounds_ok_with. intros B.
   repeat (apply andb_prop in B; destruct B as [B ?]). apply Z.ltb_lt; auto.
 Qed.
 
 Lemma bounds_succ pc i s: f.(fn_code)!pc = Some i -> In s (successors_instr i) -> Ple s maxpc.
 Proof.
-  intros C IN. generalize BOUNDS. unfold stub_bounds_ok. intros B.
+  intros C IN. generalize BOUNDS. unfold stub_bounds_ok, stub_bounds_ok_with. intros B.
   apply andb_prop in B; destruct B as [B _]. apply andb_prop in B; destruct B as [_ B].
   rewrite PTree_Properties.for_all_correct in B. specialize (B _ _ C). cbv beta in B.
   assert (F: forallb (fun s => Pos.leb s maxpc) (successors_instr i) = true).
@@ -224,7 +224,7 @@ Qed.
 
 Lemma bounds_entry: Ple f.(fn_entrypoint) maxpc.
 Proof.
-  generalize BOUNDS. unfold stub_bounds_ok. intros B.
+  generalize BOUNDS. unfold stub_bounds_ok, stub_bounds_ok_with. intros B.
   apply andb_prop in B; destruct B as [_ B]. apply Pos.leb_le; auto.
 Qed.
 

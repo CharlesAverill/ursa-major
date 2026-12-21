@@ -103,7 +103,7 @@ Lemma fast_bounds opts f0:
   o_memport opts = false -> o_fports opts = O -> o_narrow opts = false ->
   stub_bounds_ok f0 = true -> fast_check opts f0 = true -> stub_bounds_ok (fast_fn f0) = true.
 Proof.
-  intros N1 N2 N3 B C. generalize B. unfold stub_bounds_ok. intros B'.
+  intros N1 N2 N3 B C. generalize B. unfold stub_bounds_ok, stub_bounds_ok_with. intros B'.
   apply andb_prop in B'. destruct B' as [B1 _]. apply andb_true_intro. split; [exact B1|].
   apply Pos.leb_le. destruct (fast_states opts f0) ! (fn_entrypoint (fast_fn f0)) as [a|] eqn:A.
   - exact (proj1 (proj2 (fast_check_spec opts N1 N2 N3 f0 C) _ a A)).

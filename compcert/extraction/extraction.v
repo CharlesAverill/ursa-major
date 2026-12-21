@@ -123,6 +123,18 @@ Extract Constant HWCoalesce.coalesce => "Ursacoalesce.coalesce".
 Extract Constant HWSched.schedule => "Urssched.schedule".
 Extract Constant HWInline.hw_funenv => "Urshwinline.hw_funenv".
 Extract Constant HWUnroll.unroll => "Ursunroll.unroll".
+(* [max_reg_function], memoized for the last function (functions are
+   immutable): HWFast computes its port numbers from it at every step *)
+Extract Constant HWFast.mrf =>
+  "(let last = ref None in fun f -> match !last with Some (g, v) when g == f -> v | _ -> let v = RTL.max_reg_function f in last := Some (f, v); v)".
+(* the identity, caching the last result (pure functions; the function
+   argument compared by physical equality, which the cache keeps alive) *)
+Extract Constant HWFast.mpf =>
+  "(let last = ref None in fun f -> match !last with Some (g, v) when g == f -> v | _ -> let v = RTL.max_pc_function f in last := Some (f, v); v)".
+Extract Constant HWFast.memo1 =>
+  "(fun g -> let last = ref None in fun a -> match !last with Some (a', v) when a' == a -> v | _ -> let v = g a in last := Some (a, v); v)".
+Extract Constant HWFast.memo2 =>
+  "(fun g -> let last = ref None in fun a b -> match !last with Some (a', b', v) when a' = a && b' == b -> v | _ -> let v = g a b in last := Some (a, b, v); v)".
 Extract Constant HWStub.mmio_read_ident => "fun k -> Camlcoq.intern_string (mmio_read_name k)".
 Extract Constant HWStub.unit_id_of =>
   "fun id -> Camlcoq.Z.of_sint (Ursaaux.unit_id_of (Camlcoq.extern_atom id))".

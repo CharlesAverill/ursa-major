@@ -387,14 +387,14 @@ Let mr := max_reg_function f.
 
 Lemma max_reg_small: Zpos mr < two_p 30.
 Proof.
-  generalize (hd_bounds _ _ _ _ _ _ _ HW). unfold stub_bounds_ok.
+  generalize (hd_bounds _ _ _ _ _ _ _ HW). unfold stub_bounds_ok, stub_bounds_ok_with.
   intros B. apply andb_prop in B. destruct B as [B _]. apply andb_prop in B. destruct B as [B _]. apply andb_prop in B. destruct B as [_ B].
   apply Z.ltb_lt in B. exact B.
 Qed.
 
 Lemma max_pc_small: Zpos (max_pc_function f) < two_p 62.
 Proof.
-  generalize (hd_bounds _ _ _ _ _ _ _ HW). unfold stub_bounds_ok.
+  generalize (hd_bounds _ _ _ _ _ _ _ HW). unfold stub_bounds_ok, stub_bounds_ok_with.
   intros B. apply andb_prop in B. destruct B as [B _]. apply andb_prop in B. destruct B as [B _]. apply andb_prop in B. destruct B as [B _].
   apply Z.ltb_lt in B. exact B.
 Qed.
@@ -403,7 +403,7 @@ Lemma no_splitlong pc ef args res s:
   f.(fn_code)!pc = Some (Ibuiltin ef args res s) ->
   match res with BR_splitlong _ _ => False | _ => True end.
 Proof.
-  intros C. generalize (hd_bounds _ _ _ _ _ _ _ HW). unfold stub_bounds_ok.
+  intros C. generalize (hd_bounds _ _ _ _ _ _ _ HW). unfold stub_bounds_ok, stub_bounds_ok_with.
   intros B. apply andb_prop in B. destruct B as [B _]. apply andb_prop in B. destruct B as [_ B].
   rewrite PTree_Properties.for_all_correct in B. specialize (B _ _ C). cbn in B.
   destruct res; auto. discriminate.
@@ -1464,7 +1464,7 @@ Proof.
   - left. rewrite E1. repeat split; auto.
   - apply vprefix_refl.
   - cbn. rewrite E1. auto.
-  - unfold block_fuel. eapply ckind_fresh; eauto.
+  - unfold block_fuel, memo1. eapply ckind_fresh; eauto.
   - exists i', s2'. split; auto. left.
     destruct ST as [P2 | [S2 _]].
     + eapply plus_trans; eauto.

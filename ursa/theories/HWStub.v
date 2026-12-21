@@ -337,8 +337,8 @@ Local Close Scope bm_scope.
 (** Encodings used by the stub must be exact: program points travel as
     64-bit integers ([pc]) and register indices [16 + r] as 32-bit
     integers. *)
-Definition stub_bounds_ok (f: function) : bool :=
-  Z.ltb (Zpos (max_pc_function f)) (two_p 62) &&
+Definition stub_bounds_ok_with (mpc: positive) (f: function) : bool :=
+  Z.ltb (Zpos mpc) (two_p 62) &&
   Z.ltb (Zpos (max_reg_function f)) (two_p 30) &&
   (* builtins whose result is split in two registers do not occur in RTL
      (they appear in later languages); RTL's semantics leaves those
@@ -348,10 +348,13 @@ Definition stub_bounds_ok (f: function) : bool :=
   PTree_Properties.for_all f.(fn_code)
     (fun _ i => match i with
                 | Ibuiltin _ _ (BR_splitlong _ _) _ => false
-                | _ => forallb (fun s => Pos.leb s (max_pc_function f)) (successors_instr i)
+                | _ => forallb (fun s => Pos.leb s mpc) (successors_instr i)
                 end) &&
   (* so does the entry point *)
-  Pos.leb f.(fn_entrypoint) (max_pc_function f).
+  Pos.leb f.(fn_entrypoint) mpc.
+
+(** [max_pc_function] once, not once per instruction. *)
+Definition stub_bounds_ok (f: function) : bool := stub_bounds_ok_with (max_pc_function f) f.
 
 (** The stubs move a register with the transfer of its (principal) type:
     the type must be exact, not [Tany32]/[Tany64], for the value to cross

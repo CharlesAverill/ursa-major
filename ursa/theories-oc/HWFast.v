@@ -67,8 +67,24 @@ Record mport : Type := mkmport {
   mp_sreq: reg; mp_saddr: reg; mp_sdata: reg; mp_ssize: reg
 }.
 
+(** The largest register of [f].  The same as [max_reg_function], under
+    a name of its own so that the extracted compiler can compute it once
+    per function (extraction memoizes it, by physical equality); the
+    port numbers below are computed from it at every step of [chain]. *)
+Definition mrf (f: function) : positive := max_reg_function f.
+
+(** The same for [max_pc_function], which the check uses for every state. *)
+Definition mpf (f: function) : positive := max_pc_function f.
+
+(** [memo1 g] and [memo2 g] are [g].  Extraction caches the last result
+    (the function argument compared by physical equality, the options by
+    structural equality): the state set of a function is used by its
+    translation and by the check, each several times. *)
+Definition memo1 {A B: Type} (g: A -> B) : A -> B := g.
+Definition memo2 {A B C: Type} (g: A -> B -> C) : A -> B -> C := g.
+
 Definition mport_of (f: function) : mport :=
-  let b := Pos.succ (max_reg_function f) in
+  let b := Pos.succ (mrf f) in
   mkmport b (Pos.add b 1) (Pos.add b 2) (Pos.add b 3) (Pos.add b 4)
           (Pos.add b 5) (Pos.add b 6) (Pos.add b 7) (Pos.add b 8).
 
@@ -84,7 +100,7 @@ Definition lport_of (f: function) (j: nat) : lport :=
   match j with
   | O => let mp := mport_of f in mklport (mp_lreq mp) (mp_laddr mp) (mp_lsize mp) (mp_rdata mp) (mp_resp mp)
   | S j' =>
-      let b := Zpos (Pos.succ (max_reg_function f)) + 9 + 5 * Z.of_nat j' in
+      let b := Zpos (Pos.succ (mrf f)) + 9 + 5 * Z.of_nat j' in
       mklport (Z.to_pos b) (Z.to_pos (b + 1)) (Z.to_pos (b + 2)) (Z.to_pos (b + 3)) (Z.to_pos (b + 4))
   end.
 
@@ -105,7 +121,7 @@ Fixpoint extra_lport_regs (f: function) (n: nat) : list reg :=
 Record fport : Type := mkfport { fp_req: reg; fp_op: reg; fp_a: reg; fp_b: reg; fp_res: reg; fp_resp: reg }.
 
 Definition fport_of (f: function) (j: nat) : fport :=
-  let b := Zpos (Pos.succ (max_reg_function f)) + 9 + 5 * 64 + 6 * Z.of_nat j in
+  let b := Zpos (Pos.succ (mrf f)) + 9 + 5 * 64 + 6 * Z.of_nat j in
   mkfport (Z.to_pos b) (Z.to_pos (b + 1)) (Z.to_pos (b + 2)) (Z.to_pos (b + 3)) (Z.to_pos (b + 4)) (Z.to_pos (b + 5)).
 
 Definition fport_regs (p: fport) : list reg :=
@@ -164,7 +180,7 @@ Definition sport_of (f: function) (j: nat) : sport :=
   match j with
   | O => let mp := mport_of f in mksport (mp_sreq mp) (mp_saddr mp) (mp_sdata mp) (mp_ssize mp)
   | S j' =>
-      let b := Zpos (Pos.succ (max_reg_function f)) + 9 + 5 * 64 + 6 * 64 + 4 * Z.of_nat j' in
+      let b := Zpos (Pos.succ (mrf f)) + 9 + 5 * 64 + 6 * 64 + 4 * Z.of_nat j' in
       mksport (Z.to_pos b) (Z.to_pos (b + 1)) (Z.to_pos (b + 2)) (Z.to_pos (b + 3))
   end.
 
@@ -325,7 +341,7 @@ Definition partition_of (maxslots: nat) (f: function) : option fpart :=
           let lim := if dyn then Z.div (Z.of_nat maxslots) 4 else Z.of_nat maxslots in
           if Z.ltb 0 n && Z.leb (two_power_nat bits) lim &&
              PTree.fold (fun ok _ i => ok && frame_uses_ok al s lg i) f.(fn_code) true
-          then Some (mkfpart s lg bits (Zpos (Pos.succ (max_reg_function f)) + 9 + 5 * 64 + 6 * 64 + 4 * 64) al)
+          then Some (mkfpart s lg bits (Zpos (Pos.succ (mrf f)) + 9 + 5 * 64 + 6 * 64 + 4 * 64) al)
           else None
       end
   end.
@@ -845,17 +861,19 @@ Definition fast_fn (f0: function) : function :=
   mkfunction f0.(fn_sig) f0.(fn_params) f0.(fn_stacksize) f0.(fn_code) (fast_entry f0).
 
 (** The fuel of a block: the number of instructions, plus one. *)
-Definition block_fuel (f0: function) : nat := S (List.length (PTree.elements f0.(fn_code))).
+Definition block_fuel : function -> nat :=
+  memo1 (fun f0 => S (List.length (PTree.elements f0.(fn_code)))).
 
 (** [pc] holds nodes and wait states: generate once to count them
     (the wait states are numbered from [max_pc + 1] up to the next free
     number, excluded). *)
-Definition fast_pcw (opts: options) (f0: function) : nat :=
+Definition fast_pcw : options -> function -> nat :=
+  memo2 (fun opts f0 =>
   let kmax := snd (snd (gen_states opts f0 (fast_fn f0) 62)) in
-  Nat.max (pc_width f0) (Z.to_nat (Z.log2 (Zpos (Pos.pred kmax))) + 1).
+  Nat.max (pc_width f0) (Z.to_nat (Z.log2 (Zpos (Pos.pred kmax))) + 1)).
 
-Definition fast_gen (opts: options) (f0: function) : PTree.t kaction * wkeys :=
-  gen_states opts f0 (fast_fn f0) (fast_pcw opts f0).
+Definition fast_gen : options -> function -> PTree.t kaction * wkeys :=
+  memo2 (fun opts f0 => gen_states opts f0 (fast_fn f0) (fast_pcw opts f0)).
 
 Definition fast_states (opts: options) (f0: function) : PTree.t kaction :=
   fst (fast_gen opts f0).
@@ -897,7 +915,7 @@ Definition fast_check (opts: options) (f0: function) : bool :=
   let part := fast_part opts f0 in
   let has (k: positive) := match sts!k with Some _ => true | None => false end in
   let exits (k: positive) : option (list target) :=
-    if Pos.leb k (max_pc_function f0) then
+    if Pos.leb k (mpf f0) then
       Some (snd (fst (block opts f0 pcw narrow part (block_fuel f0) key k)))
     else
       match List.find (fun e => Pos.eqb (snd e) k) (fst key) with
