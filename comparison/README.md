@@ -22,6 +22,7 @@ The top function is the one the perf suite moves to hardware
 |---|---|---|
 | `ursa-hw` | verified Ursa Major (default flags) | the unit's cycle counter (`URSA_STATS`) |
 | `ursa-fast` | `-fhw-fast -fhw-load-ports=1`: chaining, if-conversion, one memory port | same |
+| `ursa-ver` | `-fhw-fast -fhw-sched -fhw-load-ports=4 -fhw-unroll -fhw-narrow` (all verified) | same |
 | `ursa-opt` | `-fhw-fast -fhw-sched -fhw-load-ports=4 -fhw-store-ports=2 -fhw-local-mem -fhw-partition=64 -fhw-fpu` | same |
 | `ursa-opt-inl` | `ursa-opt` with `-fhw-inline -fhw-inline-loops -fhw-inline-size=2000` | same |
 | `ursa-opt-glob[-inl]` | `ursa-opt[-inl]` with `-fhw-local-globals` | same |
@@ -95,6 +96,20 @@ Bold marks the fastest configuration that runs entirely in hardware. A
 configuration with upcalls is not counted as all-hardware, except for
 iir's volatile accesses, which are observable events and must stay on
 the CPU.
+
+**The verified optimizations (2026-12-22, `results/2026-12-22-verified.json`).**
+`ursa-ver` is covered by `ursa_fast_correct`; its upcalls are stores and
+calls. `ursa-opt` is not verified.
+
+| kernel | ursa-hw | ursa-ver | ursa-opt |
+|---|---|---|---|
+| sha256 | 6611 (474 upcalls) | 652 (72) | 363 |
+| md5 | 1026 (109) | 185 (20) | 117 |
+| aes | 295 (105) | 242 (72) | 146 (40) |
+| matrix1 | 17352 (4103) | 1902 (100) | 2112 |
+| adpcm-enc | 830 (208) | 252 (75) | 149 (16) |
+| fir2dim | 2947 (893) | 1415 (19) | 1186 (2) |
+| iir | 252 (87) | 207 (48) | 208 (48) |
 
 Against Bambu with the same external memory (`bambu-ext`), the best
 all-hardware Ursa configuration is faster on all seven kernels where

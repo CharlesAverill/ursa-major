@@ -64,12 +64,12 @@ dune build @fuzz
 
 Currently-verified optimizations:
 - [x] Chaining and if-conversion
+- [x] Memory loads and floating-point in hardware
 - [x] Inlining (`-fhw-inline`)
 - [x] Loop unrolling (`-fhw-unroll`)
 - [x] Scheduling (`-fhw-sched`)
 - [x] Narrow registers (`-fhw-narrow`)
-- [ ] Floating-point units (`-fhw-fpu`)
-- [ ] Memory ports (`-fhw-memport`)
+- [ ] Memory ports, including stores (`-fhw-memport`)
 
 ## Layout
 

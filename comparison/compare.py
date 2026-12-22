@@ -27,10 +27,11 @@ MEM_LATENCY = os.environ.get("URSA_MEM_LATENCY", "2")   # Bambu's default extern
 # Ursa Major configurations (README.md): the verified compiler, the
 # -fhw-fast baseline (one load in flight), and the optimizations, cumulative.
 OPT = ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-store-ports=2", "-fhw-local-mem", "-fhw-partition=64", "-fhw-fpu"]
+VER = ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-unroll", "-fhw-narrow"]
 INL = ["-fhw-inline", "-fhw-inline-loops", "-fhw-inline-size=2000"]
 URSA_FLAGS = {
     "ursa-hw": [],
-    "ursa-fast": ["-fhw-fast", "-fhw-load-ports=1"],
+    "ursa-fast": ["-fhw-fast", "-fhw-memport", "-fhw-load-ports=1"],
     "ursa-opt": OPT,
     "ursa-opt-inl": OPT + INL,
     "ursa-opt-glob": OPT + ["-fhw-local-globals"],
@@ -39,9 +40,12 @@ URSA_FLAGS = {
 URSA_FLAGS_NARROW = {k + "-n": v + ["-fhw-narrow"] for k, v in URSA_FLAGS.items() if k != "ursa-hw"}
 # experiments (not run by default): one optimization at a time
 URSA_EXTRA = {
-    "ursa-lp4": ["-fhw-fast", "-fhw-load-ports=4"],
-    "ursa-sched": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4"],
-    "ursa-lmem": ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem"],
+    # the verified optimizations (UrsaFastEnd.ursa_fast_correct)
+    "ursa-ver": VER,
+    "ursa-ver-inl": VER + INL,
+    "ursa-lp4": ["-fhw-memport", "-fhw-load-ports=4"],
+    "ursa-sched": ["-fhw-memport", "-fhw-sched", "-fhw-load-ports=4"],
+    "ursa-lmem": ["-fhw-memport", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem"],
     # chaining depth budget (Fmax against cycles)
     "ursa-opt-n-c4": OPT + ["-fhw-narrow", "-fhw-chain=4"],
     "ursa-opt-n-c12": OPT + ["-fhw-narrow", "-fhw-chain=12"],

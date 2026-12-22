@@ -411,7 +411,7 @@ Fixpoint edepth (e: kexpr) : nat :=
   | KEbinop (KLsl | KLsr | KAsr) e1 (KEconst _ _) => edepth e1
   | KEbinop _ e1 e2 => S (Nat.max (edepth e1) (edepth e2))
   | KEmux c e1 e2 => S (Nat.max (edepth c) (Nat.max (edepth e1) (edepth e2)))
-  | KEext _ e1 e2 => (8 + Nat.max (edepth e1) (edepth e2))%nat
+  | KEext _ e1 e2 => S (Nat.max (edepth e1) (edepth e2))
   end.
 
 Fixpoint esize (e: kexpr) : nat :=

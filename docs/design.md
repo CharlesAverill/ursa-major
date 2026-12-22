@@ -283,11 +283,12 @@ rewrites the uses into additions the unit performs. For sha256 this
 removes 45% of the upcalls.
 
 **Fast units** (`ccomp -fhw-fast`, `HWFast.v`; off by default).
-`ursa_correct` covers the default translation. `ursa_fast_correct`
-covers `-fhw-fast -fno-hw-memport` with chaining, if-conversion,
-`-fhw-inline`, `-fhw-unroll`, `-fhw-sched` and `-fhw-narrow`. It does
-not cover memory ports (on by default with `-fhw-fast`) or the FPU
-(correctness.md §3c). Three departures from
+`ursa_correct` covers the default translation, and `ursa_fast_correct`
+everything that `-fhw-fast` does, with any of `-fhw-inline`,
+`-fhw-unroll`, `-fhw-sched`, `-fhw-load-ports` and `-fhw-narrow`. The
+unit loads from memory and computes in floating point itself, within the
+cycle; stores are upcalls. `-fhw-memport` (memory and FPU ports, on-chip
+memories), described below, is not proved (correctness.md §3c). Three departures from
 one-instruction-per-cycle:
 
 * *Chaining.* The unit's state is the head of a block. A cycle executes
@@ -301,7 +302,7 @@ one-instruction-per-cycle:
 * *If-conversion.* At a branch, the block continues on both sides inside
   an `if` (`-fhw-branches=N` nested branches per cycle, default 2). The
   condition's depth counts against the budget of what follows.
-* *Memory ports* (`-fno-hw-memport` to disable). Request registers,
+* *Memory ports* (`-fhw-memport`). Request registers,
   pseudo-registers above the function's own, so KIR and its proved
   translation to Kôika are unchanged:
   `lreq laddr lsize rdata resp` for loads and `sreq saddr sdata ssize`

@@ -53,9 +53,9 @@ VARIANTS = ["sw-gcc", "sw-ccomp", "hw", "hw-fast"]
 HW_FLAGS = {"hw": [], "hw-fast": ["-fhw-fast"],
             "hw-inline": ["-fhw-inline"], "hw-fast-inline": ["-fhw-fast", "-fhw-inline"],
             "hw-fast-inlineloops": ["-fhw-fast", "-fhw-inline", "-fhw-inline-loops"],
-            "hw-fast-nomem": ["-fhw-fast", "-fno-hw-memport"],
-            "hw-fast-chain": ["-fhw-fast", "-fno-hw-memport", "-fhw-branches=0"],
-            "hw-fast-mem": ["-fhw-fast", "-fhw-chain=0", "-fhw-branches=0"]}
+            "hw-fast-nomem": ["-fhw-fast", "-fno-hw-ext"],
+            "hw-fast-chain": ["-fhw-fast", "-fno-hw-ext", "-fhw-branches=0"],
+            "hw-fast-mem": ["-fhw-memport", "-fhw-chain=0", "-fhw-branches=0"]}
 
 
 def hw_variants(vs):

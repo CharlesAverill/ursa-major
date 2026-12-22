@@ -172,7 +172,7 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
   fprintf oc " (regs";
   List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) d.kd_regs;
   fprintf oc ")\n";
-  if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport && not !Ursaaux.option_hw_ext then begin
+  if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport then begin
     let mp = HWFast.mport_of f in
     let r x = P.to_int32 x in
     (* load port, then store port (HWFast.mport) *)
@@ -200,7 +200,7 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
         (r lp.HWFast.lp_data) (r lp.HWFast.lp_resp)
     done
   end;
-  if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport && not !Ursaaux.option_hw_ext then begin
+  if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport then begin
     (* For synthesis wrappers (comparison/ursa_bus.py): the registers the
        memory and FPU adapters read (memout) and write (memin), wired to
        them directly on a board, and the partition slots, which nothing

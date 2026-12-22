@@ -106,14 +106,14 @@ let compile_c_file sourcename ifile ofile =
              UrsaCompiler.transf_c_program_hw_fast
                { HWFast.o_depth = Camlcoq.Nat.of_int !Ursaaux.option_hw_depth;
                  HWFast.o_branches = Camlcoq.Nat.of_int !Ursaaux.option_hw_branches;
-                 HWFast.o_memport = !Ursaaux.option_hw_memport && not !Ursaaux.option_hw_ext;
+                 HWFast.o_memport = !Ursaaux.option_hw_memport;
                  HWFast.o_lports = Camlcoq.Nat.of_int !Ursaaux.option_hw_lports;
-                 HWFast.o_fports = Camlcoq.Nat.of_int (if !Ursaaux.option_hw_ext then 0 else !Ursaaux.option_hw_fports);
+                 HWFast.o_fports = Camlcoq.Nat.of_int (if !Ursaaux.option_hw_memport then !Ursaaux.option_hw_fports else 0);
                  HWFast.o_narrow = !Ursaaux.option_hw_narrow;
                  HWFast.o_sports = Camlcoq.Nat.of_int !Ursaaux.option_hw_sports;
                  HWFast.o_partition = Camlcoq.Nat.of_int !Ursaaux.option_hw_partition;
                  HWFast.o_hwinline = !Ursaaux.option_hw_inline;
-                 HWFast.o_ext = !Ursaaux.option_hw_ext } csyntax
+                 HWFast.o_ext = !Ursaaux.option_hw_ext && not !Ursaaux.option_hw_memport } csyntax
            else UrsaCompiler.transf_c_program_hw csyntax) with
     | Errors.OK (asm, designs) ->
         begin match Asmexpand.expand_program asm with
@@ -283,18 +283,18 @@ Ursa Major (heterogeneous compilation) options:
                  (except recursive and large ones, those with loops, and
                  those with instructions the unit cannot execute) [off]
   -fhw-inline-loops  Also inline callees with loops [off]
-  -fhw-fast      Fast hardware units (NOT VERIFIED, ursa/theories-oc/HWFast.v):
-                 operations chained into one cycle, memory port [off]
+  -fhw-fast      Fast hardware units: operations chained into one cycle, loads
+                 and floating point in the unit (verified:
+                 ursa/theories-oc/UrsaFastEnd.v) [off]
   -fhw-chain=<n>  Like -fhw-fast, with combinational depth <n> per cycle [8]
                  (0: one instruction per cycle)
   -fhw-branches=<n>  Like -fhw-fast; a cycle goes through up to <n> nested
                  branches (both sides computed, if-conversion) [2]
-  -fhw-ext       Like -fhw-fast; the unit loads from memory and computes in
-                 floating point itself: requests answered within the clock
-                 cycle, which waits for them (verified; stores stay on the
-                 CPU; excludes the memory and FPU ports) [off]
-  -fno-hw-memport  Fast units without the memory port (loads and stores
-                 are upcalls)
+  -fno-hw-ext    Like -fhw-fast; loads and floating-point operations stay on
+                 the CPU
+  -fhw-memport   Like -fhw-fast; the unit has memory ports, for loads and
+                 stores (NOT VERIFIED; the options about store ports, local
+                 memories, partitioning and -fhw-fpu imply it) [off]
   -fhw-load-ports=<n>  Like -fhw-fast; up to <n> loads in flight at once,
                  the block going on while they are [2]
   -fhw-inline-size=<n>  With -fhw-inline, inline callees of up to <n>
@@ -527,21 +527,21 @@ let cmdline_actions =
       Prefix "-fhw-load-ports=", Self (fun s ->
         Ursaaux.option_hw_fast := true;
         Ursaaux.option_hw_lports := max 1 (int_of_string (String.sub s 16 (String.length s - 16))));
-      Exact "-fhw-local-mem", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_localmem := true);
+      Exact "-fhw-local-mem", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := true; Ursaaux.option_hw_localmem := true);
       Exact "-fno-hw-local-mem", Self (fun _ -> Ursaaux.option_hw_localmem := false);
-      Exact "-fhw-local-globals", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_localmem := true; Ursaaux.option_hw_localglobals := true);
+      Exact "-fhw-local-globals", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := true; Ursaaux.option_hw_localmem := true; Ursaaux.option_hw_localglobals := true);
       Prefix "-fhw-inline-size=", Self (fun s ->
         Ursaaux.option_hw_inline_size := int_of_string (String.sub s 17 (String.length s - 17)));
-      Exact "-fhw-fpu", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_fports := 2);
+      Exact "-fhw-fpu", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := true; Ursaaux.option_hw_fports := 2);
       Prefix "-fhw-fpu=", Self (fun s ->
-        Ursaaux.option_hw_fast := true;
+        Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := true;
         Ursaaux.option_hw_fports := max 0 (int_of_string (String.sub s 9 (String.length s - 9))));
       Exact "-fhw-narrow", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_narrow := true);
       Prefix "-fhw-store-ports=", Self (fun s ->
-        Ursaaux.option_hw_fast := true;
+        Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := true;
         Ursaaux.option_hw_sports := max 1 (int_of_string (String.sub s 17 (String.length s - 17))));
       Prefix "-fhw-partition=", Self (fun s ->
-        Ursaaux.option_hw_fast := true;
+        Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := true;
         Ursaaux.option_hw_partition := max 0 (int_of_string (String.sub s 15 (String.length s - 15))));
       Exact "-fhw-unroll", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursunroll.budget := 1000);
       Prefix "-fhw-unroll=", Self (fun s ->
@@ -551,8 +551,7 @@ let cmdline_actions =
       Prefix "-fhw-sched-window=", Self (fun s ->
         Urssched.window := max 1 (int_of_string (String.sub s 18 (String.length s - 18))));
       Exact "-fno-hw-sched", Self (fun _ -> Urssched.enabled := false);
-      Exact "-fhw-ext", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_ext := true);
-      Exact "-fno-hw-ext", Unset Ursaaux.option_hw_ext;
+      Exact "-fno-hw-ext", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_ext := false);
       Exact "-fno-hw-memport", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := false);
       Prefix "-fhardware-functions=", Self (fun s ->
         Ursaaux.add_hw_names (String.sub s 21 (String.length s - 21))) ]

@@ -607,12 +607,13 @@ Each optimization is a ccomp flag. The default compiler is the one
 | address hoisting, frame and globals | (default) | fewer upcalls | **proved** (`HWAddrproof`, `mem = false`) |
 | address hoisting, loads and stores | `-fhw-fast` (ports) | needed by the ports | **proved** (`HWAddrproof`, `mem = true`) |
 | inlining callees into hardware functions | `-fhw-inline` | neutral; 25× on tiny-aes with `-fhw-inline-loops` | **proved** (`HWInlineproof`, in `ursa_fast_correct`) |
-| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | **proved end to end** (`UrsaFastEnd.ursa_fast_correct`; with `-fno-hw-memport`, and no FPU) |
+| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | **proved end to end** (`UrsaFastEnd.ursa_fast_correct`; without `-fhw-memport`) |
 | scheduling | `-fhw-sched` | sha256 853 → 363 cycles (with ports) | **proved** (validated: `HWRenameproof`, `HWSchedproof`, in `ursa_fast_correct`) |
 | loop unrolling | `-fhw-unroll` | matrix1 2112 → 1202 cycles (with ports) | **proved** (validated: `HWUnrollproof`, in `ursa_fast_correct`) |
 | 32-bit registers | `-fhw-narrow` | area | **proved** (`HWNarrowproof`, in `ursa_fast_correct`) |
 | if-conversion | `-fhw-branches=N` | 5–10% | as chaining (same proof) |
-| memory ports | `-fhw-fast` | the end-to-end gain | planned |
+| loads and floating point in the unit | `-fhw-fast` | sha256 6611 → 652 cycles, matrix1 17352 → 1902 | **proved** (`UrsaAdapter`, `UrsaXtick`, in `ursa_fast_correct`) |
+| memory and FPU ports (loads in flight, stores, on-chip memories) | `-fhw-memport` | sha256 652 → 363 | not proved |
 
 **The proved configuration.** `HWFast` has since gained load and store
 ports, wait states, FPU ports, narrowing and frame partitioning. The
@@ -761,8 +762,9 @@ not change.
       (kproduct_asm base designs (Asm.semantics asm))
   ```
 
-  It has two hypotheses: `o_memport` is `false` and `o_fports` is `0`. **`-fhw-fast` turns the memory ports on by
-  default, so the proved configuration needs `-fno-hw-memport`.** The
+  It has two hypotheses: `o_memport` is `false` and `o_fports` is `0`,
+  which hold for `-fhw-fast` unless `-fhw-memport` (or an option that
+  implies it) is given. The
   pipeline is `ursa_correct`'s, with these passes in addition:
   - the hardware inlining pass when `-fhw-inline` is given (`o_hwinline`,
     see below);
@@ -848,61 +850,55 @@ not change.
   others (md5 122 → 117). That the frame is a fresh block needs an
   invariant on the validity of the globals' blocks in incoming memories.
 
-  So the proved configuration of `-fhw-fast` is `-fno-hw-memport` with
-  any of: chaining (`-fhw-depth`), if-conversion (`-fhw-branches`),
-  inlining (`-fhw-inline`, `-fhw-inline-loops`, `-fhw-inline-size`),
-  unrolling (`-fhw-unroll`), scheduling (`-fhw-sched`) and narrowing
-  (`-fhw-narrow`). It excludes memory ports and `-fhw-fpu`.
+  *Loads and floating point* (`o_ext`, on by default). A load or a
+  floating-point operation of the unit is a request to an *adapter*
+  (the memory and a floating-point unit), answered within the clock
+  cycle that makes it. In hardware the unit's clock stops until the
+  answers are there. A stopped clock changes no state, so the model has
+  neither latency nor wait states.
+  - A request is an expression, `KIR.KEext f e1 e2`. The answers are
+    part of the state that expressions read (`KRext f a b`), so the
+    evaluation functions and the proofs about them keep their types. It
+    converts to a Kôika external function call (`KIRtoKoika.ext_ok`).
+  - `UrsaAdapter.adapter` is any function. A circuit is constrained only
+    in cycles where the adapter is right about the memory (`adapter_ok`):
+    a load answers bytes that encode the value CompCert loads, a
+    floating-point request the result of CompCert's operation. This
+    treats the memory as `realizes` treats the pointer encoding, so no
+    address is ever decoded back to a pointer.
+  - `UrsaXtick.xtick` is the unit's step with these instructions
+    (`tr_opx_correct`, `tr_loadx_correct`). The chaining, narrowing,
+    device and split proofs are the same proofs over `xtick`. All the
+    steps of a block see the memory of one cycle, as before.
+  - `HWAddr` with `mem = true` puts the base addresses in registers.
+  - Stores stay on the CPU: they would have to change the memory of the
+    CPU's program while it polls.
+
+  So everything that `-fhw-fast` does is proved, with any of:
+  chaining (`-fhw-chain`), if-conversion (`-fhw-branches`), inlining
+  (`-fhw-inline`, `-fhw-inline-loops`, `-fhw-inline-size`), unrolling
+  (`-fhw-unroll`), scheduling (`-fhw-sched`), several loads per cycle
+  (`-fhw-load-ports`) and narrowing (`-fhw-narrow`). `-fhw-memport`, and
+  the options that imply it, are outside the theorem.
 
 **Remaining** (each stays opt-in, outside the proved configuration):
 
-4. **Memory ports** (`o_memport`), the end-to-end gain of `-fhw-fast`.
-   `HWAddr` with `mem = true` is already proved. The rest needs four
-   changes to the model. Today the bus adapter of `ursa-hwgen`, which
-   serves the port registers between cycles, is outside the semantics.
-   - *The adapter in the semantics.* A Rocq model of `mem_service` (one
-     load port and one store port; no on-chip regions, FPU ports or
-     narrowing) becomes part of the device's tick (`ktick`) at the
-     Kôika level and at the assembly level (`kproduct_asm`). It is then
-     trusted the way the MMIO bus model is, and `ursa-hwgen` must
-     implement it.
-   - *Latency.* The proof does not model a latency; it shows that the
-     result does not depend on it. A cycle spent waiting leaves the
-     unit's registers unchanged (`KAif ready ... KAskip`), and a poll of
-     a busy unit is an internal step without effect on memory. So:
-     (1) correctness is proved with one fixed adapter that answers in
-     the next cycle, which keeps the device deterministic; (2) a general
-     lemma shows that an adapter with any finite, possibly varying
-     delays only inserts stutter steps. Assumed of the real memory
-     system: every request is answered eventually, stores are applied in
-     order and seen by later loads, and nothing else writes the memory
-     while the unit runs.
-   - *Addresses.* Today the theorem holds for any pointer encoding
-     `base`, because the unit never dereferences an address; upcalls do.
-     A port does dereference one, so the adapter decodes an integer
-     address back to a CompCert pointer. That needs `base` to be a
-     layout: blocks are disjoint and within the address space. Then
-     `cc_compcert_k`'s relation between the two device states must
-     carry the decoding through the back end's memory injection.
-   - *Stores.* The adapter writes to memory while the CPU polls. The CPU
-     accesses no memory then: the polling loop only makes MMIO calls. So
-     the value-level unit buffers its stores in the device state; its
-     loads read the memory of the pending query overlaid with the
-     buffer, and the buffer is released into the memory of the reply to
-     the status read that ends the run, or that reports an upcall. That
-     reply is an external call's reply, which may change memory that is
-     visible to the environment. The unit's frame is visible: the stub
-     sends its address.
-
-   The proof then repeats the layers for this unit:
-   - the value-level unit `vfast_m`;
-   - the circuit refinement (wait states, `wait_block`, the port
-     registers);
-   - the device lift (`kasm_fsim_fast` with the adapter);
-   - the split, where loads and stores are no longer upcalls.
-
-5. **FPU ports**: an extension of the reference model `HWFast0` with
-   wait states.
+4. **Stores in the unit.** The loads and floating-point operations of
+   the old ports are done (above). A store changes the memory that the
+   CPU's program sees, so:
+   - the device must hold the unit's stores in a buffer, through which
+     its loads read, and release them into the memory of the reply to the
+     status read that ends the run or reports an upcall (the CPU accesses
+     no memory while it polls);
+   - at the assembly level the released stores need addresses decoded to
+     pointers, so `base` must be a layout with disjoint blocks, and
+     `cc_compcert`'s relation between replies must be shown for a changed
+     memory;
+   - the split must relate the source's memory to the target's with the
+     buffer applied.
+5. **The old ports** (`-fhw-memport`): several loads in flight across
+   cycles, on-chip memories, partitioned frames. They overlap memory
+   accesses, which a stopped clock cannot.
 6. **Scheduling**: the frame is disjoint from globals and incoming
    pointers (see above), to recover the cycles that the verified
    disambiguation costs.
