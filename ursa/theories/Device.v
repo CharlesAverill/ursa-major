@@ -115,9 +115,11 @@ Definition reg_of_index (i: Z) : option kreg :=
   if Z.eqb i 3 then Some KRret else
   if Z.ltb 16 i then Some (KRpseudo (Z.to_pos (i - 16))) else None.
 
-Lemma reg_of_index_kreg_index: forall r, reg_of_index (kreg_index r) = Some r.
+Lemma reg_of_index_kreg_index: forall r,
+  (forall f a b, r <> KRext f a b) -> reg_of_index (kreg_index r) = Some r.
 Proof.
-  destruct r; try reflexivity.
+  destruct r; intros NE; try reflexivity.
+  2: { exfalso. eapply NE; eauto. }
   unfold kreg_index, reg_of_index.
   replace (16 + Z.pos r - 16) with (Z.pos r) by lia.
   destruct (Z.eqb_spec (16 + Z.pos r) 0); try lia.

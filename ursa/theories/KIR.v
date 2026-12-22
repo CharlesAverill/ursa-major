@@ -27,10 +27,13 @@ Inductive kreg : Type :=
   | KRstatus                    (**r 0 IDLE, 1 BUSY, 2 UPCALL, 3 DONE *)
   | KRpc                        (**r current RTL node *)
   | KRret                       (**r return value *)
-  | KRpseudo (r: positive).     (**r RTL pseudo-register [r] *)
+  | KRpseudo (r: positive)      (**r RTL pseudo-register [r] *)
+  | KRext (f a b: Z).           (**r not a register: the answer in this cycle of
+                                     the adapter (memory, floating-point unit) to
+                                     the request [f] with operands [a], [b] *)
 
 Definition kreg_eq (x y: kreg) : {x = y} + {x <> y}.
-Proof. decide equality; apply peq. Defined.
+Proof. decide equality; first [apply peq | apply Z.eq_dec]. Defined.
 
 (** MMIO register index of each hardware register (in 64-bit words).
     The CPU-side stub and the simulation bus both use this map. *)
@@ -41,6 +44,7 @@ Definition kreg_index (r: kreg) : Z :=
   | KRpc => 2
   | KRret => 3
   | KRpseudo p => 16 + Zpos p
+  | KRext _ _ _ => -1
   end.
 
 (** Status and command encodings *)
@@ -78,7 +82,8 @@ Inductive kexpr : Type :=
   | KEread (r: kreg)
   | KEunop (op: kunop) (e: kexpr)
   | KEbinop (op: kbinop) (e1 e2: kexpr)
-  | KEmux (c e1 e2: kexpr).
+  | KEmux (c e1 e2: kexpr)
+  | KEext (f: Z) (e1 e2: kexpr).  (**r request [f] to the adapter, answered within the cycle *)
 
 (** * Actions *)
 
@@ -106,7 +111,7 @@ Definition kreg_width (d: kdesign) (r: kreg) : nat :=
   match r with
   | KRcmd | KRstatus => ctl_width
   | KRpc => kd_pc_width d
-  | KRret | KRpseudo _ => data_width
+  | KRret | KRpseudo _ | KRext _ _ _ => data_width
   end.
 
 (** * Reference semantics of KIR (bit vectors as integers modulo 2^w). *)
@@ -173,6 +178,8 @@ Fixpoint eval_kexpr (st: kstate) (e: kexpr) : kval :=
   | KEbinop op e1 e2 => eval_binop op (eval_kexpr st e1) (eval_kexpr st e2)
   | KEmux c e1 e2 =>
       if Z.eqb (snd (eval_kexpr st c)) 0 then eval_kexpr st e2 else eval_kexpr st e1
+  | KEext f e1 e2 =>
+      (data_width, mask data_width (st (KRext f (snd (eval_kexpr st e1)) (snd (eval_kexpr st e2)))))
   end.
 
 (** One cycle: reads see [st] (beginning of cycle); writes go to [st'].

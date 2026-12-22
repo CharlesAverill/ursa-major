@@ -33,6 +33,7 @@ Fixpoint kwidth (W: kreg -> nat) (e: kexpr) : nat :=
       | KEq | KNe | KLt _ | KLe _ | KGt _ | KGe _ => 1%nat
       end
   | KEmux _ e1 _ => kwidth W e1
+  | KEext _ _ _ => data_width
   end.
 
 (** Operators whose operands must have the same width. *)
@@ -58,6 +59,8 @@ Fixpoint wf_kexpr (e: kexpr) : bool :=
       (if same_width_op op then Nat.eqb (kwidth W e2) (kwidth W e1) else true)
   | KEmux c e1 e2 =>
       wf_kexpr c && wf_kexpr e1 && wf_kexpr e2 && Nat.eqb (kwidth W e2) (kwidth W e1)
+  | KEext _ e1 e2 =>
+      wf_kexpr e1 && wf_kexpr e2 && Nat.eqb (kwidth W e1) data_width && Nat.eqb (kwidth W e2) data_width
   end.
 
 Fixpoint wf_kaction (a: kaction) : bool :=
@@ -75,6 +78,7 @@ End WF.
 Definition kd_mapped (d: kdesign) (r: kreg) : bool :=
   match r with
   | KRpseudo p => existsb (Pos.eqb p) (kd_regs d)
+  | KRext _ _ _ => false
   | _ => true
   end.
 

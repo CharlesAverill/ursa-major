@@ -120,6 +120,7 @@ Definition canon (x: vunit) : kstate :=
            | KRpc => Zpos (vu_pc x)
            | KRret => bits_of (vu_ret x)
            | KRpseudo r => bits_of (vu_regs x)#r
+           | KRext _ _ _ => 0
            end.
 
 Definition vranges (f: function) (x: vunit) : Prop :=

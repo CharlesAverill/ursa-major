@@ -32,6 +32,7 @@ Require Import UrsaUnit.
 Require Import HWFast.
 Require Import HWFast0.
 Require Import HWFast0proof.
+Require Import UrsaAdapter UrsaXtick.
 
 Local Open Scope Z_scope.
 
@@ -57,7 +58,7 @@ Definition env_ok (env: PTree.t kexpr) : Prop :=
 Lemma subst_eval env e:
   env_ok env -> eval_kexpr W st (subst env e) = eval_kexpr W (upd env) e.
 Proof.
-  intros OK. induction e as [w v | r | op e1 IH | op e1 IH1 e2 IH2 | c IHc e1 IH1 e2 IH2];
+  intros OK. induction e as [w v | r | op e1 IH | op e1 IH1 e2 IH2 | c IHc e1 IH1 e2 IH2 | f e1 IH1 e2 IH2];
   cbn [subst eval_kexpr].
   - reflexivity.
   - destruct r; try reflexivity. unfold upd. destruct (env!r) as [e|] eqn:E; [|reflexivity].
@@ -65,6 +66,7 @@ Proof.
   - rewrite IH; reflexivity.
   - rewrite IH1, IH2; reflexivity.
   - rewrite IHc, IH1, IH2; reflexivity.
+  - rewrite IH1, IH2; reflexivity.
 Qed.
 
 Lemma env_ok_empty: env_ok (PTree.empty _).
@@ -358,14 +360,19 @@ Qed.
 
 (** * One RTL step of the value-level unit, by instruction *)
 
-Definition vstep_instr (f: function) (m: mem) (x: vunit) (i: instruction) (x': vunit) : Prop :=
-  if needs_upcall i then x' = mkvunit st_upcall x.(vu_cmd) x.(vu_pc) x.(vu_ret) x.(vu_regs) else
+Definition vstep_instr (opts: options) (f: function) (m: mem) (x: vunit) (i: instruction) (x': vunit) : Prop :=
+  if xneeds opts i then x' = mkvunit st_upcall x.(vu_cmd) x.(vu_pc) x.(vu_ret) x.(vu_regs) else
   match i with
   | Inop s => x' = mkvunit st_busy x.(vu_cmd) s x.(vu_ret) x.(vu_regs)
   | Iop op args res s =>
-      exists e v, tr_operation op args = Some e /\
+      exists e v, tr_opx opts op args = Some e /\
         eval_operation native_ge Vundef op x.(vu_regs)##args m = Some v /\
         x' = mkvunit st_busy x.(vu_cmd) s x.(vu_ret) (x.(vu_regs)#res <- v)
+  | Iload ch a args dst s =>
+      exists e va v, tr_loadx opts ch a args = Some e /\
+        eval_addressing native_ge Vundef a x.(vu_regs)##args = Some va /\
+        Mem.loadv ch m va = Some v /\
+        x' = mkvunit st_busy x.(vu_cmd) s x.(vu_ret) (x.(vu_regs)#dst <- v)
   | Icond c args s1 s2 =>
       exists e b, tr_condition c args = Some e /\ eval_condition c x.(vu_regs)##args m = Some b /\
         x' = mkvunit st_busy x.(vu_cmd) (if b then s1 else s2) x.(vu_ret) x.(vu_regs)
@@ -377,37 +384,37 @@ Definition vstep_instr (f: function) (m: mem) (x: vunit) (i: instruction) (x': v
   | _ => False
   end.
 
-Lemma vtick_busy f m x x':
-  vu_status x = st_busy -> vtick f m x x' ->
-  exists i, f.(fn_code)!(vu_pc x) = Some i /\ vstep_instr f m x i x'.
+Lemma xtick_busy opts f m x x':
+  vu_status x = st_busy -> xtick opts f m x x' ->
+  exists i, f.(fn_code)!(vu_pc x) = Some i /\ vstep_instr opts f m x i x'.
 Proof.
   intros B T. inversion T; subst; try congruence; eexists; split; eauto; unfold vstep_instr.
   - rewrite H1. auto.
   - reflexivity.
   - cbn. rewrite H1. eauto.
+  - cbn. rewrite H1. eauto 10.
   - cbn. rewrite H1. eauto.
   - cbn. eauto.
   - reflexivity.
 Qed.
 
 (** Determinism of the value-level unit, when it is busy. *)
-Lemma vtick_busy_det f m x x1 x2:
-  vu_status x = st_busy -> vtick f m x x1 -> vtick f m x x2 -> x1 = x2.
+Lemma xtick_busy_det opts f m x x1 x2:
+  vu_status x = st_busy -> xtick opts f m x x1 -> xtick opts f m x x2 -> x1 = x2.
 Proof.
-  intros B T1 T2. destruct (vtick_busy f m x x1 B T1) as (i & C & S1).
-  destruct (vtick_busy f m x x2 B T2) as (i' & C' & S2). rewrite C in C'. inv C'.
-  unfold vstep_instr in *. destruct (needs_upcall i'); [congruence|].
+  intros B T1 T2. destruct (xtick_busy opts f m x x1 B T1) as (i & C & S1).
+  destruct (xtick_busy opts f m x x2 B T2) as (i' & C' & S2). rewrite C in C'. inv C'.
+  unfold vstep_instr in *. destruct (xneeds opts i'); [congruence|].
   destruct i'; try contradiction; try congruence.
   - destruct S1 as (e & v & E & V & ->). destruct S2 as (e' & v' & E' & V' & ->).
     rewrite V in V'. inv V'. reflexivity.
+  - destruct S1 as (e & va & v & E & VA & V & ->). destruct S2 as (e' & va' & v' & E' & VA' & V' & ->).
+    rewrite VA in VA'. inv VA'. rewrite V in V'. inv V'. reflexivity.
   - destruct S1 as (e & b & E & V & ->). destruct S2 as (e' & b' & E' & V' & ->).
     rewrite V in V'. inv V'. reflexivity.
   - destruct S1 as (n & s & E & V & ->). destruct S2 as (n' & s' & E' & V' & ->).
     rewrite E in E'. inv E'. rewrite V in V'. inv V'. reflexivity.
 Qed.
-
-Lemma fast_upcall_nomem opts i: o_memport opts = false -> fast_upcall0 opts i = needs_upcall i.
-Proof. intros N. unfold fast_upcall0, mem_addr. rewrite N. destruct i; reflexivity. Qed.
 
 Lemma subst_jumptable pcw env idx tbl i:
   subst env (jumptable pcw idx tbl i) = jumptable pcw (subst env idx) tbl i.
@@ -454,21 +461,28 @@ Definition ckind (opts: options) (f: function) (fuel: nat) (first: bool) (env: P
       match i with
       | Inop s => KNext fuel' env cd nb
       | Iop op args res s =>
-          match tr_operation op args with
+          match tr_opx opts op args with
           | Some e =>
-              if fits opts first cd (w64 (subst env e))
+              if fitx opts first cd env e w64
               then KNext fuel' (PTree.set res (w64 (subst env e)) env) cd nb else KStop
           | None => KStop
           end
       | Icond c args s1 s2 =>
           match tr_condition c args with
           | Some e =>
-              if fits opts first cd (subst env e) then
+              if fitx opts first cd env e (fun x => x) then
                 match nb with
                 | S nb' => KNext fuel' env (S (Nat.max cd (edepth (subst env e)))) nb'
                 | O => KEnd
                 end
               else KStop
+          | None => KStop
+          end
+      | Iload ch a args dst s =>
+          match tr_loadx opts ch a args with
+          | Some e =>
+              if fitx opts first cd env e w64
+              then KNext fuel' (PTree.set dst (w64 (subst env e)) env) cd nb else KStop
           | None => KStop
           end
       | Ijumptable _ _ | Ireturn _ => KEnd
@@ -578,10 +592,10 @@ Theorem chain_kind x fuel first env cd nb n:
   let r := chain0 opts f pcw fuel first env cd nb false n in
   match ckind opts f fuel first env cd nb n with
   | KStop => res_ok (fst r) x (snd r) /\ (first = false \/ fuel = O \/ f.(fn_code)!n = None)
-  | KEnd => forall m x', realizes base m -> vtick f m x x' -> res_ok (fst r) x' (snd r)
+  | KEnd => forall m x', realizes base m -> adapter_ok base m (fun f a b => st (KRext f a b)) -> xtick opts f m x x' -> res_ok (fst r) x' (snd r)
   | KNext fuel' env' cd' nb' =>
       (fuel' < fuel)%nat /\
-      forall m x', realizes base m -> vtick f m x x' ->
+      forall m x', realizes base m -> adapter_ok base m (fun f a b => st (KRext f a b)) -> xtick opts f m x x' ->
         pinv x' env' (vu_pc x') /\
         (forall w0 st0, exec_kaction W st w0 st0 (fst r) =
            exec_kaction W st w0 st0 (fst (chain0 opts f pcw fuel' false env' cd' nb' false (vu_pc x')))) /\
@@ -593,13 +607,13 @@ Proof.
   { cbn [ckind]. split; auto. apply stop_ok; auto. }
   destruct (f.(fn_code)!n) as [i|] eqn:C.
   2: { cbn [ckind chain0]. rewrite C. split; auto. apply stop_ok; auto. }
-  assert (STEP: forall m x', vtick f m x x' -> vstep_instr f m x i x').
-  { intros m x' T. destruct (vtick_busy f m x x' (pi_xstatus _ _ _ P) T) as (i' & C' & S).
+  assert (STEP: forall m x', xtick opts f m x x' -> vstep_instr opts f m x i x').
+  { intros m x' T. destruct (xtick_busy opts f m x x' (pi_xstatus _ _ _ P) T) as (i' & C' & S).
     rewrite (pi_pc _ _ _ P), C in C'. inv C'. auto. }
-  cbn [ckind chain0]. rewrite C. rewrite !fast_upcall_nomem by auto.
-  destruct (needs_upcall i) eqn:U.
+  cbn [ckind chain0]. rewrite C. rewrite !(fast_upcall_nomem opts) by auto.
+  destruct (xneeds opts i) eqn:U.
   { (* upcall *)
-    intros m x' REAL T. specialize (STEP m x' T). unfold vstep_instr in STEP.
+    intros m x' REAL AD T. specialize (STEP m x' T). unfold vstep_instr in STEP.
     rewrite U in STEP. subst x'. unfold res_ok. cbn [fst snd].
     rewrite exec_flush by apply nil_disj. unfold goto, set_pc, pc_const, set_status.
     rewrite exec_seq, exec_write by notin. rewrite exec_write by notin.
@@ -613,12 +627,17 @@ Proof.
       + rewrite !kset_other, flushed_other by discriminate. apply (pi_ret _ _ _ P).
       + intros r. rewrite !kset_other by discriminate. auto.
     - cbn. unfold st_upcall, st_busy. congruence. }
-  assert (STEP': forall m x', vtick f m x x' -> match i with
+  assert (STEP': forall m x', xtick opts f m x x' -> match i with
       | Inop s => x' = mkvunit st_busy x.(vu_cmd) s x.(vu_ret) x.(vu_regs)
       | Iop op args res s =>
-          exists e v, tr_operation op args = Some e /\
+          exists e v, tr_opx opts op args = Some e /\
             eval_operation native_ge Vundef op x.(vu_regs)##args m = Some v /\
             x' = mkvunit st_busy x.(vu_cmd) s x.(vu_ret) (x.(vu_regs)#res <- v)
+      | Iload ch a args dst s =>
+          exists e va v, tr_loadx opts ch a args = Some e /\
+            eval_addressing native_ge Vundef a x.(vu_regs)##args = Some va /\
+            Mem.loadv ch m va = Some v /\
+            x' = mkvunit st_busy x.(vu_cmd) s x.(vu_ret) (x.(vu_regs)#dst <- v)
       | Icond c args s1 s2 =>
           exists e b, tr_condition c args = Some e /\ eval_condition c x.(vu_regs)##args m = Some b /\
             x' = mkvunit st_busy x.(vu_cmd) (if b then s1 else s2) x.(vu_ret) x.(vu_regs)
@@ -633,20 +652,20 @@ Proof.
   clear STEP.
   assert (SUCC: forall s, In s (successors_instr i) -> Ple s maxpc).
   { intros s IN. eapply SUCCB; eauto. }
-  destruct i as [ | op args res s | | | | | | c args s1 s2 | r tbl | o].
+  destruct i as [ | op args res s | ch a args dst s | | | | | c args s1 s2 | r tbl | o].
   - (* Inop *)
-    split; [lia|]. intros m x' REAL T. specialize (STEP' m x' T). subst x'.
+    split; [lia|]. intros m x' REAL AD T. specialize (STEP' m x' T). subst x'.
     cbn [vu_pc]. split; [|split; [reflexivity | apply incl_refl]].
     constructor; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs]; auto;
       try apply (pi_status _ _ _ P); try apply (pi_cmd _ _ _ P); try apply (pi_cmd_rng _ _ _ P);
       try apply (pi_ret _ _ _ P); try apply (pi_env _ _ _ P); try apply (pi_regs _ _ _ P).
     apply SUCC; cbn; auto.
   - (* Iop *)
-    cbn in U. destruct (tr_operation op args) as [e|] eqn:TR; [|discriminate].
+    cbn in U. destruct (tr_opx opts op args) as [e|] eqn:TR; [|discriminate].
     set (e' := w64 (subst env e)).
-    destruct (fits opts first cd e') eqn:FITS.
-    2: { split. apply stop_ok; auto. left. unfold fits in FITS. destruct first; auto. }
-    split; [lia|]. intros m x' REAL T. destruct (STEP' m x' T) as (e0 & v & TR0 & EV & ->).
+    destruct (fitx opts first cd env e w64) eqn:FITS.
+    2: { split. apply stop_ok; auto. left. destruct first; [discriminate FITS | auto]. }
+    split; [lia|]. intros m x' REAL AD T. destruct (STEP' m x' T) as (e0 & v & TR0 & EV & ->).
     try rewrite TR in TR0. inv TR0. cbn [vu_pc].
     split; [|split; [reflexivity | apply incl_refl]].
     constructor; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs]; auto;
@@ -660,9 +679,29 @@ Proof.
       * unfold e', w64. cbn [eval_kexpr]. rewrite subst_eval by apply (pi_env _ _ _ P).
         destruct (eval_kexpr W (upd W st env) e0) as [w z] eqn:EE. cbn [eval_unop snd].
         change z with (snd (w, z)). rewrite <- EE.
-        eapply tr_operation_correct; eauto. apply W64f. eapply ENCargs; eauto.
+        eapply tr_opx_correct; eauto. apply W64f. eapply ENCargs; eauto.
       * apply (pi_regs _ _ _ P).
-  - (* Iload *) cbn in U; discriminate.
+  - (* Iload *)
+    cbn in U. destruct (tr_loadx opts ch a args) as [e|] eqn:TR; [|discriminate].
+    set (e' := w64 (subst env e)).
+    destruct (fitx opts first cd env e w64) eqn:FITS.
+    2: { split. apply stop_ok; auto. left. destruct first; [discriminate FITS | auto]. }
+    split; [lia|]. intros m x' REAL AD T. destruct (STEP' m x' T) as (e0 & va & v & TR0 & EV & LD & ->).
+    try rewrite TR in TR0. inv TR0. cbn [vu_pc].
+    split; [|split; [reflexivity | apply incl_refl]].
+    constructor; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs]; auto;
+      try apply (pi_status _ _ _ P); try apply (pi_cmd _ _ _ P); try apply (pi_cmd_rng _ _ _ P);
+      try apply (pi_ret _ _ _ P).
+    + apply SUCC; cbn; auto.
+    + intros p e1. rewrite PTree.gsspec. destruct (peq p dst).
+      * intros E; inv E. unfold e', w64. cbn [eval_kexpr]. destruct (eval_kexpr _ _ _); reflexivity.
+      * apply (pi_env _ _ _ P).
+    + intros r. unfold upd at 1. rewrite PTree.gsspec, Regmap.gsspec. destruct (peq r dst).
+      * unfold e', w64. cbn [eval_kexpr]. rewrite subst_eval by apply (pi_env _ _ _ P).
+        destruct (eval_kexpr W (upd W st env) e0) as [w z] eqn:EE. cbn [eval_unop snd].
+        change z with (snd (w, z)). rewrite <- EE.
+        eapply tr_loadx_correct; eauto. apply W64f. eapply ENCargs; eauto.
+      * apply (pi_regs _ _ _ P).
   - (* Istore *) cbn in U; discriminate.
   - (* Icall *) cbn in U; discriminate.
   - (* Itailcall *) cbn in U; discriminate.
@@ -670,15 +709,15 @@ Proof.
   - (* Icond *)
     cbn in U. destruct (tr_condition c args) as [e|] eqn:TR; [|discriminate].
     set (e' := subst env e).
-    destruct (fits opts first cd e') eqn:FITS; cbn [negb].
-    2: { split. apply stop_ok; auto. left. unfold fits in FITS. destruct first; auto. }
+    destruct (fitx opts first cd env e (fun x => x)) eqn:FITS; cbn [negb].
+    2: { split. apply stop_ok; auto. left. destruct first; [discriminate FITS | auto]. }
     assert (EVC: forall m b, realizes base m -> eval_condition c (vu_regs x)##args m = Some b ->
                  snd (eval_kexpr W st e') = bit b).
     { intros m b REAL EV. unfold e'. rewrite subst_eval by apply (pi_env _ _ _ P).
       eapply tr_condition_correct; eauto. apply W64f. eapply ENCargs; eauto. }
     destruct nb as [|nb].
     + (* the branch ends the cycle *)
-      intros m x' REAL T. destruct (STEP' m x' T) as (e0 & b & TR0 & EV & ->).
+      intros m x' REAL AD T. destruct (STEP' m x' T) as (e0 & b & TR0 & EV & ->).
       try rewrite TR in TR0. inv TR0. unfold res_ok. cbn [fst snd].
       rewrite exec_flush by apply nil_disj. rewrite exec_write by notin.
       do 2 eexists; split; [reflexivity|].
@@ -695,7 +734,7 @@ Proof.
         -- intros r. rewrite kset_other by discriminate. auto.
       * intros _. cbn [vu_pc]. destruct b; cbn; auto.
     + (* if-conversion: both sides in the cycle *)
-      split; [lia|]. intros m x' REAL T. destruct (STEP' m x' T) as (e0 & b & TR0 & EV & ->).
+      split; [lia|]. intros m x' REAL AD T. destruct (STEP' m x' T) as (e0 & b & TR0 & EV & ->).
       try rewrite TR in TR0. inv TR0.
       destruct (chain0 opts f pcw fuel false env (S (Nat.max cd (edepth e'))) nb false s1) as [a1 x1] eqn:C1.
       destruct (chain0 opts f pcw fuel false env (S (Nat.max cd (edepth e'))) nb false s2) as [a2 x2] eqn:C2.
@@ -709,7 +748,7 @@ Proof.
         destruct b; cbn [bit Z.eqb]; [rewrite C1 | rewrite C2]; reflexivity.
       * destruct b; [rewrite C1 | rewrite C2]; cbn [snd]; intros y IN; apply in_or_app; auto.
   - (* Ijumptable *)
-    intros m x' REAL T. destruct (STEP' m x' T) as (k & s & R & N & ->).
+    intros m x' REAL AD T. destruct (STEP' m x' T) as (k & s & R & N & ->).
     unfold res_ok. cbn [fst snd].
     rewrite exec_flush by apply nil_disj. rewrite exec_write by notin.
     do 2 eexists; split; [reflexivity|].
@@ -730,7 +769,7 @@ Proof.
       * intros r'. rewrite kset_other by discriminate. auto.
     + intros _. cbn [vu_pc]. eapply list_nth_z_in; eauto.
   - (* Ireturn *)
-    intros m x' REAL T. specialize (STEP' m x' T). subst x'.
+    intros m x' REAL AD T. specialize (STEP' m x' T). subst x'.
     unfold res_ok. cbn [fst snd].
     rewrite exec_flush by apply nil_disj. unfold set_status, goto, set_pc, pc_const.
     rewrite exec_seq, exec_write by notin. rewrite exec_seq, exec_write by notin.
@@ -749,26 +788,6 @@ Proof.
         apply enc_mask. apply (pi_regs _ _ _ P).
       * intros r. rewrite !kset_other by discriminate. auto.
     + cbn. unfold st_done, st_busy. congruence.
-Qed.
-
-Theorem chain_step x fuel first env cd nb n:
-  pinv x env n ->
-  let r := chain0 opts f pcw fuel first env cd nb false n in
-  (res_ok (fst r) x (snd r) /\ (first = false \/ fuel = O \/ f.(fn_code)!n = None))
-  \/ (forall m x', realizes base m -> vtick f m x x' ->
-        res_ok (fst r) x' (snd r)
-        \/ exists fuel' env' cd' nb' n',
-             (fuel' < fuel)%nat /\ pinv x' env' n' /\
-             (forall w0 st0, exec_kaction W st w0 st0 (fst r) =
-                exec_kaction W st w0 st0 (fst (chain0 opts f pcw fuel' false env' cd' nb' false n'))) /\
-             incl (snd (chain0 opts f pcw fuel' false env' cd' nb' false n')) (snd r)).
-Proof.
-  intros P r. generalize (chain_kind x fuel first env cd nb n P). fold r.
-  destruct (ckind opts f fuel first env cd nb n) as [| |fuel' env' cd' nb'].
-  - intros K. left; auto.
-  - intros K. right. intros m x' REAL T. left. eauto.
-  - intros [LT K]. right. intros m x' REAL T. right. destruct (K m x' REAL T) as (P' & EQ & INC).
-    exists fuel', env', cd', nb', (vu_pc x'). auto.
 Qed.
 
 End STATE.
@@ -810,14 +829,6 @@ Proof.
   apply (dispatch_sts pcw W st n PC); auto. intros n0 j J. apply pc_fits. eapply STS_PC; eauto.
 Qed.
 
-Definition fmatch (i: nat) (st: kstate) (x: vunit) : Prop :=
-  (vu_status x <> st_busy /\ unit_enc base f x st)
-  \/ (exists first env cd nb n,
-        pinv st x env n /\
-        exec_kaction W st nil st rule =
-          exec_kaction W st nil st (fst (chain0 opts f pcw i first env cd nb false n)) /\
-        (forall s, In s (snd (chain0 opts f pcw i first env cd nb false n)) -> sts!s <> None)).
-
 Lemma at_head st x a:
   unit_enc base f x st -> vu_status x = st_busy -> sts!(vu_pc x) = Some a ->
   pinv st x (PTree.empty _) (vu_pc x) /\
@@ -841,128 +852,11 @@ Proof.
   - rewrite <- block_nomem. eapply STS_CLOSED; eauto.
 Qed.
 
-Lemma fmatch_head st x a:
-  unit_enc base f x st -> vu_status x = st_busy -> sts!(vu_pc x) = Some a -> fmatch bf st x.
-Proof.
-  intros E B A. right. exists true, (PTree.empty _), O, (o_branches opts), (vu_pc x). apply at_head with a; auto.
-Qed.
-
-Lemma fmatch_synced st x:
-  unit_enc base f x st -> (vu_status x = st_busy -> sts!(vu_pc x) <> None) -> exists i, fmatch i st x.
-Proof.
-  intros E H. destruct (zeq (vu_status x) st_busy) as [B|B].
-  - destruct (sts!(vu_pc x)) as [a|] eqn:A; [|exfalso; apply (H B); auto].
-    exists bf. eapply fmatch_head; eauto.
-  - exists O. left. auto.
-Qed.
-
 Lemma kcycle_exec st a w st1:
   exec_kaction W st nil st rule = exec_kaction W st nil st a ->
   exec_kaction W st nil st a = Some (w, st1) ->
   kcycle W rule st = Some st1.
 Proof. intros E1 E2. unfold kcycle. rewrite E1, E2. auto. Qed.
-
-(** The end of a cycle that the unit reached by its own steps. *)
-Lemma res_fmatch st a x xs:
-  exec_kaction W st nil st rule = exec_kaction W st nil st a ->
-  (forall s, In s xs -> sts!s <> None) ->
-  res_ok st a x xs ->
-  exists st1 i, kcycle W rule st = Some st1 /\ fmatch i st1 x.
-Proof.
-  intros E CL (w & st1 & EX & ENC & IN). exists st1.
-  destruct (fmatch_synced st1 x ENC) as [i M].
-  - intros B. apply CL. auto.
-  - exists i; split; auto. eapply kcycle_exec; eauto.
-Qed.
-
-(** A head with code always makes progress in its cycle. *)
-Lemma head_step st x a m x':
-  unit_enc base f x st -> vu_status x = st_busy -> sts!(vu_pc x) = Some a ->
-  realizes base m -> vtick f m x x' ->
-  (exists st1 i, kcycle W rule st = Some st1 /\ fmatch i st1 x')
-  \/ (exists i, (i < bf)%nat /\ fmatch i st x').
-Proof.
-  intros E B A REAL T. destruct (at_head st x a E B A) as (P & EX & CL).
-  destruct (chain_step st x bf true (PTree.empty _) O (o_branches opts) (vu_pc x) P) as [[STOP NP] | STEP].
-  - exfalso. destruct NP as [NP|[NP|NP]]; try discriminate; try contradiction.
-    destruct (vtick_busy f m x x' B T) as (i & C & _). congruence.
-  - destruct (STEP m x' REAL T) as [R | (fuel' & env' & cd' & nb' & n' & LT & P' & EQ & INC)].
-    + left. eapply res_fmatch; eauto.
-    + right. exists fuel'. split; auto. right. exists false, env', cd', nb', n'. split; auto. split.
-      * rewrite EX. apply EQ.
-      * intros s IN. apply CL. apply INC; auto.
-Qed.
-
-Theorem fast_cycle i st x m x':
-  fmatch i st x -> realizes base m -> vtick f m x x' ->
-  (vu_status x <> st_busy -> vu_cmd x = cmd_resume -> sts!(vu_pc x) <> None) ->
-  (exists i', (i' < i)%nat /\ fmatch i' st x')
-  \/ (exists st1 i', kcycle W rule st = Some st1 /\ fmatch i' st1 x')
-  \/ (exists st1 st2 i', kcycle W rule st = Some st1 /\ kcycle W rule st1 = Some st2 /\ fmatch i' st2 x').
-Proof.
-  intros M REAL T RES. destruct M as [[NB E] | (first & env & cd & nb & n & P & EX & CL)].
-  - (* the unit is not busy: START or RESUME *)
-    right; left.
-    unfold kcycle, fast_rule, cmd_is. rewrite !exec_if_eq. rewrite (ue_status _ _ _ _ E), (ue_cmd _ _ _ _ E).
-    change (mask ctl_width st_busy) with 1. change (mask ctl_width cmd_start) with 1.
-    change (mask ctl_width cmd_resume) with 2.
-    inversion T as [y S C | y S C | y i0 S C U | y s S C | y op args res s e v S C TR EV
-                   | y c args s1 s2 e b S C TR EV | y r tbl n s S C R N | y o S C]; subst y x';
-      try (exfalso; apply NB; auto; fail).
-    + unfold st_busy in S. rewrite (proj2 (Z.eqb_neq _ _) S). unfold cmd_start in C. rewrite C. cbn [Z.eqb Pos.eqb].
-      unfold set_pc, set_status, clear_cmd, pc_const.
-      rewrite exec_seq, exec_write by auto. rewrite exec_seq, exec_write by (cbn; intuition discriminate).
-      rewrite exec_write by (cbn; intuition discriminate).
-      cbn [eval_kexpr snd].
-      set (st1 := kset (kset (kset st KRpc (mask (W KRpc) (mask pcw (Zpos (fn_entrypoint f)))))
-                             KRstatus (mask (W KRstatus) (mask ctl_width st_busy)))
-                       KRcmd (mask (W KRcmd) (mask ctl_width cmd_none))).
-      destruct (sts!(fn_entrypoint f)) as [a|] eqn:A; [|congruence].
-      exists st1, bf. split; auto. eapply fmatch_head; eauto.
-      assert (LE: Ple (fn_entrypoint f) maxpc).
-      { eapply STS_PC; eauto. }
-      constructor; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs]; unfold st1.
-      * rewrite kset_other, kset_same by discriminate. reflexivity.
-      * rewrite kset_same. reflexivity.
-      * rewrite !kset_other by discriminate. rewrite kset_same. apply mask_pc. auto.
-      * rewrite !kset_other by discriminate. apply (ue_ret _ _ _ _ E).
-      * intros r. rewrite !kset_other by discriminate. apply (ue_regs _ _ _ _ E).
-      * unfold st_busy; lia.
-      * unfold cmd_none; lia.
-      * auto.
-    + unfold st_busy in S. rewrite (proj2 (Z.eqb_neq _ _) S). unfold cmd_resume in C. rewrite C. cbn [Z.eqb Pos.eqb].
-      unfold set_status, clear_cmd.
-      rewrite exec_seq, exec_write by auto. rewrite exec_write by (cbn; intuition discriminate).
-      cbn [eval_kexpr snd].
-      set (st1 := kset (kset st KRstatus (mask (W KRstatus) (mask ctl_width st_busy)))
-                       KRcmd (mask (W KRcmd) (mask ctl_width cmd_none))).
-      destruct (sts!(vu_pc x)) as [a|] eqn:A; [|exfalso; apply (RES NB C); auto].
-      exists st1, bf. split; auto. eapply fmatch_head; eauto.
-      constructor; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs]; unfold st1.
-      * rewrite kset_other, kset_same by discriminate. reflexivity.
-      * rewrite kset_same. reflexivity.
-      * rewrite !kset_other by discriminate. apply (ue_pc _ _ _ _ E).
-      * rewrite !kset_other by discriminate. apply (ue_ret _ _ _ _ E).
-      * intros r. rewrite !kset_other by discriminate. apply (ue_regs _ _ _ _ E).
-      * unfold st_busy; lia.
-      * unfold cmd_none; lia.
-      * apply (ue_pc_rng _ _ _ _ E).
-  - (* the unit is in a chain *)
-    destruct (chain_step st x i first env cd nb n P) as [[STOP _] | STEP].
-    + (* the chain stops at [x]: the circuit catches up, then [x] is a head *)
-      destruct STOP as (w & st1 & EX1 & E1 & IN1).
-      assert (B: vu_status x = st_busy) by apply (pi_xstatus _ _ _ _ P).
-      destruct (sts!(vu_pc x)) as [a|] eqn:A; [|exfalso; eapply CL; eauto].
-      assert (K1: kcycle W rule st = Some st1) by (eapply kcycle_exec; eauto).
-      destruct (head_step st1 x a m x' E1 B A REAL T) as [(st2 & i' & K2 & M2) | (i' & _ & M2)].
-      * right; right. exists st1, st2, i'. auto.
-      * right; left. exists st1, i'. auto.
-    + destruct (STEP m x' REAL T) as [R | (fuel' & env' & cd' & nb' & n' & LT & P' & EQ & INC)].
-      * right; left. eapply res_fmatch; eauto.
-      * left. exists fuel'. split; auto. right. exists false, env', cd', nb', n'. split; auto. split.
-        -- rewrite EX. apply EQ.
-        -- intros s IN. apply CL. apply INC; auto.
-Qed.
 
 (** * Fast value-level units
 
@@ -978,17 +872,17 @@ Inductive vchain (m: mem) : nat -> bool -> PTree.t kexpr -> nat -> nat -> vunit 
       vchain m fuel first env cd nb x x
   | vchain_end fuel first env cd nb x x':
       ckind opts f fuel first env cd nb (vu_pc x) = KEnd ->
-      vtick f m x x' ->
+      xtick opts f m x x' ->
       vchain m fuel first env cd nb x x'
   | vchain_next fuel first env cd nb x x1 x' fuel' env' cd' nb':
       ckind opts f fuel first env cd nb (vu_pc x) = KNext fuel' env' cd' nb' ->
-      vtick f m x x1 ->
+      xtick opts f m x x1 ->
       vchain m fuel' false env' cd' nb' x1 x' ->
       vchain m fuel first env cd nb x x'.
 
 Inductive vfast (m: mem) : vunit -> vunit -> Prop :=
   | vfast_idle x x':
-      vu_status x <> st_busy -> vtick f m x x' -> vfast m x x'
+      vu_status x <> st_busy -> xtick opts f m x x' -> vfast m x x'
   | vfast_lost x:
       vu_status x = st_busy -> sts!(vu_pc x) = None -> vfast m x x
   | vfast_block x x':
@@ -1001,14 +895,14 @@ Proof.
 Qed.
 
 Lemma idle_cycle st x m x':
-  unit_enc base f x st -> vu_status x <> st_busy -> vtick f m x x' ->
+  unit_enc base f x st -> vu_status x <> st_busy -> xtick opts f m x x' ->
   exists st1, kcycle W rule st = Some st1 /\ unit_enc base f x' st1.
 Proof.
   intros E NB T.
   unfold kcycle, fast_rule, cmd_is. rewrite !exec_if_eq. rewrite (ue_status _ _ _ _ E), (ue_cmd _ _ _ _ E).
   change (mask ctl_width st_busy) with 1. change (mask ctl_width cmd_start) with 1.
   change (mask ctl_width cmd_resume) with 2.
-  inversion T as [y S C | y S C | y i0 S C U | y s S C | y op args res s e v S C TR EV
+  inversion T as [y S C | y S C | y i0 S C U | y s S C | y op args res s e v S C TR EV | y ch a args dst s e va v S C TR EV LD
                  | y c args s1 s2 e b S C TR EV | y r tbl n s S C R N | y o S C]; subst y x';
     try (exfalso; apply NB; auto; fail).
   - unfold st_busy in S. rewrite (proj2 (Z.eqb_neq _ _) S). unfold cmd_start in C. rewrite C. cbn [Z.eqb Pos.eqb].
@@ -1041,28 +935,28 @@ Proof.
 Qed.
 
 Lemma vchain_cycle st m fuel first env cd nb y y':
-  realizes base m ->
+  realizes base m -> adapter_ok base m (fun f a b => st (KRext f a b)) ->
   vchain m fuel first env cd nb y y' ->
   pinv st y env (vu_pc y) ->
   exec_kaction W st nil st rule =
     exec_kaction W st nil st (fst (chain0 opts f pcw fuel first env cd nb false (vu_pc y))) ->
   exists st1, kcycle W rule st = Some st1 /\ unit_enc base f y' st1.
 Proof.
-  intros REAL. induction 1 as [fuel first env cd nb x K | fuel first env cd nb x x' K T
+  intros REAL AD. induction 1 as [fuel first env cd nb x K | fuel first env cd nb x x' K T
                               | fuel first env cd nb x x1 x' fuel' env' cd' nb' K T V IH];
   intros P EX; generalize (chain_kind st x fuel first env cd nb (vu_pc x) P); rewrite K; cbv zeta.
   - intros [(w & st1 & E1 & ENC & _) _]. exists st1. split; auto. eapply kcycle_exec; eauto.
-  - intros R. destruct (R m x' REAL T) as (w & st1 & E1 & ENC & _). exists st1. split; auto.
+  - intros R. destruct (R m x' REAL AD T) as (w & st1 & E1 & ENC & _). exists st1. split; auto.
     eapply kcycle_exec; eauto.
-  - intros [_ R]. destruct (R m x1 REAL T) as (P1 & EQ & _). apply IH; auto. rewrite EX. apply EQ.
+  - intros [_ R]. destruct (R m x1 REAL AD T) as (P1 & EQ & _). apply IH; auto. rewrite EX. apply EQ.
 Qed.
 
 (** The circuit refines the fast value-level unit, cycle for cycle. *)
 Theorem vfast_cycle st m x x':
-  unit_enc base f x st -> realizes base m -> vfast m x x' ->
+  unit_enc base f x st -> realizes base m -> adapter_ok base m (fun f a b => st (KRext f a b)) -> vfast m x x' ->
   exists st1, kcycle W rule st = Some st1 /\ unit_enc base f x' st1.
 Proof.
-  intros E REAL V. destruct V as [x x' NB T | x B N | x x' B N C].
+  intros E REAL AD V. destruct V as [x x' NB T | x B N | x x' B N C].
   - eapply idle_cycle; eauto.
   - exists st. split; auto. unfold kcycle, fast_rule. rewrite exec_if_eq, (ue_status _ _ _ _ E), B.
     replace (Z.eqb st_busy (mask ctl_width st_busy)) with true by reflexivity.
@@ -1079,15 +973,16 @@ Qed.
 
 Lemma ckind_next_busy fuel first env cd nb x m x1 fuel' env' cd' nb':
   ckind opts f fuel first env cd nb (vu_pc x) = KNext fuel' env' cd' nb' ->
-  vu_status x = st_busy -> vtick f m x x1 -> vu_status x1 = st_busy.
+  vu_status x = st_busy -> xtick opts f m x x1 -> vu_status x1 = st_busy.
 Proof.
-  intros K B T. destruct (vtick_busy f m x x1 B T) as (i & C & S).
+  intros K B T. destruct (xtick_busy opts f m x x1 B T) as (i & C & S).
   unfold ckind in K. destruct fuel as [|fuel]; [discriminate|]. rewrite C in K.
-  rewrite fast_upcall_nomem in K by auto. unfold vstep_instr in S.
-  destruct (needs_upcall i) eqn:U; [discriminate|].
+  rewrite (fast_upcall_nomem opts) in K by auto. unfold vstep_instr in S.
+  destruct (xneeds opts i) eqn:U; [discriminate|].
   destruct i; try discriminate.
   - subst x1. reflexivity.
   - destruct S as (e & v & _ & _ & ->). reflexivity.
+  - destruct S as (e & va & v & _ & _ & _ & ->). reflexivity.
   - destruct S as (e & b & _ & _ & ->). reflexivity.
 Qed.
 
@@ -1098,12 +993,12 @@ Proof.
   intros B V1. revert x2. induction V1 as [fuel first env cd nb x K | fuel first env cd nb x x' K T
                                           | fuel first env cd nb x x1 x' fuel' env' cd' nb' K T V IH];
   intros x2 V2; inversion V2; subst; try congruence.
-  - eapply vtick_busy_det; eauto.
+  - eapply xtick_busy_det; eauto.
   - match goal with K1: ckind _ _ _ _ _ _ _ _ = KNext ?a ?b ?c ?d,
                     K2: ckind _ _ _ _ _ _ _ _ = KNext ?a' ?b' ?c' ?d' |- _ =>
       rewrite K1 in K2; injection K2; intros; subst end.
-    match goal with T1: vtick f m x x1, T2: vtick f m x ?y |- _ =>
-      assert (y = x1) by (eapply vtick_busy_det; eauto); subst y end.
+    match goal with T1: xtick opts f m x x1, T2: xtick opts f m x ?y |- _ =>
+      assert (y = x1) by (eapply xtick_busy_det; eauto); subst y end.
     apply IH; auto. eapply ckind_next_busy; eauto.
 Qed.
 
@@ -1124,7 +1019,7 @@ Inductive vprefix (m: mem) :
       vprefix m fuel first env cd nb x fuel first env cd nb x
   | vprefix_step fuel first env cd nb x x1 fuel' env' cd' nb' fuel2 first2 env2 cd2 nb2 x2:
       ckind opts f fuel first env cd nb (vu_pc x) = KNext fuel' env' cd' nb' ->
-      vtick f m x x1 ->
+      xtick opts f m x x1 ->
       vprefix m fuel' false env' cd' nb' x1 fuel2 first2 env2 cd2 nb2 x2 ->
       vprefix m fuel first env cd nb x fuel2 first2 env2 cd2 nb2 x2.
 
@@ -1139,51 +1034,12 @@ Qed.
 Lemma vprefix_snoc m fuel first env cd nb x fuel2 first2 env2 cd2 nb2 x2 x3 fuel' env' cd' nb':
   vprefix m fuel first env cd nb x fuel2 first2 env2 cd2 nb2 x2 ->
   ckind opts f fuel2 first2 env2 cd2 nb2 (vu_pc x2) = KNext fuel' env' cd' nb' ->
-  vtick f m x2 x3 ->
+  xtick opts f m x2 x3 ->
   vprefix m fuel first env cd nb x fuel' false env' cd' nb' x3.
 Proof.
   induction 1; intros K T.
   - eapply vprefix_step; eauto. constructor.
   - eapply vprefix_step; eauto.
-Qed.
-
-(** Runs: the steps of the unit between two interactions with the CPU,
-    each in a realized memory, are cycles of the circuit. *)
-
-Inductive vrun : vunit -> vunit -> Prop :=
-  | vrun_refl x: vrun x x
-  | vrun_step x m x1 x2:
-      realizes base m -> vtick f m x x1 ->
-      (vu_status x <> st_busy -> vu_cmd x = cmd_resume -> sts!(vu_pc x) <> None) ->
-      vrun x1 x2 -> vrun x x2.
-
-Inductive kstar : kstate -> kstate -> Prop :=
-  | kstar_refl st: kstar st st
-  | kstar_step st st1 st2: kcycle W rule st = Some st1 -> kstar st1 st2 -> kstar st st2.
-
-Theorem fast_run x x':
-  vrun x x' -> forall i st, fmatch i st x -> exists i' st', kstar st st' /\ fmatch i' st' x'.
-Proof.
-  induction 1 as [x | x m x1 x2 REAL T RES R IH]; intros i st M.
-  - exists i, st. split; auto. constructor.
-  - destruct (fast_cycle i st x m x1 M REAL T RES)
-      as [(i1 & _ & M1) | [(st1 & i1 & K1 & M1) | (st1 & st2 & i1 & K1 & K2 & M1)]].
-    + apply IH with i1; auto.
-    + destruct (IH i1 st1 M1) as (i' & st' & KS & M'). exists i', st'. split; auto. econstructor; eauto.
-    + destruct (IH i1 st2 M1) as (i' & st' & KS & M'). exists i', st'. split; auto.
-      econstructor; eauto. econstructor; eauto.
-Qed.
-
-(** In particular, when the unit stops (for an upcall or at the end), the
-    circuit encodes it. *)
-Corollary fast_run_ready x x' st:
-  unit_enc base f x st -> vu_status x <> st_busy -> vrun x x' -> vu_status x' <> st_busy ->
-  exists st', kstar st st' /\ unit_enc base f x' st'.
-Proof.
-  intros E NB R NB'. destruct (fast_run x x' R O st (or_introl (conj NB E))) as (i' & st' & K & M).
-  exists st'. split; auto.
-  destruct M as [[_ E'] | (first & env & cd & nb & n & P & _)]; auto.
-  exfalso. apply NB'. apply (pi_xstatus _ _ _ _ P).
 Qed.
 
 End CYCLE.
@@ -1288,43 +1144,10 @@ Proof. apply (proj1 fast_check_spec). cbn. auto. Qed.
 Lemma fast_resume_in n: In n (upcall_succs opts f (pc_width f0)) -> sts!n <> None.
 Proof. intros IN. apply (proj1 fast_check_spec). unfold fast_todo. rewrite fast_pcw_eq by auto. cbn. auto. Qed.
 
-Theorem fast_design_cycle i st x m x':
-  fmatch base opts f sts i st x -> realizes base m -> vtick f m x x' ->
-  (vu_status x <> st_busy -> vu_cmd x = cmd_resume -> sts!(vu_pc x) <> None) ->
-  (exists i', (i' < i)%nat /\ fmatch base opts f sts i' st x')
-  \/ (exists st1 i', kcycle (kreg_width d) (kd_rule d) st = Some st1 /\ fmatch base opts f sts i' st1 x')
-  \/ (exists st1 st2 i', kcycle (kreg_width d) (kd_rule d) st = Some st1 /\
-                         kcycle (kreg_width d) (kd_rule d) st1 = Some st2 /\ fmatch base opts f sts i' st2 x').
-Proof.
-  rewrite fast_kw, fast_rule_eq. intros M REAL T RES.
-  exact (fast_cycle base opts NOMEM f fast_succb sts (block_fuel f0) ltac:(discriminate)
-           fast_sts_block (fun n a E => proj1 (proj2 fast_check_spec n a E))
-           (fun n a E => proj2 (proj2 fast_check_spec n a E)) fast_entry_in i st x m x' M REAL T RES).
-Qed.
-
-(** A ready unit is synchronized: the circuit encodes it. *)
-Lemma fmatch_ready i st x: fmatch base opts f sts i st x -> vu_status x <> st_busy -> unit_enc base f x st.
-Proof.
-  intros [[_ E] | (first & env & cd & nb & n & P & _)] NB; auto.
-  exfalso. apply NB. apply (pi_xstatus _ _ _ _ _ _ P).
-Qed.
-
-(** A run of the unit, from a ready state to the next, in realized
-    memories: the circuit of the design makes cycles to a state that
-    encodes the unit when it stops. *)
-Corollary fast_design_run x x' st:
-  unit_enc base f x st -> vu_status x <> st_busy -> vrun base f sts x x' -> vu_status x' <> st_busy ->
-  exists st', kstar f sts st st' /\ unit_enc base f x' st'.
-Proof.
-  exact (fast_run_ready base opts NOMEM f fast_succb sts (block_fuel f0) ltac:(discriminate)
-           fast_sts_block (fun n a E => proj1 (proj2 fast_check_spec n a E))
-           (fun n a E => proj2 (proj2 fast_check_spec n a E)) fast_entry_in x x' st).
-Qed.
-
 (** The circuit of the design refines the fast value-level unit, cycle
     for cycle. *)
 Theorem fast_design_vfast st m x x':
-  unit_enc base f x st -> realizes base m -> vfast opts f sts (block_fuel f0) m x x' ->
+  unit_enc base f x st -> realizes base m -> adapter_ok base m (fun f a b => st (KRext f a b)) -> vfast opts f sts (block_fuel f0) m x x' ->
   exists st1, kcycle (kreg_width d) (kd_rule d) st = Some st1 /\ unit_enc base f x' st1.
 Proof.
   rewrite fast_kw, fast_rule_eq.

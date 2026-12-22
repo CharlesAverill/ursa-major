@@ -196,7 +196,7 @@ Definition transf_rtl_program_hw_fast (p: RTL.program) : res (Asm.program * list
   do p0u <- time "Hardware unrolling" (HWUnroll.transf_program is_hardware_function) p0;
   do p1 <- transf_rtl_opt p0u;
   do p1a <- time "Hardware address hoisting"
-              (HWAddr.transf_program_gen (HWFast.o_memport opts) is_hardware_function) p1;
+              (HWAddr.transf_program_gen (HWFast.o_memport opts || HWFast.o_ext opts) is_hardware_function) p1;
   do p1r <- time "Hardware register renaming" (HWRename.transf_program is_hardware_function) p1a;
   do p1s <- time "Hardware scheduling" (HWSched.transf_program is_hardware_function) p1r;
   do p1' <- time "Hardware register coalescing" (HWCoalesce.transf_program is_hardware_function) p1s;

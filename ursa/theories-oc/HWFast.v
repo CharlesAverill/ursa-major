@@ -54,7 +54,9 @@ Record options : Type := mkoptions {
   o_narrow: bool;    (**r 32-bit registers for 32-bit values *)
   o_sports: nat;     (**r store ports (stores per cycle); >= 1 with [o_memport] *)
   o_partition: nat;  (**r frames of up to this many slots become registers (0: off) *)
-  o_hwinline: bool   (**r callees are inlined into hardware functions (HWInline) *)
+  o_hwinline: bool;  (**r callees are inlined into hardware functions (HWInline) *)
+  o_ext: bool        (**r loads and floating-point operations are requests to the adapter,
+                          answered within the cycle ([KEext]) *)
 }.
 
 (** * Memory port registers *)
@@ -367,6 +369,9 @@ Definition chunk_size (c: memory_chunk) : Z := size_chunk c.
 
 (** The register representation of a loaded value, from its bytes
     (zero-extended to 64 bits). *)
+(** The adapter's request code for the bytes that [c] loads. *)
+Definition load_code (c: memory_chunk) : Z := 256 + size_chunk c.
+
 Definition load_ext (c: memory_chunk) (e: kexpr) : kexpr :=
   match c with
   | Mint8signed => z64 (KEunop (KSExt 32) (KEunop (KSlice 0 8) e))
@@ -380,7 +385,7 @@ Definition W (pcw: nat) (r: kreg) : nat :=
   match r with
   | KRcmd | KRstatus => ctl_width
   | KRpc => pcw
-  | KRret | KRpseudo _ => data_width
+  | KRret | KRpseudo _ | KRext _ _ _ => data_width
   end.
 
 Fixpoint subst (env: PTree.t kexpr) (e: kexpr) : kexpr :=
@@ -390,6 +395,7 @@ Fixpoint subst (env: PTree.t kexpr) (e: kexpr) : kexpr :=
   | KEunop op e1 => KEunop op (subst env e1)
   | KEbinop op e1 e2 => KEbinop op (subst env e1) (subst env e2)
   | KEmux c e1 e2 => KEmux (subst env c) (subst env e1) (subst env e2)
+  | KEext f e1 e2 => KEext f (subst env e1) (subst env e2)
   end.
 
 (** Combinational depth: operators and multiplexers count, slices and
@@ -405,6 +411,7 @@ Fixpoint edepth (e: kexpr) : nat :=
   | KEbinop (KLsl | KLsr | KAsr) e1 (KEconst _ _) => edepth e1
   | KEbinop _ e1 e2 => S (Nat.max (edepth e1) (edepth e2))
   | KEmux c e1 e2 => S (Nat.max (edepth c) (Nat.max (edepth e1) (edepth e2)))
+  | KEext _ e1 e2 => (8 + Nat.max (edepth e1) (edepth e2))%nat
   end.
 
 Fixpoint esize (e: kexpr) : nat :=
@@ -413,6 +420,7 @@ Fixpoint esize (e: kexpr) : nat :=
   | KEunop _ e1 => S (esize e1)
   | KEbinop _ e1 e2 => S (esize e1 + esize e2)
   | KEmux c e1 e2 => S (esize c + esize e1 + esize e2)
+  | KEext _ e1 e2 => S (esize e1 + esize e2)
   end.
 
 (** No expression grows past this size (duplication by substitution). *)
@@ -443,13 +451,63 @@ Definition w64 (e: kexpr) : kexpr := KEunop (KZExt data_width) e.
 Definition mem_addr (a: addressing) (args: list reg) : option kexpr :=
   if o_memport opts then tr_addressing64 a args else None.
 
+(** Loads and floating-point operations as requests to the adapter, when
+    [o_ext] is on: expressions like the others. *)
+Definition tr_opx (op: operation) (args: list reg) : option kexpr :=
+  match tr_operation op args with
+  | Some e => Some e
+  | None =>
+      if o_ext opts then
+        match fpu_op op args with
+        | Some (code, a, b) => Some (KEext code (rd a) (rd b))
+        | None => None
+        end
+      else None
+  end.
+
+Definition tr_loadx (ch: memory_chunk) (a: addressing) (args: list reg) : option kexpr :=
+  if o_ext opts then
+    match tr_addressing64 a args with
+    | Some ea => Some (load_ext ch (KEext (load_code ch) ea (KEconst 64 0)))
+    | None => None
+    end
+  else None.
+
+(** The number of requests in an expression. *)
+Fixpoint next (e: kexpr) : nat :=
+  match e with
+  | KEconst _ _ | KEread _ => O
+  | KEunop _ e1 => next e1
+  | KEbinop _ e1 e2 => next e1 + next e2
+  | KEmux c e1 e2 => next c + next e1 + next e2
+  | KEext _ e1 e2 => S (next e1 + next e2)
+  end.
+
+(** [e] fits the cycle after the pending writes [env]: the depth and size
+    budgets; it does not use the answer to a request of this cycle (the
+    request would be repeated in [e]); and a request finds a free port. *)
+Definition fitx (first: bool) (cd: nat) (env: PTree.t kexpr) (e: kexpr) (wrap: kexpr -> kexpr) : bool :=
+  if first then true else
+  fits first cd (wrap (subst env e)) &&
+  (if o_ext opts then
+     Nat.eqb (next (subst env e)) (next e) &&
+     (Nat.eqb (next e) 0 ||
+      Nat.ltb (PTree.fold (fun n _ x => n + next x)%nat env O) (Nat.max 1 (o_lports opts)))
+   else true).
+
 (** The instructions that the unit hands to the CPU. *)
 Definition fast_upcall (i: instruction) : bool :=
   match i with
   | Iload _ a args _ _ | Istore _ a args _ _ =>
-      match mem_addr a args with Some _ => false | None => true end
+      match mem_addr a args with
+      | Some _ => false
+      | None => match i with
+                | Iload ch _ _ _ _ => match tr_loadx ch a args with Some _ => false | None => true end
+                | _ => true
+                end
+      end
   | Iop op args _ _ =>
-      match tr_operation op args with
+      match tr_opx op args with
       | Some _ => false
       | None =>
           match fpu_op op args with
@@ -604,10 +662,10 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
   match i with
   | Inop s => chain fuel' false env cd nb smem pend key s
   | Iop op args res s =>
-      match tr_operation op args with
+      match tr_opx op args with
       | Some e =>
           let e' := w64 (subst env e) in
-          if fits first cd e' then chain fuel' false (PTree.set res e' env) cd nb smem pend key s else stop
+          if fitx first cd env e w64 then chain fuel' false (PTree.set res e' env) cd nb smem pend key s else stop
       | None =>
           match fpu_op op args with
           | Some (code, a, b) =>
@@ -629,7 +687,7 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
       match tr_condition c args with
       | Some e =>
           let e' := subst env e in
-          if negb (fits first cd e') then stop else
+          if negb (fitx first cd env e (fun x => x)) then stop else
           match nb with
           | S nb' =>
               let cd' := S (Nat.max cd (edepth e')) in
@@ -698,6 +756,11 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
           | None => stop
           end
       | None =>
+      match tr_loadx ch a args with
+      | Some e =>
+          if fitx first cd env e w64
+          then chain fuel' false (PTree.set dst (w64 (subst env e)) env) cd nb smem pend key s else stop
+      | None =>
       match mem_addr a args with
       | Some ea =>
           let ea' := subst env ea in
@@ -711,6 +774,7 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
           | (a', x, k) => (KAseq req a', x, k)
           end
       | None => stop
+      end
       end
       end
   | _ => stop

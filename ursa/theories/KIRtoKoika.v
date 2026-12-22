@@ -30,7 +30,9 @@ Variable rmap: kreg -> option (index n).
 Variable rw: index n -> nat.
 
 Definition R (i: index n) : type := bits_t (rw i).
-Definition Sigma (f: Empty_set) : ExternalSignature := match f with end.
+(** Requests to the adapter are Kôika external functions, named by their
+    codes: two 64-bit operands, a 64-bit answer. *)
+Definition Sigma (f: Z) : ExternalSignature := {| argSigs := vect_cons (bits_t 128) vect_nil; retSig := bits_t 64 |}.
 
 Notation tact := (action unit string unit R Sigma nil).
 
@@ -103,6 +105,17 @@ Fixpoint conv (e: kexpr) : option kexp :=
       | Some x, Some y => conv_binop op x y
       | _, _ => None
       end
+  | KEext f e1 e2 =>
+      match conv e1, conv e2 with
+      | Some (existT _ w1 a1), Some (existT _ w2 a2) =>
+          match cast 64 a1, cast 64 a2 with
+          | Some a1', Some a2' =>
+              Some (existT (fun w => tact (bits_t w)) 64
+                      (ExternalCall f (Binop (Bits2 (Concat 64 64)) a1' a2')))
+          | _, _ => None
+          end
+      | _, _ => None
+      end
   | KEmux c e1 e2 =>
       match conv c, conv e1, conv e2 with
       | Some (existT _ wc ac), Some (existT _ w a1), Some (existT _ w2 a2) =>
@@ -143,12 +156,16 @@ Hypothesis RW: forall r i, rmap r = Some i -> rw i = W r.
 Hypothesis RINJ: forall r1 r2 i, rmap r1 = Some i -> rmap r2 = Some i -> r1 = r2.
 
 Definition REnv : Env (index n) := ContextEnv.
-Definition sigma : forall f, Sig_denote (Sigma f) := fun f => match f with end.
+(** The external functions, from the answers [xt] of the adapter. *)
+Definition sigma (xt: Z -> Z -> Z -> Z) : forall f, Sig_denote (Sigma f) :=
+  fun f (v: bits 128) => Bits.of_N 64 (Z.to_N (mask 64 (xt f (bz v / 2 ^ 64) (bz v mod 2 ^ 64)))).
+Variable xt: Z -> Z -> Z -> Z.
 Notation Log := (Log R REnv).
 
 Variable env: env_t REnv R.
 Variable st: kstate.
 Hypothesis REL: forall reg i, rmap reg = Some i -> bz (getenv REnv env i) = st reg.
+Hypothesis XT: forall f a b, st (KRext f a b) = xt f a b.
 
 (** The write entries of a log (port-0 reads do not matter). *)
 Definition is_rd0 (e: @LogEntry (bits_t 0)) := true.
@@ -177,7 +194,7 @@ Proof. intros. unfold mask. rewrite two_power_nat_pow. apply Z.mod_small; auto. 
 Definition expr_ok (e: kexpr) (x: kexp) : Prop :=
   let (w, a) := x in
   forall (l: Log) Gamma, exists l' (v: bits w),
-    interp_action env sigma Gamma log_empty l a = Some (l', v, Gamma)
+    interp_action env (sigma xt) Gamma log_empty l a = Some (l', v, Gamma)
     /\ (forall j, wview l' j = wview l j)
     /\ w = fst (ev e) /\ bz v = snd (ev e).
 
@@ -217,12 +234,12 @@ Qed.
 
 Section UNFOLD.
 Context (sl: Log) (G: @tcontext string nil).
-Notation ia := (interp_action env sigma G sl).
+Notation ia := (interp_action env (sigma xt) G sl).
 
 Lemma ia_binop l fn (x: tact (arg1Sig (PrimSignatures.Sigma2 fn))) (y: tact (arg2Sig (PrimSignatures.Sigma2 fn))):
   ia l (Binop fn x y) =
   opt_bind (ia l x) (fun '(l1, v1, G1) =>
-  opt_bind (interp_action env sigma G1 sl l1 y) (fun '(l2, v2, G2) =>
+  opt_bind (interp_action env (sigma xt) G1 sl l1 y) (fun '(l2, v2, G2) =>
   Some (l2, PrimSpecs.sigma2 fn v1 v2, G2))).
 Proof. reflexivity. Qed.
 
@@ -234,13 +251,13 @@ Proof. reflexivity. Qed.
 Lemma ia_if l tau c (x y: tact tau):
   ia l (If c x y) =
   opt_bind (ia l c) (fun '(l1, v1, G1) =>
-    if Bits.single v1 then interp_action env sigma G1 sl l1 x
-    else interp_action env sigma G1 sl l1 y).
+    if Bits.single v1 then interp_action env (sigma xt) G1 sl l1 x
+    else interp_action env (sigma xt) G1 sl l1 y).
 Proof. reflexivity. Qed.
 
 Lemma ia_seq l tau (x: tact unit_t) (y: tact tau):
   ia l (Seq x y) =
-  opt_bind (ia l x) (fun '(l1, _, G1) => interp_action env sigma G1 sl l1 y).
+  opt_bind (ia l x) (fun '(l1, _, G1) => interp_action env (sigma xt) G1 sl l1 y).
 Proof. reflexivity. Qed.
 Lemma ia_write l i (x: tact (R i)):
   ia l (Write P0 i x) =
@@ -319,12 +336,12 @@ Lemma bz_to_nat {sz} (b: bits sz): Z.of_nat (Bits.to_nat b) = bz b.
 Proof. unfold Bits.to_nat. rewrite bz_to_N. apply N_nat_Z. Qed.
 
 Lemma interp_rew w w' (E: w = w') (a: tact (bits_t w)) G l:
-  interp_action env sigma G log_empty l (eq_rect w (fun w => tact (bits_t w)) a w' E) =
-  match interp_action env sigma G log_empty l a with
+  interp_action env (sigma xt) G log_empty l (eq_rect w (fun w => tact (bits_t w)) a w' E) =
+  match interp_action env (sigma xt) G log_empty l a with
   | Some (l', v, G') => Some (l', eq_rect w (fun k => bits k) v w' E, G')
   | None => None
   end.
-Proof. destruct E. cbn [eq_rect]. destruct (interp_action env sigma G log_empty l a) as [[[? ?] ?]|]; reflexivity. Qed.
+Proof. destruct E. cbn [eq_rect]. destruct (interp_action env (sigma xt) G log_empty l a) as [[[? ?] ?]|]; reflexivity. Qed.
 
 Lemma bz_rew w w' (E: w = w') (v: bits w): bz (eq_rect w (fun k => bits k) v w' E) = bz v.
 Proof. destruct E. reflexivity. Qed.
@@ -379,7 +396,7 @@ Qed.
 Lemma truthy_ok e wc ac:
   expr_ok e (existT _ wc ac) ->
   forall l G, exists l' (v: bits 1),
-    interp_action env sigma G log_empty l (truthy ac) = Some (l', v, G)
+    interp_action env (sigma xt) G log_empty l (truthy ac) = Some (l', v, G)
     /\ (forall j, wview l' j = wview l j)
     /\ Bits.single v = negb (snd (ev e) =? 0).
 Proof.
@@ -390,9 +407,37 @@ Proof.
   rewrite beq_bits, <- B1. unfold bz at 2. rewrite vect_to_list_const, lz_const_false. reflexivity.
 Qed.
 
+Lemma ext_ok f e1 e2 a b:
+  expr_ok e1 (existT _ 64%nat a) -> expr_ok e2 (existT _ 64%nat b) ->
+  expr_ok (KEext f e1 e2)
+          (existT (fun w => tact (bits_t w)) 64%nat (ExternalCall f (Binop (Bits2 (Concat 64 64)) a b))).
+Proof.
+  intros IH1 IH2. pose proof (binop_ok KConcat e1 e2 64%nat a 64%nat b _ IH1 IH2 eq_refl) as CO.
+  cbn [expr_ok] in CO |- *. intros l G. destruct (CO l G) as (l' & v & I & WV & _ & B).
+  destruct (IH1 l G) as (_ & v1 & _ & _ & W1 & B1). destruct (IH2 l G) as (_ & v2 & _ & _ & W2 & B2).
+  exists l', (sigma xt f v). split.
+  { exact (f_equal (fun o => opt_bind o (fun '(l1, w1, G1) => Some (l1, sigma xt f w1, G1))) I). }
+  split; [exact WV|]. split; [reflexivity|].
+  cbn [eval_kexpr snd] in B |- *. rewrite XT.
+  destruct (ev e1) as [k1 z1], (ev e2) as [k2 z2]. cbn [fst snd eval_binop] in *. subst k1 k2 z1 z2.
+  unfold sigma.
+  assert (V: bz v = bz v1 * 2 ^ 64 + bz v2).
+  { rewrite B. change (Z.of_nat 64) with 64. apply lor_shiftl; [lia|]. exact (bz_range v2). }
+  change (bz (Bits.of_N 64 (Z.to_N (mask 64 (xt f (@bz (64 + 64) v / 2 ^ 64) (@bz (64 + 64) v mod 2 ^ 64))))) =
+          mask data_width (xt f (bz v1) (bz v2))).
+  rewrite V.
+  pose proof (bz_range v2) as R2. change (Z.of_nat 64) with 64 in R2.
+  rewrite Z.div_add_l, Z.div_small, Z.add_0_r by lia.
+  rewrite Z.add_comm, Z.mod_add, Z.mod_small by lia.
+  change data_width with 64%nat. set (z := xt f (bz v1) (bz v2)).
+  assert (RM: 0 <= mask 64 z < 2 ^ Z.of_nat 64).
+  { unfold mask. rewrite two_power_nat_pow. apply Z.mod_pos_bound. reflexivity. }
+  rewrite bz_of_N, Z2N.id by lia. apply Z.mod_small; auto.
+Qed.
+
 Lemma conv_ok e: forall x, conv e = Some x -> expr_ok e x.
 Proof.
-  induction e as [w v|r|op e1 IH1|op e1 IH1 e2 IH2|c IHc e1 IH1 e2 IH2]; intros x C.
+  induction e as [w v|r|op e1 IH1|op e1 IH1 e2 IH2|c IHc e1 IH1 e2 IH2|f e1 IH1 e2 IH2]; intros x C.
   - apply conv_const; auto.
   - apply conv_read; auto.
   - cbn [conv] in C. destruct (conv e1) as [[w a]|] eqn:C1; inv C.
@@ -415,6 +460,11 @@ Proof.
     + destruct (IH1 l1 G) as (l2 & v2 & I2 & WV2 & W2 & B2).
       eexists _, _. split; [exact I2|]. split; [intros; etransitivity; eauto|].
       destruct (ev e1), (ev e2). cbn in *. split; auto.
+  - cbn [conv] in C. destruct (conv e1) as [[w a1]|] eqn:C1; [|discriminate].
+    destruct (conv e2) as [[w2 a2]|] eqn:C2; [|discriminate].
+    unfold cast in C. destruct (Nat.eq_dec w 64) as [E|]; [subst w|discriminate].
+    destruct (Nat.eq_dec w2 64) as [E|]; [subst w2|discriminate]. cbn [eq_rect] in C. inv C.
+    apply ext_ok; auto.
 Qed.
 
 (** * Actions *)
@@ -459,7 +509,7 @@ Lemma conva_ok a: forall b, conva a = Some b ->
   forall written st' l G, arel written st' l ->
   match exa written st' a with
   | Some (written', st'') => exists l' v,
-      interp_action env sigma G log_empty l b = Some (l', v, G) /\ arel written' st'' l'
+      interp_action env (sigma xt) G log_empty l b = Some (l', v, G) /\ arel written' st'' l'
   | None => True
   end.
 Proof.
@@ -534,7 +584,7 @@ Theorem cycle_ok rule b st':
   conva rule = Some b ->
   kcycle W rule st = Some st' ->
   forall r i, rmap r = Some i ->
-    bz (getenv REnv (interp_cycle sigma (krules b) ksched env) i) = st' r.
+    bz (getenv REnv (interp_cycle (sigma xt) (krules b) ksched env) i) = st' r.
 Proof.
   intros C K r i M. unfold kcycle in K.
   pose proof (conva_ok rule b C nil st log_empty CtxEmpty arel_init) as OK.
@@ -557,7 +607,7 @@ Hypothesis MAPPED: forall r, mapped r = true -> rmap r <> None.
 
 Lemma conv_wf e: wf_kexpr W mapped e = true -> exists x, conv e = Some x /\ projT1 x = kwidth W e.
 Proof.
-  induction e as [w v|r|op e1 IH1|op e1 IH1 e2 IH2|c IHc e1 IH1 e2 IH2]; cbn [wf_kexpr]; intros WF.
+  induction e as [w v|r|op e1 IH1|op e1 IH1 e2 IH2|c IHc e1 IH1 e2 IH2|f e1 IH1 e2 IH2]; cbn [wf_kexpr]; intros WF.
   - eexists; split; reflexivity.
   - cbn [conv]. destruct (rmap r) as [i|] eqn:M; [|elim (MAPPED r); auto].
     eexists; split; [reflexivity|]. cbn. apply RW; auto.
@@ -578,6 +628,12 @@ Proof.
     cbn [conv]. rewrite Cc, C1, C2. cbn [projT1] in W1, W2. subst w w2. unfold cast.
     destruct (Nat.eq_dec (kwidth W e2) (kwidth W e1)) as [E|E]; [|contradiction].
     eexists; split; reflexivity.
+  - apply andb_prop in WF as [WF S2]. apply andb_prop in WF as [WF S1]. apply andb_prop in WF as [WF1 WF2].
+    destruct (IH1 WF1) as ([w a] & C1 & W1). destruct (IH2 WF2) as ([w2 b] & C2 & W2).
+    apply Nat.eqb_eq in S1, S2. cbn [conv]. rewrite C1, C2. cbn [projT1] in W1, W2.
+    assert (w = 64%nat) by (rewrite W1; exact S1). assert (w2 = 64%nat) by (rewrite W2; exact S2). subst w w2.
+    unfold cast. destruct (Nat.eq_dec (kwidth W e1) 64) as [E|]; [|contradiction].
+    destruct (Nat.eq_dec (kwidth W e2) 64) as [E'|]; [|contradiction]. eexists; split; reflexivity.
 Qed.
 
 Lemma conva_wf a: wf_kaction W mapped a = true -> exists b, conva a = Some b.

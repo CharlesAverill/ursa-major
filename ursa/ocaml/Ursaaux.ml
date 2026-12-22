@@ -39,6 +39,7 @@ let option_no_verilog = ref false
 let option_hw_fast = ref false
 let option_hw_depth = ref 8
 let option_hw_branches = ref 2
+let option_hw_ext = ref false   (* -fhw-ext: loads and FPU operations within the cycle *)
 let option_hw_memport = ref true
 let option_hw_lports = ref 2   (* -fhw-load-ports=N: loads in flight at once *)
 let option_hw_fports = ref 0   (* -fhw-fpu[=N]: floating-point unit ports *)

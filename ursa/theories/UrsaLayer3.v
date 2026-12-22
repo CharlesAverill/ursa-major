@@ -13,6 +13,7 @@ Require Import Coqlib Maps Errors AST Integers Floats Values Memory Globalenvs E
 Require Import Op Registers RTL LanguageInterface OpenSmallstep.
 Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice UrsaCircuit UrsaUnit UrsaSplitproof UrsaLayer2 RTLopen.
 Require KoikaUnit.
+Require Import UrsaAdapter.
 From Stdlib Require Import Classical.
 
 Local Open Scope Z_scope.
@@ -22,13 +23,24 @@ Local Open Scope Z_scope.
 (** A unit's state: its design and its Kôika register file. *)
 Definition kunit := { d: kdesign & KoikaUnit.kenv d }.
 
-Definition kcycu (ku: kunit) : kunit := existT _ (projT1 ku) (KoikaUnit.kcyc (projT1 ku) (projT2 ku)).
+Definition kcycu (xt: Z -> Z -> Z -> Z) (ku: kunit) : kunit :=
+  existT _ (projT1 ku) (KoikaUnit.kcyc (projT1 ku) xt (projT2 ku)).
 Definition kgetu (ku: kunit) (idx: Z) : option Z := KoikaUnit.kget (projT1 ku) (projT2 ku) idx.
 Definition kputu (ku: kunit) (idx z: Z) : kunit := existT _ (projT1 ku) (KoikaUnit.kput (projT1 ku) (projT2 ku) idx z).
 Definition kresetu (d: kdesign) : kunit := existT _ d (KoikaUnit.kreset d).
 
 Definition kready (ku: kunit) : Prop :=
   kgetu ku (kreg_index KRstatus) <> Some st_busy /\ kgetu ku (kreg_index KRcmd) = Some cmd_none.
+
+(** The adapter's answers are not part of the unit's state. *)
+Lemma unit_enc_ext base f xt x st: unit_enc base f x st -> unit_enc base f x (KoikaUnit.with_ext xt st).
+Proof. intros E; destruct E; constructor; auto. Qed.
+
+Lemma krel_ext d xt st e: KoikaUnit.krel d st e -> KoikaUnit.krel d (KoikaUnit.with_ext xt st) e.
+Proof.
+  intros R r i M. destruct r; try exact (R _ _ M).
+  rewrite KoikaUnit.kmap_ext in M. discriminate.
+Qed.
 
 Section KDEVICE.
 
@@ -50,7 +62,7 @@ Inductive ktick (se: symtbl) : kdev -> c_query -> kdev -> Prop :=
       dunit_of designs u = Some (kd, f) ->
       Int.unsigned i = kreg_index KRstatus ->
       ~ kready (k u) ->
-      (realizes base m -> ku' = kcycu (k u)) ->
+      (realizes base m -> adapter_ok base m (adapter base m) -> ku' = kcycu (adapter base m) (k u)) ->
       ktick se k (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) (kupd k u ku').
 
 (** Reads of registers the unit does not have return anything. *)
@@ -128,6 +140,7 @@ Proof.
     rewrite <- two_power_nat_equiv. apply pc_fits. auto.
   - apply bits_of_range.
   - apply bits_of_range.
+  - cbn. lia.
 Qed.
 
 Lemma tick_sim se d q d' k:
@@ -140,11 +153,11 @@ Proof.
   assert (W := WF kd f (dunit_of_in _ _ _ _ D)).
   destruct (R u kd f D) as (e & st & KU & E & REL).
   assert (E': exists st' e', unit_enc base f x' st' /\ KoikaUnit.krel kd st' e' /\
-                (realizes base m -> existT _ kd e' = kcycu (k u))).
+                (realizes base m -> adapter_ok base m (adapter base m) -> existT _ kd e' = kcycu (adapter base m) (k u))).
   { destruct (classic (realizes base m)) as [REAL|NREAL].
-    - destruct (unit_tick base (kd_name kd) f B m (d u) x' st REAL H3 E) as (s & K & E2).
-      exists s, (KoikaUnit.kcyc kd e). split; [auto|]. split.
-      + eapply KoikaUnit.krel_cycle; eauto. rewrite KD. exact K.
+    - destruct (unit_tick base (kd_name kd) f B m (d u) x' _ REAL H3 (unit_enc_ext base f (adapter base m) (d u) st E)) as (s & K & E2).
+      exists s, (KoikaUnit.kcyc kd (adapter base m) e). split; [auto|]. split.
+      + eapply KoikaUnit.krel_cycle; [exact W | rewrite KD; exact K | reflexivity | apply krel_ext; exact REL].
       + intros _. rewrite KU. reflexivity.
     - assert (RNG: vranges f x') by (eapply vtick_ranges; eauto; eapply unit_enc_ranges; eauto).
       exists (canon base x'), (KoikaUnit.kenc kd (canon base x')). split; [apply canon_enc; auto|].

@@ -106,13 +106,14 @@ let compile_c_file sourcename ifile ofile =
              UrsaCompiler.transf_c_program_hw_fast
                { HWFast.o_depth = Camlcoq.Nat.of_int !Ursaaux.option_hw_depth;
                  HWFast.o_branches = Camlcoq.Nat.of_int !Ursaaux.option_hw_branches;
-                 HWFast.o_memport = !Ursaaux.option_hw_memport;
+                 HWFast.o_memport = !Ursaaux.option_hw_memport && not !Ursaaux.option_hw_ext;
                  HWFast.o_lports = Camlcoq.Nat.of_int !Ursaaux.option_hw_lports;
-                 HWFast.o_fports = Camlcoq.Nat.of_int !Ursaaux.option_hw_fports;
+                 HWFast.o_fports = Camlcoq.Nat.of_int (if !Ursaaux.option_hw_ext then 0 else !Ursaaux.option_hw_fports);
                  HWFast.o_narrow = !Ursaaux.option_hw_narrow;
                  HWFast.o_sports = Camlcoq.Nat.of_int !Ursaaux.option_hw_sports;
                  HWFast.o_partition = Camlcoq.Nat.of_int !Ursaaux.option_hw_partition;
-                 HWFast.o_hwinline = !Ursaaux.option_hw_inline } csyntax
+                 HWFast.o_hwinline = !Ursaaux.option_hw_inline;
+                 HWFast.o_ext = !Ursaaux.option_hw_ext } csyntax
            else UrsaCompiler.transf_c_program_hw csyntax) with
     | Errors.OK (asm, designs) ->
         begin match Asmexpand.expand_program asm with
@@ -283,6 +284,10 @@ Ursa Major (heterogeneous compilation) options:
                  (0: one instruction per cycle)
   -fhw-branches=<n>  Like -fhw-fast; a cycle goes through up to <n> nested
                  branches (both sides computed, if-conversion) [2]
+  -fhw-ext       Like -fhw-fast; the unit loads from memory and computes in
+                 floating point itself: requests answered within the clock
+                 cycle, which waits for them (verified; stores stay on the
+                 CPU; excludes the memory and FPU ports) [off]
   -fno-hw-memport  Fast units without the memory port (loads and stores
                  are upcalls)
   -fhw-load-ports=<n>  Like -fhw-fast; up to <n> loads in flight at once,
@@ -517,6 +522,8 @@ let cmdline_actions =
       Prefix "-fhw-sched-window=", Self (fun s ->
         Urssched.window := max 1 (int_of_string (String.sub s 18 (String.length s - 18))));
       Exact "-fno-hw-sched", Self (fun _ -> Urssched.enabled := false);
+      Exact "-fhw-ext", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_ext := true);
+      Exact "-fno-hw-ext", Unset Ursaaux.option_hw_ext;
       Exact "-fno-hw-memport", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := false);
       Prefix "-fhardware-functions=", Self (fun s ->
         Ursaaux.add_hw_names (String.sub s 21 (String.length s - 21))) ]

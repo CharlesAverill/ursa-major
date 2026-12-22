@@ -69,7 +69,7 @@ Definition kreg_name (i: index (kn d)) : string :=
   end.
 
 Definition kpackage_of (b: TypedSyntax.rule unit string unit (R (kn d) (krw d)) Sigma)
-  : @koika_package_t unit string unit unit (index (kn d)) Empty_set :=
+  : @koika_package_t unit string unit unit (index (kn d)) Z :=
   {| koika_var_names := {| show := fun s => s |};
      koika_fn_names := {| show := fun _ => "fn" |};
      koika_reg_names := {| show := kreg_name |};
@@ -83,17 +83,20 @@ Definition kpackage_of (b: TypedSyntax.rule unit string unit (R (kn d) (krw d)) 
      koika_scheduler := ksched;
      koika_module_name := modname |}.
 
-Definition ksim : @sim_package_t Empty_set :=
-  {| sp_ext_fn_specs := fun f : Empty_set => match f with end;
+(** The external functions: requests to the adapter, named by code. *)
+Definition ext_name (f: Z) : string := "ext_" ++ show (BinInt.Z.to_nat f).
+
+Definition ksim : @sim_package_t Z :=
+  {| sp_ext_fn_specs := fun f => {| efs_name := ext_name f; efs_method := false |};
      sp_prelude := None |}.
 
-Definition kverilog : @verilog_package_t Empty_set :=
-  {| vp_ext_fn_specs := fun f : Empty_set => match f with end |}.
+Definition kverilog : @verilog_package_t Z :=
+  {| vp_ext_fn_specs := fun f => {| efr_name := ext_name f; efr_internal := false |} |}.
 
 (** [None] only if [kd_wf d] fails (KoikaUnit: a well-sized design
     converts); ccomp refuses such designs. *)
 Definition kpackage
-  : option (@koika_package_t unit string unit unit (index (kn d)) Empty_set) :=
+  : option (@koika_package_t unit string unit unit (index (kn d)) Z) :=
   match krule d with
   | Some b => Some (kpackage_of b)
   | None => None

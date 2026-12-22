@@ -41,7 +41,30 @@ Require Import Op Registers RTL RTLtyping Liveness.
 Require Import KIR RTLtoKIR HWStub UrsaStubspec UrsaStubspecPro UrsaCompiler.
 Require Import LanguageInterface Smallstep UrsaGenv UrsaDevice Invariant UrsaTyping.
 Require Import UrsaSplitproof.
-Require Import HWFast HWFast0 HWFast0proof HWFastproof HWNarrowproof UrsaFastLift.
+Require Import HWFast HWFast0 HWFast0proof HWFastproof HWNarrowproof UrsaAdapter UrsaXtick UrsaFastLift.
+
+(** ** The operations of the unit do not depend on the program *)
+
+Lemma opx_indep opts op args e:
+  tr_opx opts op args = Some e ->
+  forall (ge1: Genv.symtbl) sp1 vl m,
+  eval_operation ge1 sp1 op vl m = eval_operation native_ge Vundef op vl m.
+Proof.
+  unfold tr_opx. intros H. destruct (tr_operation op args) eqn:T.
+  - intros. clear H. destruct op; try reflexivity; cbn in T; try discriminate;
+    destruct a; try reflexivity; discriminate.
+  - destruct (o_ext opts); [|discriminate].
+    intros. destruct op; try reflexivity; cbn in H; discriminate.
+Qed.
+
+Lemma loadx_indep opts ch a args e:
+  tr_loadx opts ch a args = Some e ->
+  forall (ge1: Genv.symtbl) sp1 vl,
+  eval_addressing ge1 sp1 a vl = eval_addressing native_ge Vundef a vl.
+Proof.
+  unfold tr_loadx. destruct (o_ext opts); [|discriminate]. intros H. intros.
+  destruct a; try reflexivity; discriminate.
+Qed.
 
 (** ** Exits of chains, at the value level *)
 
@@ -55,7 +78,7 @@ Variable pcw: nat.
 Definition cexits (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (n: node) : list node :=
   snd (chain0 opts f pcw fuel first env cd nb false n).
 
-Lemma fits_first cd e: fits opts true cd e = true.
+Lemma fits_first cd env e w: fitx opts true cd env e w = true.
 Proof. reflexivity. Qed.
 
 Lemma ckind_code fuel first env cd nb n:
@@ -73,10 +96,12 @@ Proof.
   destruct (f.(fn_code)!n) as [i|]; [|intros; cbn; auto].
   destruct (fast_upcall0 opts i); [discriminate|].
   destruct i; intros K; try discriminate; cbn; rewrite ?(mem_addr_none opts NOMEM); cbn; auto.
-  - destruct (tr_operation o l); [|cbn; auto].
-    destruct (fits opts first cd _); [discriminate|cbn; auto].
+  - destruct (tr_opx opts o l); [|cbn; auto].
+    destruct (fitx opts first cd _ _ _); [discriminate|cbn; auto].
+  - destruct (tr_loadx opts m a l); [|cbn; auto].
+    destruct (fitx opts first cd _ _ _); [discriminate|cbn; auto].
   - destruct (tr_condition c l); [|cbn; auto].
-    destruct (fits opts first cd _); cbn [negb]; [|cbn; auto].
+    destruct (fitx opts first cd _ _ _); cbn [negb]; [|cbn; auto].
     destruct nb; discriminate.
 Qed.
 
@@ -88,15 +113,16 @@ Proof.
   destruct (fast_upcall0 opts i); [discriminate|].
   destruct i; try discriminate.
   - intros E; inv E; auto.
-  - destruct (tr_operation o l); [|discriminate]. destruct (fits _ _ _ _); [|discriminate]. intros E; inv E; auto.
-  - destruct (tr_condition c l); [|discriminate]. destruct (fits _ _ _ _); [|discriminate].
+  - destruct (tr_opx opts o l); [|discriminate]. destruct (fitx _ _ _ _ _ _); [|discriminate]. intros E; inv E; auto.
+  - destruct (tr_loadx opts m a l); [|discriminate]. destruct (fitx _ _ _ _ _ _); [|discriminate]. intros E; inv E; auto.
+  - destruct (tr_condition c l); [|discriminate]. destruct (fitx _ _ _ _ _ _); [|discriminate].
     destruct nb; [discriminate|]. intros E; inv E; auto.
 Qed.
 
 (** What the step of a busy unit at [n] does, by the kind of [n] in the
     chain. *)
 Lemma ckind_step fuel first env cd nb x m x':
-  vu_status x = st_busy -> vtick f m x x' ->
+  vu_status x = st_busy -> xtick opts f m x x' ->
   match ckind opts f fuel first env cd nb (vu_pc x) with
   | KStop => True
   | KEnd => vu_status x' = st_busy -> In (vu_pc x') (cexits fuel first env cd nb (vu_pc x))
@@ -105,17 +131,19 @@ Lemma ckind_step fuel first env cd nb x m x':
       List.incl (cexits fuel' false env' cd' nb' (vu_pc x')) (cexits fuel first env cd nb (vu_pc x))
   end.
 Proof.
-  intros B T. destruct (vtick_busy f m x x' B T) as (i & C & S).
+  intros B T. destruct (xtick_busy opts f m x x' B T) as (i & C & S).
   unfold ckind, cexits. destruct fuel as [|fuel]; [exact I|]. cbn [chain0]. rewrite C.
   rewrite (fast_upcall_nomem opts i NOMEM). unfold vstep_instr in S.
-  destruct (needs_upcall i) eqn:U.
+  destruct (xneeds opts i) eqn:U.
   - subst x'. cbn. intros E. unfold st_upcall, st_busy in E. discriminate.
   - destruct i; try contradiction; cbn in U.
     + subst x'. cbn. split; auto. split; auto. split; auto. apply List.incl_refl.
     + destruct S as (e & v & TR & EV & ->). rewrite TR.
-      destruct (fits opts first cd _); [|exact I]. cbn. split; auto. split; auto. split; auto. apply List.incl_refl.
+      destruct (fitx opts first cd _ _ _); [|exact I]. cbn. split; auto. split; auto. split; auto. apply List.incl_refl.
+    + destruct S as (e & va & v & TR & EA & LD & ->). rewrite TR.
+      destruct (fitx opts first cd _ _ _); [|exact I]. cbn. split; auto. split; auto. split; auto. apply List.incl_refl.
     + destruct S as (e & b & TR & EV & ->). rewrite TR.
-      destruct (fits opts first cd _); cbn [negb]; [|exact I].
+      destruct (fitx opts first cd _ _ _); cbn [negb]; [|exact I].
       destruct nb as [|nb].
       * cbn. intros _. destruct b; auto.
       * destruct (chain0 opts f pcw fuel false env _ nb false n) as [a1 x1] eqn:E1.
@@ -145,9 +173,10 @@ Lemma ckind_fresh fuel env cd nb n i:
   f.(fn_code)!n = Some i -> ckind opts f (S fuel) true env cd nb n <> KStop.
 Proof.
   intros C. unfold ckind. rewrite C. rewrite (fast_upcall_nomem opts i NOMEM).
-  destruct (needs_upcall i) eqn:U; [discriminate|].
+  destruct (xneeds opts i) eqn:U; [discriminate|].
   destruct i; cbn in U; try discriminate.
-  - destruct (tr_operation o l); [rewrite fits_first; discriminate | discriminate].
+  - destruct (tr_opx opts o l); [rewrite fits_first; discriminate | discriminate].
+  - destruct (tr_loadx opts m a l); [rewrite fits_first; discriminate | discriminate].
   - destruct (tr_condition c l); [rewrite fits_first; destruct nb; discriminate | discriminate].
 Qed.
 
@@ -193,8 +222,8 @@ Record hw_data (id: ident) (f tf: function) (env: regenv) (live: PMap.t Regset.t
   hd_stack: tf.(fn_stacksize) = f.(fn_stacksize);
   hd_shape: stub_shape_pro (stub_params id f env) tf.(fn_code) f live upcalls
                            (fst (prologue_of f)) (hkeep f upcalls) tf.(fn_entrypoint) sn;
-  hd_complete: forall n i, f.(fn_code)!n = Some i -> needs_upcall i = true -> In n upcalls;
-  hd_sound: forall n i, f.(fn_code)!n = Some i -> In n upcalls -> needs_upcall i = true;
+  hd_complete: forall n i, f.(fn_code)!n = Some i -> xneeds opts i = true -> In n upcalls;
+  hd_sound: forall n i, f.(fn_code)!n = Some i -> In n upcalls -> xneeds opts i = true;
   hd_mmio: mmio_decls_ok tp = true;
   hd_tf: type_function f = OK env;
   hd_exact: types_exact f env = true
@@ -760,7 +789,7 @@ Qed.
 
 Lemma exec_upcall_dispatch stk sp rs m d pc i:
   vu_status (d u) = st_upcall -> vu_cmd (d u) = cmd_none -> vu_pc (d u) = pc ->
-  (fn_code f)!pc = Some i -> needs_upcall i = true ->
+  (fn_code f)!pc = Some i -> xneeds opts i = true ->
   exists site rs',
      Plus TL (pending stk sp rs m, d) E0 (State stk tf sp site rs' m, d)
   /\ below rs rs'
@@ -846,8 +875,8 @@ Proof.
     + eapply plus_two.
       * apply exec_tick. intros [_ E]. rewrite CM in E. discriminate.
         unfold vfast_of. apply vfast_n_idle; auto. apply vfast_idle; auto.
-        assert (T: vtick (fast_fn f) m (d u) (xhead (d u) h)).
-        { unfold xhead. rewrite <- PC. apply vtick_resume; auto. }
+        assert (T: xtick opts (fast_fn f) m (d u) (xhead (d u) h)).
+        { unfold xhead. rewrite <- PC. apply xtick_resume; auto. }
         exact T.
       * apply BLK. unfold d1. apply vupd_same.
       * reflexivity.
@@ -857,8 +886,8 @@ Proof.
     + eapply plus_two.
       * apply exec_tick. intros [_ E]. rewrite CM in E. discriminate.
         unfold vfast_of. apply vfast_n_idle; auto. apply vfast_idle; auto.
-        assert (T: vtick (fast_fn f) m (d u) (xhead (d u) h)).
-        { unfold xhead. rewrite PC. apply (vtick_start (fast_fn f)); auto. }
+        assert (T: xtick opts (fast_fn f) m (d u) (xhead (d u) h)).
+        { unfold xhead. rewrite PC. apply (xtick_start opts (fast_fn f)); auto. }
         exact T.
       * apply BLK. unfold d1. apply vupd_same.
       * reflexivity.
@@ -965,11 +994,11 @@ Inductive match_states: nat -> RTL.state -> (RTL.state * vdev) -> Prop :=
 
 Lemma ckind_next_native f fuel first env cd nb n fuel' env' cd' nb' i:
   ckind opts f fuel first env cd nb n = KNext fuel' env' cd' nb' ->
-  f.(fn_code)!n = Some i -> needs_upcall i = false /\ (forall o, i <> Ireturn o).
+  f.(fn_code)!n = Some i -> xneeds opts i = false /\ (forall o, i <> Ireturn o).
 Proof.
   unfold ckind. destruct fuel as [|fuel]; [discriminate|]. intros K C. rewrite C in K.
   rewrite (fast_upcall_nomem opts i NOMEM) in K.
-  destruct (needs_upcall i) eqn:U; [discriminate|]. split; auto.
+  destruct (xneeds opts i) eqn:U; [discriminate|]. split; auto.
   destruct i; try discriminate; intros o E; discriminate.
 Qed.
 
@@ -992,11 +1021,11 @@ Proof.
   - apply IH; auto.
 Qed.
 
-Lemma fast_upcall_needs i: fast_upcall opts i = needs_upcall i.
+Lemma fast_upcall_needs i: fast_upcall opts i = xneeds opts i.
 Proof. rewrite (fast_upcall_eq opts NOMEM NOFPU). apply fast_upcall_nomem; auto. Qed.
 
 Lemma fast_upcall_nodes_sound f pcw n i:
-  f.(fn_code)!n = Some i -> In n (fast_upcall_nodes opts f pcw) -> needs_upcall i = true.
+  f.(fn_code)!n = Some i -> In n (fast_upcall_nodes opts f pcw) -> xneeds opts i = true.
 Proof.
   intros C. unfold fast_upcall_nodes. rewrite PTree.fold_spec.
   assert (G: forall l acc,
@@ -1011,7 +1040,7 @@ Proof.
 Qed.
 
 Lemma fast_upcall_nodes_complete f pcw n i:
-  f.(fn_code)!n = Some i -> needs_upcall i = true -> In n (fast_upcall_nodes opts f pcw).
+  f.(fn_code)!n = Some i -> xneeds opts i = true -> In n (fast_upcall_nodes opts f pcw).
 Proof.
   intros C NU. unfold fast_upcall_nodes. rewrite PTree.fold_spec.
   apply PTree.elements_correct in C.
@@ -1069,25 +1098,25 @@ Proof. intros K. apply (proj1 (stub_keep_ok _ _ _ _ K)). Qed.
 (** Native instructions do not define the registers that the stub keeps. *)
 Lemma native_keep stk sp pc rs m t pc' rs' m' i:
   RTL.step ge (State stk f sp pc rs m) t (State stk f sp pc' rs' m') ->
-  f.(fn_code)!pc = Some i -> needs_upcall i = false ->
+  f.(fn_code)!pc = Some i -> xneeds opts i = false ->
   forall r, keeps r -> rs' # r = rs # r.
 Proof.
   intros STEP C NU r K. destruct (stub_keep_ok _ _ _ _ K) as [_ ND].
   specialize (ND _ _ C (fun IN => ltac:(rewrite (hd_sound _ _ _ _ _ _ _ HW _ _ C IN) in NU; discriminate))).
   inv STEP; match goal with H: (fn_code f)!_ = Some _ |- _ => rewrite C in H; inv H end;
-    cbn in NU, ND; try discriminate; auto.
-  apply Regmap.gso. intro; subst; auto.
+    cbn in NU, ND; try discriminate; auto; apply Regmap.gso; intro; subst; auto.
 Qed.
 
 (** Native instructions keep the source's registers well typed. *)
 Lemma native_wt stk sp pc rs m t pc' rs' m' i:
   RTL.step ge (State stk f sp pc rs m) t (State stk f sp pc' rs' m') ->
-  f.(fn_code)!pc = Some i -> needs_upcall i = false -> wt_regset env rs -> wt_regset env rs'.
+  f.(fn_code)!pc = Some i -> xneeds opts i = false -> wt_regset env rs -> wt_regset env rs'.
 Proof.
   intros STEP C NU W.
   inv STEP; match goal with H: (fn_code f)!_ = Some _ |- _ => rewrite C in H; inv H end;
     cbn in NU; try discriminate; auto.
   eapply wt_exec_Iop; eauto. eapply wt_instrs; eauto.
+  eapply wt_exec_Iload; eauto. eapply wt_instrs; eauto.
 Qed.
 
 Lemma succ_small pc i s:
@@ -1105,7 +1134,7 @@ Proof.
 Qed.
 
 Lemma saved_bounded pc i r:
-  f.(fn_code)!pc = Some i -> needs_upcall i = true -> In r (live_after live pc) -> Ple r mr.
+  f.(fn_code)!pc = Some i -> xneeds opts i = true -> In r (live_after live pc) -> Ple r mr.
 Proof.
   intros C NU IN. apply (hd_live_bounded _ _ _ _ _ _ _ HW). apply in_or_app. right. apply in_or_app. right.
   apply in_concat. exists (live_after live pc). split; auto. apply in_map.
@@ -1113,7 +1142,7 @@ Proof.
 Qed.
 
 Lemma uses_bounded pc i r:
-  f.(fn_code)!pc = Some i -> needs_upcall i = true ->
+  f.(fn_code)!pc = Some i -> xneeds opts i = true ->
   In r (service_uses (live_after live pc) i) -> Ple r mr.
 Proof.
   intros C NU IN. unfold service_uses in IN. rewrite nodup_regs_in in IN.
@@ -1124,7 +1153,7 @@ Qed.
 
 (** The stub resumes the unit at heads only. *)
 Lemma resume_head pc i s:
-  f.(fn_code)!pc = Some i -> needs_upcall i = true -> In s (successors_instr i) -> sts!s <> None.
+  f.(fn_code)!pc = Some i -> xneeds opts i = true -> In s (successors_instr i) -> sts!s <> None.
 Proof.
   intros C NU IN. apply (fast_resume_in_n opts NOMEM NOFPU f CHECK).
   unfold upcall_succs. apply (fold_upcall_in (fast_upcall opts) (fun _ i => successors_instr i) _ pc i); auto.
@@ -1148,10 +1177,10 @@ Qed.
 (** A native step of the source is a step of the unit. *)
 Lemma native_tick stk sp pc rs m t s' x i:
   RTL.step ge (State stk f sp pc rs m) t s' ->
-  f.(fn_code)!pc = Some i -> needs_upcall i = false -> (forall o, i <> Ireturn o) ->
+  f.(fn_code)!pc = Some i -> xneeds opts i = false -> (forall o, i <> Ireturn o) ->
   vu_status x = st_busy -> vu_pc x = pc -> agree (L pc) (vu_regs x) rs ->
   exists pc' rs' x',
-     s' = State stk f sp pc' rs' m /\ t = E0 /\ vtick ff m x x'
+     s' = State stk f sp pc' rs' m /\ t = E0 /\ xtick opts ff m x x'
   /\ vu_pc x' = pc' /\ vu_status x' = st_busy /\ vu_cmd x' = vu_cmd x /\ vu_ret x' = vu_ret x
   /\ agree (L pc') (vu_regs x') rs'.
 Proof.
@@ -1165,29 +1194,39 @@ Proof.
     cbn in NU; try discriminate.
   - (* Inop *)
     do 3 eexists. split; [reflexivity|]. split; [reflexivity|]. split.
-    { apply vtick_nop; auto. exact C. }
+    { apply xtick_nop; auto. exact C. }
     cbn. repeat (split; [reflexivity|]).
     intros r IN. apply AFTER with pc'; cbn; auto.
   - (* Iop *)
-    destruct (tr_operation op args) as [e|] eqn:TR; [|discriminate].
+    destruct (tr_opx opts op args) as [e|] eqn:TR; [|discriminate].
     do 3 eexists. split; [reflexivity|]. split; [reflexivity|]. split.
-    { eapply vtick_op; eauto.
+    { eapply xtick_op; eauto.
       rewrite (regs_agree_list _ rs) by (intros; apply USES; auto).
-      erewrite native_op_indep by eauto. eauto. }
+      rewrite <- (opx_indep opts op args e TR ge sp). eauto. }
     cbn. repeat (split; [reflexivity|]).
     intros r IN. destruct (peq r res).
+    + subst. rewrite !Regmap.gss. auto.
+    + rewrite !Regmap.gso by auto. apply AFTER with pc'; cbn; auto.
+  - (* Iload *)
+    destruct (tr_loadx opts chunk addr args) as [e|] eqn:TR; [|discriminate].
+    do 3 eexists. split; [reflexivity|]. split; [reflexivity|]. split.
+    { eapply xtick_load; eauto.
+      rewrite (regs_agree_list _ rs) by (intros; apply USES; auto).
+      rewrite <- (loadx_indep opts chunk addr args e TR ge sp). eauto. }
+    cbn. repeat (split; [reflexivity|]).
+    intros r IN. destruct (peq r dst).
     + subst. rewrite !Regmap.gss. auto.
     + rewrite !Regmap.gso by auto. apply AFTER with pc'; cbn; auto.
   - (* Icond *)
     destruct (tr_condition cond args) as [e|] eqn:TR; [|discriminate].
     do 3 eexists. split; [reflexivity|]. split; [reflexivity|]. split.
-    { eapply vtick_cond; eauto.
+    { eapply xtick_cond; eauto.
       rewrite (regs_agree_list _ rs) by (intros; apply USES; auto). eauto. }
     cbn. repeat (split; [reflexivity|]).
     intros r IN. apply AFTER with (if b then ifso else ifnot); cbn; auto. destruct b; auto.
   - (* Ijumptable *)
     do 3 eexists. split; [reflexivity|]. split; [reflexivity|]. split.
-    { eapply vtick_jump; eauto. rewrite USES by (cbn; auto). eauto. }
+    { eapply xtick_jump; eauto. rewrite USES by (cbn; auto). eauto. }
     cbn. repeat (split; [reflexivity|]).
     intros r IN. apply AFTER with pc'; cbn; auto. eapply list_nth_z_in; eauto.
   - (* Ireturn *)
@@ -1198,7 +1237,7 @@ Qed.
     the registers the instruction uses. *)
 Lemma upcall_service sp pc i m stk' rs' d:
   vu_status (d u) = st_upcall -> vu_cmd (d u) = cmd_none -> vu_pc (d u) = pc ->
-  f.(fn_code)!pc = Some i -> needs_upcall i = true ->
+  f.(fn_code)!pc = Some i -> xneeds opts i = true ->
   (forall r, In r (service_uses (live_after live pc) i) -> Val.has_type (vu_regs (d u)) # r (env r)) ->
   exists exec rs3,
      Plus TL (pending id f tf sn stk' sp rs' m, d) E0 (State stk' tf sp exec rs3 m, d)
@@ -1227,7 +1266,7 @@ Qed.
 Lemma resume_suffix stk stk' sp n defs s rs rs3 m d2 pc i:
   writeback_at P tf.(fn_code) n defs s (sn_loop sn) ->
   (forall r, In r defs -> Ple r mr) ->
-  f.(fn_code)!pc = Some i -> needs_upcall i = true -> In s (successors_instr i) ->
+  f.(fn_code)!pc = Some i -> xneeds opts i = true -> In s (successors_instr i) ->
   match_stackframes stk stk' ->
   others_ready d2 u -> vu_status (d2 u) <> st_busy ->
   (forall r, Regset.In r (L s) -> In r defs -> rs3 # r = rs # r) ->
@@ -1304,7 +1343,7 @@ Proof.
   destruct (ckind opts ff fuel first cenv cd nb pc) as [| |fuel' cenv' cd' nb'] eqn:K.
   - congruence.
   - (* the step ends the chain: the unit runs the block in one cycle *)
-    assert (NATIVE: needs_upcall i = false -> (forall o, i <> Ireturn o) ->
+    assert (NATIVE: xneeds opts i = false -> (forall o, i <> Ireturn o) ->
       exists i' s2', (Plus TL (pending id f tf sn stk' sp rs' m, d) t s2'
                       \/ (Star TL (pending id f tf sn stk' sp rs' m, d) t s2' /\ (i' < fuel)%nat))
                   /\ match_states i' s' s2').
@@ -1322,7 +1361,7 @@ Proof.
       - apply vprefix_refl.
       - cbn. rewrite E2. cbn. apply nregs_agree; auto. eapply native_wt; eauto.
       - intros r Kr. rewrite KP by auto. symmetry. exact (native_keep _ _ _ _ _ _ _ _ _ _ STEP C NU r Kr). }
-    assert (UPC: needs_upcall i = true ->
+    assert (UPC: xneeds opts i = true ->
       exists exec rs3 d2,
          Plus TL (pending id f tf sn stk' sp rs' m, d) E0 (State stk' tf sp exec rs3 m, d2)
       /\ exec_at P tf.(fn_code) (live_after live pc) i exec (sn_loop sn)
@@ -1333,7 +1372,7 @@ Proof.
       /\ (forall r, keeps r -> rs3 # r = rs # r)).
     { intros NU.
       set (x2 := mkvunit st_upcall (vu_cmd x) (vu_pc x) (vu_ret x) (vu_regs x)).
-      assert (T: vtick ff m x x2) by (apply vtick_upcall with i; auto; rewrite PC; exact C).
+      assert (T: xtick opts ff m x x2) by (apply xtick_upcall with i; auto; rewrite PC; exact C).
       destruct (CYCLE x2) as (d2 & S2 & O2 & E2).
       { eapply vchain_end; eauto. rewrite PC; auto. }
       assert (RG2: forall r, (vu_regs x) # r = rs # r -> (vu_regs (d2 u)) # r = rs # r).
@@ -1373,9 +1412,9 @@ Proof.
     + (* Inop *)
       apply NATIVE; [reflexivity | congruence].
     + (* Iop *)
-      destruct (tr_operation op args) as [e|] eqn:TR.
+      destruct (tr_opx opts op args) as [e|] eqn:TR.
       * apply NATIVE; [cbn; rewrite TR; auto | congruence].
-      * assert (NU: needs_upcall (Iop op args res pc') = true) by (cbn; rewrite TR; auto).
+      * assert (NU: xneeds opts (Iop op args res pc') = true) by (cbn; rewrite TR; auto).
         destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & _ & K3).
         edestruct (resume_suffix stk stk' sp k (res :: nil) pc' (rs # res <- v) (rs3 # res <- v) m d2)
           as (s2' & S' & M'); eauto.
@@ -1390,7 +1429,9 @@ Proof.
            rewrite (regs_agree_list _ rs) by auto. eauto.
            apply plus_star; eauto. reflexivity. reflexivity.
     + (* Iload *)
-      match type of C with _ = Some ?i => assert (NU: needs_upcall i = true) by reflexivity end.
+      destruct (tr_loadx opts chunk addr args) as [e|] eqn:TR.
+      { apply NATIVE; [cbn; rewrite TR; auto | congruence]. }
+      match type of C with _ = Some ?i => assert (NU: xneeds opts i = true) by (cbn; rewrite TR; auto) end.
       destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & _ & K3).
       edestruct (resume_suffix stk stk' sp k (dst :: nil) pc' (rs # dst <- v) (rs3 # dst <- v) m d2)
         as (s2' & S' & M'); eauto.
@@ -1405,7 +1446,7 @@ Proof.
         rewrite (regs_agree_list _ rs) by auto. eauto. eauto.
         apply plus_star; eauto. reflexivity. reflexivity.
     + (* Istore *)
-      match type of C with _ = Some ?i => assert (NU: needs_upcall i = true) by reflexivity end.
+      match type of C with _ = Some ?i => assert (NU: xneeds opts i = true) by reflexivity end.
       destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & _ & K3).
       edestruct (resume_suffix stk stk' sp k nil pc' rs rs3 m' d2) as (s2' & S' & M'); eauto.
       * intros r [].
@@ -1417,7 +1458,7 @@ Proof.
         rewrite U3 by (cbn; auto). eauto.
         apply plus_star; eauto. reflexivity. reflexivity.
     + (* Icall *)
-      match type of C with _ = Some ?i => assert (NU: needs_upcall i = true) by reflexivity end.
+      match type of C with _ = Some ?i => assert (NU: xneeds opts i = true) by reflexivity end.
       destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & SV3 & K3).
       destruct (find_function_translated _ fd FF) as (tfd & TF & MF).
       exists O. eexists (Callstate (Stackframe res tf sp k rs3 :: stk') _ rs##args m, d2). split.
@@ -1435,7 +1476,7 @@ Proof.
            apply filter_In. split; auto. apply negb_true_iff, Pos.eqb_neq. auto.
         -- intros u'. destruct (Int.eq_dec u' u). subst; auto. apply OR2; auto.
     + (* Itailcall *)
-      match type of C with _ = Some ?i => assert (NU: needs_upcall i = true) by reflexivity end.
+      match type of C with _ = Some ?i => assert (NU: xneeds opts i = true) by reflexivity end.
       destruct (UPC NU) as (exec & rs3 & d2 & S & CE & OR2 & RD2 & NB2 & RG2 & U3 & _ & K3).
       destruct (find_function_translated _ fd FF) as (tfd & TF & MF).
       exists O. eexists (Callstate stk' _ rs##args m', d2). split.
@@ -1450,7 +1491,7 @@ Proof.
       * eapply ms_call; auto.
         intros u'. destruct (Int.eq_dec u' u). subst; auto. apply OR2; auto.
     + (* Ibuiltin *)
-      match type of C with _ = Some ?i => assert (NU: needs_upcall i = true) by reflexivity end.
+      match type of C with _ = Some ?i => assert (NU: xneeds opts i = true) by reflexivity end.
       destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & _ & K3).
       assert (NS' := no_splitlong id f tf env live upcalls sn HW _ _ _ _ _ C).
       edestruct (resume_suffix stk stk' sp k (params_of_builtin_res res) pc'
@@ -1473,7 +1514,7 @@ Proof.
     + (* Icond *)
       destruct (tr_condition cond args) as [e|] eqn:TR.
       * apply NATIVE; [cbn; rewrite TR; auto | congruence].
-      * assert (NU: needs_upcall (Icond cond args ifso ifnot) = true) by (cbn; rewrite TR; auto).
+      * assert (NU: xneeds opts (Icond cond args ifso ifnot) = true) by (cbn; rewrite TR; auto).
         destruct (UPC NU) as (exec & rs3 & d2 & S & (k1 & k2 & CE & WB1 & WB2) & OR2 & RD2 & NB2 & RG2 & U3 & _ & K3).
         edestruct (resume_suffix stk stk' sp (if b then k1 else k2) nil (if b then ifso else ifnot) rs rs3 m d2)
           as (s2' & S' & M'); eauto.
@@ -1490,7 +1531,7 @@ Proof.
     + (* Ireturn *)
       match type of FR with Mem.free _ ?bb _ _ = Some ?m2 => rename bb into blk; rename m2 into mret end.
       set (x2 := mkvunit st_done (vu_cmd x) (vu_pc x) (regmap_optget or Vundef (vu_regs x)) (vu_regs x)).
-      assert (T: vtick ff m x x2) by (apply vtick_return; auto).
+      assert (T: xtick opts ff m x x2) by (apply xtick_return; auto).
       destruct (CYCLE x2) as (d2 & S2 & O2 & E2).
       { eapply vchain_end; eauto. }
       assert (ST2: vu_status (d2 u) = st_done) by (rewrite E2; reflexivity).

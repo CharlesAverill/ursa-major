@@ -39,6 +39,7 @@ Fixpoint omul (e: kexpr) : kexpr :=
       else KEbinop KMul (omul e1) (omul e2)
   | KEbinop op e1 e2 => KEbinop op (omul e1) (omul e2)
   | KEmux c e1 e2 => KEmux (omul c) (omul e1) (omul e2)
+  | KEext f e1 e2 => KEext f (omul e1) (omul e2)
   end.
 
 Fixpoint oact (a: kaction) : kaction :=
@@ -54,7 +55,7 @@ Fixpoint oact (a: kaction) : kaction :=
 Lemma kwidth_eval st e:
   wf_kexpr W mapped e = true -> fst (eval_kexpr W st e) = kwidth W e.
 Proof.
-  induction e as [w v|r|op e1 IH1|op e1 IH1 e2 IH2|c IHc e1 IH1 e2 IH2]; cbn; intros WF; auto.
+  induction e as [w v|r|op e1 IH1|op e1 IH1 e2 IH2|c IHc e1 IH1 e2 IH2|f e1 IH1 e2 IH2]; cbn; intros WF; auto.
   - specialize (IH1 WF). destruct (eval_kexpr W st e1) as [w1 x1]; cbn in IH1 |- *.
     destruct op; cbn; auto.
   - apply andb_true_iff in WF as [WF E]. apply andb_true_iff in WF as [W1 W2].
@@ -112,7 +113,7 @@ Lemma omul_props e:
   kwidth W (omul e) = kwidth W e /\ wf_kexpr W mapped (omul e) = true /\
   forall st, eval_kexpr W st (omul e) = eval_kexpr W st e.
 Proof.
-  induction e as [w v|r|op e1 IH1|op e1 IH1 e2 IH2|c IHc e1 IH1 e2 IH2]; intros WF;
+  induction e as [w v|r|op e1 IH1|op e1 IH1 e2 IH2|c IHc e1 IH1 e2 IH2|f e1 IH1 e2 IH2]; intros WF;
     cbn [omul]; auto.
   - cbn [wf_kexpr] in WF. destruct (IH1 WF) as (K1 & F1 & E1).
     split; [destruct op; cbn; auto|]. split; [cbn; auto|].
@@ -139,6 +140,11 @@ Proof.
     destruct (IH2 W2) as (K2 & F2 & E2).
     split; [cbn; auto|]. split; [cbn; rewrite FC, F1, F2, K1, K2, E; auto|].
     intros st. cbn. rewrite EC, E1, E2. auto.
+  - cbn [wf_kexpr] in WF. apply andb_true_iff in WF as [WF S2]. apply andb_true_iff in WF as [WF S1].
+    apply andb_true_iff in WF as [W1 W2].
+    destruct (IH1 W1) as (K1 & F1 & E1). destruct (IH2 W2) as (K2 & F2 & E2).
+    split; [reflexivity|]. split; [cbn [wf_kexpr]; rewrite F1, F2, K1, K2, S1, S2; auto|].
+    intros st. cbn. rewrite E1, E2. auto.
 Qed.
 
 Lemma oact_props a:

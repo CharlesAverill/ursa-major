@@ -22,7 +22,7 @@ Proof. unfold mem_addr. rewrite NOMEM. auto. Qed.
 Lemma fast_upcall_eq i: fast_upcall opts i = fast_upcall0 opts i.
 Proof.
   destruct i; simpl; rewrite ?mem_addr_none; auto.
-  destruct (tr_operation o l); auto. destruct (fpu_op o l) as [[[? ?] ?]|]; auto.
+  destruct (tr_opx opts o l); auto. destruct (fpu_op o l) as [[[? ?] ?]|]; auto.
   rewrite NOFPU; auto.
 Qed.
 
@@ -58,12 +58,16 @@ Proof.
   destruct i; simpl in U; rewrite ?mem_addr_none in U; try discriminate.
   - (* Inop *) apply IH.
   - (* Iop *)
-    destruct (tr_operation o l) eqn:T; try discriminate.
-    match goal with |- context [fits ?o ?a ?b ?c] => destruct (fits o a b c) end;
+    destruct (tr_opx opts o l) eqn:T; try discriminate.
+    match goal with |- context [if fitx ?o ?a ?b ?c ?d ?e then _ else _] => destruct (fitx o a b c d e) end;
+      [apply IH | rewrite flush_eq; auto].
+  - (* Iload *)
+    destruct (tr_loadx opts m a l) eqn:T; try discriminate.
+    match goal with |- context [if fitx ?o ?a ?b ?c ?d ?e then _ else _] => destruct (fitx o a b c d e) end;
       [apply IH | rewrite flush_eq; auto].
   - (* Icond *)
     destruct (tr_condition c l) eqn:T; try discriminate.
-    match goal with |- context [negb (fits ?o ?a ?b ?c)] => destruct (fits o a b c) end;
+    match goal with |- context [negb (fitx ?o ?a ?b ?c ?d ?e)] => destruct (fitx o a b c d e) end;
       simpl; [|rewrite flush_eq; auto].
     destruct nb as [|nb'].
     + rewrite flush_eq. auto.

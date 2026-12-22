@@ -126,6 +126,7 @@ let rec kexpr_of (s: S.t) : K.kexpr =
   | S.List [S.Atom "zext"; w; e] -> K.KEunop (K.KZExt (int_of w), kexpr_of e)
   | S.List [S.Atom "slice"; o; w; e] -> K.KEunop (K.KSlice (int_of o, int_of w), kexpr_of e)
   | S.List [S.Atom "mux"; c; a; b] -> K.KEmux (kexpr_of c, kexpr_of a, kexpr_of b)
+  | S.List [S.Atom "ext"; f; a; b] -> K.KEext (kz_of_z (Z.of_string (atom f)), kexpr_of a, kexpr_of b)
   | S.List [S.Atom op; a; b] ->
       (match List.assoc_opt op binops with
        | Some o -> K.KEbinop (o, kexpr_of a, kexpr_of b)
@@ -146,6 +147,7 @@ let atomi n = S.Atom (string_of_int n)
 let sexp_of_kreg = function
   | K.KRcmd -> S.Atom "cmd" | K.KRstatus -> S.Atom "status" | K.KRpc -> S.Atom "pc"
   | K.KRret -> S.Atom "ret" | K.KRpseudo p -> S.List [S.Atom "r"; S.Atom (Z.to_string (z_of_pos p))]
+  | K.KRext _ -> assert false   (* not a register *)
 
 let rec sexp_of_kexpr = function
   | K.KEconst (w, v) -> S.List [S.Atom "const"; atomi w; S.Atom (Z.to_string (z_of_kz v))]
@@ -158,6 +160,7 @@ let rec sexp_of_kexpr = function
       let name = fst (List.find (fun (_, o) -> o = op) binops) in
       S.List [S.Atom name; sexp_of_kexpr a; sexp_of_kexpr b]
   | K.KEmux (c, a, b) -> S.List [S.Atom "mux"; sexp_of_kexpr c; sexp_of_kexpr a; sexp_of_kexpr b]
+  | K.KEext (f, a, b) -> S.List [S.Atom "ext"; S.Atom (Z.to_string (z_of_kz f)); sexp_of_kexpr a; sexp_of_kexpr b]
 
 let rec sexp_of_kaction = function
   | K.KAskip -> S.List [S.Atom "skip"]
@@ -191,15 +194,15 @@ let modname d =
 
 let coq_string s = List.init (String.length s) (String.get s)
 
-let package d : (unit, char list, unit, unit, int, K.empty_set) Cuttlebone.Extr.koika_package_t =
+let package d : (unit, char list, unit, unit, int, K.z) Cuttlebone.Extr.koika_package_t =
   let kd = kdesign_of d in
   if not (K.kd_wf kd) then fail "%s: the design is not well-sized (KIRwf.kd_wf)" d.name;
   match K.kpackage (coq_string (modname d)) kd with
   | Some kp -> Obj.magic kp
   | None -> fail "%s: the design does not convert to Kôika" d.name
 
-let sim_package : K.empty_set Cuttlebone.Extr.sim_package_t = Obj.magic K.ksim
-let verilog_package : K.empty_set Cuttlebone.Extr.verilog_package_t = Obj.magic K.kverilog
+let sim_package : K.z Cuttlebone.Extr.sim_package_t = Obj.magic K.ksim
+let verilog_package : K.z Cuttlebone.Extr.verilog_package_t = Obj.magic K.kverilog
 
 (* ---------- MMIO bus (simulation) ---------- *)
 
@@ -217,11 +220,36 @@ let upcall_kinds =
   List.mapi (fun i k -> (k, i))
     ["load-stack"; "store-stack"; "load"; "store"; "call"; "builtin"; "cond"; "op"; "other"]
 
+let rec ext_codes (s: S.t) : int list =
+  match s with
+  | S.List (S.Atom "ext" :: f :: l) -> int_of f :: List.concat_map ext_codes l
+  | S.List l -> List.concat_map ext_codes l
+  | S.Atom _ -> []
+
 let bus_unit buf d =
   let p fmt = Printf.bprintf buf fmt in
   let m = modname d in
   p "\n// ---------------- unit %d: %s (Koika module %s) ----------------\n" d.unit_id d.name m;
-  p "namespace %s_ns {\nstruct extfuns {};\n" m;
+  (* requests to the adapter (KIR.KEext, -fhw-ext): memory loads (code 256 +
+     size) and floating-point operations, answered within the cycle.  The
+     clock waits for the slowest answer of the cycle: [ext_stall]. *)
+  let codes = List.sort_uniq compare (ext_codes d.rule) in
+  p "namespace %s_ns {\n" m;
+  p "static std::uint64_t ext_stall = 0;\nstatic ursa_unit_stats* ext_st = nullptr;\n";
+  p "struct extfuns {\n";
+  List.iter (fun c ->
+      p "  bits<64> ext_%d(bits<128> v) {\n    std::uint64_t a = (std::uint64_t) (v.v >> 64), b = (std::uint64_t) v.v;\n" c;
+      if c >= 256 then begin
+        p "    (void) b; std::uint64_t r = 0; std::memcpy(&r, (const void*)(std::uintptr_t) a, %d);\n" (c - 256);
+        p "    ext_stall = std::max(ext_stall, std::max<std::uint64_t>(1, ursa_mem_latency()));\n    if (ext_st) ext_st->mem_loads++;\n";
+        p "    if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: load %d byte(s) at 0x%%llx -> 0x%%llx\\n\", (unsigned long long) a, (unsigned long long) r);\n" d.name (c - 256)
+      end else begin
+        p "    std::uint64_t r = ursa_fpu(\"%s\", %d, a, b);\n" d.name c;
+        p "    ext_stall = std::max(ext_stall, ursa_fpu_latency(%d));\n    if (ext_st) ext_st->fpu_ops++;\n" c;
+        p "    if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: fpu op %d -> 0x%%llx\\n\", (unsigned long long) r);\n" d.name c
+      end;
+      p "    return bits<64>::mk(r);\n  }\n") codes;
+  p "};\n";
   p "struct unit_t final : public module_%s<extfuns> {\n" m;
   p "  std::uint64_t cycles = 0;\n";
   p "  std::uint64_t get(int idx) {\n    auto& s = this->Log.state;\n    switch (idx) {\n";
@@ -332,7 +360,8 @@ let bus_unit buf d =
        p "    }\n";
        p "  }\n"
    | _ ->
-       p "  void step() { this->cycle(); cycles++; }\n");
+       if codes = [] then p "  void step() { this->cycle(); cycles++; }\n"
+       else p "  void step() {\n    ext_stall = 0; this->cycle(); cycles += 1 + ext_stall;\n    if (ext_st) ext_st->mem_stall_cycles += ext_stall;\n  }\n");
   p "};\n}\n";
   p "static const char* %s_desc(std::uint64_t pc) {\n  switch (pc) {\n" m;
   List.iter (fun (n, txt) -> p "  case %d: return %S;\n" n txt) d.descs;
@@ -348,7 +377,7 @@ let bus_unit buf d =
   (if d.memport <> [] then
      p "static %s_ns::unit_t& %s_get() { if (!%s_inst) { %s_inst = new %s_ns::unit_t(); %s_inst->st = &%s_stats; } return *%s_inst; }\n" m m m m m m m m
    else
-     p "static %s_ns::unit_t& %s_get() { if (!%s_inst) %s_inst = new %s_ns::unit_t(); return *%s_inst; }\n" m m m m m m);
+     p "static %s_ns::unit_t& %s_get() { if (!%s_inst) { %s_inst = new %s_ns::unit_t(); %s_ns::ext_st = &%s_stats; } return *%s_inst; }\n" m m m m m m m m);
   (* read *)
   p "static std::uint64_t %s_read(int idx) {\n  char nb[16];\n  auto& u = %s_get();\n" m m;
   p "  %s_stats.reads++;\n" m;

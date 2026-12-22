@@ -40,6 +40,7 @@ let rec expr oc = function
   | KEunop (KSlice (o, w), e) -> fprintf oc "(slice %d %d %a)" (Nat.to_int o) (Nat.to_int w) expr e
   | KEbinop (op, e1, e2) -> fprintf oc "(%s %a %a)" (binop op) expr e1 expr e2
   | KEmux (c, e1, e2) -> fprintf oc "(mux %a %a %a)" expr c expr e1 expr e2
+  | KEext (f, e1, e2) -> fprintf oc "(ext %s %a %a)" (Z.to_string f) expr e1 expr e2
 
 let rec action oc = function
   | KAskip -> output_string oc "(skip)"
@@ -171,7 +172,7 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
   fprintf oc " (regs";
   List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) d.kd_regs;
   fprintf oc ")\n";
-  if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport then begin
+  if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport && not !Ursaaux.option_hw_ext then begin
     let mp = HWFast.mport_of f in
     let r x = P.to_int32 x in
     (* load port, then store port (HWFast.mport) *)
@@ -199,7 +200,7 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
         (r lp.HWFast.lp_data) (r lp.HWFast.lp_resp)
     done
   end;
-  if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport then begin
+  if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport && not !Ursaaux.option_hw_ext then begin
     (* For synthesis wrappers (comparison/ursa_bus.py): the registers the
        memory and FPU adapters read (memout) and write (memin), wired to
        them directly on a board, and the partition slots, which nothing
@@ -242,7 +243,7 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
                  HWFast.o_memport = true; HWFast.o_lports = Camlcoq.Nat.of_int 1;
                  HWFast.o_fports = Camlcoq.Nat.of_int 0; HWFast.o_narrow = true;
                  HWFast.o_sports = Camlcoq.Nat.of_int 1; HWFast.o_partition = Camlcoq.Nat.of_int 0;
-                 HWFast.o_hwinline = false } in
+                 HWFast.o_hwinline = false; HWFast.o_ext = false } in
     fprintf oc " (narrow";
     List.iter (fun (r, _) -> fprintf oc " %ld" (P.to_int32 r)) (Maps.PTree.elements (HWFast.narrow_regs opts f));
     fprintf oc ")\n"

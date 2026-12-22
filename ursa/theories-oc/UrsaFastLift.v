@@ -19,7 +19,7 @@ Require Import CallconvBig Injp Ext CAnew Composition CA.
 Require Import ValueAnalysis Invariant.
 Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice UrsaCircuit UrsaUnit.
 Require Import UrsaSplitproof UrsaLayer2 UrsaLayer3 UrsaVRel UrsaKAsm UrsaKAsmProof.
-Require Import HWFast HWFast0 HWFast0proof HWFastproof HWNarrowproof.
+Require Import HWFast HWFast0 HWFast0proof HWFastproof HWNarrowproof UrsaAdapter UrsaXtick.
 Require KoikaUnit.
 Require Asm.
 From Stdlib Require Import Classical.
@@ -71,9 +71,9 @@ Proof.
   induction C as [fuel first env cd nb x K | fuel first env cd nb x x' K T
                  | fuel first env cd nb x x1 x' fuel' env' cd' nb' K T V IH]; intros x2 X.
   - exists x2. split; auto. apply vchain_stop. rewrite <- (vi_pc _ _ _ X). auto.
-  - destruct (vtick_inject R w (fast_fn f0) m1 m2 x x' x2 M X T) as (x2' & T2 & X').
+  - destruct (xtick_inject R w opts (fast_fn f0) m1 m2 x x' x2 M X T) as (x2' & T2 & X').
     exists x2'. split; auto. apply vchain_end; auto. rewrite <- (vi_pc _ _ _ X). auto.
-  - destruct (vtick_inject R w (fast_fn f0) m1 m2 x x1 x2 M X T) as (x3 & T2 & X1).
+  - destruct (xtick_inject R w opts (fast_fn f0) m1 m2 x x1 x2 M X T) as (x3 & T2 & X1).
     destruct (IH x3 X1) as (x2' & C2 & X').
     exists x2'. split; auto. eapply vchain_next; eauto. rewrite <- (vi_pc _ _ _ X). eauto.
 Qed.
@@ -85,7 +85,7 @@ Lemma vfast_inject1 m1 m2 x1 x1' x2:
 Proof.
   intros M X V.
   destruct V as [x x' NB T | x B N | x x' B N C].
-  - destruct (vtick_inject R w (fast_fn f0) m1 m2 x x' x2 M X T) as (x2' & T2 & X').
+  - destruct (xtick_inject R w opts (fast_fn f0) m1 m2 x x' x2 M X T) as (x2' & T2 & X').
     exists x2'. split; auto. apply vfast_idle; auto. rewrite <- (vi_status _ _ _ X). auto.
   - exists x2. split; auto. apply vfast_lost.
     + rewrite <- (vi_status _ _ _ X). auto.
@@ -133,8 +133,8 @@ Lemma vchain_ranges opts f0 m fuel first env cd nb x x':
   vchain opts (fast_fn f0) m fuel first env cd nb x x' -> vranges f0 x -> vranges f0 x'.
 Proof.
   intros N1 N2 B C V. induction V; intros RG; auto.
-  - exact (vtick_ranges (fast_fn f0) m x x' (fast_bounds opts f0 N1 N2 B C) H0 RG).
-  - apply IHV. exact (vtick_ranges (fast_fn f0) m x x1 (fast_bounds opts f0 N1 N2 B C) H0 RG).
+  - exact (xtick_ranges opts (fast_fn f0) m x x' (fast_bounds opts f0 N1 N2 B C) H0 RG).
+  - apply IHV. exact (xtick_ranges opts (fast_fn f0) m x x1 (fast_bounds opts f0 N1 N2 B C) H0 RG).
 Qed.
 
 Lemma vfast_ranges opts f0 m x x':
@@ -146,7 +146,7 @@ Proof.
   assert (G: forall y, vfast opts (fast_fn f0) (fast_states opts f0) (block_fuel f0) m x y -> vranges f0 y).
   2: { destruct V as [x x' NB V | x x' BB V]; auto. exact (G x' V). }
   clear V x'. intros x' V. destruct V; auto.
-  - exact (vtick_ranges (fast_fn f0) m x x' (fast_bounds opts f0 N1 N2 B C) H0 RG).
+  - exact (xtick_ranges opts (fast_fn f0) m x x' (fast_bounds opts f0 N1 N2 B C) H0 RG).
   - eapply vchain_ranges; eauto.
 Qed.
 
@@ -199,16 +199,17 @@ Proof.
   assert (W := WF kd f (dunit_of_in _ _ _ _ D)).
   destruct (R u kd f D) as (e & st & KU & E & REL).
   assert (E': exists st' e', unit_enc base f x' st' /\ KoikaUnit.krel kd st' e' /\
-                (realizes base m -> existT _ kd e' = kcycu (k u))).
-  { destruct (classic (realizes base m)) as [REAL|NREAL].
-    - destruct (fast_design_vfast_n opts NOMEM NOFPU f CK base (kd_name kd) B st m (d u) x'
-                  (proj1 (unit_enc_fast _ _ _ _) E) REAL H3) as (s & K & E2).
-      exists s, (KoikaUnit.kcyc kd e). split; [apply unit_enc_fast; auto|]. split.
-      + eapply KoikaUnit.krel_cycle; eauto. rewrite KD. exact K.
-      + intros _. rewrite KU. reflexivity.
+                (realizes base m -> adapter_ok base m (adapter base m) -> existT _ kd e' = kcycu (adapter base m) (k u))).
+  { destruct (classic (realizes base m /\ adapter_ok base m (adapter base m))) as [[REAL ADOK]|NREAL].
+    - destruct (fast_design_vfast_n opts NOMEM NOFPU f CK base (kd_name kd) B
+                  (KoikaUnit.with_ext (adapter base m) st) m (d u) x'
+                  (unit_enc_ext _ _ _ _ _ (proj1 (unit_enc_fast _ _ _ _) E)) REAL ADOK H3) as (s & K & E2).
+      exists s, (KoikaUnit.kcyc kd (adapter base m) e). split; [apply unit_enc_fast; auto|]. split.
+      + eapply KoikaUnit.krel_cycle; [exact W | rewrite KD; exact K | reflexivity | apply krel_ext; exact REL].
+      + intros _ _. rewrite KU. reflexivity.
     - assert (RNG: vranges f x') by (eapply vfast_ranges; eauto; eapply unit_enc_ranges; eauto).
       exists (canon base x'), (KoikaUnit.kenc kd (canon base x')). split; [apply canon_enc; auto|].
-      split; [|contradiction].
+      split; [|intros X Y; exfalso; auto].
       apply KoikaUnit.krel_kenc. intros r. rewrite KD, kw_fast. exact (canon_range base (kd_name kd) f x' r RNG). }
   destruct E' as (st' & e' & E1 & K1 & K2).
   exists (kupd k u (existT _ kd e')). split.

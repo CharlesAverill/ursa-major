@@ -19,7 +19,14 @@ Let mp := mport_of f.
 Definition fast_upcall0 (i: instruction) : bool :=
   match i with
   | Iload _ a args _ _ | Istore _ a args _ _ =>
-      match mem_addr opts a args with Some _ => false | None => true end
+      match mem_addr opts a args with
+      | Some _ => false
+      | None => match i with
+                | Iload ch _ _ _ _ => match tr_loadx opts ch a args with Some _ => false | None => true end
+                | _ => true
+                end
+      end
+  | Iop op args _ _ => match tr_opx opts op args with Some _ => false | None => true end
   | _ => needs_upcall i
   end.
 
@@ -53,17 +60,17 @@ Fixpoint chain0 (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (sme
   match i with
   | Inop s => chain0 fuel' false env cd nb smem s
   | Iop op args res s =>
-      match tr_operation op args with
+      match tr_opx opts op args with
       | Some e =>
           let e' := w64 (subst env e) in
-          if fits opts first cd e' then chain0 fuel' false (PTree.set res e' env) cd nb smem s else stop
+          if fitx opts first cd env e w64 then chain0 fuel' false (PTree.set res e' env) cd nb smem s else stop
       | None => stop
       end
   | Icond c args s1 s2 =>
       match tr_condition c args with
       | Some e =>
           let e' := subst env e in
-          if negb (fits opts first cd e') then stop else
+          if negb (fitx opts first cd env e (fun x => x)) then stop else
           match nb with
           | S nb' =>
               let cd' := S (Nat.max cd (edepth e')) in
@@ -96,6 +103,11 @@ Fixpoint chain0 (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (sme
       | None => stop
       end
   | Iload ch a args dst s =>
+      match tr_loadx opts ch a args with
+      | Some e =>
+          if fitx opts first cd env e w64
+          then chain0 fuel' false (PTree.set dst (w64 (subst env e)) env) cd nb smem s else stop
+      | None =>
       (* only reached when not first: issue the load, wait in its state *)
       match mem_addr opts a args with
       | Some ea =>
@@ -106,6 +118,7 @@ Fixpoint chain0 (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (sme
                      (KAseq (wr (mp_lsize mp) (KEconst 64 (chunk_size ch))) (goto pcw n)))),
            n :: nil)
       | None => stop
+      end
       end
   | _ => stop
   end

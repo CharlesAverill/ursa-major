@@ -17,13 +17,13 @@
 
 Require Import Coqlib Maps Errors AST Integers Floats Values Memory Op Registers RTL RTLtyping.
 Require Import KIR RTLtoKIR RTLtoKIRproof HWStub UrsaDevice UrsaCircuit UrsaUnit.
-Require Import HWFast HWFast0 HWFast0proof HWFastproof.
+Require Import HWFast HWFast0 HWFast0proof UrsaAdapter UrsaXtick HWFastproof.
 
 Local Open Scope Z_scope.
 
 Definition no_narrow (opts: options) : options :=
   mkoptions (o_depth opts) (o_branches opts) (o_memport opts) (o_lports opts) (o_fports opts)
-            false (o_sports opts) (o_partition opts) (o_hwinline opts).
+            false (o_sports opts) (o_partition opts) (o_hwinline opts) (o_ext opts).
 
 (** * Values *)
 
@@ -204,11 +204,14 @@ Proof.
   assert (NM: forall a args, mem_addr opts a args = None) by (apply mem_addr_none; auto).
   destruct i; cbn [fast_upcall0] in U; rewrite ?NM in U; try discriminate.
   - apply IH.
-  - cbn in U. destruct (tr_operation o l) eqn:T; try discriminate.
-    match goal with |- context [fits ?o ?a ?b ?c] => destruct (fits o a b c) end;
+  - cbn in U. destruct (tr_opx opts o l) eqn:T; try discriminate.
+    match goal with |- context [if fitx ?o ?a ?b ?c ?d ?e then _ else _] => destruct (fitx o a b c d e) end;
+      [apply IH | exact (F env (goto pcw n) (n :: nil))].
+  - cbn in U. rewrite part_access_none. destruct (tr_loadx opts m a l) eqn:T; try discriminate.
+    match goal with |- context [if fitx ?o ?a ?b ?c ?d ?e then _ else _] => destruct (fitx o a b c d e) end;
       [apply IH | exact (F env (goto pcw n) (n :: nil))].
   - cbn in U. destruct (tr_condition c l) eqn:T; try discriminate.
-    match goal with |- context [negb (fits ?o ?a ?b ?c)] => destruct (fits o a b c) end;
+    match goal with |- context [negb (fitx ?o ?a ?b ?c ?d ?e)] => destruct (fitx o a b c d e) end;
       cbn [negb]; [|exact (F env (goto pcw n) (n :: nil))].
     destruct nb as [|nb'].
     + apply (F env _ (n0 :: n1 :: nil)).
@@ -374,16 +377,23 @@ Proof.
     rewrite forallb_forall in *. intros x IN. rewrite <- HAS. auto.
 Qed.
 
+Lemma xtick_opts f m x x': xtick opts f m x x' -> xtick opts0 f m x x'.
+Proof.
+  destruct 1; [ eapply xtick_start | eapply xtick_resume | eapply xtick_upcall | eapply xtick_nop
+              | eapply xtick_op | eapply xtick_load | eapply xtick_cond | eapply xtick_jump
+              | eapply xtick_return ]; eassumption.
+Qed.
+
 Lemma vchain_opts m fuel first env cd nb x x':
   vchain opts (fast_fn f0) m fuel first env cd nb x x' -> vchain opts0 (fast_fn f0) m fuel first env cd nb x x'.
-Proof. induction 1; [eapply vchain_stop | eapply vchain_end | eapply vchain_next]; eauto. Qed.
+Proof. induction 1; [eapply vchain_stop | eapply vchain_end | eapply vchain_next]; eauto using xtick_opts. Qed.
 
 Lemma vfast_opts bf m x x':
   vfast opts (fast_fn f0) (fast_states opts f0) bf m x x' ->
   vfast opts0 (fast_fn f0) (fast_states opts0 f0) bf m x x'.
 Proof.
   destruct 1 as [x x' NB T | x B N | x x' B N C].
-  - apply vfast_idle; auto.
+  - apply vfast_idle; auto. apply xtick_opts; auto.
   - apply vfast_lost; auto. destruct ((fast_states opts0 f0)!(vu_pc x)) eqn:E; auto.
     exfalso. apply (proj2 (fast_states_dom (vu_pc x))); congruence.
   - apply vfast_block; auto. apply fast_states_dom; auto. apply vchain_opts; auto.
@@ -434,10 +444,10 @@ Notation d := (HWFast.transl_function opts id f0).
 (** The circuit of the design refines the fast value-level unit, cycle
     for cycle. *)
 Theorem fast_design_vfast_n st m x x':
-  unit_enc base (fast_fn f0) x st -> realizes base m -> vfast_n m x x' ->
+  unit_enc base (fast_fn f0) x st -> realizes base m -> adapter_ok base m (fun f a b => st (KRext f a b)) -> vfast_n m x x' ->
   exists st1, kcycle (kreg_width d) (kd_rule d) st = Some st1 /\ unit_enc base (fast_fn f0) x' st1.
 Proof.
-  intros E REAL V.
+  intros E REAL AD V.
   assert (WD: kreg_width d = HWFast.W (pc_width f0)).
   { change (kreg_width d) with (HWFast.W (fast_pcw opts f0)). rewrite fast_pcw_narrow. auto. }
   assert (RD: kd_rule d = fast_rule (pc_width f0) (fast_entry f0) (fast_states opts f0)).
@@ -448,7 +458,7 @@ Proof.
                  unit_enc base (fast_fn f0) y st0).
   { intros y F. apply vfast_opts in F.
     destruct (fast_design_vfast base opts0 NOMEM NOFPU eq_refl id f0 BOUNDS (fast_check_narrow CHECK)
-                st m x y E REAL F) as (st0 & K & E0).
+                st m x y E REAL AD F) as (st0 & K & E0).
     exists st0. split; auto.
     rewrite (fast_kw opts0 NOMEM NOFPU eq_refl), (fast_rule_eq opts0 NOMEM NOFPU eq_refl) in K. exact K. }
   rewrite WD, RD. destruct V as [x x' NB F | x x' B F]; destruct (G x' F) as (st0 & K & E0).

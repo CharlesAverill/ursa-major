@@ -127,7 +127,7 @@ Lemma transf_c_program_hw_fast_inv p asm designs:
     match_if Compopts.optim_constprop Renumberproof.match_prog p10 p11 /\
     match_if Compopts.optim_CSE CSEproofC.match_prog p11 p12 /\
     match_if Compopts.optim_redundancy DeadcodeproofC.match_prog p12 p13 /\
-    (exists p13a p13r p13s, HWAddrproof.match_prog false p13 p13a /\ HWRenameproof.match_prog p13a p13r /\
+    (exists p13a p13r p13s, HWAddrproof.match_prog (o_ext opts) p13 p13a /\ HWRenameproof.match_prog p13a p13r /\
        HWSchedproof.match_prog p13r p13s /\ HWCoalesceproof.match_prog p13s p14) /\
     ursa_split_fast opts p14 = OK (tp, designs) /\
     transf_rtl_backend tp = OK asm.
@@ -153,8 +153,8 @@ Proof.
     as [p6u|e] eqn:P6u; simpl in T; try discriminate.
   unfold time in P6u.
   destruct (transf_rtl_opt p6u) as [p13|e] eqn:P13; simpl in T; try discriminate.
-  rewrite NOMEM in T.
-  destruct (time "Hardware address hoisting" (HWAddr.transf_program_gen false is_hardware_function) p13)
+  rewrite NOMEM in T. cbn [orb] in T.
+  destruct (time "Hardware address hoisting" (HWAddr.transf_program_gen (o_ext opts) is_hardware_function) p13)
     as [p13a|e] eqn:P13a; simpl in T; try discriminate.
   unfold time in P13a.
   destruct (time "Hardware register renaming" (HWRename.transf_program is_hardware_function) p13a)
@@ -193,7 +193,7 @@ Proof.
   split; [apply total_if_match; apply Renumberproof.transf_program_match|].
   split; [eapply partial_if_match; eauto; apply CSEproofC.transf_program_match|].
   split; [eapply partial_if_match; eauto; apply DeadcodeproofC.transf_program_match|].
-  split. { exists p13a, p13r, p13s. split; [eapply (HWAddrproof.transf_program_match false); eauto|].
+  split. { exists p13a, p13r, p13s. split; [eapply (HWAddrproof.transf_program_match (o_ext opts)); eauto|].
            split; [eapply HWRenameproof.transf_program_match; eauto|].
            split; [eapply HWSchedproof.transf_program_match; eauto|].
            eapply HWCoalesceproof.transf_program_match; eauto. }
@@ -227,7 +227,7 @@ Proof.
        (HWCoalesceproof), then the split with fast units *)
     eapply CallconvAlgebra.open_fsim_ccref.
     3: { eapply compose_forward_simulations.
-         - eapply (HWAddrproof.transf_program_correct_reserved false); eauto.
+         - eapply (HWAddrproof.transf_program_correct_reserved (o_ext opts)); eauto.
          - eapply compose_forward_simulations.
            eapply HWRenameproof.transf_program_correct_reserved; eauto.
            eapply compose_forward_simulations.

@@ -41,5 +41,6 @@ Selection.compile_switch
 Selection.if_conversion_heuristic
 SelectOp.symbol_is_external
 SimplExpr.first_unused_ident
+UrsaAdapter.adapter
 UrsaCompiler.is_hardware_function
 UrsaMDev.ursa_dev_ident

@@ -52,6 +52,7 @@ Definition kpos (r: kreg) : nat :=
   match r with
   | KRcmd => 0 | KRstatus => 1 | KRpc => 2 | KRret => 3
   | KRpseudo p => match pos_of p (kd_regs d) with Some k => 4 + k | None => kn end
+  | KRext _ _ _ => kn
   end.
 
 Definition kmap (r: kreg) : option (index kn) := index_of_nat kn (kpos r).
@@ -77,7 +78,7 @@ Proof.
   intros M1 M2. pose proof (kmap_pos _ _ M1) as P1. pose proof (kmap_pos _ _ M2) as P2.
   pose proof (index_to_nat_bounded i) as B.
   rewrite P1 in P2. rewrite P1 in B. clear P1 M1 M2.
-  destruct r1 as [| | | |p1], r2 as [| | | |p2]; cbn in *; unfold kn in *; try lia;
+  destruct r1 as [| | | |p1|], r2 as [| | | |p2|]; cbn in *; unfold kn in *; try lia;
   try destruct (pos_of p1 (kd_regs d)) as [k1|] eqn:E1; try destruct (pos_of p2 (kd_regs d)) as [k2|] eqn:E2; try lia.
   all: try reflexivity.
   apply pos_of_nth in E1. apply pos_of_nth in E2. assert (k1 = k2) by lia. subst. congruence.
@@ -87,7 +88,7 @@ Lemma kmap_mapped r: kd_mapped d r = true -> kmap r <> None.
 Proof.
   intros MP. unfold kmap.
   assert (L: (kpos r < kn)%nat).
-  { destruct r; cbn; unfold kn; try lia.
+  { destruct r; cbn; unfold kn; try lia; try discriminate.
     destruct (pos_of_some _ _ MP) as (k & -> & L). lia. }
   destruct (index_of_nat_bounded L) as [i ->]. discriminate.
 Qed.
@@ -100,20 +101,25 @@ Definition krule := conva kn kmap krw (oact (kreg_width d) (kd_rule d)).
 
 (** One clock cycle of the converted rule (the register file is unchanged
     if the conversion failed, which the compiler excludes). *)
-Definition kcyc (e: kenv) : kenv :=
+Definition kcyc (xt: Z -> Z -> Z -> Z) (e: kenv) : kenv :=
   match krule with
-  | Some b => interp_cycle sigma (krules kn krw b) ksched e
+  | Some b => interp_cycle (sigma xt) (krules kn krw b) ksched e
   | None => e
   end.
 
 Definition krel (st: kstate) (e: kenv) : Prop :=
   forall r i, kmap r = Some i -> bz (getenv (REnv kn) e i) = st r.
 
-Theorem krel_cycle st st' e:
+(** The state [st], where the adapter's answers are [xt]. *)
+Definition with_ext (xt: Z -> Z -> Z -> Z) (st: kstate) : kstate :=
+  fun r => match r with KRext f a b => xt f a b | _ => st r end.
+
+Theorem krel_cycle xt st st' e:
   kd_wf d = true -> kcycle (kreg_width d) (kd_rule d) st = Some st' ->
-  krel st e -> krel st' (kcyc e).
+  (forall f a b, st (KRext f a b) = xt f a b) ->
+  krel st e -> krel st' (kcyc xt e).
 Proof.
-  intros WF K REL. unfold kcyc.
+  intros WF K XT REL. unfold kcyc.
   destruct (oact_props _ _ _ WF) as [WF' _].
   rewrite <- (oact_kcycle _ _ _ _ WF) in K.
   destruct (conva_wf kn kmap krw (kreg_width d) kmap_rw (kd_mapped d) kmap_mapped _ WF') as [b B].
@@ -219,10 +225,19 @@ Definition kreg_at (i: index kn) : kreg :=
   | S (S (S (S k))) => KRpseudo (nth k (kd_regs d) xH)
   end.
 
+Lemma kmap_ext f a b: kmap (KRext f a b) = None.
+Proof.
+  destruct (kmap (KRext f a b)) as [i|] eqn:M; auto. exfalso.
+  pose proof (kmap_pos _ _ M) as E. pose proof (index_to_nat_bounded i) as B. rewrite E in B.
+  exact (Nat.lt_irrefl _ B).
+Qed.
+
 Lemma kreg_at_map r i: kmap r = Some i -> kreg_at i = r.
 Proof.
   intros M. unfold kreg_at. rewrite (kmap_pos _ _ M).
-  destruct r; cbn; auto. destruct (pos_of r (kd_regs d)) as [k|] eqn:P.
+  destruct r; cbn; auto.
+  2: { rewrite kmap_ext in M. discriminate. }
+  destruct (pos_of r (kd_regs d)) as [k|] eqn:P.
   - apply pos_of_nth in P. f_equal. apply nth_error_nth; auto.
   - exfalso. pose proof (index_to_nat_bounded i). rewrite (kmap_pos _ _ M) in H. cbn in H. rewrite P in H. lia.
 Qed.
