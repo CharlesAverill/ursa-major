@@ -54,9 +54,10 @@ rails have on-board monitors.
 
 ## 3. Engineering needed to run on a board
 
-1. **CPU side.** *AArch64: done, tested under QEMU.* `dune build @aarch64`
-   builds a cross compiler (`_build/default/dist-aarch64`) with the
-   `aarch64-linux-gnu-` tools. Another CPU needs CompCert configured for
+1. **CPU side.** *AArch64 and RV64: done, tested under QEMU.*
+   `dune build @aarch64` and `@riscv64` build cross compilers
+   (`_build/default/dist-aarch64`, `dist-riscv64`) with the
+   `aarch64-linux-gnu-` and `riscv64-linux-gnu-` tools. Another CPU needs CompCert configured for
    it, and its own `ursa/arch/<cpu>/HWArch.v` and `Ursaarch.ml` (its
    operations, as hardware); the stubs need no change: they are RTL.
 2. **MMIO.** Replace the simulated bus (`ursa_sim.cpp`) with real accesses.

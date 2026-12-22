@@ -20,6 +20,7 @@ Notation Oaddr_plus c := (Oleal (Aindexed c)) (only parsing).
 Notation Aplus c := (Aindexed c) (only parsing).
 Notation of_off c := (c) (only parsing).
 Notation to_off z := (z) (only parsing).
+Notation to_aoff z := (z) (only parsing).
 
 (** The addressing mode that an operation computes the address of. *)
 Definition op_addr (op: operation) : option addressing :=

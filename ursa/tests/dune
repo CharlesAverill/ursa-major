@@ -146,4 +146,23 @@
   (env_var URSA_CXXFLAGS)
   %{workspace_root}/dist-aarch64)
  (action
-  (run sh %{dep:run-aarch64.sh} %{workspace_root}/dist-aarch64)))
+  (run sh %{dep:run-cross.sh} %{workspace_root}/dist-aarch64 aarch64)))
+
+; The tests of the RISC-V compiler (needs a cross toolchain, and QEMU on
+; another CPU): dune build @test-riscv64
+(rule
+ (alias test-riscv64)
+ (deps
+  difftest.sh
+  run-unit.sh
+  run-multi.sh
+  run-fuzz.sh
+  (glob_files unit/*.c)
+  (glob_files multi/*.c)
+  (glob_files fuzz/*.py)
+  ../include/ursa.h
+  (env_var QEMU_LD_PREFIX)
+  (env_var URSA_CXXFLAGS)
+  %{workspace_root}/dist-riscv64)
+ (action
+  (run sh %{dep:run-cross.sh} %{workspace_root}/dist-riscv64 riscv64)))

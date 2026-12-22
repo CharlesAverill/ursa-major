@@ -600,15 +600,16 @@ holds because `tp` passes Allocation.
   Ursa Major passes (`ursa/theories`), for CPUs other than x86-64. The
   end-to-end theorems are not about it; what is proved there is the split
   at the RTL level (`ursa_split_koika_correct`).
-* **AArch64** (`dune build @aarch64`, `dist-aarch64`). The part of the
+* **AArch64 and RISC-V** (`dune build @aarch64 @riscv64`; `dist-aarch64`,
+  `dist-riscv64`). The part of the
   passes that depends on the CPU is `ursa/arch/<cpu>/HWArch.v`: the
   hardware meaning of its operations, conditions and addressing modes.
-  For AArch64, `UrsaSplitproof.v` (the split at the RTL level) checks
+  For both, `UrsaSplitproof.v` (the split at the RTL level) checks
   unchanged. Nothing is proved about the datapath: `RTLtoKIRproof.v`,
   which says that `HWArch.v` agrees with CompCert's `Op.v`, is written
   for the x86 operations, and Layers 2 and 3 build on it. The evidence
   there is testing ([fuzzing.md](fuzzing.md)). An end-to-end theorem
-  would also need CompCertOC's back end for AArch64, which does not
+  would also need CompCertOC's back end for the CPU, which does not
   exist.
 * **`realizes`** (§2b.2): a tick of a circuit is specified only in
   memories where `base` keeps valid pointers non-null and distinct. This

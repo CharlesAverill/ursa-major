@@ -28,9 +28,9 @@ The gaps left, easiest to hardest (2026-12-22):
   the proofs are on the 3.18 base (`compcertoc/URSA.md`). `dist-3.18`,
   plain CompCert, stays for CPUs other than x86-64, unproved
 
-CPUs: AArch64 works, unproved (`dune build @aarch64`, `ursa/arch/aarch64`;
-correctness.md §3.5). RISC-V 64 would be next, for the PolarFire board and
-as the easier second CPU to prove.
+CPUs: AArch64 and RV64 work, without an end-to-end theorem (`dune build
+@aarch64 @riscv64`, `ursa/arch`; correctness.md §3.5). RV64 is the easier
+second CPU to prove: its operations are nearly a subset of the x86 ones.
 
 What stays trusted is listed in correctness.md §6. Verification work
 that could still shrink it, not scheduled:

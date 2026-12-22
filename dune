@@ -69,6 +69,30 @@
  (name aarch64)
  (deps dist-aarch64))
 
+; The same for RISC-V, 64 bits, with a cross toolchain (`dune build @riscv64`; not
+; part of the default build).  `dune build @test-riscv64` runs its tests,
+; under QEMU's user emulation on another CPU.
+(rule
+ (targets
+  (dir dist-riscv64))
+ (deps
+  (env_var URSA_TOOLPREFIX)
+  ursa/build/build-compcert.sh
+  ursa/build/sync-tree.sh
+  ursa/build/clean-extraction.sh
+  (glob_files_rec koika/coq/*.vo)
+  (source_tree compcert)
+  (source_tree ursa/theories)
+  (source_tree ursa/ocaml)
+  (source_tree ursa/arch)
+  (source_tree ursa/include))
+ (action
+  (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist-riscv64 rv64-linux)))
+
+(alias
+ (name riscv64)
+ (deps dist-riscv64))
+
 ; The default compiler, the one `ursa_correct` is about: ccomp extracted
 ; from the CompCertOC instance (ursa/theories-oc).
 (rule

@@ -48,9 +48,9 @@ Variable mem: bool.
 Definition hoist_addr (pl: plan) (a: addressing) (args: list reg) : option (addressing * list reg) :=
   match a, args with
   | Ainstack ofs, nil =>
-      match p_sp pl with Some r => Some (Aplus (to_off (Ptrofs.unsigned ofs)), r :: nil) | None => None end
+      match p_sp pl with Some r => Some (Aplus (to_aoff (Ptrofs.unsigned ofs)), r :: nil) | None => None end
   | Aglobal id ofs, nil =>
-      match gfind id (p_globs pl) with Some r => Some (Aplus (to_off (Ptrofs.unsigned ofs)), r :: nil) | None => None end
+      match gfind id (p_globs pl) with Some r => Some (Aplus (to_aoff (Ptrofs.unsigned ofs)), r :: nil) | None => None end
   | _, _ => None
   end.
 

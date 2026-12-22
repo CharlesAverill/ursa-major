@@ -494,7 +494,8 @@ adpcm-enc 257 → 245; iir 208 → 193. matrix1 gets about 4% slower
 
 The split and the stubs are RTL, but RTL's operations and addressing
 modes belong to the CPU: x86 has `lea`, AArch64 has shifted and extended
-operands, bit-field extracts and multiply-add. What the passes need to
+operands, bit-field extracts and multiply-add, and RISC-V has neither.
+What the passes need to
 know of them is in one directory per CPU, `ursa/arch/<cpu>`:
 
 * `HWArch.v`: each operation, condition and addressing mode as a hardware

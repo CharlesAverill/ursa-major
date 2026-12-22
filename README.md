@@ -61,9 +61,11 @@ dune build @fuzz
 # Run the generated Verilog in Verilator
 ursa/tests/verilog.sh
 
-# Cross-compiler for AArch64 (needs g++-aarch64-linux-gnu), and its tests under QEMU
-dune build @aarch64
-dune build @test-aarch64
+# Cross-compilers (need g++-aarch64-linux-gnu, g++-riscv64-linux-gnu)
+dune build @aarch64 @riscv64
+
+# Run their tests under QEMU
+dune build @test-aarch64 @test-riscv64
 ```
 
 ## Optimizations
@@ -84,7 +86,7 @@ Currently-verified optimizations:
 
 - [ursa/theories-oc](ursa/theories-oc/) - compiler passes and proofs
 - [ursa/theories](ursa/theories/) - the same passes for plain CompCert, for CPUs other than x86-64 (no end-to-end theorem)
-- [ursa/arch](ursa/arch/) - what the passes need to know about each CPU, x86-64 and AArch64
+- [ursa/arch](ursa/arch/) - what the passes need to know about each CPU: x86-64, AArch64, and RV64
 - [ursa/hwgen](ursa/hwgen/) - simulator and Verilog generation
 - [ursa/tests](ursa/tests/) - unit tests and fuzzer
 - [comparison](comparison/) - benchmarks

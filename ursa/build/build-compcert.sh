@@ -10,9 +10,10 @@
 #
 # usage: build-compcert.sh HWGEN_EXE DIST_DIR [TARGET]   (run by dune from _build/default)
 # TARGET is a configure target, x86_64-linux by default; for another one
-# (aarch64-linux) the tree is _build/ursa-compcert-TARGET and the C
-# compiler, assembler and linker are the cross tools whose names start
-# with $URSA_TOOLPREFIX (aarch64-linux-gnu- by default).
+# (aarch64-linux, rv64-linux) the tree is _build/ursa-compcert-TARGET and
+# the C compiler, assembler and linker are the cross tools whose names
+# start with $URSA_TOOLPREFIX (by default aarch64-linux-gnu- or
+# riscv64-linux-gnu-).
 # dune installs it as dist-3.18 (the default compiler, dist, is the
 # verified CompCertOC instance: build-ccomp-oc.sh).
 set -eu
@@ -25,9 +26,10 @@ work=$src/_build/ursa-compcert
 prefix=
 if [ "$target" != x86_64-linux ]; then
   work=$work-$target
-  prefix=${URSA_TOOLPREFIX:-${target}-gnu-}
+  case $target in rv64-linux) gnu=riscv64-linux-gnu ;; *) gnu=$target-gnu ;; esac
+  prefix=${URSA_TOOLPREFIX:-$gnu-}
   command -v "${prefix}gcc" >/dev/null && command -v "${prefix}g++" >/dev/null || {
-    echo "$target: ${prefix}gcc and ${prefix}g++ are needed (Debian/Ubuntu: g++-aarch64-linux-gnu)"; exit 1; }
+    echo "$target: ${prefix}gcc and ${prefix}g++ are needed (Debian/Ubuntu: g++-$gnu)"; exit 1; }
 fi
 mkdir -p "$work"
 

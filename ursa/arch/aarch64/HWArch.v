@@ -16,6 +16,7 @@ Notation Oaddr_plus c := (Oaddlimm c) (only parsing).
 Notation Aplus c := (Aindexed c) (only parsing).
 Notation of_off c := (Int64.signed c) (only parsing).
 Notation to_off z := (Int64.repr z) (only parsing).
+Notation to_aoff z := (Int64.repr z) (only parsing).
 
 (** The addressing mode that an operation computes the address of. *)
 Definition op_addr (op: operation) : option addressing :=
