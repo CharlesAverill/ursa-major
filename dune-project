@@ -15,7 +15,7 @@
 (maintainers
  "Charles Averill")
 
-(license MIT LGPL-2.1-only LicenseRef-INRIA-Non-Commercial)
+(license LicenseRef-INRIA-Non-Commercial LGPL-2.1-only)
 
 (documentation https://github.com/CharlesAverill/ursa-major)
 

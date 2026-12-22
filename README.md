@@ -83,6 +83,5 @@ Currently-verified optimizations:
 
 ## License
 
-The code in [ursa](ursa/) is under the [MIT license](ursa/LICENSE), except for [a few files](ursa/LICENSE-EXCEPTIONS.md) adapted from CompCert.
-[CompCert](compcert/LICENSE), [CompCertOC](compcertoc/LICENSE), and [Kôika](koika/LICENSE) keep their own licenses.
-CompCert's only allows non-commercial use, which also applies to the compiler built here.
+Ursa Major is under [CompCert's license](ursa/LICENSE), which only allows non-commercial use.
+[Kôika](koika/LICENSE) is under the LGPL.
