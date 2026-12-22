@@ -56,6 +56,9 @@ dune test
 
 # Run the fuzzer (slow)
 dune build @fuzz
+
+# Run the generated Verilog in Verilator
+ursa/tests/verilog.sh
 ```
 
 ## Optimizations

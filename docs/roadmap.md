@@ -15,6 +15,15 @@ mechanized correctness proof ([correctness.md](correctness.md)):
   proved; so is the 64-bit multiplier rewrite (`KIRopt`).
 * Fuzzing with the final compiler: [fuzzing.md](fuzzing.md).
 
+The gaps left, easiest to hardest (2026-12-22):
+
+- [x] a memory adapter in Verilog, for boards (`ursa/hwgen/board.ml`)
+- [x] tests of the trusted printers: the generated Verilog runs the test
+  programs (`ursa/tests/verilog.sh`)
+- [ ] the closed theorem, about a whole program and its traces
+- [ ] the memory-layout assumption (`realizes`)
+- [ ] the CompCert 3.18 build, outside the end-to-end theorems
+
 What stays trusted is listed in correctness.md §6. Verification work
 that could still shrink it, not scheduled:
 

@@ -96,8 +96,9 @@ Qed.
 Definition kenv := Environments.env_t (REnv kn) (R kn krw).
 
 (** The circuit: the design's rule with 64-bit products built from
-    32-bit multipliers (KIRopt), converted to Kôika. *)
-Definition krule := conva kn kmap krw (oact (kreg_width d) (kd_rule d)).
+    32-bit multipliers and its requests gated (KIRopt), converted to
+    Kôika. *)
+Definition krule := conva kn kmap krw (orule (kreg_width d) (kd_rule d)).
 
 (** One clock cycle of the converted rule (the register file is unchanged
     if the conversion failed, which the compiler excludes). *)
@@ -120,8 +121,8 @@ Theorem krel_cycle xt st st' e:
   krel st e -> krel st' (kcyc xt e).
 Proof.
   intros WF K XT REL. unfold kcyc.
-  destruct (oact_props _ _ _ WF) as [WF' _].
-  rewrite <- (oact_kcycle _ _ _ _ WF) in K.
+  pose proof (orule_wf _ _ _ WF) as WF'.
+  rewrite <- (orule_kcycle _ _ _ _ WF) in K.
   destruct (conva_wf kn kmap krw (kreg_width d) kmap_rw (kd_mapped d) kmap_mapped _ WF') as [b B].
   unfold krule. rewrite B. intros r i M.
   eapply cycle_ok; eauto. apply kmap_rw. apply kmap_inj.

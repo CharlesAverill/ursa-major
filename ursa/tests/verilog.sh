@@ -1,0 +1,31 @@
+#!/bin/sh
+# Run the generated Verilog, with its board wrapper (ursa/hwgen/board.ml:
+# AXI4-Lite ports and the memory adapter), in Verilator instead of the C++
+# model: the unit tests, then programs of the fuzzing corpus.  Each run is
+# compared with the all-software build, as in difftest.sh.  This tests what
+# the proofs trust: Kôika's Verilog printer, the bus and the adapter.
+#
+# usage: verilog.sh [fuzz.py arguments, e.g. --only crypto/aes]
+#   needs verilator in PATH; skipped without it.
+#   env: CCOMP, STDLIB, URSA_HWGEN (default: _build/default/dist)
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../.." && pwd)
+command -v verilator >/dev/null || { echo "verilog.sh: no verilator, skipped"; exit 0; }
+vr=$(verilator --getenv VERILATOR_ROOT)
+dist=$root/_build/default/dist
+export CCOMP=${CCOMP:-$dist/bin/ccomp} STDLIB=${STDLIB:-$dist/lib/compcert} URSA_HWGEN=${URSA_HWGEN:-$dist/bin/ursa-hwgen}
+export URSA_CORPORA=${URSA_CORPORA:-$here/fuzz/corpora}
+export CPATH=$vr/include:$vr/include/vltstd URSA_VERILATOR=$root/ursa/board/ursa_fpu_sim.v
+export URSA_MEM_LATENCY=${URSA_MEM_LATENCY:-2}
+fast="-fhw-fast -fhw-load-ports=4 -fhw-inline -fhw-inline-loops -fhw-unroll -fhw-sched -fhw-narrow"
+st=0
+for flags in "" "-fhw-fast" "$fast"; do
+  echo "== unit tests [$flags]"
+  # shellcheck disable=SC2086
+  for t in "$here"/unit/*.c; do sh "$here/difftest.sh" "$t" $flags || st=1; done
+done
+[ $# -gt 0 ] || set -- --only crypto/sha256,crypto/aes,dsp/fir2dim,compcert/chomp
+echo "== corpus [$fast]"
+python3 "$here/fuzz/fuzz.py" --mode each -j "${JOBS:-4}" "--hw-flags=$fast" "$@" || st=1
+exit $st

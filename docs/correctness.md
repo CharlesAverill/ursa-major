@@ -924,11 +924,12 @@ not change.
 
 **Trusted for loads, stores and floating point.** The adapter: that it
 answers as `adapter_ok` says, stops the unit's clock until it has, and
-performs a posted store before the status reads as anything else. In the
-simulator this is `ursa/hwgen/hwgen.ml` (`ext_*`, `service_store`). For
-the Verilog it does not exist yet: the `ext_*` functions are external
-modules, one instance per request in the code, and a board needs them
-to share the memory port, and a wrapper with a clock enable.
+performs a posted store before it resumes the unit. There are two: the
+simulator's (`ursa/hwgen/hwgen.ml`: `ext_*`, `service_store`) and the
+board's, in Verilog (`ursa/hwgen/board.ml`: `NAME_top`, with AXI4-Lite
+ports for the CPU and the memory). The circuit gates its requests
+(`KIRopt.gact`, proved: `orule_kcycle`): in the states that do not make a
+load its address is 0, which the adapter reads as "no request".
 
 **Remaining** (each stays opt-in, outside the proved configuration):
 
@@ -1049,7 +1050,14 @@ Remaining obligations on this side:
   `HWCoalesce` (§3.1); only its oracle is unverified, and its output is
   checked.
 * Kôika's Verilog/Cuttlesim backends; the MMIO bus (`ursa_sim.cpp`) in
-  simulation, or the bus fabric on a real SoC.
+  simulation, or the board wrapper (`board.ml`) and the bus fabric on a
+  real SoC. *Tested*: `ursa/tests/verilog.sh` runs programs with the
+  generated Verilog and the board wrapper in Verilator, and compares them
+  with the software build. It found two errors that neither the proofs
+  nor the C++ model could show: Kôika's printer let Verilog compute the
+  operands of a widening product at the width of the result (a carry was
+  kept), and our wrapper let the CPU read the status of the previous run
+  before the unit had taken the new command.
 * **Realized memories** (§2b.2): the addresses at which the system
   places stack frames, globals and heap blocks keep valid pointers
   non-null and distinct across blocks, in every memory of the run.

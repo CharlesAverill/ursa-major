@@ -393,7 +393,14 @@ module Verilog : RTLBackend = struct
         | SExt _ | ZExtL _ | ZExtR _ | Lowered _ -> unlowered ())
     | EBinop (f, e1, e2) ->
        (match f with
-        | Mul _ -> sp "%a * %a" p e1 p e2
+        | Mul _ ->
+           (* A product is wider than its operands, and Verilog evaluates the
+              operands of [*] at the width of the result: in x + 1 the carry
+              would be kept.  In a concatenation the width is their own. *)
+           let own () n =
+             let s = snd (p_unparens n) in
+             if String.contains s ' ' then sprintf "{%s}" s else s in
+           sp "%a * %a" own e1 own e2
         | Plus _ -> sp "%a + %a" p e1 p e2
         | Minus _ -> sp "%a - %a" p e1 p e2
         | Compare(s, CLt, _) -> sp "%a < %a" (sp_cast s p) e1 (sp_cast s p) e2

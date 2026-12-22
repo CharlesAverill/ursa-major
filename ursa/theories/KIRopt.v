@@ -170,4 +170,133 @@ Proof.
   intros WF. unfold kcycle. destruct (oact_props a WF) as [_ E]. rewrite E. auto.
 Qed.
 
+(** * Gating the requests to the adapter
+
+    In a circuit every request is computed in every cycle: its operands
+    are wires.  A load would then read an address that means nothing in
+    the states that do not make it.  [gact] sends operands 0 unless the
+    request is really made: the guard is the conjunction of the
+    conditions around it.  Address 0 is never valid, so the adapter
+    knows it as "no request".  Actions without requests do not change. *)
+
+Fixpoint hasext (e: kexpr) : bool :=
+  match e with
+  | KEconst _ _ | KEread _ => false
+  | KEunop _ e1 => hasext e1
+  | KEbinop _ e1 e2 => hasext e1 || hasext e2
+  | KEmux c e1 e2 => hasext c || hasext e1 || hasext e2
+  | KEext _ _ _ => true
+  end.
+
+(** [g] and the test of [c] ([b]: that it is true, or false). *)
+Definition gand (g c: kexpr) (b: bool) : kexpr :=
+  if hasext c then g else
+  KEmux g (KEbinop (if b then KNe else KEq) c (KEconst (kwidth W c) 0)) (KEconst 1 0).
+
+Definition gop (g e: kexpr) : kexpr := KEmux g e (KEconst (kwidth W e) 0).
+
+Fixpoint gexp (g e: kexpr) : kexpr :=
+  match e with
+  | KEconst _ _ | KEread _ => e
+  | KEunop op e1 => KEunop op (gexp g e1)
+  | KEbinop op e1 e2 => KEbinop op (gexp g e1) (gexp g e2)
+  | KEmux c e1 e2 => KEmux (gexp g c) (gexp (gand g c true) e1) (gexp (gand g c false) e2)
+  | KEext f e1 e2 => KEext f (gop g (gexp g e1)) (gop g (gexp g e2))
+  end.
+
+Fixpoint gact (g: kexpr) (a: kaction) : kaction :=
+  match a with
+  | KAskip => KAskip
+  | KAwrite r e => KAwrite r (gexp g e)
+  | KAseq a1 a2 => KAseq (gact g a1) (gact g a2)
+  | KAif c a1 a2 => KAif (gexp g c) (gact (gand g c true) a1) (gact (gand g c false) a2)
+  end.
+
+Definition gon (st: kstate) (g: kexpr) : Prop := Z.eqb (snd (eval_kexpr W st g)) 0 = false.
+
+Lemma gand_on st g c b:
+  gon st g -> Z.eqb (snd (eval_kexpr W st c)) 0 = negb b -> gon st (gand g c b).
+Proof.
+  unfold gon, gand. intros G C. destruct (hasext c); auto.
+  cbn [eval_kexpr]. rewrite G. destruct (eval_kexpr W st c) as [w x]. cbn [snd] in C.
+  assert (M: mask (kwidth W c) 0 = 0) by (unfold mask; apply Z.mod_0_l; rewrite tpn; apply Z.pow_nonzero; lia).
+  destruct b; cbn [eval_binop]; rewrite M; cbn; rewrite C; reflexivity.
+Qed.
+
+Lemma gexp_eval st e: forall g, gon st g -> eval_kexpr W st (gexp g e) = eval_kexpr W st e.
+Proof.
+  assert (OP: forall g e, gon st g -> eval_kexpr W st (gop g e) = eval_kexpr W st e).
+  { intros g e0 G. unfold gop. cbn. rewrite G. auto. }
+  induction e as [w v|r|op e1 IH1|op e1 IH1 e2 IH2|c IHc e1 IH1 e2 IH2|f e1 IH1 e2 IH2]; intros g G; cbn [gexp]; auto.
+  - cbn. rewrite IH1; auto.
+  - cbn. rewrite IH1, IH2; auto.
+  - cbn. rewrite IHc by auto. destruct (Z.eqb (snd (eval_kexpr W st c)) 0) eqn:C.
+    + apply IH2. apply gand_on; auto.
+    + apply IH1. apply gand_on; auto.
+  - cbn [eval_kexpr]. rewrite !OP, IH1, IH2; auto.
+Qed.
+
+Lemma gact_exec st a: forall g w0 st0, gon st g ->
+  exec_kaction W st w0 st0 (gact g a) = exec_kaction W st w0 st0 a.
+Proof.
+  induction a as [|r e|a1 IH1 a2 IH2|c a1 IH1 a2 IH2]; intros g w0 st0 G; cbn; auto.
+  - rewrite gexp_eval by auto. auto.
+  - rewrite IH1 by auto. destruct (exec_kaction W st w0 st0 a1) as [[w1 s1]|]; auto.
+  - rewrite gexp_eval by auto. destruct (Z.eqb (snd (eval_kexpr W st c)) 0) eqn:C.
+    + apply IH2. apply gand_on; auto.
+    + apply IH1. apply gand_on; auto.
+Qed.
+
+Lemma gand_wf g c b:
+  wf_kexpr W mapped g = true -> wf_kexpr W mapped c = true -> wf_kexpr W mapped (gand g c b) = true.
+Proof.
+  intros G C. unfold gand. destruct (hasext c); auto.
+  cbn [wf_kexpr]. rewrite G, C. destruct b; cbn; rewrite Nat.eqb_refl; reflexivity.
+Qed.
+
+Lemma gexp_width e: forall g, kwidth W (gexp g e) = kwidth W e.
+Proof.
+  induction e as [w v|r|op e1 IH1|op e1 IH1 e2 IH2|c IHc e1 IH1 e2 IH2|f e1 IH1 e2 IH2]; intros g; cbn; auto.
+  - destruct op; auto.
+  - destruct op; rewrite ?IH1, ?IH2; auto.
+Qed.
+
+Lemma gexp_wf e: forall g,
+  wf_kexpr W mapped g = true -> wf_kexpr W mapped e = true -> wf_kexpr W mapped (gexp g e) = true.
+Proof.
+  induction e as [w v|r|op e1 IH1|op e1 IH1 e2 IH2|c IHc e1 IH1 e2 IH2|f e1 IH1 e2 IH2]; intros g G WF; cbn [gexp]; auto.
+  - cbn in *. auto.
+  - cbn [wf_kexpr] in *. apply andb_true_iff in WF as [WF E]. apply andb_true_iff in WF as [W1 W2].
+    rewrite IH1, IH2, !gexp_width, E; auto.
+  - cbn [wf_kexpr] in *. apply andb_true_iff in WF as [WF E]. apply andb_true_iff in WF as [WF W2].
+    apply andb_true_iff in WF as [WC W1].
+    rewrite IHc, IH1, IH2, !gexp_width, E by auto using gand_wf. auto.
+  - cbn [wf_kexpr] in WF. apply andb_true_iff in WF as [WF S2]. apply andb_true_iff in WF as [WF S1].
+    apply andb_true_iff in WF as [W1 W2].
+    unfold gop. cbn [wf_kexpr kwidth]. rewrite G, IH1, IH2, !Nat.eqb_refl, !gexp_width, S1, S2; auto.
+Qed.
+
+Lemma gact_wf a: forall g,
+  wf_kexpr W mapped g = true -> wf_kaction W mapped a = true -> wf_kaction W mapped (gact g a) = true.
+Proof.
+  induction a as [|r e|a1 IH1 a2 IH2|c a1 IH1 a2 IH2]; intros g G WF; cbn in *; auto.
+  - apply andb_true_iff in WF as [M E]. rewrite M, gexp_wf; auto.
+  - apply andb_true_iff in WF as [W1 W2]. rewrite IH1, IH2; auto.
+  - apply andb_true_iff in WF as [WF W2]. apply andb_true_iff in WF as [WC W1].
+    rewrite gexp_wf, IH1, IH2; auto using gand_wf.
+Qed.
+
+(** The rule of the circuit: products rewritten, requests gated. *)
+Definition orule (a: kaction) : kaction := gact (KEconst 1 1) (oact a).
+
+Theorem orule_wf a: wf_kaction W mapped a = true -> wf_kaction W mapped (orule a) = true.
+Proof. intros WF. apply gact_wf; auto. apply (oact_props a WF). Qed.
+
+Theorem orule_kcycle a st:
+  wf_kaction W mapped a = true -> kcycle W (orule a) st = kcycle W a st.
+Proof.
+  intros WF. rewrite <- (oact_kcycle a st WF). unfold kcycle, orule.
+  rewrite gact_exec by reflexivity. auto.
+Qed.
+
 End OPT.

@@ -25,7 +25,7 @@ cleanup() { [ $keep = 1 ] && echo "  (kept $work)" || rm -rf "$work"; }
 trap cleanup EXIT
 fail() { echo "FAIL $name: $*"; exit 1; }
 "$CCOMP" -stdlib "$STDLIB" -fno-hardware "$@" "$src" -o "$work/sw" > "$work/sw.cc" 2>&1 || { cat "$work/sw.cc"; fail "software build"; }
-(cd "$work" && "$CCOMP" -stdlib "$STDLIB" "$@" "$src" -o "$work/hw") > "$work/hw.cc" 2>&1 || { cat "$work/hw.cc"; fail "hardware build"; }
+(cd "$work" && "$CCOMP" -stdlib "$STDLIB" "$@" "$src" -o "$work/hw" -lm) > "$work/hw.cc" 2>&1 || { cat "$work/hw.cc"; fail "hardware build"; }
 (cd "$work" && timeout ${TIMEOUT:-120} ./sw > sw.out 2>/dev/null); sw=$?
 (cd "$work" && timeout ${TIMEOUT:-600} ./hw > hw.out 2>hw.err); hw=$?
 [ $sw = $hw ] || { tail -5 "$work/hw.err"; fail "exit status: software $sw, hardware $hw"; }
