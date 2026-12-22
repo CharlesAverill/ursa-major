@@ -30,7 +30,7 @@
   frame rule; instead, a weak form of the frame rule is provided
   by the lemmas that help us reason about the logical assertions. *)
 
-Require Import Setoid Program.Basics.
+From Coq Require Import Setoid Program.Basics.
 Require Import Coqlib Decidableplus.
 Require Import AST Integers Values Memory Events Globalenvs.
 
@@ -263,7 +263,7 @@ Qed.
 
 Lemma sep_proj2:
   forall P Q m, m |= P ** Q -> m |= Q.
-Proof sep_drop.
+Proof. exact sep_drop. Qed.
 
 Definition sep_pick1 := sep_proj1.
 
@@ -421,17 +421,16 @@ Qed.
 
 Program Definition contains (chunk: memory_chunk) (b: block) (ofs: Z) (spec: val -> Prop) : massert := {|
   m_pred := fun m =>
-       0 <= ofs <= Ptrofs.max_unsigned
+       0 <= ofs /\ ofs + size_chunk chunk <= Ptrofs.modulus
     /\ Mem.valid_access m chunk b ofs Freeable
     /\ exists v, Mem.load chunk m b ofs = Some v /\ spec v;
   m_footprint := fun b' ofs' => b' = b /\ ofs <= ofs' < ofs + size_chunk chunk
 |}.
 Next Obligation.
-  rename H2 into v. split;[|split].
-- auto.
-- destruct H1; split; auto. inv H0.
+  inv H0. split; [auto|split; [auto|split]].
+- match goal with V: Mem.valid_access _ _ _ _ _ |- _ => destruct V; split; auto end.
   red; intros; eapply Mem.perm_unchanged_on; eauto. simpl; auto.
-- exists v. split; auto. inv H0. eapply Mem.load_unchanged_on; eauto. simpl; auto.
+- eexists. split; [eapply Mem.load_unchanged_on; eauto; simpl; auto | auto].
 Qed.
 Next Obligation.
   eauto with mem.
@@ -442,7 +441,7 @@ Lemma contains_no_overflow:
   m |= contains chunk b ofs spec ->
   0 <= ofs <= Ptrofs.max_unsigned.
 Proof.
-  intros. simpl in H. tauto.
+  intros. destruct H as (A & B & C & D). generalize (size_chunk_pos chunk); unfold Ptrofs.max_unsigned; lia.
 Qed.
 
 Lemma load_rule:
@@ -450,7 +449,7 @@ Lemma load_rule:
   m |= contains chunk b ofs spec ->
   exists v, Mem.load chunk m b ofs = Some v /\ spec v.
 Proof.
-  intros. destruct H as (D & E & v & F & G).
+  intros. destruct H as (D & E & F & v & P & Q).
   exists v; auto.
 Qed.
 
@@ -459,8 +458,11 @@ Lemma loadv_rule:
   m |= contains chunk b ofs spec ->
   exists v, Mem.loadv chunk m (Vptr b (Ptrofs.repr ofs)) = Some v /\ spec v.
 Proof.
-  intros. exploit load_rule; eauto. intros (v & A & B). exists v; split; auto.
-  simpl. rewrite Ptrofs.unsigned_repr; auto. eapply contains_no_overflow; eauto.
+  intros.
+  exploit load_rule; eauto. intros (v & A & B).
+  assert (EQ: Ptrofs.unsigned (Ptrofs.repr ofs) = ofs) by (apply Ptrofs.unsigned_repr; eauto using contains_no_overflow).
+  destruct H as (D & E & F & _).
+  exists v; split; auto. simpl. rewrite zle_true by lia. rewrite EQ; auto.
 Qed.
 
 Lemma store_rule:
@@ -470,7 +472,7 @@ Lemma store_rule:
   exists m',
   Mem.store chunk m b ofs v = Some m' /\ m' |= contains chunk b ofs spec ** P.
 Proof.
-  intros. destruct H as (A & B & C). destruct A as (D & E & v0 & F & G).
+  intros. destruct H as (A & B & C). destruct A as (D & E & E' & v0 & F & G).
   assert (H: Mem.valid_access m chunk b ofs Writable) by eauto with mem.
   destruct (Mem.valid_access_store _ _ _ _ v H) as [m' STORE].
   exists m'; split; auto. simpl. intuition auto.
@@ -489,8 +491,12 @@ Lemma storev_rule:
   exists m',
   Mem.storev chunk m (Vptr b (Ptrofs.repr ofs)) v = Some m' /\ m' |= contains chunk b ofs spec ** P.
 Proof.
-  intros. exploit store_rule; eauto. intros (m' & A & B). exists m'; split; auto.
-  simpl. rewrite Ptrofs.unsigned_repr; auto. eapply contains_no_overflow. eapply sep_pick1; eauto.
+  intros.
+  exploit store_rule; eauto. intros (m' & A & B).
+  assert (EQ: Ptrofs.unsigned (Ptrofs.repr ofs) = ofs).
+  { apply Ptrofs.unsigned_repr. eapply contains_no_overflow. eapply sep_pick1; eauto. }
+  apply sep_pick1 in H. destruct H as (D & E & F & _).
+  exists m'; split; auto. simpl. rewrite zle_true by lia. rewrite EQ; auto.
 Qed.
 
 Lemma range_contains:
@@ -499,11 +505,12 @@ Lemma range_contains:
   (align_chunk chunk | ofs) ->
   m |= contains chunk b ofs (fun v => True) ** P.
 Proof.
-  intros. destruct H as (A & B & C). destruct A as (D & E & F).
+  intros. destruct H as (A & B & C).  destruct A as (D & E & F).
   split; [|split].
 - assert (Mem.valid_access m chunk b ofs Freeable).
   { split; auto. red; auto. }
   split. generalize (size_chunk_pos chunk). unfold Ptrofs.max_unsigned. lia.
+  split. auto.
   split. auto.
 + destruct (Mem.valid_access_load m chunk b ofs) as [v LOAD].
   eauto with mem.
@@ -643,6 +650,7 @@ Next Obligation.
 - intros. destruct (Mem.perm_dec m0 b1 ofs Max Nonempty); auto.
   eapply mi_perm_inv_nt; eauto.
   eapply Mem.perm_unchanged_on_2; eauto.
+- eauto using Mem.perm_unchanged_on_2.
 Qed.
 Next Obligation.
   inv H. eapply mi_mappedblocks_nt; eauto.
@@ -714,12 +722,13 @@ Proof.
   exploit Mem.storev_mapped_inject; eauto. tinv.
   intros (m2' & STORE & INJ).
   inv H2; simpl in STORE; try discriminate.
+  destruct zle; try discriminate.
   assert (VALID: Mem.valid_access m1 chunk b1 (Ptrofs.unsigned ofs1) Writable)
     by eauto with mem.
   assert (EQ: Ptrofs.unsigned (Ptrofs.add ofs1 (Ptrofs.repr delta)) = Ptrofs.unsigned ofs1 + delta).
   { eapply Mem.address_inject'; eauto with mem. }
   apply Mem.inject_nothread_inv in INJ. destruct INJ as [X Y].
-  exists m2'; split; auto. split; auto.
+  exists m2'; split; [simpl; rewrite zle_true; auto|]. split; auto.
   split; [|split].
 - apply X.
 - apply (m_invar P) with m2; auto.
@@ -764,11 +773,11 @@ Proof.
 - eexact ALLOC1.
 - eauto with mem.
 - instantiate (1 := delta). extlia.
+- right; lia.
 - intros. assert (0 <= ofs < sz2) by (eapply Mem.perm_alloc_3; eauto). lia.
 - intros. apply Mem.perm_implies with Freeable; auto with mem.
   eapply Mem.perm_alloc_2; eauto. extlia.
-- red; intros. apply Z.divide_trans with 8; auto.
-  exists (8 / align_chunk chunk). destruct chunk; reflexivity.
+- red. replace (sz1 - 0) with sz1 by lia. eapply Z.divide_trans; eauto using min_safe_alignment_8.
 - intros. elim FRESH2. eapply Mem.valid_block_inject_2; eauto. tinv.
 - intros (j' & INJ' & J1 & J2 & J3).
   exists j'; split; auto.

@@ -173,6 +173,15 @@ Record cklr :=
       Mem.sup_include (Mem.support m1) (Mem.support m1') <->
       Mem.sup_include (Mem.support m2) (Mem.support m2');
 
+    (* CompCert 3.18: blocks with metadata at negative offsets (from
+       malloc) keep their offsets; needed by free. *)
+    cklr_metadata w m1 m2 b b' delta ofs:
+      match_mem w m1 m2 ->
+      mi w b = Some (b', delta) ->
+      Mem.perm m1 b ofs Max Nonempty ->
+      ofs < 0 ->
+      delta = 0;
+
   }.
 
 Global Existing Instance cklr_kf.
@@ -317,6 +326,31 @@ Qed.
 
 (** ** Properties of derived memory operations *)
 
+(** Accesses through pointers must not wrap around the address space
+  (CompCert 3.18's [loadv] and [storev]); this is preserved. *)
+
+Lemma cklr_address_below R w m1 m2 chunk b1 ofs1 b2 delta p:
+  match_mem R w m1 m2 ->
+  mi R w b1 = Some (b2, delta) ->
+  Mem.valid_access m1 chunk b1 (Ptrofs.unsigned ofs1) p ->
+  Ptrofs.unsigned ofs1 + size_chunk chunk <= Ptrofs.modulus ->
+  ptr_inject (mi R w) (b1, Ptrofs.unsigned ofs1) (b2, Ptrofs.unsigned (Ptrofs.add ofs1 (Ptrofs.repr delta))) /\
+  Ptrofs.unsigned (Ptrofs.add ofs1 (Ptrofs.repr delta)) + size_chunk chunk <= Ptrofs.modulus.
+Proof.
+  intros Hm Hb [RP AL] LE. pose proof (size_chunk_pos chunk) as POS.
+  pose proof (Ptrofs.unsigned_range ofs1) as RNG.
+  assert (P1: Mem.perm m1 b1 (Ptrofs.unsigned ofs1) Cur p) by (apply RP; lia).
+  assert (P2: Mem.perm m1 b1 (Ptrofs.unsigned ofs1 + size_chunk chunk - 1) Cur p) by (apply RP; lia).
+  assert (I: ptr_inject (mi R w) (b1, Ptrofs.unsigned ofs1) (b2, Ptrofs.unsigned (Ptrofs.add ofs1 (Ptrofs.repr delta)))).
+  { eapply ptrbits_ptr_inject; eauto. }
+  split; auto. inversion I as [? ? ? d Hd]; subst.
+  assert (d = delta) by congruence. subst d.
+  exploit (cklr_representable R w m1 m2 b1 (Ptrofs.unsigned ofs1 + size_chunk chunk - 1) b2 delta); auto.
+  { left. eapply Mem.perm_cur_max. eapply Mem.perm_implies; eauto. constructor. }
+  { unfold Ptrofs.max_unsigned. lia. }
+  unfold Ptrofs.max_unsigned. lia.
+Qed.
+
 Global Instance cklr_loadv R:
   Monotonic
     (@Mem.loadv)
@@ -326,12 +360,12 @@ Proof.
   repeat red.
   intros w a x y H x0 y0 H0.
   inversion H0; subst; simpl; try now constructor.
+  destruct zle as [LE|]; [|constructor].
   destruct (Mem.load a x _ (Ptrofs.unsigned _)) eqn:LOAD; try now constructor.
-  rewrite <- LOAD.
+  destruct (cklr_address_below R w x y a b1 ofs1 b2 delta Readable) as [I LE2]; auto.
+  { eapply Mem.load_valid_access; eauto. }
+  rewrite zle_true by exact LE2. rewrite <- LOAD.
   repeat rstep.
-  eapply ptrbits_ptr_inject; eauto.
-  eapply Mem.load_valid_access; eauto.
-  generalize (size_chunk_pos a); lia.
 Qed.
 
 Global Instance cklr_storev R:
@@ -341,14 +375,13 @@ Global Instance cklr_storev R:
      k1 option_le (<> match_mem R)).
 Proof.
   intros w a x y H x0 y0 H0 x1 y1 H1.
-  destruct (Mem.storev a x _ _) eqn:STORE; [ | rauto ].
-  rewrite <- STORE.
   inversion H0; subst; simpl; try rauto.
-  simpl in STORE.
+  destruct zle as [LE|]; [|constructor].
+  destruct (Mem.store a x _ (Ptrofs.unsigned _) _) eqn:STORE; [ | constructor ].
+  destruct (cklr_address_below R w x y a b1 ofs1 b2 delta Writable) as [I LE2]; auto.
+  { eapply Mem.store_valid_access_3; eauto. }
+  rewrite zle_true by exact LE2. rewrite <- STORE.
   repeat rstep.
-  eapply ptrbits_ptr_inject; eauto.
-  eapply Mem.store_valid_access_3; eauto.
-  generalize (size_chunk_pos a); lia.
 Qed.
 
 (** Maybe it's possible to prove [cklr_storebytes] from [cklr_store]

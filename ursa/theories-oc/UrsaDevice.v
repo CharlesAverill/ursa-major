@@ -310,7 +310,7 @@ Inductive vanswer_t (se: symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
       Genv.find_symbol se (mmio_read_ident k) = Some b ->
       H u = Some f ->
       (Int.unsigned i = kreg_index KRstatus -> vready (d u)) ->
-      Val.has_type (vread (d u) (Int.unsigned i)) (xtype_of_kind k) ->
+      Val.has_type (vread (d u) (Int.unsigned i)) (proj_xtype (xtype_of_kind k)) ->
       vanswer_t se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
                      (cr (vread (d u) (Int.unsigned i)) m) d
   | vanswer_t_write d k b sg u i v m f x':

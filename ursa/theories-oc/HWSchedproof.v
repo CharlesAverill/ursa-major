@@ -304,10 +304,10 @@ Proof.
       destruct M as (tf & -> & [-> | (ct & S)]).
       * exists O. eexists; split. left; apply plus_one. eapply exec_function_internal; eauto.
         constructor; auto. apply mp_id; auto.
-      * destruct (scheduled_same _ _ _ S) as (_ & PA & SZ & EN & HD).
+      * destruct (scheduled_same _ _ _ S) as (SGN & PA & SZ & EN & HD).
         edestruct (head_match f tf ct (Vptr stk0 Ptrofs.zero) _ _ (init_regs args (fn_params f)) m' S HD) as (j & M).
         { intros r p. rewrite PTree.gempty. discriminate. }
-        exists j. eexists; split. left; apply plus_one. eapply exec_function_internal; eauto. rewrite SZ; eauto.
+        exists j. eexists; split. left; apply plus_one. eapply exec_function_internal; eauto. rewrite SGN; eauto. rewrite SZ; eauto.
         rewrite PA, EN. constructor; auto.
     + (* external function *)
       edestruct functions_translated as (c & tfd & TF & MF); eauto.

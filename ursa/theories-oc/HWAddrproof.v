@@ -478,12 +478,12 @@ Proof.
     { intros r op I. apply set_its_in; auto. apply (to_norepet _ _ _ OK). }
     destruct (to_entry _ _ _ OK) as [[NIL EN] | (n & NN & EN & C)].
     + eexists; split.
-      * apply plus_one. eapply exec_function_internal; eauto. erewrite to_stack; eauto.
+      * apply plus_one. eapply exec_function_internal; eauto. erewrite to_sig; eauto. erewrite to_stack; eauto.
       * rewrite EN. econstructor; eauto.
         -- intros r L. rewrite (to_params _ _ _ OK). auto.
         -- intros r op I. rewrite NIL in I. contradiction.
     + eexists; split.
-      * eapply plus_left. eapply exec_function_internal; eauto. erewrite to_stack; eauto.
+      * eapply plus_left. eapply exec_function_internal; eauto. erewrite to_sig; eauto. erewrite to_stack; eauto.
         rewrite EN. eapply prologue_run; eauto.
         -- apply items_ops.
         -- traceEq.

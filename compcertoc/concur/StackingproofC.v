@@ -374,7 +374,8 @@ Lemma get_location:
 Proof.
   intros. destruct H as (D & E & F & G & H).
   exploit H; eauto. intros (v & U & V). exists v; split; auto.
-  unfold load_stack; simpl. rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr; auto.
+  unfold load_stack; simpl. rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr, zle_true; auto.
+  rewrite size_type_chunk, typesize_typesize. lia.
   unfold Ptrofs.max_unsigned. generalize (typesize_pos ty). lia.
 Qed.
 
@@ -393,7 +394,8 @@ Proof.
   assert (PERM: Mem.range_perm m' sp pos (pos + 4 * bound) Cur Freeable).
   { red; intros; eauto with mem. }
   exists m'; split.
-- unfold store_stack; simpl. rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr; eauto.
+- unfold store_stack; simpl. rewrite Ptrofs.add_zero_l, Ptrofs.unsigned_repr, zle_true; eauto.
+  rewrite size_type_chunk, typesize_typesize. lia.
   unfold Ptrofs.max_unsigned. generalize (typesize_pos ty). lia.
 - simpl. intuition auto.
 + unfold Locmap.set.
@@ -588,7 +590,7 @@ Proof.
   exploit set_location; eauto. intros (m' & A & B).
   exists m'; split; auto.
   assert (forall i k p, Mem.perm m sp i k p -> Mem.perm m' sp i k p).
-  {  intros. unfold store_stack in A; simpl in A. eapply Mem.perm_store_1; eauto. }
+  {  intros. unfold store_stack in A; simpl in A. eapply Mem.perm_store_1; eauto with mem. }
   eapply frame_mconj. eauto.
   unfold frame_contents_1; rewrite ! sep_assoc; exact B.
   eapply sep_preserved.
@@ -613,7 +615,7 @@ Proof.
   exploit set_location; eauto. intros (m' & A & B).
   exists m'; split; auto.
   assert (forall i k p, Mem.perm m sp i k p -> Mem.perm m' sp i k p).
-  {  intros. unfold store_stack in A; simpl in A. eapply Mem.perm_store_1; eauto. }
+  {  intros. unfold store_stack in A; simpl in A. eapply Mem.perm_store_1; eauto with mem. }
   eapply frame_mconj. eauto.
   unfold frame_contents_1; rewrite ! sep_assoc, sep_swap; eauto.
   eapply sep_preserved.
@@ -750,6 +752,7 @@ Proof.
   auto. constructor; auto using agree_reg.
 Qed.
 
+Create HintDb stacking.
 Hint Resolve agree_reg agree_reglist: stacking.
 
 (** Preservation under assignments of machine registers. *)
@@ -1198,7 +1201,7 @@ Local Opaque mreg_type.
   exists rs2, m2.
   split. eapply star_left; eauto. constructor. exact STORE. auto. traceEq.
   split. rewrite sep_assoc, sep_swap. exact B.
-  split. intros. apply C. unfold store_stack in STORE; simpl in STORE. eapply Mem.perm_store_1; eauto.
+  split. intros. apply C. unfold store_stack in STORE; eapply Mem.perm_store_1; eauto using Mem.storev_store.
   split.  eauto. split. 
   assert (agree_unused_rs rs1 rs). unfold rs1.
   eapply agree_unused_rs_undef_regs; eauto. red. intros. eauto.
@@ -1206,7 +1209,7 @@ Local Opaque mreg_type.
   red. intros. rewrite E; eauto. split.
   erewrite Mem.support_storev. 2: eauto. auto.
   eapply Mem.unchanged_on_trans; eauto. eapply Mem.store_unchanged_on.
-  apply STORE. eauto.
+  apply Mem.storev_store. apply STORE. eauto.
 Qed.
 
 End SAVE_CALLEE_SAVE.
@@ -1398,7 +1401,7 @@ Local Opaque b fe.
     { intros. apply PERMS.
       unfold store_stack in STORE_PARENT, STORE_RETADDR.
       simpl in STORE_PARENT, STORE_RETADDR.
-      eauto using Mem.perm_store_1. }
+      eauto using Mem.perm_store_1 with mem. }
     eapply sep_preserved. eapply sep_proj1. eapply mconj_proj2. eexact SEPCONJ.
     intros; apply range_preserved with m2'; auto.
     intros; apply range_preserved with m2'; auto.
@@ -1418,7 +1421,9 @@ Local Opaque b fe.
     eapply injp_acc_tl_alloc'. apply ALLOC. apply ALLOC'. eauto. eauto. eauto. eauto.
     inv H. apply Mem.support_storev in STORE_PARENT as SUP23.
     apply Mem.support_storev in STORE_RETADDR as SUP34.
-    unfold store_stack in *. simpl in *.
+    unfold store_stack in *. cbn [Val.offset_ptr] in *.
+    repeat match goal with S: Mem.storev _ _ (Vptr _ _) _ = Some _ |- _ => apply Mem.storev_store in S end.
+    simpl in *.
     assert (UNC2: Mem.unchanged_on (fun b ofs => b <> sp') m1' m5').
     eapply Mem.unchanged_on_trans. eapply Mem.alloc_unchanged_on; eauto.
     eapply Mem.unchanged_on_trans. eapply Mem.store_unchanged_on; eauto.
@@ -1627,6 +1632,43 @@ Proof.
 Qed.
 
 End FRAME_PROPERTIES.
+
+(** * Simplification of loads and stores *)
+
+Lemma simplify_load_correct: forall chunk m a v,
+  Mem.loadv chunk m a = Some v ->
+  exists v', Mem.loadv (simplify_load chunk) m a = Some v' /\ Val.lessdef v v'.
+Proof.
+  intros. destruct a; simpl in *; try discriminate.
+  destruct chunk; simpl; try (exists v; auto; fail).
+  simpl in H. destruct zle; try discriminate.
+  rewrite Mem.load_bool_int8_unsigned in H.
+  destruct (Mem.load Mint8unsigned m b (Ptrofs.unsigned i)) as [v'|]; simpl in H; inv H.
+  exists v'; auto using Val.norm_bool_is_lessdef.
+Qed.
+
+Lemma simplify_store_correct: forall chunk m a v m',
+  Mem.storev chunk m a v = Some m' ->
+  Mem.storev (simplify_store chunk) m a v = Some m'.
+Proof.
+  intros. destruct a; simpl in *; try discriminate. rewrite <- H; clear H; symmetry.
+  destruct chunk; simpl in *; auto; destruct zle; auto.
+- apply Mem.store_bool_unsigned_8.
+- apply Mem.store_signed_unsigned_8.
+- apply Mem.store_signed_unsigned_16.
+Qed.
+
+Lemma simplify_load_destroyed: forall chunk addr,
+  destroyed_by_load (simplify_load chunk) addr = destroyed_by_load chunk addr.
+Proof.
+  intros; destruct chunk; reflexivity.
+Qed.
+
+Lemma simplify_store_destroyed: forall chunk addr,
+  destroyed_by_store (simplify_store chunk) addr = destroyed_by_store chunk addr.
+Proof.
+  intros; destruct chunk; reflexivity.
+Qed.
 
 (** * Call stack invariants *)
 
@@ -2488,7 +2530,7 @@ Proof.
   {
     unfold local_t, init_m1, init_m2, init_wj in *. destruct NEWSP as [NEW1 NEW2].
     inv ACCE. simpl in *. rewrite <- H in *.
-    unfold store_stack in STORE. inv STORE.
+    unfold store_stack in STORE. cbn [Val.offset_ptr] in STORE. apply Mem.storev_store in STORE.
     econstructor; eauto; try (red; intros; congruence).
     red. intros. exfalso. eauto with mem.
     eapply Mem.ro_unchanged_store; eauto.
@@ -2544,6 +2586,10 @@ Proof.
   apply sep_proj2 in SEP. apply sep_proj2 in SEP. apply sep_proj1 in SEP. eexact SEP.
   inversion Hm. auto. eauto. eauto.
   intros [v' [C D]].
+  exploit simplify_load_correct; eauto. 
+  intros [v'' [E F]].
+  assert (G: Val.inject j v v'').
+  { inv F; auto. inv D; auto. }
   econstructor; split.
   apply plus_one. econstructor; eauto.
   econstructor; eauto with coqlib.
@@ -2568,17 +2614,16 @@ Proof.
   assert (ACCTL: injp_acc_tl (injpw j m m'0 Hm) (injpw j m' m1' Hm')).
   eapply injp_acc_tl_storev. apply H0. apply C. eauto.
   econstructor; split.
-  apply plus_one. econstructor; eauto.
+  apply plus_one. econstructor; eauto using simplify_store_correct.
   econstructor; eauto.
-  destruct a; cbn in H0; try congruence.
-  rewrite (Mem.support_store _ _ _ _ _ _ H0). eauto.
-  rewrite transl_destroyed_by_store. apply agree_regs_undef_regs; auto.
+  rewrite <- (Mem.support_storev _ _ _ _ _ H0). eauto.
+  rewrite transl_destroyed_by_store, simplify_store_destroyed. apply agree_regs_undef_regs; auto.
   apply agree_unused_rs_undef_regs; auto. apply destroyed_by_store_caller_save.
   apply agree_locs_undef_locs. auto. apply destroyed_by_store_caller_save.
   auto. eauto with coqlib.
   rewrite globalenv_support in SEP.
   eapply frame_undef_regs; eauto.
-  destruct a; try discriminate. apply Mem.support_store in H0. rewrite H0. eauto.
+  rewrite <- (Mem.support_storev _ _ _ _ _ H0). eauto.
   etransitivity. eauto. eapply injp_acc_tl_e; eauto.
   etransitivity. eauto. eapply injp_acc_tl_i; eauto.
   
@@ -2900,13 +2945,10 @@ Lemma load_stack_inject j m1 m2 sp1 sp2 ty ofs v1:
     load_stack m2 sp2 ty ofs = Some v2 /\
     Val.inject j v1 v2.
 Proof.
-  intros Hv1 Hm Hsp.
-  destruct Hsp; try discriminate. subst.
-  edestruct Mem.load_inject as (v2 & Hv2 & Hv); eauto. eapply Hv1. cbn.
-  rewrite Ptrofs.add_commut, <- Ptrofs.add_assoc, (Ptrofs.add_commut ofs ofs1).
-  apply Mem.load_valid_access in Hv1.
-  erewrite Mem.address_inject; eauto.
-  eapply Hv1. pose proof (size_chunk_pos (chunk_of_type ty)). extlia.
+  intros Hv1 Hm Hsp. unfold load_stack in *.
+  eapply Mem.loadv_inject; eauto.
+  destruct Hsp; cbn; auto. econstructor; eauto. subst.
+  rewrite !Ptrofs.add_assoc. f_equal. apply Ptrofs.add_commut.
 Qed.
 
 Lemma init_args_initial_regs sg j ls m sp:

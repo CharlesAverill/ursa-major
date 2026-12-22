@@ -861,13 +861,14 @@ Qed.
 (** Preservation by a memory store *)
 
 Lemma match_stacks_inside_store:
-  forall F m m' stk stk' f' ctx sp' rs' chunk b ofs v m1 chunk' b' ofs' v' m1',
+  forall F m m' stk stk' f' ctx sp' rs' chunk addr v m1 chunk' addr' v' m1',
   match_stacks_inside F m m' stk stk' f' ctx sp' rs' ->
-  Mem.store chunk m b ofs v = Some m1 ->
-  Mem.store chunk' m' b' ofs' v' = Some m1' ->
+  Mem.storev chunk m addr v = Some m1 ->
+  Mem.storev chunk' m' addr' v' = Some m1' ->
   match_stacks_inside F m1 m1' stk stk' f' ctx sp' rs'.
 Proof.
-  intros.
+  intros. destruct addr; try discriminate. destruct addr'; try discriminate.
+  apply Mem.storev_store in H0. apply Mem.storev_store in H1.
   eapply match_stacks_inside_invariant; eauto with mem.
   rewrite (Mem.support_store _ _ _ _ _ _ H0). eauto.
   rewrite (Mem.support_store _ _ _ _ _ _ H0). eauto.
@@ -955,32 +956,6 @@ Proof.
   intros. eapply Mem.perm_free_1; eauto with ordered_type.
   left.  subst sp. intro. subst b. eapply freshness; eauto.
   intros. eapply Mem.perm_free_3; eauto.
-Qed.
-
-Lemma min_alignment_sound:
-  forall sz n, (min_alignment sz | n) -> Mem.inj_offset_aligned n sz.
-Proof.
-  intros; red; intros. unfold min_alignment in H.
-  assert (2 <= sz -> (2 | n)). intros.
-    destruct (zle sz 1). extlia.
-    destruct (zle sz 2). auto.
-    destruct (zle sz 4). apply Z.divide_trans with 4; auto. exists 2; auto.
-    apply Z.divide_trans with 8; auto. exists 4; auto.
-  assert (4 <= sz -> (4 | n)). intros.
-    destruct (zle sz 1). extlia.
-    destruct (zle sz 2). extlia.
-    destruct (zle sz 4). auto.
-    apply Z.divide_trans with 8; auto. exists 2; auto.
-  assert (8 <= sz -> (8 | n)). intros.
-    destruct (zle sz 1). extlia.
-    destruct (zle sz 2). extlia.
-    destruct (zle sz 4). extlia.
-    auto.
-  destruct chunk; simpl in *; auto.
-  apply Z.divide_1_l.
-  apply Z.divide_1_l.
-  apply H2; lia.
-  apply H2; lia.
 Qed.
 
 (** Preservation by external calls *)
@@ -1073,9 +1048,9 @@ Proof.
   intros. inv H0.
   (* base *)
   eapply match_stacks_inside_base.  eauto. congruence.
-  rewrite H2. rewrite DSTK. apply align_unchanged. apply min_alignment_pos. apply Z.divide_0_r.
+  rewrite H2. rewrite DSTK. apply align_unchanged. apply min_safe_alignment_pos. apply Z.divide_0_r.
   (* inlined *)
-  assert (dstk ctx <= dstk ctx'). rewrite H2. apply align_le. apply min_alignment_pos.
+  assert (dstk ctx <= dstk ctx'). rewrite H2. apply align_le. apply min_safe_alignment_pos.
   eapply match_stacks_inside_inlined; eauto.
   red; intros. destruct (zlt ofs (dstk ctx)). apply PAD; lia. apply H4. inv H5. extlia.
   congruence.
@@ -1235,10 +1210,11 @@ Proof.
   intro ACCS.
   left; econstructor; split.
   eapply plus_one. eapply exec_Istore; eauto.
-  destruct a; simpl in H1; try discriminate.
-  destruct a'; simpl in U; try discriminate.
+  destruct a; try discriminate. 
+  destruct a'; try discriminate.
   econstructor; eauto.
   eapply match_stacks_inside_store; eauto.
+  all: repeat match goal with S: Mem.storev _ _ (Vptr _ _) _ = Some _ |- _ => apply Mem.storev_store in S end.
   erewrite Mem.support_store; eauto.
   etransitivity. eauto. eapply injp_acc_tl_e; eauto.
   etransitivity. eauto. eapply injp_acc_tl_i; eauto.
@@ -1413,7 +1389,7 @@ Proof.
   etransitivity. eauto. eapply injp_acc_tl_e; eauto.
   etransitivity. eauto. eapply injp_acc_tl_i; eauto.
   red; intros; apply PRIV'.
-    assert (dstk ctx <= dstk ctx'). red in H14; rewrite H14. apply align_le. apply min_alignment_pos.
+    assert (dstk ctx <= dstk ctx'). red in H14; rewrite H14. apply align_le. apply min_safe_alignment_pos.
     lia.
 
 - (* builtin *)
@@ -1570,6 +1546,7 @@ Proof.
   inv FB. rewrite H6 in PRIV. eapply range_private_free_left; eauto.
 
 - (* internal function, not inlined *)
+  rename H into HARGT. rename H0 into H.
   edestruct functions_translated as (cu & fenv' & fd' & Hfd' & COMPAT' & FD & Hcu); eauto.
   eapply match_stacks_globalenvs; eauto.
   assert (A: exists f', tr_function cu f f' /\ fd' = Internal f').
@@ -1586,6 +1563,7 @@ Proof.
   intro ACCS.
   left; econstructor; split.
   eapply plus_one. eapply exec_function_internal; eauto.
+  rewrite H4; eauto using Val.has_argtype_list_inject.
   rewrite H6. econstructor.
   eapply Mem.alloc_result. eauto.
   instantiate (1 := F'). apply match_stacks_inside_base.
@@ -1635,6 +1613,7 @@ Proof.
   intros. exploit Mem.perm_alloc_inv; eauto. rewrite dec_eq_true. lia.
 
 - (* internal function, inlined *)
+  rename H into HARGT. rename H0 into H.
   rewrite VFIND in FIND. inv FIND.
   inversion FB; subst.
   exploit Mem.alloc_left_mapped_inject.
@@ -1646,6 +1625,8 @@ Proof.
     apply VB. auto.
     (* offset is representable *)
     instantiate (1 := dstk ctx). generalize (Z.le_max_r (fn_stacksize f) 0). extlia.
+    (* negative offsets are not revealed *)
+    right; lia.
     (* size of target block is representable *)
     intros. right. exploit SSZ2; eauto with mem. inv FB; lia.
     (* we have full permissions on sp' at and above dstk ctx *)
@@ -1653,7 +1634,7 @@ Proof.
     eapply range_private_perms; eauto. extlia.
     (* offset is aligned *)
     replace (fn_stacksize f - 0) with (fn_stacksize f) by lia.
-    inv FB. apply min_alignment_sound; auto.
+    inv FB. assumption.
     (* nobody maps to (sp, dstk ctx...) *)
     intros. exploit (PRIV (ofs + delta')); eauto. extlia.
     intros [A B]. eelim B; eauto.

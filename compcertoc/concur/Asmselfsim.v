@@ -491,14 +491,17 @@ Proof.
       unfold inner_sp. erewrite regset_lessdef_ptr; eauto. rs_lessdefs.
     + repeat destr_in H1. exploit Mem.alloc_extends; eauto. reflexivity. reflexivity.
       intros (m'1 & ALLOC & ME1). exploit ext_acci_alloc. apply Heqp. eauto. intro Haci1.
-      exploit Mem.store_within_extends; eauto.
-      intros (m'2 & STORE1 & ME2). exploit ext_acci_store. apply Heqo. eauto. intro Haci2.
-      exploit Mem.store_within_extends; eauto.
-      intros (m'3 & STORE2 & ME3). exploit ext_acci_store. apply Heqo0. eauto. intro Haci3.
+      cbn [Val.offset_ptr] in *.
+      assert (SV1: Mem.storev Mptr m0 (Vptr b0 (Ptrofs.add Ptrofs.zero ofs_link)) (rs RSP) = Some m1) by exact Heqo.
+      assert (SV2: Mem.storev Mptr m1 (Vptr b0 (Ptrofs.add Ptrofs.zero ofs_ra)) (rs RA) = Some m') by (first [exact Heqo0 | congruence]).
+      exploit (Mem.storev_extends Mptr m0 m'1); [exact ME1 | exact SV1 | apply Val.lessdef_refl | apply RLD |].
+      intros (m'2 & STORE1 & ME2). exploit ext_acci_storev. apply SV1. apply STORE1. apply Val.lessdef_refl. intro Haci2.
+      exploit (Mem.storev_extends Mptr m1 m'2); [exact ME2 | exact SV2 | apply Val.lessdef_refl | apply RLD |].
+      intros (m'3 & STORE2 & ME3). exploit ext_acci_storev. apply SV2. apply STORE2. apply Val.lessdef_refl. intro Haci3.
       assert (HACI: ext_acci (extw m m'0 Hm) (extw m' m'3 ME3)).
       etransitivity. eauto. instantiate (1:= ME1). etransitivity. eauto.
       instantiate (1:= ME2). eauto.
-      solve_exec_instr. simpl. rewrite ALLOC, STORE1, STORE2. reflexivity.
+      solve_exec_instr. cbn [exec_instr Val.offset_ptr]. rewrite ALLOC. cbn [Val.offset_ptr]. rewrite STORE1, STORE2. reflexivity.
       rs_lessdefs. etransitivity; eauto. etransitivity; eauto.
     + repeat destr_in H1. 
       exploit Mem.loadv_extends. apply Hm. apply Heqo. eauto.

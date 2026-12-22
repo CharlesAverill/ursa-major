@@ -24,12 +24,8 @@
 - [free]: invalidate a memory block.
 *)
 
-Require Import Coqlib.
-Require Import AST.
-Require Import Integers.
-Require Import Floats.
-Require Import Values.
-Require Import Memdata.
+Require Import Coqlib Integers Floats.
+Require Import AST Values Memdata.
 
 (** Memory states are accessed by addresses [b, ofs]: pairs of a block
   identifier [b] and a byte offset [ofs] within that block.
@@ -61,6 +57,7 @@ Inductive perm_order: permission -> permission -> Prop :=
   | perm_W_R:   perm_order Writable Readable
   | perm_any_N: forall p, perm_order p Nonempty.
 
+Create HintDb mem.
 Global Hint Constructors perm_order: mem.
 
 Lemma perm_order_trans:
@@ -347,10 +344,10 @@ Axiom load_type:
   load chunk m b ofs = Some v ->
   Val.has_type v (type_of_chunk chunk).
 
-Axiom load_rettype:
+Axiom load_xtype:
   forall m chunk b ofs v,
   load chunk m b ofs = Some v ->
-  Val.has_rettype v (rettype_of_chunk chunk).
+  Val.has_rettype v (xtype_of_chunk chunk).
 
 (** For a small integer or float type, the value returned by [load]
   is invariant under the corresponding cast. *)
@@ -358,12 +355,17 @@ Axiom load_cast:
   forall m chunk b ofs v,
   load chunk m b ofs = Some v ->
   match chunk with
+  | Mbool => v = Val.norm_bool v
   | Mint8signed => v = Val.sign_ext 8 v
   | Mint8unsigned => v = Val.zero_ext 8 v
   | Mint16signed => v = Val.sign_ext 16 v
   | Mint16unsigned => v = Val.zero_ext 16 v
   | _ => True
   end.
+
+Axiom load_bool_int8_unsigned:
+  forall m b ofs,
+  load Mbool m b ofs = option_map Val.norm_bool (load Mint8unsigned m b ofs).
 
 Axiom load_int8_signed_unsigned:
   forall m b ofs,
@@ -536,6 +538,9 @@ Axiom loadbytes_store_other:
 (** [store] is insensitive to the signedness or the high bits of
   small integer quantities. *)
 
+Axiom store_bool_unsigned_8:
+  forall m b ofs v,
+  store Mbool m b ofs v = store Mint8unsigned m b ofs v.
 Axiom store_signed_unsigned_8:
   forall m b ofs v,
   store Mint8signed m b ofs v = store Mint8unsigned m b ofs v.
@@ -1182,7 +1187,7 @@ Axiom alloc_left_unmapped_inject:
   /\ (forall b, b <> b1 -> f' b = f b).
 
 Definition inj_offset_aligned (delta: Z) (size: Z) : Prop :=
-  forall chunk, size_chunk chunk <= size -> (align_chunk chunk | delta).
+  (min_safe_alignment size | delta).
 
 (*
 Axiom alloc_left_mapped_inject:

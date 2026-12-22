@@ -14,32 +14,21 @@
 (*                                                                     *)
 (* *********************************************************************)
 
-Require Coqlib.
-Require Wfsimpl.
-Require DecidableClass Decidableplus.
-Require AST.
-Require Iteration.
-Require Floats.
-Require SelectLong.
-Require Selection.
-Require RTLgen.
-Require Inlining.
-Require ValueDomain.
-Require Tailcall.
-Require Allocation.
-Require Bounds.
-Require Ctypes.
-Require Csyntax.
-Require Ctyping.
-Require Clight.
+From Coq Require DecidableClass.
+Require Coqlib Wfsimpl Decidableplus Iteration.
+Require AST Floats.
+Require SelectLong Selection RTLgen Inlining ValueDomain.
+Require Tailcall Allocation Bounds.
+Require Ctypes Csyntax Ctyping Clight.
 Require Compiler.
 Require Parser.
 Require Initializers.
 Require UrsaCompiler.
 
 (* Standard lib *)
-Require Import ExtrOcamlBasic.
-Require Import ExtrOcamlString.
+From Coq Require Import ExtrOcamlBasic ExtrOcamlNativeString.
+
+Set Extraction Prefix "Coq".  (* prefix changed to "Rocq" in 9.4 *)
 
 (* Coqlib *)
 Extract Inlined Constant Coqlib.proj_sumbool => "(fun x -> x)".
@@ -152,10 +141,10 @@ Extract Constant HWFast.memo1 =>
   "(fun g -> let last = ref None in fun a -> match !last with Some (a', v) when a' == a -> v | _ -> let v = g a in last := Some (a, v); v)".
 Extract Constant HWFast.memo2 =>
   "(fun g -> let last = ref None in fun a b -> match !last with Some (a', b', v) when a' = a && b' == b -> v | _ -> let v = g a b in last := Some (a, b, v); v)".
-Extract Constant HWStub.mmio_read_ident => "fun k -> Camlcoq.intern_string (Camlcoq.camlstring_of_coqstring (mmio_read_name k))".
+Extract Constant HWStub.mmio_read_ident => "fun k -> Camlcoq.intern_string (mmio_read_name k)".
 Extract Constant HWStub.unit_id_of =>
   "fun id -> Camlcoq.Z.of_sint (Ursaaux.unit_id_of (Camlcoq.extern_atom id))".
-Extract Constant HWStub.mmio_write_ident => "fun k -> Camlcoq.intern_string (Camlcoq.camlstring_of_coqstring (mmio_write_name k))".
+Extract Constant HWStub.mmio_write_ident => "fun k -> Camlcoq.intern_string (mmio_write_name k)".
 
 (* Cabs *)
 Extract Constant Cabs.loc =>
@@ -196,8 +185,6 @@ Cd "extraction".
 Separate Extraction
    Compiler.transf_c_program Compiler.transf_cminor_program
    UrsaCompiler.transf_c_program_hw UrsaCompiler.transf_c_program_hw_fast HWFast.mport_of HWFast.lport_of HWFast.fport_of HWFast.narrow_regs HWFast.sport_of
-   (* Cexec.do_initial_state Cexec.do_step Cexec.at_final_state *)
-   Ctypes.merge_attributes Ctypes.remove_attributes 
    Ctypes.build_composite_env Ctypes.layout_struct
    Initializers.transl_init Initializers.constval
    Csyntax.Eindex Csyntax.Epreincr Csyntax.Eselection

@@ -180,7 +180,7 @@ Proof.
   destruct (partial_if Compopts.optim_CSE CSE.transf_program p11) as [p12|e] eqn:P12; simpl in P13; try discriminate.
   exists p1, p2, p3, p4, p5, p6, p6', p6u, p7, p8, p9, p10, p11, p12, p13, p14, tp.
   split; [auto|].
-  split; [apply SimplLocalsproof.match_transf_program; auto|].
+  split; [apply SimplLocalsproofC.match_transf_program; auto|].
   split; [apply Cshmgenproof.transf_program_match; auto|].
   split; [apply CminorgenproofC.transf_program_match; auto|].
   split; [apply SelectionproofC.transf_program_match; auto|].

@@ -41,19 +41,12 @@ Proof.
   eexact H.
 - intros. destruct f; simpl in H0.
 + monadInv H0. constructor; auto.
-+ destruct (signature_eq (ef_sig e) (signature_of_type t t0 c)); inv H0.
++ destruct signature_eq; inv H0.
   constructor; auto.
 - intros; red; auto.
 Qed.
 
 (** * Properties of operations over types *)
-
-Remark transl_params_types:
-  forall params,
-  map typ_of_type (map snd params) = typlist_of_typelist (type_of_params params).
-Proof.
-  induction params; simpl. auto. destruct a as [id ty]; simpl. f_equal; auto.
-Qed.
 
 Lemma transl_fundef_sig1:
   forall ce f tf args res cc,
@@ -62,9 +55,7 @@ Lemma transl_fundef_sig1:
   funsig tf = signature_of_type args res cc.
 Proof.
   intros. inv H.
-- monadInv H1. simpl. inversion H0.
-  unfold signature_of_function, signature_of_type.
-  f_equal. apply transl_params_types.
+- monadInv H1. simpl. inversion H0. reflexivity.
 - simpl in H0. unfold funsig. congruence.
 Qed.
 
@@ -271,6 +262,7 @@ Proof.
   destruct sg; econstructor; eauto.
 Qed.
 
+Create HintDb cshm.
 Hint Resolve make_intconst_correct make_floatconst_correct make_longconst_correct
              make_singleconst_correct make_singleoffloat_correct make_floatofsingle_correct
              make_floatofint_correct: cshm.
@@ -422,6 +414,38 @@ Proof.
   destruct (ident_eq id1 id2); inv H1; auto.
 Qed.
 
+Lemma is_longofint_correct:
+  forall e le m a a1 v ty b,
+  is_longofint a = Some a1 ->
+  eval_expr ge e le m a v ->
+  bool_val v ty m = Some b ->
+  classify_bool ty = bool_case_l ->
+  exists v1, eval_expr ge e le m a1 v1 /\ bool_val v1 type_int32s m = Some b.
+Proof.
+  intros.
+  unfold bool_val in H1; rewrite H2 in H1.
+  unfold is_longofint in H; inv H0; try discriminate.
+  destruct op; inv H; inv H4.
+- (* longofint *)
+  destruct v1; simpl in H1; inv H1.
+  exists (Vint i); split; auto. unfold bool_val; simpl.
+  predSpec Int.eq Int.eq_spec i Int.zero.
+  + subst i; reflexivity.
+  + rewrite Int64.eq_false. auto. red; intros. elim H.
+    rewrite <- (Int.repr_signed i). apply Int.eqm_samerepr.
+    apply Zbits.eqmod_divides with Int64.modulus. apply Int64.samerepr_eqm; auto.
+    exists Int.modulus; reflexivity.
+- (* longofuint *)
+  destruct v1; simpl in H1; inv H1.
+  exists (Vint i); split; auto. unfold bool_val; simpl.
+  predSpec Int.eq Int.eq_spec i Int.zero.
+  + subst i; reflexivity.
+  + rewrite Int64.eq_false. auto. red; intros. elim H.
+    rewrite <- (Int.repr_unsigned i). apply Int.eqm_samerepr.
+    apply Zbits.eqmod_divides with Int64.modulus. apply Int64.samerepr_eqm; auto.
+    exists Int.modulus; reflexivity.
+Qed.
+
 Lemma make_boolean_correct:
  forall e le m a v ty b,
   eval_expr ge e le m a v ->
@@ -430,29 +454,50 @@ Lemma make_boolean_correct:
     eval_expr ge e le m (make_boolean a ty) vb
     /\ Val.bool_of_val vb b.
 Proof.
-  intros. unfold make_boolean. unfold bool_val in H0.
-  destruct (classify_bool ty); destruct v; InvEval.
+  intros e le m.
+  assert (INTCASE: forall a v ty b,
+    eval_expr ge e le m a v ->
+    bool_val v ty m = Some b ->
+    classify_bool ty = bool_case_i ->
+    exists vb, eval_expr ge e le m (make_cmpu_ne_zero a) vb /\ Val.bool_of_val vb b).
+  { intros. unfold bool_val in H0; rewrite H1 in H0.
+    destruct v; InvEval.
+  - (* int *)
+    econstructor; split. apply make_cmpu_ne_zero_correct with (n := i); auto.
+    destruct (Int.eq i Int.zero); simpl; constructor.
+  - (* ptr 32 *)
+    exists Vone; split. eapply make_cmpu_ne_zero_correct_ptr; eauto. constructor.
+  }
+  intros. generalize H0; unfold make_boolean, bool_val;  destruct (classify_bool ty) eqn:CB; intros.
 - (* int *)
-  econstructor; split. apply make_cmpu_ne_zero_correct with (n := i); auto.
-  destruct (Int.eq i Int.zero); simpl; constructor.
-- (* ptr 32 bits *)
-  exists Vone; split. eapply make_cmpu_ne_zero_correct_ptr; eauto. constructor.
+  eapply INTCASE; eauto.
 - (* long *)
-  econstructor; split. econstructor; eauto with cshm. simpl. unfold Val.cmplu. simpl. eauto.
-  destruct (Int64.eq i Int64.zero); simpl; constructor.
-- (* ptr 64 bits *)
-  exists Vone; split.
-  econstructor; eauto with cshm. simpl. unfold Val.cmplu, Val.cmplu_bool.
-  unfold Mem.weak_valid_pointer in Heqb0. rewrite Heqb0, Heqb1, Int64.eq_true. reflexivity.
-  constructor.
+  destruct (is_longofint a) as [a1 | ] eqn:OPT.
+  + (* converted from an integer *)
+    exploit is_longofint_correct; eauto. intros (v1 & EV & BV).
+    eapply INTCASE; eauto.
+  + (* general case *)
+    destruct v; InvEval.
+    * (* int64 value *)
+      econstructor; split. econstructor; eauto with cshm. simpl. unfold Val.cmplu. simpl. eauto.
+      destruct (Int64.eq i Int64.zero); simpl; constructor.
+    * (* ptr64 value *)
+      exists Vone; split.
+      econstructor; eauto with cshm. simpl. unfold Val.cmplu, Val.cmplu_bool.
+      unfold Mem.weak_valid_pointer in Heqb0. rewrite Heqb0, Heqb1, Int64.eq_true. reflexivity.
+      constructor.
 - (* float *)
+  destruct v; InvEval.
   econstructor; split. econstructor; eauto with cshm. simpl. eauto.
   unfold Val.cmpf, Val.cmpf_bool. simpl. rewrite <- Float.cmp_ne_eq.
   destruct (Float.cmp Cne f Float.zero); constructor.
 - (* single *)
+  destruct v; InvEval.
   econstructor; split. econstructor; eauto with cshm. simpl. eauto.
   unfold Val.cmpfs, Val.cmpfs_bool. simpl. rewrite <- Float32.cmp_ne_eq.
   destruct (Float32.cmp Cne f Float32.zero); constructor.
+- (* error *)
+  discriminate.
 Qed.
 
 Lemma make_neg_correct:
@@ -1052,7 +1097,7 @@ Proof.
   + destruct s; econstructor; eauto; simpl; congruence.
   + destruct s; econstructor; eauto; simpl; congruence.
   + auto.
-  + econstructor; eauto; simpl; congruence.
+  + econstructor; eauto. destruct H3; subst n; reflexivity.
 - auto.
 - destruct i.
   + destruct s; econstructor; eauto. 
@@ -1361,14 +1406,14 @@ Lemma transl_expr_correct:
    Clight.eval_expr ge e le m a v ->
    forall ta, transl_expr cunit.(prog_comp_env) a = OK ta ->
    Csharpminor.eval_expr tge te le m ta v.
-Proof (proj1 transl_expr_lvalue_correct).
+Proof. exact (proj1 transl_expr_lvalue_correct). Qed.
 
 Lemma transl_lvalue_correct:
    forall a b ofs bf,
    Clight.eval_lvalue ge e le m a b ofs bf ->
    forall ta bf', transl_lvalue cunit.(prog_comp_env) a = OK (ta, bf') ->
    bf = bf' /\ Csharpminor.eval_expr tge te le m ta (Vptr b ofs).
-Proof (proj2 transl_expr_lvalue_correct).
+Proof. exact (proj2 transl_expr_lvalue_correct). Qed.
 
 Lemma transl_arglist_correct:
   forall al tyl vl,
@@ -1382,10 +1427,18 @@ Proof.
   eapply make_cast_correct; eauto. eapply transl_expr_correct; eauto. auto.
 Qed.
 
+Lemma transl_arglist_typed:
+  forall al tyl vl,
+  Clight.eval_exprlist ge e le m al tyl vl ->
+  Val.has_argtype_list vl (List.map argtype_of_type tyl).
+Proof.
+  induction 1; intros; simpl; constructor; eauto using val_casted_has_argtype, cast_val_is_casted.
+Qed.
+
 Lemma typlist_of_arglist_eq:
   forall al tyl vl,
   Clight.eval_exprlist ge e le m al tyl vl ->
-  typlist_of_arglist al tyl = typlist_of_typelist tyl.
+  typlist_of_arglist al tyl = List.map argtype_of_type tyl.
 Proof.
   induction 1; simpl.
   auto.
@@ -1494,7 +1547,8 @@ Inductive match_states: Clight.state -> Csharpminor.state -> Prop :=
           (TR: match_fundef cu fd tfd)
           (MK: match_cont ce tres 0%nat 0%nat k tk)
           (ISCC: Clight.is_call_cont k)
-          (TY: type_of_fundef fd = Tfunction targs tres cconv),
+          (TY: type_of_fundef fd = Tfunction targs tres cconv)
+          (CASTED: Val.has_argtype_list args (List.map argtype_of_type targs)),
       match_states (Clight.Callstate vf args k m)
                    (Callstate vf args tk m)
   | match_returnstate:
@@ -1708,18 +1762,7 @@ Proof.
     econstructor; eauto.
     eapply match_Kcall with (ce := prog_comp_env cu') (cu := cu); eauto.
     exact I.
-(*  + (* with normalization of return value *)
-    subst optid.
-    econstructor; split.
-    eapply plus_two. apply step_seq. eapply step_call; eauto. 
-    eapply transl_expr_correct with (cunit := cu); eauto.
-    eapply transl_arglist_correct with (cunit := cu); eauto.
-    traceEq.
-    econstructor; eauto.
-    eapply match_Kcall  with (ce := prog_comp_env cu') (cu := cu); eauto.
-    intros. eapply make_normalization_correct; eauto. constructor; eauto.
-    exact I.
-*)
+    eapply transl_arglist_typed; eauto.
 
 - (* builtin *)
   monadInv TR. inv MTR.
@@ -1889,15 +1932,17 @@ Proof.
   exploit match_env_alloc_variables; eauto.
   apply match_env_empty.
   intros [te1 [C D]].
+  simpl in TY. unfold type_of_function in TY.
   econstructor; split.
   apply plus_one. eapply step_internal_function; eauto.
+  simpl. replace (map snd (Clight.fn_params f)) with targs. exact CASTED.
+  unfold type_of_params in TY; congruence.
   simpl. erewrite transl_vars_names by eauto. assumption.
   simpl. rewrite create_undef_temps_match. eapply bind_parameter_temps_match; eauto.
   simpl. econstructor; eauto.
   unfold transl_function. rewrite EQ; simpl. rewrite EQ1; simpl. auto.
   constructor.
-  replace (fn_return f) with tres. eassumption.
-  simpl in TY. unfold type_of_function in TY. congruence. 
+  replace (fn_return f) with tres. eassumption. congruence. 
 
 - (* external function *)
   rewrite FS in FIND. inv FIND.
@@ -1934,7 +1979,9 @@ Proof.
   exploit functions_translated; eauto. intros (cu & tf & A & B & C).
   eexists. split.
   - erewrite <- transl_fundef_sig2 by eauto. inv B. econstructor; eauto.
-  - eapply match_callstate with (ce := genv_cenv ge); eauto; constructor.
+  - eapply match_callstate with (ce := genv_cenv ge); eauto; try constructor.
+    match goal with VC: val_casted_list _ _ |- _ => clear - VC; induction VC end;
+      simpl; constructor; eauto using val_casted_has_argtype.
 Qed.
 
 Lemma transl_external:

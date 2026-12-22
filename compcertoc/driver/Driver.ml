@@ -79,7 +79,7 @@ let ursa_merge_bus objname =
       if rc <> 0 then command_error "cp" rc
 
 (* The models are C++: link libstdc++ when (and only when) needed. *)
-let ursa_link_args = ["-Wl,--push-state,--as-needed"; "-lstdc++"; "-Wl,--pop-state"]
+let ursa_link_args = ["-Wl,--push-state,--as-needed"; "-lstdc++"; "-lm"; "-Wl,--pop-state"]
 
 (* From CompCert C AST to asm *)
 
@@ -213,7 +213,10 @@ let target_help =
 {|Target processor options:
   -mthumb        Use Thumb2 instruction encoding
   -marm          Use classic ARM instruction encoding
-|}
+|} ^
+(if Configuration.model <> "armv6t2" then
+{|  -midiv         Enable integer division extension
+|} else "")
 else
   ""
 
@@ -261,13 +264,15 @@ Processing options:
                  single caller [on]
   -fif-conversion Perform if-conversion (generation of conditional moves) [on]
 Code generation options: (use -fno-<opt> to turn off -f<opt>)
+  -fpic / -fPIC  Generate position-independent code [off]
+  -fpie / -fPIE  Generate position-independent executables [on if supported]
   -ffpu          Use FP registers for some integer operations [on]
   -fsmall-data <n>  Set maximal size <n> for allocation in small data area
   -fsmall-const <n>  Set maximal size <n> for allocation in small constant area
   -falign-functions <n>  Set alignment (in bytes) of function entry points
   -falign-branch-targets <n>  Set alignment (in bytes) of branch targets
   -falign-cond-branches <n>  Set alignment (in bytes) of conditional branches
-  -fcommon       Put uninitialized globals in the common section [on].
+  -fcommon       Put uninitialized globals in the common section [off].
 Ursa Major (heterogeneous compilation) options:
   -fhardware     Compile functions marked __attribute((hardware)) to hardware [on]
   -fno-hardware  Ignore the hardware attribute (all-software reference build)
@@ -375,6 +380,16 @@ let cmdline_actions =
     if n <= 0 || ((n land (n - 1)) <> 0) then
       error no_loc "requested alignment %d is not a power of 2" n
     in
+  let set_pic_mode () =
+    if Configuration.pic_supported
+    then option_fpic := true
+    else warning no_loc Unnamed
+         "option -fpic not supported on this platform, ignored" in
+  let set_pie_mode () =
+    if Configuration.pic_supported
+    then option_fpie := true
+    else warning no_loc Unnamed
+         "option -fpie not supported on this platform, ignored" in
   [
 (* Getting help *)
   Exact "-help", Unit print_usage_and_exit;
@@ -410,7 +425,15 @@ let cmdline_actions =
   Exact "-ffloat-const-prop", Integer(fun n -> option_ffloatconstprop := n); 
   Exact "-falign-functions", Integer(fun n -> check_align n; option_falignfunctions := Some n);
   Exact "-falign-branch-targets", Integer(fun n -> check_align n; option_falignbranchtargets := n);
-  Exact "-falign-cond-branches", Integer(fun n -> check_align n; option_faligncondbranchs := n);] @
+  Exact "-falign-cond-branches", Integer(fun n -> check_align n; option_faligncondbranchs := n);
+  Exact "-fpic", Unit set_pic_mode;
+  Exact "-fPIC", Unit set_pic_mode;
+  Exact "-fno-pic", Unset option_fpic;
+  Exact "-fno-PIC", Unset option_fpic;
+  Exact "-fpie", Unit set_pie_mode;
+  Exact "-fPIE", Unit set_pie_mode;
+  Exact "-fno-pie", Unset option_fpie;
+  Exact "-fno-PIE", Unset option_fpie ] @
       f_opt "common" option_fcommon @
 (* Target processor options *)
   (if Configuration.arch = "arm" then
@@ -418,7 +441,13 @@ let cmdline_actions =
       [ Exact "-marm", Ignore ] (* Thumb needs ARMv6T2 or ARMv7 *)
     else
       [ Exact "-mthumb", Set option_mthumb;
-        Exact "-marm", Unset option_mthumb; ]
+        Exact "-marm", Unit (fun () ->
+            if Configuration.model = "armv7m" then
+              fatal_error no_loc "architecture 'armv7m' does not support 'ARM' execution mode";
+            option_mthumb := false);] @
+      (if Configuration.model <> "armv6t2" then
+        [Exact "-midiv", Set option_midiv;]
+       else [])
    else []) @
 (* Toolchain options *)
     (if not Configuration.gnu_toolchain then
@@ -564,6 +593,7 @@ let _ =
     Printexc.record_backtrace true;
     Frontend.init ();
     parse_cmdline cmdline_actions;
+    Diagnostics.raise_on_errors (); (* Any error for command line arguments? *)
     DebugInit.init (); (* Initialize the debug functions *)
     if nolink () && !option_o <> None && !num_source_files >= 2 then
       fatal_error no_loc "ambiguous '-o' option (multiple source files)";

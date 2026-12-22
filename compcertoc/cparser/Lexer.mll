@@ -37,6 +37,7 @@ let () =
       ("_Bool", fun loc -> UNDERSCORE_BOOL loc);
       ("_Generic", fun loc -> GENERIC loc);
       ("_Complex", fun loc -> reserved_keyword loc "_Complex");
+      ("_Float16", fun loc -> FLOAT16 loc);
       ("_Imaginary", fun loc -> reserved_keyword loc "_Imaginary");
       ("_Static_assert", fun loc -> STATIC_ASSERT loc);
       ("__alignof", fun loc -> ALIGNOF loc);
@@ -98,7 +99,6 @@ let () =
     (* We can ignore the __extension__ GCC keyword. *)
     ignored_keywords := SSet.add "__extension__" !ignored_keywords
 
-(* Ursa Major: set by CPragmas (as in CompCert 3.18). *)
 let supported_pragma : (string -> bool) ref = ref (fun _ -> false)
 
 let init_ctx = SSet.of_list (List.map fst CBuiltins.builtins.C.builtin_typedefs)
@@ -151,6 +151,21 @@ let error lb fmt =
 let warning lb kind fmt =
   Diagnostics.warning
       (lb.lex_curr_p.pos_fname,lb.lex_curr_p.pos_lnum) kind fmt
+
+(* Identifiers or keywords *)
+
+let ident_or_keyword lb id =
+  try
+    let f = Hashtbl.find lexicon id in
+    f (currentLoc lb)
+  with Not_found ->
+    if String.contains id '$' then begin
+      if id = "$" then
+        error lb "not supported: identifier consisting of a single '$' sign"
+      else
+        warning lb Diagnostics.Dollar_in_identifier "'$' in identifier";
+    end;
+    PRE_NAME id
 
 (* Simple character escapes *)
 
@@ -341,7 +356,7 @@ rule initial = parse
   | '\n'                          { new_line lexbuf; initial_linebegin lexbuf }
   | whitespace_char_no_newline +  { initial lexbuf }
   | "/*"                          { multiline_comment lexbuf; initial lexbuf }
-  | "//"                          { singleline_comment lexbuf; initial lexbuf }
+  | "//"                          { singleline_comment lexbuf; initial_linebegin lexbuf }
   | integer_constant as s         { CONSTANT (Cabs.CONST_INT s, currentLoc lexbuf) }
   | decimal_floating_constant     { CONSTANT (Cabs.CONST_FLOAT
                                       {Cabs.isHex_FI = false;
@@ -418,12 +433,9 @@ rule initial = parse
   | ";"                           { SEMICOLON(currentLoc lexbuf) }
   | ","                           { COMMA(currentLoc lexbuf) }
   | "."                           { DOT(currentLoc lexbuf) }
-  | identifier as id              {
-    if SSet.mem id !ignored_keywords then
-      initial lexbuf
-    else
-      try Hashtbl.find lexicon id (currentLoc lexbuf)
-      with Not_found -> PRE_NAME id }
+  | identifier as id              { if SSet.mem id !ignored_keywords
+                                    then initial lexbuf
+                                    else ident_or_keyword lexbuf id }
   | eof                           { EOF }
   | _ as c                        { fatal_error lexbuf "invalid symbol %C" c }
 
@@ -518,9 +530,7 @@ and hash = parse
     "pragma"
     whitespace_char_no_newline +
     ([^ '\n']* as s) '\n'
-      { (* Ursa Major: as in CompCert 3.18, unknown pragmas are dropped
-           here, so that a _Pragma inside a declaration is accepted. *)
-        if !supported_pragma s then begin
+      { if !supported_pragma s then begin
           new_line lexbuf;
           PRAGMA (s, currentLoc lexbuf)
         end else begin
@@ -650,6 +660,7 @@ and singleline_comment = parse
       | Pre_parser.EQEQ loc -> loop (Parser.EQEQ loc)
       | Pre_parser.EXTERN loc -> loop (Parser.EXTERN loc)
       | Pre_parser.FLOAT loc -> loop (Parser.FLOAT loc)
+      | Pre_parser.FLOAT16 loc -> loop (Parser.FLOAT16 loc)
       | Pre_parser.FOR loc -> loop (Parser.FOR loc)
       | Pre_parser.GENERIC loc -> loop (Parser.GENERIC loc)
       | Pre_parser.GEQ loc -> loop (Parser.GEQ loc)
@@ -702,9 +713,7 @@ and singleline_comment = parse
             | Pre_parser.STRING_LITERAL (enc', str', loc') ->
                ignore (Queue.pop tokens);
                let (enc'', str'') = doConcat enc' str' in
-               if str'' <> []
-               then (combine_encodings loc enc enc'', str @ str'')
-               else (enc, str)
+               (combine_encodings loc enc enc'', str @ str'')
             | _ -> (enc, str)
             | exception Queue.Empty -> (enc, str)
           in

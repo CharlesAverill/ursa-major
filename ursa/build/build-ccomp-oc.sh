@@ -51,6 +51,6 @@ cp ccomp "$dest/bin/ccomp"
 cp "$hwgen" "$dest/bin/ursa-hwgen"
 cp runtime/libcompcert.a "$dest/lib/compcert/"
 cp runtime/include/*.h "$dest/lib/compcert/include/"
-# CompCertOC's own configuration (CompCert 3.13 links with -no-pie).
+# CompCertOC's own configuration.
 sed -e "s|^stdlib_path=.*|stdlib_path=../lib/compcert|" compcert.ini >"$dest/share/compcert.ini"
 echo "Ursa Major ccomp (CompCertOC, verified) built: $3/bin/ccomp (log: $log)"

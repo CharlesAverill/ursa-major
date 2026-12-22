@@ -272,6 +272,9 @@ let enter_or_refine_function loc env id sto ty =
 let elab_expr_f : (Cabs.loc -> Env.t -> Cabs.expression -> C.exp * Env.t) ref
   = ref (fun _ _ _ -> assert false)
 
+let elab_attrib_expr_f : (Cabs.loc -> Env.t -> Cabs.expression -> C.exp) ref
+  = ref (fun _ _ _ -> assert false)
+
 let elab_funbody_f : (C.typ -> bool -> bool -> Env.t -> statement -> C.stmt) ref
   = ref (fun _ _ _ _ _ -> assert false)
 
@@ -441,7 +444,7 @@ let elab_char_constant loc enc chars =
   if v' <> v then
     warning loc Constant_conversion
       "overflow in character constant, changes value from %Ld to %Ld" v v';
-  v'
+  (v', ik)
 
 let elab_string_literal loc enc chars =
   let ik = ikind_of_encoding enc in
@@ -481,7 +484,7 @@ let elab_constant loc = function
         | EncU16 -> IUShort
         | EncU32 -> IUInt
         | EncUTF8 -> assert false in
-      CInt(elab_char_constant loc enc s, ikind, "")
+      CInt(fst (elab_char_constant loc enc s), ikind, "")
   | CONST_STRING(wide, s) ->
       warn_C11_literals loc wide "string literals";
       elab_string_literal loc wide s
@@ -495,7 +498,7 @@ let elab_simple_string loc enc chars =
 
 let elab_static_assert env exp loc_exp msg loc_msg loc =
   let (exp, env) = !elab_expr_f loc_exp env exp in
-  match Ceval.integer_expr env exp  with
+  begin match Ceval.integer_expr env exp  with
   | None ->
       error loc_exp "expression in static assertion is not an integer constant"
   | Some n ->
@@ -507,6 +510,8 @@ let elab_static_assert env exp loc_exp msg loc_msg loc =
               (* This can happen with a wide string literal *)
               error loc "static assertion failed (cannot display associated message)"
       end
+  end;
+  env
 
 
 (** * Elaboration of type expressions, type specifiers, name declarations *)
@@ -526,7 +531,7 @@ let elab_attr_arg loc env a =
         AIdent s
       end
   | _ ->
-      let b,env = !elab_expr_f loc env a in
+      let b = !elab_attrib_expr_f loc env a in
       match Ceval.constant_expr env b.etyp b with
       | Some(CInt(n, _, _)) -> AInt n
       | Some(CStr s) -> AString s
@@ -815,6 +820,7 @@ let rec elab_specifier ?(only = false) loc env specifier =
     | [Cabs.Tunsigned; Cabs.Tlong; Cabs.Tlong; Cabs.Tint] -> simple (TInt(IULongLong, []))
 
     | [Cabs.Tfloat] -> simple (TFloat(FFloat, []))
+    | [Cabs.Tfloat16] -> simple (TFloat(FFloat16, [])) 
     | [Cabs.Tdouble] -> simple (TFloat(FDouble, []))
 
     | [Cabs.Tlong; Cabs.Tdouble] -> simple (TFloat(FLongDouble, []))
@@ -870,7 +876,6 @@ and elab_cvspec env = function
 and elab_cvspecs env cv_specs =
   List.fold_left add_attributes [] (List.map (elab_cvspec env) cv_specs)
 
-(* Elaboration of a type declarator.  C99 section 6.7.5. *)
 and elab_return_type loc env ty =
   match unroll env ty with
   | TArray _ ->
@@ -879,6 +884,8 @@ and elab_return_type loc env ty =
       error loc "function cannot return function type %a" (print_typ env) ty
   | _ -> ()
 
+(* Elaboration of a type declarator.  C99 section 6.7.5. *)
+
 (* The [?fundef] parameter is true if we're elaborating a function definition
    and false otherwise.  When [fundef = true], K&R function declarators
    are allowed, and the returned environment includes bindings for the
@@ -886,20 +893,31 @@ and elab_return_type loc env ty =
    When [fundef = false], K&R function declarators are rejected
    and declarations in parameters are not returned. *)
 
-and elab_type_declarator ?(fundef = false) loc env ty = function
+(* The [?param] parameter is true if we're elaborating a parameter
+   of a function prototype, and false otherwise.
+   This is used for checking 'static' array declarators. *)
+
+and elab_type_declarator ?(fundef = false) ?(param = false) loc env ty = function
   | Cabs.JUSTBASE ->
       ((ty, None), env)
-  | Cabs.ARRAY(d, cv_specs, sz) ->
+  | Cabs.ARRAY(d, cv_specs, static, sz) ->
       let (ty, a) = get_nontype_attrs env ty in
       let a = add_attributes a (elab_cvspecs env cv_specs) in
       if wrap incomplete_type loc env ty then
         error loc "array type has incomplete element type %a" (print_typ env) ty;
       if wrap contains_flex_array_mem loc env ty then
         warning loc Flexible_array_extensions "%a may not be used as an array element due to flexible array member" (print_typ env) ty;
-      let sz' =
+      if static then begin
+        assert (sz <> None);   (* guaranteed by the parser *)
+        if not param then
+          error loc "'static' used in array declarator outside of function prototype"
+        else if d <> Cabs.JUSTBASE then
+          error loc "'static' used in non-outermost array type derivation"
+      end;
+      let sz', env =
         match sz with
         | None ->
-            None
+            None, env
         | Some sz ->
             let expr,env = (!elab_expr_f loc env sz) in
             match Ceval.integer_expr env expr  with
@@ -908,43 +926,49 @@ and elab_type_declarator ?(fundef = false) loc env ty = function
                 if n = 0L then warning loc Zero_length_array
                     "zero size arrays are an extension";
                 if not (Cutil.valid_array_size env ty n) then error loc "size of array is too large";
-                Some n
+                Some n, env
             | None ->
                 error loc "size of array is not a compile-time constant";
-                Some 1L in (* produces better error messages later *)
-       elab_type_declarator ~fundef loc env (TArray(ty, sz', a)) d
+                Some 1L, env in (* produces better error messages later *)
+       elab_type_declarator ~fundef ~param loc env (TArray(ty, sz', a)) d
   | Cabs.PTR(cv_specs, d) ->
       let (ty, a) = get_nontype_attrs env ty in
       let a = add_attributes a (elab_cvspecs env cv_specs) in
       if is_function_type env ty && incl_attributes [ARestrict] a then
         error loc "pointer to function type %a may not be 'restrict' qualified" (print_typ env) ty;
-      elab_type_declarator ~fundef loc env (TPtr(ty, a)) d
+      elab_type_declarator ~fundef ~param loc env (TPtr(ty, a)) d
   | Cabs.PROTO(d, (params, vararg)) ->
       elab_return_type loc env ty;
       let (ty, a) = get_nontype_attrs env ty in
       let (params', env') = elab_parameters loc env params in
-      (* For a function declaration (fundef = false), the scope introduced
-         to treat parameters ends here, so we discard the extended
-         environment env' returned by elab_parameters.
-         For a function definition (fundef = true) we return the
-         extended environment env' so that it can serve as the basis
-         to elaborating the function body. *)
-      let env'' = if fundef then env' else env in
-      elab_type_declarator ~fundef loc env'' (TFun(ty, Some params', vararg, a)) d
+      let funty = TFun(ty, Some params', vararg, a) in
+      (* For a function declaration (fundef = false or d <> JUSTBASE),
+         the scope introduced to treat parameters ends here, so we
+         discard the extended environment env' returned by
+         elab_parameters.
+         For a function definition (fundef = true and d = JUSTBASE),
+         we return the extended environment env' so that it can serve
+         as the basis to elaborating the function body. *)
+      if fundef && d = Cabs.JUSTBASE then
+        ((funty, None), env')
+      else
+        elab_type_declarator ~fundef ~param loc env funty d
   | Cabs.PROTO_OLD(d, params) ->
       elab_return_type loc env ty;
       let (ty, a) = get_nontype_attrs env ty in
+      let funty = TFun(ty, None, false, a) in
       (* For consistency with the PROTO case above, for a function definition
-         (fundef = true) we open a new scope, even though we do not
-         add any bindings for the parameters. *)
-      let env'' = if fundef then Env.new_scope env else env in
-      match params with
-      | [] ->
-        elab_type_declarator ~fundef loc env'' (TFun(ty, None, false, a)) d
-      | _ ->
-        if not fundef || d <> Cabs.JUSTBASE then
+         (fundef = true and d = JUSTBASE) we open a new scope, even
+         though we do not add any bindings for the parameters. *)
+      if fundef && d = Cabs.JUSTBASE then begin
+        let env' = Env.new_scope env in
+        let opt_params = if params = [] then None else Some params in
+        ((funty, opt_params), env')
+      end else begin
+        if params <> [] then
           fatal_error loc "illegal old-style K&R function definition";
-        ((TFun(ty, None, false, a), Some params), env'')
+        elab_type_declarator ~fundef ~param loc env funty d
+      end
 
 (* Elaboration of parameters in a prototype *)
 
@@ -964,7 +988,7 @@ and elab_parameter env (PARAM (spec, id, decl, attr, loc)) =
   let (sto, inl, noret, tydef, bty, env1) = elab_specifier loc env spec in
   if tydef then
     error loc "'typedef' used in function parameter";
-  let ((ty, _), _) = elab_type_declarator loc env1 bty decl in
+  let ((ty, _), env1) = elab_type_declarator ~param:true loc env1 bty decl in
   let ty = add_attributes_type (elab_attributes env attr) ty in
   if sto <> Storage_default && sto <> Storage_register then
     error loc                               (* NB: 'auto' not allowed *)
@@ -1007,7 +1031,7 @@ and elab_fundef_name env spec (Name (s, decl, attr, loc)) =
     error loc "'typedef' is forbidden here";
   let id = Env.fresh_ident s in
   let ((ty, kr_params), env'') =
-    elab_type_declarator ~fundef:true loc env' bty decl in
+    elab_type_declarator ~fundef:true ~param:true loc env' bty decl in
   let a = elab_attributes env attr in
   (id, sto, inl, noret, add_attributes_type a ty, kr_params, env', env'')
 
@@ -1067,7 +1091,7 @@ and elab_field_group env = function
             error loc
               "the type of bit-field '%a' must be an integer type no bigger than 'int'" pp_field id;
             None,env
-          end else if has_std_alignas env' ty then begin
+          end else if alignas_attribute (attributes_of_type env' ty) > 0 then begin
             error loc "alignment specified for bit-field '%a'" pp_field id;
             None, env
           end else begin
@@ -1094,7 +1118,7 @@ and elab_field_group env = function
   (mmap2_filter elab_bitfield env' fieldlist names)
 
 | Field_group_static_assert(exp, loc_exp, msg, loc_msg, loc) ->
-    elab_static_assert env exp loc_exp msg loc_msg loc;
+    let env = elab_static_assert env exp loc_exp msg loc_msg loc in
     ([], env)
   
 (* Elaboration of a struct or union. C99 section 6.7.2.1 *)
@@ -1229,18 +1253,18 @@ and elab_struct_or_union only kind loc tag optmembers attrs env =
 (* Elaboration of an enum item.  C99 section 6.7.2.2 *)
 
 and elab_enum_item env ((s, exp), loc) nextval =
-  let (v, exp') =
+  let (v, exp', env) =
     match exp with
     | None ->
-        (nextval, None)
+        (nextval, None, env)
     | Some exp ->
         let exp',env = !elab_expr_f loc env exp in
         match Ceval.integer_expr env exp' with
-        | Some n -> (n, Some exp')
+        | Some n -> (n, Some exp', env)
         | None ->
             error loc
               "value of enumerator '%s' is not an integer constant" s;
-            (nextval, Some exp') in
+            (nextval, Some exp', env) in
   if redef Env.lookup_ident env s then
     error loc "'%s' redeclared as different kind of symbol" s;
   if redef Env.lookup_typedef env s then
@@ -1521,16 +1545,21 @@ module I = struct
                 find (f_i :: before) after
         in find [] flds
     | TUnion(id, _), Init_union(id', fld, i) ->
+        (* matches in the most recently activated field, propagating current initializer *)
         if fld.fld_name = name then
           OK(Zunion(z, id, fld), i)
+        else if fld.fld_anonymous && has_member env name fld.fld_typ then
+          let zi = (Zunion(z, id, fld), i) in
+          member env zi name
         else begin
+          (* matches in another field, creation of new default initializer *)
           let rec find = function
             | [] -> NotFound
             | fld1 :: rem ->
                 if fld1.fld_name = name then
                   OK(Zunion(z, id, fld1), default_init env fld1.fld_typ)
-                else if fld.fld_anonymous && has_member env name fld.fld_typ then
-                  let zi = (Zunion(z, id, fld1),i) in
+                else if fld1.fld_anonymous && has_member env name fld1.fld_typ then
+                  let zi = (Zunion(z, id, fld1), default_init env fld1.fld_typ) in
                   member env zi name
                 else
                   find rem
@@ -1551,7 +1580,7 @@ end
 let rec elab_designator loc env zi desig =
   match desig with
   | [] ->
-      zi
+      zi, env
   | INFIELD_INIT name :: desig' ->
       begin match I.member env zi name with
       | I.OK zi' ->
@@ -1588,11 +1617,11 @@ let elab_init loc env root ty_root ie =
    the initialization state [zi].  [first] is true if we are at the
    beginning of a braced initializer.  Returns the final initializer. *)
 
-let rec elab_list zi il first =
+let rec elab_list env zi il first =
   match il with
   | [] ->
       (* All initialization items consumed. *)
-      I.to_init zi
+      (I.to_init zi, env)
   | (desig, item) :: il' ->
       if desig = [] then begin
         match (if first then I.first env zi else I.next zi)
@@ -1600,19 +1629,20 @@ let rec elab_list zi il first =
         | I.NotFound ->
             warning loc Unnamed "excess elements in initializer for %s"
                         (I.name zi);
-            I.to_init zi
+            (I.to_init zi, env)
         | I.OK zi' ->
-            elab_item zi' item il'
+            elab_item env zi' item il'
         | I.Unsupported ->
             error loc "unsupported reinitialization of %s that was previously initialized as a whole" (I.name zi);
             raise Exit
       end else
-        elab_item (elab_designator loc env (I.to_top zi) desig) item il'
+        let (desig, env) = elab_designator loc env (I.to_top zi) desig in
+        elab_item env desig item il'
 
 (* Perform the initialization described by [item] for the current
    subobject of state [zi].  Continue initializing with the list [il]. *)
 
-and elab_item zi item il =
+and elab_item env zi item il =
   let ty = I.typeof zi in
   match item, unroll env ty with
   (* Special case char array = "string literal"
@@ -1626,47 +1656,47 @@ and elab_item zi item il =
       | CStr s, TInt((IChar | ISChar | IUChar), _) ->
           if not (I.index_below (Int64.of_int(String.length s - 1)) sz) then
             warning loc Unnamed "initializer string for array of chars %s is too long" (I.name zi);
-          elab_list (I.set zi (init_char_array_string sz s)) il false
+          elab_list env (I.set zi (init_char_array_string sz s)) il false
       | CStr _, _ ->
           error loc "initialization of an array of non-char elements with a string literal";
-          elab_list zi il false
+          elab_list env zi il false
       | CWStr(s, ik), TInt(_, _) when compatible_types AttrIgnoreTop env ty_elt (TInt(ik, [])) ->
           if not (I.index_below (Int64.of_int(List.length s - 1)) sz) then
             warning loc Unnamed "initializer string for array of wide chars %s is too long" (I.name zi);
-          elab_list (I.set zi (init_int_array_wstring sz s)) il false
+          elab_list env (I.set zi (init_int_array_wstring sz s)) il false
       | CWStr _, _ ->
           error loc "type mismatch between array destination and wide string literal";
-          elab_list zi il false
+          elab_list env zi il false
       | _ -> assert false
       end
   (* Brace-enclosed compound initializer *)
   | COMPOUND_INIT il', _ ->
       (* Process the brace-enclosed stuff, obtaining its initializer *)
-      let ini' = elab_list (I.top env (I.name zi) ty) il' true in
+      let (ini', env') = elab_list env (I.top env (I.name zi) ty) il' true in
       (* Initialize current subobject with this state, and continue *)
-      elab_list (I.set zi ini') il false
+      elab_list env' (I.set zi ini') il false
   (* Single expression *)
   | SINGLE_INIT a, _ ->
-      let a',_ = !elab_expr_f loc env a in
-      elab_single zi a' il
+      let (a', env') = !elab_expr_f loc env a in
+      elab_single env' zi a' il
   (* No initializer: can this happen? *)
   | NO_INIT, _ ->
-      elab_list zi il false
+      elab_list env zi il false
 
 (* Perform initialization by a single expression [a] for the current
    subobject of state [zi],  Continue initializing with the list [il']. *)
 
-and elab_single zi a il =
+and elab_single env zi a il =
   let ty = I.typeof zi in
   match unroll env ty with
   | TInt _ | TEnum _ | TFloat _ | TPtr _ ->
       (* This is a scalar: do direct initialization and continue *)
       check_init_type loc env a ty;
-      elab_list (I.set zi (Init_single a)) il false
+      elab_list env (I.set zi (Init_single a)) il false
   | TStruct _ | TUnion _ when compatible_types AttrIgnoreTop env ty a.etyp ->
       (* This is a composite that can be initialized directly
          from the expression: do as above *)
-      elab_list (I.set zi (Init_single a)) il false
+      elab_list env (I.set zi (Init_single a)) il false
   | TStruct _ | TUnion _ | TArray _ ->
       (* This is an aggregate.
          At top, explicit { } are required. *)
@@ -1677,7 +1707,7 @@ and elab_single zi a il =
       (* Otherwise we need to drill into the aggregate, recursively *)
       begin match I.first env zi with
       | I.OK zi' ->
-          elab_single zi' a il
+          elab_single env zi' a il
       | I.NotFound ->
           error loc "initializer for aggregate %s with no elements requires explicit braces"
                     (I.name zi);
@@ -1699,7 +1729,7 @@ if is_function_type env ty_root then begin
   raise Exit
 end;
 try
-  elab_item (I.top env root ty_root) ie []
+  elab_item env (I.top env root ty_root) ie []
 with No_default_init ->
   error loc "variable has incomplete type %a" (print_typ env) ty_root;
   raise Exit
@@ -1731,9 +1761,9 @@ let fixup_typ loc env ty init =
 let elab_initializer loc env root ty ie =
   match elab_initial loc env root ty ie with
   | None ->
-      (ty, None)
-  | Some init ->
-      (fixup_typ loc env ty init, Some init)
+      (ty, None, env)
+  | Some (init, env') ->
+      (fixup_typ loc env' ty init, Some init, env')
 
 
 (* Contexts for elaborating statements and expressions *)
@@ -1743,7 +1773,8 @@ type elab_context = {
   ctx_labels: StringSet.t;      (**r all labels defined in the function *)
   ctx_break: bool;              (**r is 'break' allowed? *)
   ctx_continue: bool;           (**r is 'continue' allowed? *)
-  ctx_in_switch: bool;          (**r are 'case' and 'default' allowed? *)
+  ctx_in_switch: typ option;    (**r type of the controlling switch expression
+                                     or [None] outside of switch *)
   ctx_vararg: bool;             (**r is this a vararg function? *)
   ctx_nonstatic_inline: bool    (**r is this a nonstatic inline function? *)
 }
@@ -1753,7 +1784,7 @@ type elab_context = {
 let ctx_constexp = {
   ctx_return_typ = TVoid [];
   ctx_labels = StringSet.empty;
-  ctx_break = false; ctx_continue = false; ctx_in_switch = false;
+  ctx_break = false; ctx_continue = false; ctx_in_switch = None;
   ctx_vararg = false; ctx_nonstatic_inline = false
 }
 
@@ -2049,8 +2080,8 @@ let elab_expr ctx loc env a =
       if not (is_array_type env ty) && incomplete_type env ty then
         fatal_error "ill-formed compound literal with incomplete type %a" (print_typ env) ty;
       begin match elab_initializer loc env "<compound literal>" ty ie with
-      | (ty', Some i) -> { edesc = ECompound(ty', i); etyp = ty' },env
-      | (ty', None)   -> fatal_error "ill-formed compound literal"
+      | (ty', Some i, env') -> { edesc = ECompound(ty', i); etyp = ty' }, env'
+      | (ty', None, _)      -> fatal_error "ill-formed compound literal"
       end
 
 (* 6.5.3 Unary expressions *)
@@ -2544,8 +2575,19 @@ let elab_expr ctx loc env a =
 
   in elab env a
 
+(* Expressions that appear as arguments to attributes are elaborated
+   in the [ctx_constexp] context, and must not define new structs or unions. *)
+
+let elab_attrib_expr loc env a =
+  let (b, env') = elab_expr ctx_constexp loc env a in
+  if not (Env.same_types env' env) then
+    fatal_error loc "cannot define new types within attributes";
+  b
+
 (* Filling in forward declaration *)
-let _ = elab_expr_f := (elab_expr ctx_constexp)
+let _ =
+  elab_expr_f := elab_expr ctx_constexp;
+  elab_attrib_expr_f := elab_attrib_expr
 
 let elab_opt_expr ctx loc env = function
   | None -> None,env
@@ -2635,9 +2677,9 @@ let enter_decdef local nonstatic_inline loc sto (decls, env) (s, ty, init) =
       fatal_error loc "variable '%s' has incomplete type %a" s (print_typ env) ty;
   end;
   (* process the initializer *)
-  let (ty', init') = elab_initializer loc env1 s ty init in
+  let (ty', init', env2) = elab_initializer loc env1 s ty init in
   (* update environment with refined type *)
-  let env2 = Env.add_ident env1 id sto' ty' in
+  let env3 = Env.add_ident env2 id sto' ty' in
   (* check for incomplete type *)
   if not isfun && wrap incomplete_type loc env ty' then
     if not local && sto' = Storage_static then begin
@@ -2654,17 +2696,17 @@ let enter_decdef local nonstatic_inline loc sto (decls, env) (s, ty, init) =
     warning loc Static_in_inline "non-constant static local variable '%s' in inline function may be different in different files" s;
   if local && not isfun && sto' <> Storage_extern && sto' <> Storage_static then
     (* Local definition *)
-    ((sto', id, ty', init') :: decls, env2)
+    ((sto', id, ty', init') :: decls, env3)
   else begin
     (* Global definition *)
-    emit_elab ~linkage env2 loc (Gdecl(sto', id, ty', init'));
+    emit_elab ~linkage env3 loc (Gdecl(sto', id, ty', init'));
     (* Make sure the initializer is constant. *)
     begin match init' with
-      | Some i when not (Ceval.is_constant_init env2 i) ->
+      | Some i when not (Ceval.is_constant_init env3 i) ->
         error loc "initializer is not a compile-time constant"
       | _ -> ()
     end;
-    (decls, env2)
+    (decls, env3)
   end
 
 (* Processing of K&R-style function definitions.  Synopsis:
@@ -3003,7 +3045,7 @@ let elab_definition (for_loop: bool) (local: bool) (nonstatic_inline: bool)
 
   (* static assertion *)
   | STATIC_ASSERT(exp, loc_exp, msg, loc_msg, loc) ->
-      elab_static_assert env exp loc_exp msg loc_msg loc;
+      let env = elab_static_assert env exp loc_exp msg loc_msg loc in
       ([], env)
 
 (* Extended asm *)
@@ -3039,7 +3081,7 @@ let stmt_labels stmt =
 
 let ctx_loop ctx = { ctx with ctx_break = true; ctx_continue = true }
 
-let ctx_switch ctx = { ctx with ctx_break = true; ctx_in_switch = true }
+let ctx_switch ctx ty = { ctx with ctx_break = true; ctx_in_switch = Some ty }
 
 (* Check the uniqueness of 'case' and 'default' in a 'switch' *)
 
@@ -3101,9 +3143,11 @@ let rec elab_stmt env ctx s =
       { sdesc = Slabeled(Slabel lbl, s1); sloc = elab_loc loc },env
 
   | CASE(a, s1, loc) ->
-      if not ctx.ctx_in_switch then
-        error loc "'case' statement not in switch statement";
       let a',env = elab_expr ctx loc env a in
+      let a' = match ctx.ctx_in_switch with
+        | None -> error loc "'case' statement not in switch statement"; a'
+        | Some ((TInt _) as ty) -> ecast ty a'
+        | _ -> a' in
       let n =
         match Ceval.integer_expr env a' with
         | None ->
@@ -3113,7 +3157,7 @@ let rec elab_stmt env ctx s =
       { sdesc = Slabeled(Scase(a', n), s1); sloc = elab_loc loc },env
 
   | DEFAULT(s1, loc) ->
-      if not ctx.ctx_in_switch then
+      if ctx.ctx_in_switch = None then
         error loc "'case' statement not in switch statement";
       let s1,env = elab_stmt env ctx s1 in
       { sdesc = Slabeled(Sdefault, s1); sloc = elab_loc loc },env
@@ -3193,7 +3237,7 @@ let rec elab_stmt env ctx s =
       if not (is_integer_type env' a'.etyp) then
         error loc "controlling expression of 'switch' does not have integer type (%a invalid)"
           (print_typ env') a'.etyp;
-      let s1' = elab_stmt_new_scope env' (ctx_switch ctx) s1 in
+      let s1' = elab_stmt_new_scope env' (ctx_switch ctx (unary_conversion env a'.etyp)) s1 in
       check_switch_cases s1';
       { sdesc = Sswitch(a', s1'); sloc = elab_loc loc },env
 
@@ -3302,7 +3346,7 @@ let elab_funbody return_typ vararg nonstatic_inline env b =
       ctx_labels = stmt_labels b;
       ctx_break = false;
       ctx_continue = false;
-      ctx_in_switch = false;
+      ctx_in_switch = None;
       ctx_vararg = vararg;
       ctx_nonstatic_inline = nonstatic_inline } in
   (* The function body appears as a block in the AST but should not create

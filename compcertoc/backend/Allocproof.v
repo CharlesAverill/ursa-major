@@ -13,8 +13,7 @@
 (** Correctness proof for the [Allocation] pass (validated translation from
   RTL to LTL). *)
 
-Require Import FunInd.
-Require Import FSets.
+From Coq Require Import FunInd FSets.
 Require Import Coqlib Ordered Maps Errors Integers Floats.
 Require Import AST Linking Lattice Kildall.
 Require Import Values Memory Globalenvs Events Smallstep.
@@ -1928,7 +1927,7 @@ Inductive match_states: RTL.state -> LTL.state -> Prop :=
         (ARGS: Val.lessdef_list args (map (fun p => Locmap.getpair p ls) (loc_arguments (RTL.funsig f))))
         (AG: agree_callee_save (parent_locset ts) ls)
         (MEM: Mem.extends m m')
-        (WTARGS: Val.has_type_list args (sig_args (RTL.funsig f))),
+        (WTARGS: Val.has_type_list args (proj_sig_args (RTL.funsig f))),
       match_states (RTL.Callstate s vf args m)
                    (LTL.Callstate ts tvf ls m')
   | match_states_return:
@@ -1968,7 +1967,7 @@ Remark addressing_not_long:
 Proof.
   intros. inv H.
   assert (A: forall ty, In ty (type_of_addressing addr) -> ty = Tptr).
-  { intros. destruct addr; simpl in H; intuition. }
+  { intros. try (apply diff_false_true in H0). destruct addr; simpl in H; intuition auto. }
   assert (B: In (env r) (type_of_addressing addr)).
   { rewrite <- H5. apply in_map; auto. }
   assert (C: env r = Tint).
@@ -2415,7 +2414,8 @@ Proof.
   rewrite <- H11, <- H14. apply WTRS.
 
 (* internal function *)
-- rewrite FIND in FIND0. inv FIND0.
+- rename H into HARGT. rename H0 into H.
+  rewrite FIND in FIND0. inv FIND0.
   edestruct functions_translated as (tf & TFIND & FUN); eauto.
   erewrite <- sig_function_translated in STACKS; eauto.
   monadInv FUN. simpl in *.
@@ -2473,7 +2473,7 @@ Lemma initial_states_simulation:
   forall w q1 q2 st1,
     match_query (cc_c ext @ cc_c_locset) (se, w, base_sg) q1 q2 ->
     RTL.initial_state ge q1 st1 ->
-    Val.has_type_list (cq_args q1) (sig_args (cq_sg q1)) ->
+    Val.has_type_list (cq_args q1) (proj_sig_args (cq_sg q1)) ->
   exists st2, LTL.initial_state tge q2 st2 /\ match_states st1 st2.
 Proof.
   intros w q1 q2 st1 (qi & Hq1i & Hqi2) Hst1 Hwt.

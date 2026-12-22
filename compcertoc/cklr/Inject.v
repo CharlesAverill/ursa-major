@@ -301,6 +301,10 @@ Next Obligation. (* sup include *)
   split; eauto.
 Qed.
 
+Next Obligation. (* metadata *)
+  destruct H. eapply Mem.mi_metadata; eauto.
+Qed.
+
 (** * Useful theorems *)
 
 (** ** Composition lemmas *)
@@ -472,6 +476,7 @@ Proof.
   - unfold meminj_dom. intros.
     destruct (f b1); inv H0.
     rewrite Z.add_0_r in H1; eauto.
+  - unfold meminj_dom. intros. destruct (f b); inv H0. auto.
 Qed.
 
 Lemma match_stbls_dom f se1 se2:

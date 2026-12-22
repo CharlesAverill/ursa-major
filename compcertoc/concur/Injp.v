@@ -573,7 +573,8 @@ Lemma injp_acc_tl_storev : forall f chunk v1 v2 a1 a2 m1 m2 m1' m2' Hm Hm',
     Val.inject f a1 a2 -> (* Val.inject f v1 v2 -> *)
     injp_acc_tl (injpw f m1 m2 Hm) (injpw f m1' m2' Hm').
 Proof.
-  intros. unfold Mem.storev in *. destruct a1; try congruence.
+  intros. destruct a1; try discriminate. inversion H1; subst.
+  apply Mem.storev_store in H. apply Mem.storev_store in H0.
   inv H1.
   erewrite Mem.address_inject in H0. 2: apply Hm. 3: eauto.
   eapply injp_acc_tl_store; eauto.

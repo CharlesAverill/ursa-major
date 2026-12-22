@@ -17,8 +17,17 @@ Require Import LogicalRelations.
 Require Import OptionRel.
 Require Import KLR.
 Require Export Clight.
-Require Import SimplLocalsproof.
+
 Require Import Linking.
+
+Lemma val_casted_inject:
+  forall f v v' ty,
+  Val.inject f v v' -> val_casted v ty -> val_casted v' ty.
+Proof.
+  intros. inv H; auto.
+  inv H0; constructor; auto.
+  inv H0; constructor.
+Qed.
 
 Section PROG.
 

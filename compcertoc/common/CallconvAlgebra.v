@@ -809,7 +809,7 @@ Proof.
   apply cc_inv_c_commut.
   - intros w _ _ [id sg vargs1 vargs2 m1 m2 Hvargs Hm].
     simpl in *. subst.
-    generalize (sig_args sg). revert Hvargs. generalize (mi R w). clear.
+    generalize (proj_sig_args sg). revert Hvargs. generalize (mi R w). clear.
     induction 1; simpl in *; intros [ | t ts]; intuition eauto.
     revert H1; rauto.
   - simpl. intros w _ _ r1 r2 [id sg v1 v2 m1 m2 _ _] (f & _ & Hv & _) _ _.

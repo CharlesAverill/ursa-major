@@ -10,7 +10,7 @@
 (*                                                                     *)
 (* *********************************************************************)
 
-Require Import FunInd.
+From Coq Require Import FunInd.
 Require Import Coqlib Maps Integers Floats Lattice Kildall.
 Require Import Compopts AST Linking.
 Require Import Values Memory Globalenvs Builtins Events.
@@ -193,7 +193,7 @@ Definition mfunction_entry :=
 
 Definition analyze (rm: romem) (f: function): PMap.t VA.t :=
   let lu := Liveness.last_uses f in
-  let entry := VA.State (einit_regs f.(fn_params)) mfunction_entry in
+  let entry := VA.State (einit_regs f.(fn_params) f.(fn_sig).(sig_args)) mfunction_entry in
   match DS.fixpoint f.(fn_code) successors_instr (transfer' f lu rm)
                     f.(fn_entrypoint) entry with
   | None => PMap.init (VA.State AE.top mtop)
@@ -262,6 +262,7 @@ Definition romem_for {F V} (p: AST.program F V) : romem :=
 Lemma analyze_entrypoint:
   forall rm f vl m bc,
   (forall v, In v vl -> vmatch bc v (Ifptr Nonstack)) ->
+  Val.has_argtype_list vl f.(fn_sig).(sig_args) ->
   mmatch bc m mfunction_entry ->
   exists ae am,
      (analyze rm f)!!(fn_entrypoint f) = VA.State ae am
@@ -271,7 +272,7 @@ Proof.
   intros.
   unfold analyze.
   set (lu := Liveness.last_uses f).
-  set (entry := VA.State (einit_regs f.(fn_params)) mfunction_entry).
+  set (entry := VA.State (einit_regs f.(fn_params) f.(fn_sig).(sig_args)) mfunction_entry).
   destruct (DS.fixpoint (fn_code f) successors_instr (transfer' f lu rm)
                         (fn_entrypoint f) entry) as [res|] eqn:FIX.
 - assert (A: VA.ge res!!(fn_entrypoint f) entry) by (eapply DS.fixpoint_entry; eauto).
@@ -283,7 +284,7 @@ Proof.
   auto.
 - exists AE.top, mtop.
   split. apply PMap.gi.
-  split. apply ematch_ge with (einit_regs (fn_params f)).
+  split. apply ematch_ge with (einit_regs (fn_params f) f.(fn_sig).(sig_args)).
   apply ematch_init; auto. apply AE.ge_top.
   eapply mmatch_top'; eauto.
 Qed.
@@ -298,7 +299,7 @@ Lemma analyze_successor:
 Proof.
   unfold analyze; intros.
   set (lu := Liveness.last_uses f) in *.
-  set (entry := VA.State (einit_regs f.(fn_params)) mfunction_entry) in *.
+  set (entry := VA.State (einit_regs f.(fn_params) f.(fn_sig).(sig_args)) mfunction_entry) in *.
   destruct (DS.fixpoint (fn_code f) successors_instr (transfer' f lu rm)
                         (fn_entrypoint f) entry) as [res|] eqn:FIX.
 - assert (A: VA.ge res!!s (transfer' f lu rm n res#n)).
@@ -586,7 +587,7 @@ Proof.
   intros rm RO.
   apply romatch_exten with bc.
   eapply romatch_alloc; eauto. eapply mmatch_below; eauto.
-  simpl; intros. destruct (eq_block b sp); intuition.
+  simpl; intros. destruct (eq_block b sp); intuition auto with va.
 - (* mmatch *)
   constructor; simpl; intros.
   + (* stack *)
@@ -682,7 +683,7 @@ Proof.
 - (* romatch *)
   intros rm RO.
   apply romatch_exten with bc; auto.
-  simpl; intros. destruct (eq_block b sp); intuition.
+  simpl; intros. destruct (eq_block b sp); intuition auto with va.
 - (* mmatch top *)
   constructor; simpl; intros.
   + destruct (eq_block b sp). congruence. elim n. eapply bc_stack; eauto.
@@ -769,7 +770,7 @@ Proof.
 - (* romatch *)
   intros rm RO.
   apply romatch_exten with bc; auto.
-  simpl; intros. destruct (eq_block b sp); intuition.
+  simpl; intros. destruct (eq_block b sp); intuition auto with va.
 - (* mmatch top *)
   constructor; simpl; intros.
   + destruct (eq_block b sp). congruence. elim n. eapply bc_stack; eauto.
@@ -855,7 +856,7 @@ Proof.
 - (* romem *)
   intros rm RM.
   apply romatch_exten with callee; auto.
-  intros; simpl. destruct (eq_block b sp); intuition.
+  intros; simpl. destruct (eq_block b sp); intuition auto with va.
 - (* mmatch *)
   constructor; simpl; intros.
   + (* stack *)
@@ -971,7 +972,7 @@ Proof.
 - (* romem *)
   intros rm RO.
   apply romatch_exten with callee; auto.
-  intros; simpl. destruct (eq_block b sp); intuition.
+  intros; simpl. destruct (eq_block b sp); intuition auto with va.
 - (* mmatch *)
   constructor; simpl; intros.
   + (* stack *)
@@ -1546,7 +1547,7 @@ Proof.
   assert (A: pmatch bc b i Ptop).
   { inv H0; eapply pmatch_top'; eauto. }
   inv A.
-  intros. eapply Mem.loadbytes_store_other; eauto. left; congruence.
+  intros. eapply Mem.loadbytes_store_other; eauto with mem. left; congruence.
   erewrite Mem.support_storev; eauto.
   erewrite Mem.support_storev; eauto.
 Qed.
@@ -1702,7 +1703,7 @@ Proof.
   eapply sound_succ_state; eauto. simpl; auto.
   unfold transfer; rewrite H. eauto. congruence. rewrite <- SUP. eauto.
   eapply storev_sound; eauto.
-  destruct a; simpl in H1; try discriminate. eauto using romatch_store.
+  destruct a; simpl in H1; try discriminate. eapply romatch_store; eauto with mem.
   eapply sound_stack_storev; eauto. eapply support_acc_eq; eauto.
 
 - (* call *)
@@ -1915,7 +1916,7 @@ Proof.
     exploit loadv_sound; eauto; simpl; eauto. intros V.
     destruct (va_strict tt).
     apply vmatch_lub_l. auto.
-    eapply vnormalize_cast; eauto. eapply vmatch_top; eauto.
+    eapply vnormalize_cast; eauto with mem. eapply vmatch_top; eauto.
 + (* volatile store *)
   inv H0; auto. inv H3; auto. inv H4; auto. inv H1.
   eapply romatch_symtbl_prog in GEVALID as RO'; eauto. fold rm in RO'.
@@ -1928,13 +1929,13 @@ Proof.
     apply mmatch_lub_l; auto.
   * (* normal memory access *)
     eapply sound_succ_state; eauto. simpl; auto. 
-    erewrite Mem.support_store. eauto. eauto.
-    erewrite Mem.support_store. eauto. eauto.
+    erewrite <- Mem.support_storev by eauto. eauto.
+    erewrite <- Mem.support_storev by eauto. eauto.
     apply set_builtin_res_sound; auto. constructor.
     apply mmatch_lub_r. eapply storev_sound; eauto. auto.
-    eauto using romatch_store.
+    eapply romatch_store; eauto with mem.
     eapply sound_stack_storev; eauto. simpl; eauto.
-    eapply support_acc_eq. eauto. erewrite <- Mem.support_store; eauto.
+    eapply support_acc_eq. eauto. eapply Mem.support_storev; eauto.
 + (* memcpy *)
   inv H0; auto. inv H3; auto. inv H4; auto. inv H1.
   eapply romatch_symtbl_prog in GEVALID as RO'; eauto. fold rm in RO'.
@@ -1995,6 +1996,7 @@ Proof.
   eapply mmatch_free; eauto.
 
 - (* internal function *)
+  rename H into ARGT. rename H0 into H.
   exploit allocate_stack; eauto.
   intros (bc' & A & B & C & D & E & F & G).
   exploit (analyze_entrypoint rm f args m' bc'); eauto.
@@ -2300,7 +2302,7 @@ Proof.
     + constructor; eauto.
     + constructor; eauto.
     + unfold Mem.storev in H3.
-      destruct a; try congruence.
+      destruct a; try congruence. destruct zle; try congruence.
       exploit ro_acc_store; eauto. intro H.
       constructor; eauto.
       eapply ro_acc_sound; eauto.

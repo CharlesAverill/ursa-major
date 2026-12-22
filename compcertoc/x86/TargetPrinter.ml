@@ -106,6 +106,8 @@ module type SYSTEM =
       val comment: string
       val raw_symbol: out_channel -> string -> unit
       val symbol: out_channel -> P.t -> unit
+      val symbol_paren: out_channel -> P.t -> unit
+      val symbol_function: out_channel -> P.t -> unit
       val label: out_channel -> int -> unit
       val name_of_section: section_name -> string
       val stack_alignment: int
@@ -130,6 +132,16 @@ module ELF_System : SYSTEM =
 
     let symbol = elf_symbol
 
+    let symbol_paren oc symb =
+      let s = extern_atom symb in
+      if String.length s > 0 && s.[0] = '$'
+      then fprintf oc "(%s)" s
+      else fprintf oc "%s" s
+
+    let symbol_function oc symb =
+      symbol_paren oc symb;
+      if SelectOp.symbol_is_relocatable symb then fprintf oc "@PLT"
+
     let label = elf_label
 
     let name_of_section = function
@@ -145,7 +157,7 @@ module ELF_System : SYSTEM =
           elf_mergeable_string_section sz ".section	.rodata"
       | Section_literal sz ->
           elf_mergeable_literal_section sz ".section	.rodata"
-      | Section_jumptable -> ".text"
+      | Section_jumptable -> ".section	.rodata"
       | Section_user(s, wr, ex) ->
           sprintf ".section	\"%s\",\"a%s%s\",@progbits"
             s (if wr then "w" else "") (if ex then "x" else "")
@@ -164,8 +176,8 @@ module ELF_System : SYSTEM =
 
     let print_mov_rs oc rd id =
       if Archi.ptr64
-      then fprintf oc "	movq    %a@GOTPCREL(%%rip), %a\n" symbol id ireg64 rd
-      else fprintf oc "	movl	$%a, %a\n" symbol id ireg32 rd
+      then fprintf oc "	movq    %a@GOTPCREL(%%rip), %a\n" symbol_paren id ireg64 rd
+      else fprintf oc "	movl	$%a, %a\n" symbol_paren id ireg32 rd
 
     let print_fun_info = elf_print_fun_info
 
@@ -195,6 +207,12 @@ module MacOS_System : SYSTEM =
 
     let symbol oc symb =
       raw_symbol oc (extern_atom symb)
+
+    let symbol_paren = symbol
+        (* the leading '_' protects the leading '$' *)
+
+    let symbol_function = symbol
+        (* no need for @PLT even in PIC mode *)
 
     let label oc lbl =
       fprintf oc "L%d" lbl
@@ -261,6 +279,14 @@ module Cygwin_System : SYSTEM =
 
     let symbol oc symb =
       raw_symbol oc (extern_atom symb)
+
+    let symbol_paren oc symb =
+      let s = extern_atom symb in
+      if String.length s > 0 && s.[0] = '$'
+      then fprintf oc "(%a)" raw_symbol s
+      else raw_symbol oc s
+
+    let symbol_function = symbol_paren
 
     let label oc lbl =
        fprintf oc "L%d" lbl
@@ -341,13 +367,13 @@ module Target(System: SYSTEM):TARGET =
             (* RIP-relative addressing *)
             let ofs' = Z.to_int64 ofs in
             if ofs' = 0L
-            then fprintf oc "%a(%%rip)" symbol id
+            then fprintf oc "%a(%%rip)" symbol_paren id
             else fprintf oc "(%a + %Ld)(%%rip)" symbol id ofs'
           end else begin
             (* Absolute addressing *)
             let ofs' = Z.to_int32 ofs in
             if ofs' = 0l
-            then fprintf oc "%a" symbol id
+            then fprintf oc "%a" symbol_paren id
             else fprintf oc "(%a + %ld)" symbol id ofs'
           end
       end;
@@ -707,7 +733,7 @@ module Target(System: SYSTEM):TARGET =
       | Pjmp_l(l) ->
           fprintf oc "	jmp	%a\n" label (transl_label l)
       | Pjmp_s(f, sg) ->
-          fprintf oc "	jmp	%a\n" symbol f
+          fprintf oc "	jmp	%a\n" symbol_function f
       | Pjmp_r(r, sg) ->
           fprintf oc "	jmp	*%a\n" ireg r
       | Pjcc(c, l) ->
@@ -726,14 +752,16 @@ module Target(System: SYSTEM):TARGET =
             let (tmp1, tmp2) =
               if r = RAX then (RDX, RAX) else (RAX, RDX) in
             fprintf oc "	leaq	%a(%%rip), %a\n" label l ireg tmp1;
-            fprintf oc "	movslq	(%a, %a, 4), %a\n" ireg tmp1 ireg r ireg tmp2;
+            (* Normalize r to 32-bit unsigned *)
+            fprintf oc "	movl	%a, %a\n" ireg32 r ireg32 tmp2;
+            fprintf oc "	movslq	(%a, %a, 4), %a\n" ireg tmp1 ireg tmp2 ireg tmp2;
             fprintf oc "	addq	%a, %a\n" ireg tmp2 ireg tmp1;
             fprintf oc "	jmp	*%a\n" ireg tmp1
           end else begin
             fprintf oc "	jmp	*%a(, %a, 4)\n" label l ireg r
           end
       | Pcall_s(f, sg) ->
-          fprintf oc "	call	%a\n" symbol f;
+          fprintf oc "	call	%a\n" symbol_function f;
           if (not Archi.ptr64) && sg.sig_cc.cc_structret then
             fprintf oc "	pushl	%%eax\n"
       | Pcall_r(r, sg) ->
@@ -817,6 +845,8 @@ module Target(System: SYSTEM):TARGET =
           fprintf oc "	movw	%a, %a\n" addressing a ireg16 rd
       | Pnop ->
           fprintf oc "	nop\n"
+      | Prep_movsb ->
+	 fprintf oc "	rep	movsb\n"
       | Prep_movsl ->
 	 fprintf oc "	rep	movsl\n"
       | Psbbl_rr (res,a1) ->
@@ -837,12 +867,12 @@ module Target(System: SYSTEM):TARGET =
           begin match ef with
             | EF_annot(kind,txt, targs) ->
                 begin match (P.to_int kind) with
-                  | 1 ->  let annot = annot_text preg_annot "esp" (camlstring_of_coqstring txt) args in
-                    fprintf oc "%s annotation: %S\n" comment annot
+                  | 1 ->  let annot = annot_text preg_annot "esp" txt args in
+                    fprintf oc "%s annotation: %s\n" comment (quote_string annot)
                   | 2 -> let lbl = new_label () in
                     fprintf oc "%a:\n" label lbl;
                     let sp = if Archi.ptr64 then "rsp" else "esp" in
-                    add_ais_annot lbl preg_ais_annot sp (camlstring_of_coqstring txt) args
+                    add_ais_annot lbl preg_ais_annot sp txt args
                   | _ -> assert false
                 end
           | EF_debug(kind, txt, targs) ->
@@ -850,7 +880,7 @@ module Target(System: SYSTEM):TARGET =
                                (P.to_int kind) (extern_atom txt) args
           | EF_inline_asm(txt, sg, clob) ->
               fprintf oc "%s begin inline assembly\n\t" comment;
-              print_inline_asm preg_asm oc (camlstring_of_coqstring txt) sg args res;
+              print_inline_asm preg_asm oc txt sg args res;
               fprintf oc "%s end inline assembly\n" comment
           | _ ->
               assert false
@@ -882,9 +912,6 @@ module Target(System: SYSTEM):TARGET =
       else System.print_comm_decl oc name sz align
 
     let name_of_section = name_of_section
-
-    let cfi_startproc = cfi_startproc
-    let cfi_endproc = cfi_endproc
 
     let print_instructions oc fn =
       current_function_sig := fn.fn_sig;

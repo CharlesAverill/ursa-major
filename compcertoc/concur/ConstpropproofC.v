@@ -557,8 +557,8 @@ Proof.
   etransitivity. eauto. eapply injp_acc_tl_e; eauto.
   etransitivity. eauto. eapply injp_acc_tl_i; eauto.
   eapply ro_acc_trans; eauto.
-  unfold Mem.storev in H1. destruct a; try congruence.
-  eapply ro_acc_store; eauto.
+  destruct a; try discriminate.
+  eapply ro_acc_store; eauto using Mem.storev_store.
     
 - (* Icall *)
   rename pc'0 into pc. exploit match_stbls_incr; eauto. intro MSTB.
@@ -707,7 +707,7 @@ Opaque builtin_strength_reduction.
   assert (INCR0 :injp_acc_tl (injpw j m m'0 Hm) (injpw f' m' m2' B)).
   eapply injp_acc_tl_alloc; eauto.
   left; exists O; econstructor; split.
-  eapply exec_function_internal; simpl; eauto.
+  eapply exec_function_internal; simpl; eauto using Val.has_argtype_list_inject.
   simpl. econstructor. 4: eauto. all: eauto.
   eapply match_stackframes_incr; eauto.
   constructor.
@@ -715,8 +715,8 @@ Opaque builtin_strength_reduction.
   etransitivity; eauto. eapply injp_acc_tl_e; eauto.
   etransitivity; eauto. eapply injp_acc_tl_i; eauto.
   inv GWJ. constructor. intros. destruct (eq_block b stk).
-  subst. apply Mem.alloc_result in H. rewrite H.
-  erewrite <- acci_tid1. 2: eauto. eauto. erewrite E in H1. eauto. eauto.
+  subst. apply Mem.alloc_result in H0. rewrite H0.
+  erewrite <- acci_tid1. 2: eauto. eauto. erewrite E in H2. eauto. eauto.
   eapply ro_acc_trans; eauto. eapply ro_acc_alloc; eauto.
 
   - (* external function *)
@@ -974,7 +974,7 @@ Proof.
            ++ intros. destruct (bc b1) eqn:BC; unfold j'' in H; rewrite BC in H; eauto.
               destruct (j b1) as [[b2' d']|] eqn:Hjb1; eauto.
               inv H. inversion Hm. inv mi_inj. eapply mi_align0; eauto.
-              red. intros. exploit H0; eauto.
+              red. intros. exploit H1; eauto.
               intro. inv H9. eapply unchanged_on_perm; eauto with mem.
               red. split; eauto.
               eapply Mem.valid_block_inject_1; eauto.
@@ -1041,6 +1041,9 @@ Proof.
            inv H9. eapply unchanged_on_perm; eauto with mem. split; eauto.
            congruence.
            eapply Mem.valid_block_inject_1; eauto. 
+        -- intros. destruct (j''_INV _ _ _ H) as [A|[A1 A2]]; eauto.
+           inversion Hm. eapply mi_metadata0; eauto.
+           eapply H7; eauto. eapply Mem.valid_block_inject_1; eauto.
       }
       econstructor.
       instantiate (1:= j'').

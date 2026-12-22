@@ -12,7 +12,7 @@
 
 (** Semantic preservation for the SimplLocals pass. *)
 
-Require Import FSets.
+From Coq Require Import FSets.
 Require Import Coqlib Errors Ordered Maps Integers Floats.
 Require Import AST Linking.
 Require Import Values Memory Globalenvs Events Smallstep.
@@ -437,7 +437,7 @@ Lemma match_envs_assign_lifted:
 Proof.
   intros. destruct H. generalize (me_vars0 id); intros MV; inv MV; try congruence.
   rewrite ENV in H0; inv H0. inv H3; try congruence.
-  unfold Mem.storev in H0. rewrite Ptrofs.unsigned_zero in H0.
+  apply Mem.storev_store in H0. rewrite Ptrofs.unsigned_zero in H0.
   constructor; eauto; intros.
 (* vars *)
   destruct (peq id0 id). subst id0.
@@ -623,6 +623,7 @@ Proof.
   intros; red; intros. eapply VSet.empty_1; eauto.
 Qed.
 
+Create HintDb compat.
 Hint Resolve compat_cenv_union_l compat_cenv_union_r compat_cenv_empty: compat.
 
 (** Allocation and initialization of parameters *)
@@ -1204,7 +1205,7 @@ Proof.
   exploit Mem.storev_mapped_inject; eauto. intros [tm' [A B]].
   exists tm'; split. eapply assign_loc_value; eauto.
   split. auto.
-  intros. rewrite <- H5. eapply Mem.load_store_other; eauto.
+  intros. rewrite <- H5. eapply Mem.load_store_other; eauto with mem.
   left. inv H0. congruence.
 - (* by copy *)
   inv H0. inv H1.
@@ -1269,7 +1270,7 @@ Proof.
   inv H1.
   exists tm'; split. eapply assign_loc_bitfield; eauto. econstructor; eauto.
   split. auto.
-  intros. rewrite <- H3. eapply Mem.load_store_other; eauto.
+  intros. rewrite <- H3. eapply Mem.load_store_other; eauto with mem.
   left. inv H0. congruence.
 Qed.
 
@@ -1278,9 +1279,9 @@ Lemma assign_loc_support:
   assign_loc ge ty m b ofs bf v m' -> Mem.support m' = Mem.support m.
 Proof.
   induction 1.
-  simpl in H0. eapply Mem.support_store; eauto.
+  eapply Mem.support_store; eauto using Mem.storev_store.
   eapply Mem.support_storebytes; eauto.
-  inv H. eapply Mem.support_store; eauto.
+  inv H. eapply Mem.support_store; eauto using Mem.storev_store.
 Qed.
 
 Lemma assign_loc_unchanged_on:
@@ -1290,10 +1291,10 @@ Lemma assign_loc_unchanged_on:
 Proof.
   intros. inv H.
   - (*storev*)
-    eapply Mem.store_unchanged_on; eauto.
+    eapply Mem.store_unchanged_on; eauto using Mem.storev_store.
   - eapply Mem.storebytes_unchanged_on; eauto.
   - inv H0.
-    eapply Mem.store_unchanged_on; eauto.
+    eapply Mem.store_unchanged_on; eauto using Mem.storev_store.
 Qed.
 
 Lemma assign_loc_max_perm:
@@ -1311,9 +1312,9 @@ Lemma assign_loc_ro:
     Mem.ro_unchanged m m'.
 Proof.
   intros. inv H.
-  - simpl in H1. eapply Mem.ro_unchanged_store; eauto.
+  - eapply Mem.ro_unchanged_store; eauto using Mem.storev_store.
   - eapply Mem.ro_unchanged_storebytes; eauto.
-  - inv H0. simpl in H5. eapply Mem.ro_unchanged_store; eauto.
+  - inv H0. eapply Mem.ro_unchanged_store; eauto using Mem.storev_store.
 Qed.
 
 Lemma assign_loc_perm: forall ge ty m loc ofs bf v m' b' ofs' k p,
@@ -1362,7 +1363,7 @@ Proof.
   eapply match_envs_assign_lifted; eauto.
   inv MV; try congruence. rewrite ENV in H; inv H.
   inv H0; try congruence.
-  unfold Mem.storev in H2. eapply Mem.store_unmapped_inject; eauto.
+  eapply Mem.store_unmapped_inject; eauto with mem.
   intros. repeat rewrite PTree.gsspec. destruct (peq id0 id). auto.
   apply TLE. intuition.
   (* still in memory *)
@@ -1507,7 +1508,7 @@ Proof.
   rewrite IHbind_parameters.
   assert (b <> b0) by eauto.
   inv H1.
-  simpl in H5. eapply Mem.load_store_other; eauto.
+  simpl in H5. eapply Mem.load_store_other; eauto with mem.
   eapply Mem.load_storebytes_other; eauto.
 Qed.
 
@@ -1774,7 +1775,7 @@ Proof.
   rewrite ENV in H7; inv H7.
   inv H0; try congruence.
   assert (chunk0 = chunk). simpl in H. congruence. subst chunk0.
-  assert (v0 = v). unfold Mem.loadv in H2. rewrite Ptrofs.unsigned_zero in H2. congruence. subst v0.
+  assert (v0 = v). apply Mem.loadv_load in H2. rewrite Ptrofs.unsigned_zero in H2. congruence. subst v0.
   exists tv; split; auto. constructor; auto.
   simpl in H; congruence.
   simpl in H; congruence.
@@ -1949,11 +1950,11 @@ Proof.
   intros. eapply match_cont_invariant; eauto.
   intros. rewrite <- H5. inv H0.
 - (* scalar *)
-  simpl in H6. eapply Mem.load_store_other; eauto. left. congruence.
+  eapply Mem.load_store_other; eauto with mem. left. congruence.
 - (* block copy *)
   eapply Mem.load_storebytes_other; eauto. left. congruence.
 - (* bitfield *)
-  inv H6. eapply Mem.load_store_other; eauto. left. congruence.
+  inv H6. eapply Mem.load_store_other; eauto with mem. left. congruence.
 - red. intros. congruence.
 - red. intros. congruence.
 - erewrite <- assign_loc_support; eauto.
@@ -2737,8 +2738,8 @@ Proof.
   inv H.
   (* local variable *)
    assert (HH : Mem.inject j m' tm).
-  inv MV; try congruence. inv H2; try congruence. unfold Mem.storev in H3.
-  exploit Mem.store_unmapped_inject; eauto. congruence.
+  inv MV; try congruence. inv H2; try congruence. 
+  exploit Mem.store_unmapped_inject; eauto using Mem.storev_store. congruence.
 
   econstructor; split.
   eapply step_Sset_debug. eauto. rewrite typeof_simpl_expr. eauto.
@@ -2823,7 +2824,7 @@ Proof.
   - inversion X; inversion H2; try congruence.
     + subst bf v0 v1 m'0 m'1.
       assert (chunk0 = chunk) by congruence. subst chunk0. clear H10 H8.
-      unfold Mem.storev in *.
+      repeat match goal with S: Mem.storev _ _ (Vptr _ _) _ = Some _ |- _ => apply Mem.storev_store in S end.
       split. erewrite <- Mem.support_store; eauto. split; eauto.
       eapply Mem.unchanged_on_implies.
       eapply store_unchanged_on_1; eauto.
@@ -2904,7 +2905,7 @@ Proof.
          rewrite <- SIZE in H18. extlia.
     + subst v0 v1 m'0 m'1. inversion H3; inversion H7; try congruence.
       rewrite <- Hw in *. subst. inv H8.
-      unfold Mem.storev in *. split. erewrite <- Mem.support_store; eauto. split; eauto.
+      repeat match goal with S: Mem.storev _ _ (Vptr _ _) _ = Some _ |- _ => apply Mem.storev_store in S end. split. erewrite <- Mem.support_store; eauto. split; eauto.
       eapply Mem.unchanged_on_implies.
       eapply store_unchanged_on_1; eauto.
       intros. destruct H4 as [[H4 H20] Htid]. apply Mem.out_of_reach_reverse in H20.
@@ -3374,7 +3375,5 @@ Local Transparent Linker_fundef.
   destruct f1; monadInv H3; destruct f2; monadInv H4; try discriminate.
   destruct e; inv H2. exists (Ctypes.Internal x); split; auto. simpl; rewrite EQ; auto.
   destruct e; inv H2. exists (Ctypes.Internal x); split; auto. simpl; rewrite EQ; auto.
-  destruct (external_function_eq e e0 && typelist_eq t t1 &&
-            type_eq t0 t2 && calling_convention_eq c c0); inv H2.
-  econstructor; split; eauto.
+  destruct andb; inv H2. econstructor; split; eauto. 
 Qed.

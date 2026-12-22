@@ -374,9 +374,9 @@ Lemma loc_arguments_norepet sg:
 Proof.
   unfold loc_arguments. replace Archi.ptr64 with true by reflexivity.
   destruct Archi.win64.
-* cut (forall x y, list_norepet (loc_arguments_win64 (sig_args sg) x y)).
+* cut (forall x y, list_norepet (loc_arguments_win64 (proj_sig_args sg) x y)).
   - eauto.
-  - induction (sig_args sg); cbn -[list_nth_z].
+  - induction (proj_sig_args sg); cbn -[list_nth_z].
     + constructor.
     + intros x y.
       destruct a, (list_nth_z) eqn: Hz;
@@ -384,9 +384,9 @@ Proof.
         try (apply notin_loc_arguments_win64_y; lia);
         try (eapply notin_loc_arguments_win64_x_int; try apply Hz; lia);
       try (eapply notin_loc_arguments_win64_x_float; try apply Hz; lia).
-* cut (forall x y z, list_norepet (loc_arguments_elf64 (sig_args sg) x y z)).
+* cut (forall x y z, list_norepet (loc_arguments_elf64 (proj_sig_args sg) x y z)).
   - intros. apply (H 0 0 0).
-  - induction sig_args; cbn -[list_nth_z].
+  - induction (proj_sig_args sg); cbn -[list_nth_z].
     + constructor.
     + intros x y z.
       destruct a, list_nth_z eqn: Hz; cbn; constructor; eauto;

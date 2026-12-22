@@ -158,8 +158,7 @@ Lemma transf_instr_charact:
   transf_instr_spec f instr (transf_instr f pc instr).
 Proof.
   intros. unfold transf_instr. destruct instr; try constructor.
-  destruct (is_return niter f n r && tailcall_is_possible s &&
-            rettype_eq (sig_res s) (sig_res (fn_sig f))) eqn:B.
+  destruct andb eqn:B.
 - InvBooleans. eapply transf_instr_tailcall; eauto. eapply is_return_charact; eauto.
 - constructor.
 Qed.
@@ -566,16 +565,22 @@ Proof.
     instantiate (1 := 0). lia.
     instantiate (1 := fn_stacksize f). lia.
   intros [m'1 [ALLOC EXT]].
-  assert (fn_stacksize (transf_function f) = fn_stacksize f /\
-          fn_entrypoint (transf_function f) = fn_entrypoint f /\
-          fn_params (transf_function f) = fn_params f).
+  assert (EQ: fn_stacksize (transf_function f) = fn_stacksize f /\
+              fn_entrypoint (transf_function f) = fn_entrypoint f /\
+              fn_params (transf_function f) = fn_params f /\
+              fn_sig (transf_function f) = fn_sig f).
+  {
     unfold transf_function. destruct (zeq (fn_stacksize f) 0 && option_eq zeq (cc_vararg (sig_cc (fn_sig f))) None); auto.
-  destruct H0 as [EQ1 [EQ2 EQ3]].
-  exploit ext_acci_alloc. apply H. eauto. intro ACCI.
+  }
+  destruct EQ as (EQ1 & EQ2 & EQ3 & EQ4).
+  match goal with A: Mem.alloc m _ _ = _ |- _ => rename A into AL end.
+  exploit ext_acci_alloc. apply AL. eauto. intro ACCI.
   left. econstructor; split.
-  eapply exec_function_internal; eauto. rewrite EQ1; eauto.
+  eapply exec_function_internal; eauto.
+  rewrite EQ4; eauto using Val.has_argtype_list_lessdef.
+  rewrite EQ1; eauto.
   rewrite EQ2. rewrite EQ3. econstructor; eauto.
-  apply Mem.alloc_result in H. rewrite H.
+  apply Mem.alloc_result in AL. rewrite AL.
   eapply ext_acce_local_tid. eauto.
   apply regs_lessdef_init_regs. auto. instantiate (1:= EXT).
   etransitivity; eauto.  etransitivity; eauto.

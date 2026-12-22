@@ -12,9 +12,8 @@
 
 (** Animating the CompCert C semantics *)
 
-Require Import FunInd.
-Require Import Axioms Classical.
-Require Import String Coqlib Decidableplus.
+From Coq Require Import FunInd Classical String.
+Require Import Axioms Coqlib Decidableplus.
 Require Import Errors Maps Integers Floats.
 Require Import AST Values Memory Events Globalenvs Builtins Determinism.
 Require Import Ctypes Cop Csyntax Csem.
@@ -28,19 +27,19 @@ Local Open Scope list_scope.
 Declare Scope option_monad_scope.
 
 Notation "'do' X <- A ; B" := (match A with Some X => B | None => None end)
-  (at level 200, X ident, A at level 100, B at level 200)
+  (at level 200, X name, A at level 100, B at level 200)
   : option_monad_scope.
 
 Notation "'do' X , Y <- A ; B" := (match A with Some (X, Y) => B | None => None end)
-  (at level 200, X ident, Y ident, A at level 100, B at level 200)
+  (at level 200, X name, Y name, A at level 100, B at level 200)
   : option_monad_scope.
 
 Notation "'do' X , Y , Z <- A ; B" := (match A with Some (X, Y, Z) => B | None => None end)
-  (at level 200, X ident, Y ident, Z ident, A at level 100, B at level 200)
+  (at level 200, X name, Y name, Z name, A at level 100, B at level 200)
   : option_monad_scope.
 
 Notation "'do' X , Y , Z , W <- A ; B" := (match A with Some (X, Y, Z, W) => B | None => None end)
-  (at level 200, X ident, Y ident, Z ident, W ident, A at level 100, B at level 200)
+  (at level 200, X name, Y name, Z name, W name, A at level 100, B at level 200)
   : option_monad_scope.
 
 Notation " 'check' A ; B" := (if A then B else None)
@@ -50,7 +49,7 @@ Notation " 'check' A ; B" := (if A then B else None)
 Declare Scope list_monad_scope.
 
 Notation "'do' X <- A ; B" := (match A with Some X => B | None => nil end)
-  (at level 200, X ident, A at level 100, B at level 200)
+  (at level 200, X name, A at level 100, B at level 200)
   : list_monad_scope.
 
 Notation " 'check' A ; B" := (if A then B else nil)
@@ -215,7 +214,7 @@ Definition do_volatile_load (w: world) (chunk: memory_chunk) (m: mem) (b: block)
         Some(w', Event_vload chunk id ofs res :: nil, Val.load_result chunk vres)
     end
   else
-    do v <- Mem.load chunk m b (Ptrofs.unsigned ofs);
+    do v <- Mem.loadv chunk m (Vptr b ofs);
     Some(w, E0, v).
 
 Definition do_volatile_store (w: world) (chunk: memory_chunk) (m: mem) (b: block) (ofs: ptrofs) (v: val)
@@ -226,7 +225,7 @@ Definition do_volatile_store (w: world) (chunk: memory_chunk) (m: mem) (b: block
     do w' <- nextworld_vstore w chunk id ofs ev;
     Some(w', Event_vstore chunk id ofs ev :: nil, m, v)
   else
-    do m' <- Mem.store chunk m b (Ptrofs.unsigned ofs) v;
+    do m' <- Mem.storev chunk m (Vptr b ofs) v;
     Some(w, E0, m', v).
 
 Lemma do_volatile_load_sound:
@@ -516,19 +515,17 @@ Definition do_ef_free
        (w: world) (vargs: list val) (m: mem) : option (world * trace * val * mem) :=
   match vargs with
   | Vptr b lo :: nil =>
-      do vsz <- Mem.load Mptr m b (Ptrofs.unsigned lo - size_chunk Mptr);
+      check (Ptrofs.eq_dec lo Ptrofs.zero);
+      do vsz <- Mem.load Mptr m b (- size_chunk Mptr);
       do sz <- do_alloc_size vsz;
-      check (zlt 0 (Ptrofs.unsigned sz));
-      do m' <- Mem.free m b (Ptrofs.unsigned lo - size_chunk Mptr) (Ptrofs.unsigned lo + Ptrofs.unsigned sz);
+      do m' <- Mem.free m b (- size_chunk Mptr) (Ptrofs.unsigned sz);
       Some(w, E0, Vundef, m')
   | Vint n :: nil =>
-      if Int.eq_dec n Int.zero && negb Archi.ptr64
-      then Some(w, E0, Vundef, m)
-      else None
+      check (Int.eq_dec n Int.zero && negb Archi.ptr64);
+      Some(w, E0, Vundef, m)
   | Vlong n :: nil =>
-      if Int64.eq_dec n Int64.zero && Archi.ptr64
-      then Some(w, E0, Vundef, m)
-      else None
+      check (Int64.eq_dec n Int64.zero && Archi.ptr64);
+      Some(w, E0, Vundef, m)
   | _ => None
   end.
 
@@ -654,7 +651,7 @@ Proof with try congruence.
   replace (Vlong Int64.zero) with Vnullptr. split; constructor.
   unfold Vnullptr; rewrite H0; auto.
 + destruct vargs... mydestr.
-  split. apply SIZE in Heqo0. econstructor; eauto. congruence. lia.
+  split. apply SIZE in Heqo0. subst v. econstructor; eauto.
   constructor.
 - (* EF_memcpy *)
   unfold do_ef_memcpy. destruct vargs... destruct v... destruct vargs...
@@ -711,7 +708,7 @@ Proof.
   inv H0. erewrite SIZE by eauto. rewrite H1, H2. auto.
 - (* EF_free *)
   inv H; unfold do_ef_free.
-+ inv H0. rewrite H1. erewrite SIZE by eauto. rewrite zlt_true. rewrite H3. auto. lia.
++ inv H0. rewrite dec_eq_true. rewrite H1. erewrite SIZE by eauto. rewrite H2. auto.
 + inv H0. unfold Vnullptr; destruct Archi.ptr64; auto.
 - (* EF_memcpy *)
   inv H; unfold do_ef_memcpy.
@@ -742,10 +739,10 @@ Section EXPRS.
 Variable e: env.
 Variable w: world.
 
-Fixpoint sem_cast_arguments (vtl: list (val * type)) (tl: typelist) (m: mem) : option (list val) :=
+Fixpoint sem_cast_arguments (vtl: list (val * type)) (tl: list type) (m: mem) : option (list val) :=
   match vtl, tl with
-  | nil, Tnil => Some nil
-  | (v1,t1)::vtl, Tcons t1' tl =>
+  | nil, nil => Some nil
+  | (v1,t1)::vtl, t1'::tl =>
       do v <- sem_cast v1 t1 t1' m; do vl <- sem_cast_arguments vtl tl m; Some(v::vl)
   | _, _ => None
   end.
@@ -776,19 +773,19 @@ Definition incontext2 {A1 A2 B: Type}
 Declare Scope reducts_monad_scope.
 
 Notation "'do' X <- A ; B" := (match A with Some X => B | None => stuck end)
-  (at level 200, X ident, A at level 100, B at level 200)
+  (at level 200, X name, A at level 100, B at level 200)
   : reducts_monad_scope.
 
 Notation "'do' X , Y <- A ; B" := (match A with Some (X, Y) => B | None => stuck end)
-  (at level 200, X ident, Y ident, A at level 100, B at level 200)
+  (at level 200, X name, Y name, A at level 100, B at level 200)
   : reducts_monad_scope.
 
 Notation "'do' X , Y , Z <- A ; B" := (match A with Some (X, Y, Z) => B | None => stuck end)
-  (at level 200, X ident, Y ident, Z ident, A at level 100, B at level 200)
+  (at level 200, X name, Y name, Z name, A at level 100, B at level 200)
   : reducts_monad_scope.
 
 Notation "'do' X , Y , Z , W <- A ; B" := (match A with Some (X, Y, Z, W) => B | None => stuck end)
-  (at level 200, X ident, Y ident, Z ident, W ident, A at level 100, B at level 200)
+  (at level 200, X name, Y name, Z name, W name, A at level 100, B at level 200)
   : reducts_monad_scope.
 
 Notation " 'check' A ; B" := (if A then B else stuck)
@@ -2333,7 +2330,7 @@ Definition do_initial_state (p: program): option (genv * state) :=
   do m0 <- Genv.init_mem p;
   do b <- Genv.find_symbol ge p.(prog_main);
   do f <- Genv.find_funct_ptr ge b;
-  check (type_eq (type_of_fundef f) (Tfunction Tnil type_int32s cc_default));
+  check (type_eq (type_of_fundef f) (Tfunction nil type_int32s cc_default));
   Some (ge, Callstate f nil Kstop m0).
 
 Definition at_final_state (S: state): option int :=

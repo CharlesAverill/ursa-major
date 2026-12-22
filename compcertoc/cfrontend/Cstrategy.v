@@ -141,13 +141,13 @@ with eval_simple_rvalue: expr -> val -> Prop :=
   | esr_alignof: forall ty1 ty,
       eval_simple_rvalue (Ealignof ty1 ty) (Vptrofs (Ptrofs.repr (alignof ge ty1))).
 
-Inductive eval_simple_list: exprlist -> typelist -> list val -> Prop :=
+Inductive eval_simple_list: exprlist -> list type -> list val -> Prop :=
   | esrl_nil:
-      eval_simple_list Enil Tnil nil
+      eval_simple_list Enil nil nil
   | esrl_cons: forall r rl ty tyl v vl v',
       eval_simple_rvalue r v' -> sem_cast v' (typeof r) ty m = Some v ->
       eval_simple_list rl tyl vl ->
-      eval_simple_list (Econs r rl) (Tcons ty tyl) (v :: vl).
+      eval_simple_list (Econs r rl) (ty :: tyl) (v :: vl).
 
 Scheme eval_simple_rvalue_ind2 := Minimality for eval_simple_rvalue Sort Prop
   with eval_simple_lvalue_ind2 := Minimality for eval_simple_lvalue Sort Prop.
@@ -764,14 +764,14 @@ Lemma eval_simple_rvalue_steps:
   forall C, context RV RV C ->
   star Csem.step ge (ExprState f (C a) k e m)
                 E0 (ExprState f (C (Eval v (typeof a))) k e m).
-Proof (proj1 eval_simple_steps).
+Proof. exact (proj1 eval_simple_steps). Qed.
 
 Lemma eval_simple_lvalue_steps:
   forall a b ofs bf, eval_simple_lvalue e m a b ofs bf ->
   forall C, context LV RV C ->
   star Csem.step ge (ExprState f (C a) k e m)
                 E0 (ExprState f (C (Eloc b ofs bf (typeof a))) k e m).
-Proof (proj2 eval_simple_steps).
+Proof. exact (proj2 eval_simple_steps). Qed.
 
 Corollary eval_simple_rvalue_safe:
   forall C a v,
@@ -2261,7 +2261,7 @@ Proof.
     eapply leftcontext_compose; eauto. repeat constructor. intros [A [B D]].
   exploit (H2 (fun x => C(Ebinop op a1' x ty))).
     eapply leftcontext_compose; eauto. repeat constructor. auto. intros [E [F G]].
-  simpl; intuition. eapply star_trans; eauto.
+  simpl; intuition auto with bool. eapply star_trans; eauto.
 (* cast *)
   exploit (H0 (fun x => C(Ecast x ty))).
     eapply leftcontext_compose; eauto. repeat constructor. intros [A [B D]].
@@ -2370,7 +2370,7 @@ Proof.
   rewrite exprlist_app_simple. simpl. rewrite H5; rewrite A; auto.
   repeat rewrite exprlist_app_assoc. simpl.
   intros [E F].
-  simpl; intuition.
+  simpl; intuition auto with bool.
   eapply star_trans; eauto.
 
 (* skip *)
@@ -2628,7 +2628,7 @@ Lemma eval_expression_to_steps:
    eval_expression e m a t m' v ->
    forall f k,
    star step ge (ExprState f a k e m) t (ExprState f (Eval v (typeof a)) k e m').
-Proof (proj1 bigstep_to_steps).
+Proof. exact (proj1 bigstep_to_steps). Qed.
 
 Lemma eval_expr_to_steps:
    forall e m K a t m' a',
@@ -2636,7 +2636,7 @@ Lemma eval_expr_to_steps:
    forall C f k, leftcontext K RV C ->
    simple a' = true /\ typeof a' = typeof a /\
    star step ge (ExprState f (C a) k e m) t (ExprState f (C a') k e m').
-Proof (proj1 (proj2 bigstep_to_steps)).
+Proof. exact (proj1 (proj2 bigstep_to_steps)). Qed.
 
 Lemma eval_exprlist_to_steps:
    forall e m al t m' al',
@@ -2645,7 +2645,7 @@ Lemma eval_exprlist_to_steps:
    simplelist al' = true /\
    star step ge (ExprState f (C (Ecall a1 (exprlist_app al2 al) ty)) k e m)
               t (ExprState f (C (Ecall a1 (exprlist_app al2 al') ty)) k e m').
-Proof (proj1 (proj2 (proj2 bigstep_to_steps))).
+Proof. exact (proj1 (proj2 (proj2 bigstep_to_steps))). Qed.
 
 Lemma exec_stmt_to_steps:
    forall e m s t m' out,
@@ -2653,7 +2653,7 @@ Lemma exec_stmt_to_steps:
    forall f k,
    exists S,
    star step ge (State f s k e m) t S /\ outcome_state_match e m' f k out S.
-Proof (proj1 (proj2 (proj2 (proj2 bigstep_to_steps)))).
+Proof. exact (proj1 (proj2 (proj2 (proj2 bigstep_to_steps)))). Qed.
 
 Lemma eval_funcall_to_steps:
   forall m fd args t m' res,
@@ -2661,7 +2661,7 @@ Lemma eval_funcall_to_steps:
   forall k,
   is_call_cont k ->
   star step ge (Callstate fd args k m) t (Returnstate res k m').
-Proof (proj2 (proj2 (proj2 (proj2 bigstep_to_steps)))).
+Proof. exact (proj2 (proj2 (proj2 (proj2 bigstep_to_steps)))). Qed.
 
 Fixpoint esize (a: expr) : nat :=
   match a with
@@ -3039,7 +3039,7 @@ Inductive bigstep_program_terminates (p: program): trace -> int -> Prop :=
       Genv.init_mem p = Some m0 ->
       Genv.find_symbol ge p.(prog_main) = Some b ->
       Genv.find_funct_ptr ge b = Some f ->
-      type_of_fundef f = Tfunction Tnil type_int32s cc_default ->
+      type_of_fundef f = Tfunction nil type_int32s cc_default ->
       eval_funcall ge m0 f nil t m1 (Vint r) ->
       bigstep_program_terminates p t r.
 
@@ -3049,7 +3049,7 @@ Inductive bigstep_program_diverges (p: program): traceinf -> Prop :=
       Genv.init_mem p = Some m0 ->
       Genv.find_symbol ge p.(prog_main) = Some b ->
       Genv.find_funct_ptr ge b = Some f ->
-      type_of_fundef f = Tfunction Tnil type_int32s cc_default ->
+      type_of_fundef f = Tfunction nil type_int32s cc_default ->
       evalinf_funcall ge m0 f nil t ->
       bigstep_program_diverges p t.
 

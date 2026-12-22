@@ -13,7 +13,7 @@
 (** The whole compiler and its proof of semantic preservation *)
 
 (** Libraries. *)
-Require Import String.
+From Coq Require Import String.
 Require Import Coqlib Errors.
 Require Import AST Linking Smallstep.
 
@@ -324,7 +324,7 @@ Proof.
   destruct (partial_if debug Debugvar.transf_program p18) as [p19|e] eqn:P19; simpl in T; try discriminate.
   destruct (Stacking.transf_program p19) as [p20|e] eqn:P20; simpl in T; try discriminate.
   unfold match_prog; simpl.
-  exists p2; split. apply SimplLocalsproof.match_transf_program; auto.
+  exists p2; split. apply SimplLocalsproofC.match_transf_program; auto.
   exists p3; split. apply Cshmgenproof.transf_program_match; auto.
   exists p4; split. apply CminorgenproofC.transf_program_match; auto.
   exists p5; split. apply SelectionproofC.transf_program_match; auto.
@@ -448,7 +448,7 @@ Ltac DestructM :=
   match goal with
     [ H: exists p, _ /\ _ |- _ ] =>
       let p := fresh "p" in let M := fresh "M" in let MM := fresh "MM" in
-      destruct H as (p & M & MM); clear H
+      destruct H as (p & M & MM)
   end.
   repeat DestructM. subst tp.
   assert (F: GS.forward_simulation cc_compcert (Clight.semantics1 p) (Asm.semantics p19)).

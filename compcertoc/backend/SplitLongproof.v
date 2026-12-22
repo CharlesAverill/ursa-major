@@ -12,7 +12,7 @@
 
 (** Correctness of instruction selection for integer division *)
 
-Require Import String.
+From Coq Require Import String.
 Require Import Coqlib Maps.
 Require Import AST Errors Integers Floats.
 Require Import Values Memory Globalenvs Builtins Events Cminor Op CminorSel.
@@ -144,6 +144,12 @@ Ltac EvalOp :=
   | _ => idtac
   end.
 
+Ltac UseUndef :=
+  match goal with
+  | [ H: ?x = Vundef |- Val.lessdef ?x ?y ] => rewrite H; auto
+  | _ => idtac
+  end.
+
 Lemma eval_splitlong:
   forall le a f v sem,
   (forall le a b x y,
@@ -160,14 +166,14 @@ Proof.
 - InvEval; subst.
   exploit EXEC. eexact H2. eexact H3. intros [v' [A B]].
   exists v'; split. auto.
-  destruct v1; simpl in *; try (rewrite UNDEF; auto).
-  destruct v0; simpl in *; try (rewrite UNDEF; auto).
+  destruct v1; simpl in *; UseUndef.
+  destruct v0; simpl in *; UseUndef.
   erewrite B; eauto.
 - exploit (EXEC (v :: le) (Eop Ohighlong (Eletvar 0 ::: Enil)) (Eop Olowlong (Eletvar 0 ::: Enil))).
   EvalOp. EvalOp.
   intros [v' [A B]].
   exists v'; split. econstructor; eauto.
-  destruct v; try (rewrite UNDEF; auto). erewrite B; simpl; eauto. rewrite Int64.ofwords_recompose. auto.
+  destruct v; UseUndef. erewrite B; simpl; eauto. rewrite Int64.ofwords_recompose. auto.
 Qed.
 
 Lemma eval_splitlong_strict:
@@ -208,10 +214,10 @@ Proof.
 - InvEval; subst.
   exploit (EXEC le h1 l1 h2 l2); eauto. intros [v [A B]].
   exists v; split; auto.
-  destruct v1; simpl in *; try (rewrite UNDEF; auto).
-  destruct v0; try (rewrite UNDEF; auto).
-  destruct v2; simpl in *; try (rewrite UNDEF; auto).
-  destruct v3; try (rewrite UNDEF; auto).
+  destruct v1; simpl in *; UseUndef.
+  destruct v0; UseUndef.
+  destruct v2; simpl in *; UseUndef.
+  destruct v3; UseUndef.
   erewrite B; eauto.
 - InvEval; subst.
   exploit (EXEC (vb :: le) (lift h1) (lift l1)
@@ -220,9 +226,9 @@ Proof.
   intros [v [A B]].
   exists v; split.
   econstructor; eauto.
-  destruct v1; simpl in *; try (rewrite UNDEF; auto).
-  destruct v0; try (rewrite UNDEF; auto).
-  destruct vb; try (rewrite UNDEF; auto).
+  destruct v1; simpl in *; UseUndef.
+  destruct v0; UseUndef.
+  destruct vb; UseUndef.
   erewrite B; simpl; eauto. rewrite Int64.ofwords_recompose. auto.
 - InvEval; subst.
   exploit (EXEC (va :: le)
@@ -232,9 +238,9 @@ Proof.
   intros [v [A B]].
   exists v; split.
   econstructor; eauto.
-  destruct va; try (rewrite UNDEF; auto).
-  destruct v1; simpl in *; try (rewrite UNDEF; auto).
-  destruct v0; try (rewrite UNDEF; auto).
+  destruct va; UseUndef.
+  destruct v1; simpl in *; UseUndef.
+  destruct v0; UseUndef.
   erewrite B; simpl; eauto. rewrite Int64.ofwords_recompose. auto.
 - exploit (EXEC (vb :: va :: le)
                 (Eop Ohighlong (Eletvar 1 ::: Enil)) (Eop Olowlong (Eletvar 1 ::: Enil))
@@ -242,7 +248,7 @@ Proof.
   EvalOp. EvalOp. EvalOp. EvalOp.
   intros [v [A B]].
   exists v; split. EvalOp.
-  destruct va; try (rewrite UNDEF; auto); destruct vb; try (rewrite UNDEF; auto).
+  destruct va; UseUndef; destruct vb; UseUndef.
   erewrite B; simpl; eauto. rewrite ! Int64.ofwords_recompose; auto.
 Qed.
 
@@ -325,7 +331,7 @@ Proof.
 Qed.
 
 Theorem eval_intoflong: unary_constructor_sound intoflong Val.loword.
-Proof eval_lowlong.
+Proof. exact eval_lowlong. Qed.
 
 Theorem eval_longofintu: unary_constructor_sound longofintu Val.longofintu.
 Proof.
@@ -1108,6 +1114,53 @@ Proof.
 + exploit (eval_cmpl_gen Cgt Cge). eexact H. eexact H0. intros.
   rewrite <- (Int64.ofwords_recompose x). rewrite <- (Int64.ofwords_recompose y).
   rewrite Int64.decompose_le. rewrite Int.eq_sym. auto.
+Qed.
+
+Remark select_int_supported: select_supported Tint = true.
+Proof. reflexivity. Qed.
+
+Remark select_long_unsupported: select_supported Tlong = false -> Archi.ptr64 = false.
+Proof.
+  unfold select_supported; intros; auto; congruence.
+Qed.
+
+Theorem eval_select_long:
+  forall le cond al vl a1 v1 a2 v2,
+  eval_exprlist ge sp e m le al vl ->
+  eval_expr ge sp e m le a1 v1 ->
+  eval_expr ge sp e m le a2 v2 ->
+  exists v,
+     eval_expr ge sp e m le (select_long cond al a1 a2) v
+  /\ Val.lessdef (Val.select (eval_condition cond vl m) v1 v2 Tlong) v.
+Proof.
+  unfold select_long; intros. destruct (select_supported Tlong) eqn:SUP.
+- eapply eval_select; eauto.
+- assert (NOT64: Archi.ptr64 = false) by auto using select_long_unsupported.
+  assert (AUX: forall v vhi vlo,
+      Val.lessdef (Val.normalize (Val.hiword v) Tint) vhi ->
+      Val.lessdef (Val.normalize (Val.loword v) Tint) vlo ->
+      Val.lessdef (Val.normalize v Tlong) (Val.longofwords vhi vlo)).
+  { intros. unfold Val.normalize. rewrite NOT64. destruct v; auto.
+    simpl in *. inv H2; inv H3. simpl. rewrite Int64.ofwords_recompose. auto. }
+  eapply eval_bind_exprs_gen with (P := Val.lessdef (Val.select (eval_condition cond vl m) v1 v2 Tlong)); eauto using eval_exprlist.
+  intros args EV. set (le' := app (rev (v1 :: v2 :: vl)) le) in *.
+  inv EV. inv H7. rename a0 into b1. rename a3 into b2. rename al1 into bl.
+  exploit eval_select.
+    apply select_int_supported.
+    eexact H9.
+    eapply eval_Eop with (op := Ohighlong) (al := b1 ::: Enil); eauto using eval_exprlist. simpl; eauto.
+    eapply eval_Eop with (op := Ohighlong) (al := b2 ::: Enil); eauto using eval_exprlist. simpl; eauto.
+  intros (vhi & EHI & LHI).
+  exploit eval_select.
+    apply select_int_supported.
+    eexact H9.
+    eapply eval_Eop with (op := Olowlong) (al := b1 ::: Enil); eauto using eval_exprlist. simpl; eauto.
+    eapply eval_Eop with (op := Olowlong) (al := b2 ::: Enil); eauto using eval_exprlist. simpl; eauto.
+  intros (vlo & ELO & LLO).
+  exists (Val.longofwords vhi vlo); split.
+  eapply eval_Eop; eauto using eval_exprlist.
+  destruct (eval_condition cond vl m) as [b|]; simpl in *; auto.
+  destruct b; apply AUX; auto.
 Qed.
 
 End CMCONSTR.

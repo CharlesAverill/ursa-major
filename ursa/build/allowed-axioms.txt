@@ -4,7 +4,6 @@ Axioms.proof_irr
 ClassicalDedekindReals.sig_forall_dec
 ClassicalDedekindReals.sig_not_dec
 Classical_Prop.classic
-ClassicalUniqueChoice.dependent_unique_choice
 Compiler.print_Clight
 Compiler.print_Cminor
 Compiler.print_LTL
@@ -24,8 +23,6 @@ Events.external_functions_properties
 Events.external_functions_sem
 Events.inline_assembly_properties
 Events.inline_assembly_sem
-Eventsrel.external_functions_sem_rel
-Eventsrel.inline_assembly_sem_rel
 FunctionalExtensionality.functional_extensionality_dep
 HWCoalesce.coalesce
 HWStub.mmio_read_ident
@@ -35,12 +32,10 @@ Inlining.inlining_analysis
 Inlining.inlining_info
 Inlining.should_inline
 Linearize.enumerate_aux
-RelationalChoice.relational_choice
 RTLgen.more_likely
 Selection.compile_switch
 Selection.if_conversion_heuristic
-SelectOp.symbol_is_external
+SelectOp.symbol_is_relocatable
 SimplExpr.first_unused_ident
 UrsaAdapter.adapter
 UrsaCompiler.is_hardware_function
-UrsaMDev.ursa_dev_ident

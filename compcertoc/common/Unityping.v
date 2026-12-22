@@ -16,7 +16,8 @@
 
 (* A solver for unification constraints. *)
 
-Require Import Recdef Coqlib Maps Errors.
+From Coq Require Import Recdef.
+Require Import Coqlib Maps Errors.
 
 Local Open Scope nat_scope.
 Local Open Scope error_monad_scope.
@@ -200,6 +201,7 @@ Proof.
   apply A. rewrite PTree.gso by congruence. auto.
 Qed.
 
+Create HintDb ty.
 Global Hint Resolve set_incr: ty.
 
 Lemma set_sound:

@@ -3,6 +3,9 @@
 *.vok
 *.vos
 *.glob
+*.timing
+*.prof.json
+*.prof.json.gz
 *.o
 *.a
 *.cmi
@@ -82,3 +85,6 @@
 .nia.cache
 .nra.cache
 .csdp.cache
+# Build auxiliaries
+/build
+/runtime/include/ursa.h

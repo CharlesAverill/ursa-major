@@ -12,10 +12,10 @@
 
 (** Elimination of unneeded computations over RTL: correctness proof. *)
 
-Require Import FunInd.
+From Coq Require Import FunInd.
 Require Import Coqlib Maps Errors Integers Floats Lattice Kildall.
 Require Import AST Linking.
-Require Import Values Memory Globalenvs Events Smallstep.
+Require Import Values Memory Builtins Globalenvs Events Smallstep.
 Require Import LanguageInterface Invariant Inject InjectFootprint.
 Require Import CallconvBig Injp.
 Require Import Registers Op RTL.
@@ -24,7 +24,7 @@ Require Import ValueDomain ValueAnalysis NeedDomain NeedOp Deadcode.
 Require Import InvariantC.
 
 Definition match_prog (prog tprog: RTL.program) :=
-  match_program (fun _ f tf => transf_fundef (romem_for prog) f = OK tf) eq prog tprog.
+  match_program (fun _ f tf => transf_fundef (prog_defmap prog) (romem_for prog) f = OK tf) eq prog tprog.
 
 Lemma transf_program_match:
   forall prog tprog, transf_program prog = OK tprog -> match_prog prog tprog.
@@ -47,9 +47,9 @@ Record magree (f:meminj) (m1 m2: mem) (P: locset) : Prop := mk_magree {
     forall b1 b2 ofs delta k p,
       f b1 = Some (b2,delta) -> Mem.perm m1 b1 ofs k p -> Mem.perm m2 b2 (ofs + delta) k p;
   ma_align:
-    forall b1 b2 delta ofs chunk p,                                                  
-      f b1 = Some (b2, delta) ->
-     Mem.range_perm m1 b1 ofs (ofs + size_chunk chunk) Max p -> (align_chunk chunk | delta);
+    forall b1 b2 delta ofs sz p,
+      f b1 = Some (b2, delta) -> sz > 0 ->
+      Mem.range_perm m1 b1 ofs (ofs + sz) Max p -> (min_safe_alignment sz | delta);
   ma_perm_inv:
     forall b1 b2 delta ofs k p, f b1 = Some (b2, delta) ->
     Mem.perm m2 b2 (ofs + delta) k p -> Mem.perm m1 b1 ofs k p \/ ~Mem.perm m1 b1 ofs Max Nonempty;
@@ -68,6 +68,8 @@ Record magree (f:meminj) (m1 m2: mem) (P: locset) : Prop := mk_magree {
                                       Mem.perm m1 b (Ptrofs.unsigned ofs) Max Nonempty \/
                                         Mem.perm m1 b (Ptrofs.unsigned ofs - 1) Max Nonempty ->
                                       delta >= 0 /\ 0 <= Ptrofs.unsigned ofs + delta <= Ptrofs.max_unsigned;
+  ma_metadata: forall b b' delta ofs, f b = Some (b', delta) ->
+    Mem.perm m1 b ofs Max Nonempty -> ofs < 0 -> delta = 0;
                                                            }.
 
 Lemma magree_monotone:
@@ -77,6 +79,51 @@ Lemma magree_monotone:
   magree j m1 m2 Q.
 Proof.
   intros. destruct H. constructor; eauto.
+Qed.
+
+Lemma ma_align_chunk:
+  forall f m1 m2 P b1 b2 delta ofs chunk p,
+  magree f m1 m2 P -> f b1 = Some (b2, delta) ->
+  Mem.range_perm m1 b1 ofs (ofs + size_chunk chunk) Max p -> (align_chunk chunk | delta).
+Proof.
+  intros. apply Z.divide_trans with (min_safe_alignment (size_chunk chunk)).
+  apply min_safe_alignment_sound. lia.
+  eapply ma_align; eauto using size_chunk_pos.
+Qed.
+
+Lemma address_inject:
+  forall j m1 m2 b1 ofs1 b2 delta p P,
+  magree j m1 m2 P ->
+  Mem.perm m1 b1 (Ptrofs.unsigned ofs1) Cur p ->
+  j b1 = Some (b2, delta) ->
+  Ptrofs.unsigned (Ptrofs.add ofs1 (Ptrofs.repr delta)) = Ptrofs.unsigned ofs1 + delta.
+Proof.
+  intros.
+  assert (Mem.perm m1 b1 (Ptrofs.unsigned ofs1) Max Nonempty) by eauto with mem.
+  exploit ma_representable; eauto. intros [A B].
+  assert (0 <= delta <= Ptrofs.max_unsigned).
+    generalize (Ptrofs.unsigned_range ofs1). lia.
+  unfold Ptrofs.add. repeat rewrite Ptrofs.unsigned_repr; lia.
+Qed.
+
+(** Accesses do not wrap around the address space after the injection. *)
+Lemma magree_address_below:
+  forall j m1 m2 P chunk b1 ofs1 b2 delta p,
+  magree j m1 m2 P -> j b1 = Some (b2, delta) ->
+  Mem.valid_access m1 chunk b1 (Ptrofs.unsigned ofs1) p ->
+  Ptrofs.unsigned ofs1 + size_chunk chunk <= Ptrofs.modulus ->
+  Ptrofs.unsigned (Ptrofs.add ofs1 (Ptrofs.repr delta)) = Ptrofs.unsigned ofs1 + delta /\
+  Ptrofs.unsigned ofs1 + delta + size_chunk chunk <= Ptrofs.modulus.
+Proof.
+  intros until p; intros MA J [RP _] LE. pose proof (size_chunk_pos chunk) as POS.
+  pose proof (Ptrofs.unsigned_range ofs1) as RNG.
+  split; [eapply address_inject; eauto; apply RP; lia|].
+  set (x := Ptrofs.unsigned ofs1 + size_chunk chunk - 1).
+  assert (Px: Ptrofs.unsigned (Ptrofs.repr x) = x).
+  { apply Ptrofs.unsigned_repr. unfold Ptrofs.max_unsigned, x. lia. }
+  exploit (ma_representable _ _ _ _ MA b1 b2 delta (Ptrofs.repr x)); eauto.
+  { left. rewrite Px. eapply Mem.perm_cur_max. eapply Mem.perm_implies; [apply RP; unfold x; lia | constructor]. }
+  rewrite Px. unfold Ptrofs.max_unsigned, x. lia.
 Qed.
 
 Lemma minject_agree:
@@ -138,8 +185,22 @@ Proof.
   exists (decode_val chunk bytes'); split.
   apply Mem.loadbytes_load; auto.
   apply Z.divide_add_r; eauto.
-  inv H. eapply ma_align0; eauto with mem.
+  eapply ma_align_chunk; eauto with mem.
   subst v. apply decode_val_inject; auto.
+Qed.
+
+Lemma magree_loadv:
+  forall j m1 m2 P chunk b ofs b2 delta v,
+  magree j m1 m2 P ->
+  Mem.loadv chunk m1 (Vptr b ofs) = Some v ->
+  j b = Some (b2, delta) ->
+  (forall i, Ptrofs.unsigned ofs <= i < Ptrofs.unsigned ofs + size_chunk chunk -> P b i) ->
+  exists v', Mem.loadv chunk m2 (Vptr b2 (Ptrofs.add ofs (Ptrofs.repr delta))) = Some v' /\ Val.inject j v v'.
+Proof.
+  intros. simpl in H0; destruct zle as [LE|]; try discriminate.
+  exploit magree_load; eauto. intros (v' & A & B).
+  destruct (magree_address_below _ _ _ _ _ _ _ _ _ _ H H1 (Mem.load_valid_access _ _ _ _ _ H0) LE) as [E LE2].
+  exists v'; split; auto. simpl. rewrite E, zle_true by auto. auto.
 Qed.
 
 Lemma magree_storebytes_parallel:
@@ -207,6 +268,7 @@ Proof.
 - eapply ma_representable; eauto with mem.
   destruct H5. left. eapply Mem.perm_storebytes_2; eauto.
   right. eapply Mem.perm_storebytes_2; eauto.
+- eapply ma_metadata; eauto. eapply Mem.perm_storebytes_2; eauto.
 Qed.
 
 Lemma magree_store_parallel:
@@ -230,10 +292,27 @@ Proof.
   intros [m2' [SB2 AG]].
   exists m2'; split; auto.
   apply Mem.storebytes_store; auto.
-  eapply Z.divide_add_r; eauto. eapply ma_align; eauto.
+  eapply Z.divide_add_r; eauto. eapply ma_align_chunk; eauto.
   red. intros.
   eapply Mem.perm_store_1; eauto.
   exploit A; eauto with mem.
+Qed.
+
+Lemma magree_storev_parallel:
+  forall j m1 m2 (P Q: locset) chunk b ofs b2 delta v1 m1' v2,
+  magree j m1 m2 P ->
+  Mem.storev chunk m1 (Vptr b ofs) v1 = Some m1' ->
+  vagree j v1 v2 (store_argument chunk) ->
+  j b = Some (b2, delta) ->
+  (forall b' i, Q b' i ->
+                b' <> b \/ i < Ptrofs.unsigned ofs \/ Ptrofs.unsigned ofs + size_chunk chunk <= i ->
+                P b' i) ->
+  exists m2', Mem.storev chunk m2 (Vptr b2 (Ptrofs.add ofs (Ptrofs.repr delta))) v2 = Some m2' /\ magree j m1' m2' Q.
+Proof.
+  intros. simpl in H0; destruct zle as [LE|]; try discriminate.
+  exploit magree_store_parallel; eauto. intros (m2' & A & B).
+  destruct (magree_address_below _ _ _ _ _ _ _ _ _ _ H H2 (Mem.store_valid_access_3 _ _ _ _ _ _ H0) LE) as [E LE2].
+  exists m2'; split; auto. simpl. rewrite E, zle_true by auto. auto.
 Qed.
 
 Lemma magree_storebytes_left:
@@ -261,6 +340,7 @@ Proof.
   - red. intros. eapply ma_no_overlap; eauto with mem.
   - eapply ma_representable; eauto with mem.
     destruct H3. left. eauto with mem. right. eauto with mem.
+  - eapply ma_metadata; eauto with mem.
 Qed.
 
 Lemma magree_store_left:
@@ -321,6 +401,7 @@ Proof.
 - red. intros. eapply ma_no_overlap; eauto with mem.
 - eapply ma_representable; eauto with mem.
   destruct H4; eauto with mem.
+- eapply ma_metadata; eauto with mem.
 Qed.
 
 Lemma magree_valid_access:
@@ -334,7 +415,7 @@ Proof.
   red; intros. replace ofs0 with ((ofs0 - delta) + delta) by lia.
   eapply ma_perm; eauto. eapply H1; eauto. lia.
   apply Z.divide_add_r; eauto.
-  eapply ma_align; eauto. red. intros. eauto with mem.
+  eapply ma_align_chunk; eauto. red. intros. eauto with mem.
 Qed.
 
 (** * Properties of the need environment *)
@@ -459,27 +540,27 @@ Lemma functions_translated:
   Genv.find_funct ge v = Some f ->
   Val.inject j v tv ->
   exists tf,
-  Genv.find_funct tge tv = Some tf /\ transf_fundef (romem_for prog) f = OK tf.
+  Genv.find_funct tge tv = Some tf /\ transf_fundef (prog_defmap prog) (romem_for prog) f = OK tf.
 Proof.
   intros. eapply Genv.find_funct_transf_partial; eauto.
 Qed.
 
 Lemma sig_function_translated:
-  forall rm f tf,
-  transf_fundef rm f = OK tf ->
+  forall dm rm f tf,
+  transf_fundef dm rm f = OK tf ->
   funsig tf = funsig f.
 Proof.
   intros; destruct f; monadInv H.
   unfold transf_function in EQ.
-  destruct (analyze (ValueAnalysis.analyze rm f) f); inv EQ; auto.
+  destruct analyze; inv EQ; auto.
   auto.
 Qed.
 
 Lemma stacksize_translated:
-  forall rm f tf,
-  transf_function rm f = OK tf -> tf.(fn_stacksize) = f.(fn_stacksize).
+  forall dm rm f tf,
+  transf_function dm rm f = OK tf -> tf.(fn_stacksize) = f.(fn_stacksize).
 Proof.
-  unfold transf_function; intros. destruct (analyze (ValueAnalysis.analyze rm f) f); inv H; auto.
+  unfold transf_function; intros. destruct analyze; inv H; auto.
 Qed.
 
 Definition vanalyze (cu: program) (f: function) :=
@@ -487,10 +568,10 @@ Definition vanalyze (cu: program) (f: function) :=
 
 Lemma transf_function_at:
   forall cu f tf an pc instr,
-  transf_function (romem_for cu) f = OK tf ->
-  analyze (vanalyze cu f) f = Some an ->
+  transf_function (prog_defmap cu) (romem_for cu) f = OK tf ->
+  analyze f (prog_defmap cu) (vanalyze cu f) = Some an ->
   f.(fn_code)!pc = Some instr ->
-  tf.(fn_code)!pc = Some(transf_instr (vanalyze cu f) an pc instr).
+  tf.(fn_code)!pc = Some(transf_instr (prog_defmap cu) (vanalyze cu f) an pc instr).
 Proof.
   intros. unfold transf_function in H. unfold vanalyze in H0. rewrite H0 in H. inv H; simpl.
   rewrite PTree.gmap. rewrite H1; auto.
@@ -533,12 +614,12 @@ Qed.
 Inductive match_stackframes (j:meminj): stackframe -> stackframe -> Prop :=
   | match_stackframes_intro:
       forall res f sp sp' pc e tf te an
-        (FUN: transf_function (romem_for prog) f = OK tf)
-        (ANL: analyze (vanalyze prog f) f = Some an)
+        (FUN: transf_function (prog_defmap prog) (romem_for prog) f = OK tf)
+        (ANL: analyze f (prog_defmap prog) (vanalyze prog f) = Some an)
         (RES: forall v tv,
               Val.inject j v tv ->
               eagree j (e#res <- v) (te#res<- tv)
-                (fst (transfer f (vanalyze prog f) pc an!!pc)))
+                (fst (transfer f (prog_defmap prog) (vanalyze prog f) pc an!!pc)))
         (PC: j sp = Some (sp',0)),
       match_stackframes j (Stackframe res f (Vptr sp Ptrofs.zero) pc e)
                           (Stackframe res tf (Vptr sp' Ptrofs.zero) pc te).
@@ -628,11 +709,11 @@ Inductive match_states: injp_world -> state -> state -> Prop :=
   | match_regular_states:
       forall s f sp pc e m ts tf te tm an j sp' wp
         (STACKS: list_forall2 (match_stackframes j) s ts)
-        (FUN: transf_function (romem_for prog) f = OK tf)
-        (ANL: analyze (vanalyze prog f) f = Some an)
-        (ENV: eagree j e te (fst (transfer f (vanalyze prog f) pc an!!pc)))
+        (FUN: transf_function (prog_defmap prog) (romem_for prog) f = OK tf)
+        (ANL: analyze f (prog_defmap prog) (vanalyze prog f) = Some an)
+        (ENV: eagree j e te (fst (transfer f (prog_defmap prog) (vanalyze prog f) pc an!!pc)))
         (SP: j sp = Some (sp',0))
-        (MEM: magree j m tm (nlive ge sp (snd (transfer f (vanalyze prog f) pc an!!pc))))
+        (MEM: magree j m tm (nlive ge sp (snd (transfer f (prog_defmap prog) (vanalyze prog f) pc an!!pc))))
         (ACCE: injp_acce_magree w (injpw' j m tm))
         (ACCI: injp_acci_magree wp (injpw' j m tm))
         (GWJ: gw_j_internal wp j),
@@ -662,10 +743,10 @@ Inductive match_states: injp_world -> state -> state -> Prop :=
 
 Lemma analyze_successors:
   forall cu f an pc instr pc',
-  analyze (vanalyze cu f) f = Some an ->
+  analyze f (prog_defmap cu) (vanalyze cu f) = Some an ->
   f.(fn_code)!pc = Some instr ->
   In pc' (successors_instr instr) ->
-  NA.ge an!!pc (transfer f (vanalyze cu f) pc' an!!pc').
+  NA.ge an!!pc (transfer f (prog_defmap cu) (vanalyze cu f) pc' an!!pc').
 Proof.
   intros. eapply DS.fixpoint_solution; eauto.
   intros. unfold transfer; rewrite H2. destruct a. apply DS.L.eq_refl.
@@ -707,21 +788,21 @@ Proof.
 - exists (Vlong n); intuition auto. constructor. apply vagree_inject. constructor.
 - exists (Vfloat n); intuition auto. constructor. apply vagree_inject. constructor.
 - exists (Vsingle n); intuition auto. constructor. apply vagree_inject. constructor.
-- simpl in H. exploit magree_load; eauto.
+- exploit magree_loadv; eauto with mem.
   intros. eapply nlive_add; eauto with va. rewrite Ptrofs.add_zero_l in H0; auto.
-  intros (v' & A & B). rewrite Z.add_0_r in A.
+  intros (v' & A & B). rewrite Ptrofs.add_zero in A.
   exists v'; intuition auto. constructor; auto. apply vagree_inject; auto.
   eapply magree_monotone; eauto. intros; eapply incl_nmem_add; eauto.
 - exists (Vptr sp' (Ptrofs.add Ptrofs.zero ofs)); intuition auto with na. constructor.
   eapply vagree_inject. econstructor; eauto. rewrite Ptrofs.add_zero. reflexivity.
 - unfold Genv.symbol_address in H; simpl in H.
-  destruct (Genv.find_symbol se id) as [b|] eqn:FS; simpl in H; try discriminate.
+  destruct (Genv.find_symbol se id) as [b|] eqn:FS; try discriminate.
   eapply Genv.find_symbol_match in FS as FS'; eauto. destruct FS' as [tb [MAP FS']].
-  exploit magree_load; eauto.
+  exploit magree_loadv; eauto.
   intros. eapply nlive_add; eauto. constructor. apply GM; auto.
-  intros (v' & A & B). rewrite Z.add_0_r in A.
+  intros (v' & A & B). rewrite Ptrofs.add_zero in A.
   exists v'; intuition auto.
-  constructor. simpl. unfold Genv.symbol_address. rewrite FS'; auto.
+  constructor. unfold Genv.symbol_address. rewrite FS'; auto.
   apply vagree_inject; auto.
   eapply magree_monotone; eauto. intros; eapply incl_nmem_add; eauto.
 - exists (Genv.symbol_address tse id ofs); intuition auto with na. constructor.
@@ -767,20 +848,6 @@ Local Opaque transfer_builtin_arg.
   exists (v1' :: vs'); intuition auto. constructor; auto.
 Qed.
 
-Lemma address_inject:
-  forall j m1 m2 b1 ofs1 b2 delta p P,
-  magree j m1 m2 P ->
-  Mem.perm m1 b1 (Ptrofs.unsigned ofs1) Cur p ->
-  j b1 = Some (b2, delta) ->
-  Ptrofs.unsigned (Ptrofs.add ofs1 (Ptrofs.repr delta)) = Ptrofs.unsigned ofs1 + delta.
-Proof.
-  intros.
-  assert (Mem.perm m1 b1 (Ptrofs.unsigned ofs1) Max Nonempty) by eauto with mem.
-  exploit ma_representable; eauto. intros [A B].
-  assert (0 <= delta <= Ptrofs.max_unsigned).
-    generalize (Ptrofs.unsigned_range ofs1). lia.
-  unfold Ptrofs.add. repeat rewrite Ptrofs.unsigned_repr; lia.
-Qed.
 
 Lemma can_eval_builtin_arg:
   forall j sp e m e' m' P sp',
@@ -797,10 +864,10 @@ Proof.
              Val.inject j addr addr' ->
               exists v', Mem.loadv chunk m' addr' = Some v').
   {
-    intros. destruct addr; simpl in H; try discriminate. inv H0. simpl.
-    eapply Mem.valid_access_load. erewrite address_inject; eauto with mem.
-    eapply magree_valid_access; eauto.
-    eapply Mem.load_valid_access; eauto. }
+    intros chunk addr v addr' LV INJ. destruct addr; simpl in LV; try discriminate. inv INJ. simpl.
+    destruct zle as [LE|]; try discriminate. apply Mem.load_valid_access in LV.
+    edestruct magree_address_below as [E LE2]; eauto. rewrite E, zle_true by auto.
+    eapply Mem.valid_access_load. eapply magree_valid_access; eauto. }
   induction 1; try (econstructor; now constructor).
   - exploit LD; eauto. econstructor; eauto.
     intros (v' & A). rewrite Ptrofs.add_zero in A. exists v'; constructor; auto.
@@ -870,12 +937,12 @@ Proof.
   eapply match_symbols_inject; eauto.
   apply store_argument_load_result; auto.
 - (* not volatile *)
-  exploit magree_store_parallel. eauto. eauto. eauto. eauto.
+  exploit magree_storev_parallel. eauto. eauto. eauto. eauto.
   instantiate (1 := nlive ge sp nm). auto.
   intros (tm' & P & Q).
   exists tm'; split. econstructor. econstructor; eauto.
   unfold Genv.block_is_volatile in *. inv H3. erewrite <- mge_info; eauto.
-  erewrite address_inject; eauto with mem. auto.
+  auto.
 Qed.
 
 Lemma eagree_set_undef:
@@ -923,7 +990,7 @@ Proof.
   intros. red. red in H1. destruct H1.
   split. red. intros. replace (ofs0) with (ofs0 - delta + delta) by lia.
   eapply ma_perm; eauto. eapply H1. lia.
-  apply Z.divide_add_r. eauto. eapply ma_align; eauto.
+  apply Z.divide_add_r. eauto. eapply ma_align_chunk; eauto.
   eapply Mem.range_perm_max; eauto.
 Qed.
 
@@ -958,8 +1025,8 @@ Qed.
 Lemma match_succ_states:
   forall s f sp pc e m ts tf te tm an pc' instr ne nm j sp' wp
     (STACKS: list_forall2 (match_stackframes j) s ts)
-    (FUN: transf_function (romem_for prog) f = OK tf)
-    (ANL: analyze (vanalyze prog f) f = Some an)
+    (FUN: transf_function (prog_defmap prog) (romem_for prog) f = OK tf)
+    (ANL: analyze f (prog_defmap prog) (vanalyze prog f) = Some an)
     (INSTR: f.(fn_code)!pc = Some instr)
     (SUCC: In pc' (successors_instr instr))
     (ANPC: an!!pc = (ne, nm))
@@ -973,7 +1040,7 @@ Lemma match_succ_states:
                (State ts tf (Vptr sp' Ptrofs.zero) pc' te tm).
 Proof.
   intros. exploit analyze_successors; eauto. rewrite ANPC; simpl. intros [A B].
-  assert (MA: magree j m tm ((nlive ge sp (snd (transfer f (vanalyze prog f) pc' an # pc'))))).
+  assert (MA: magree j m tm ((nlive ge sp (snd (transfer f (prog_defmap prog) (vanalyze prog f) pc' an # pc'))))).
   eapply magree_monotone; eauto.
   econstructor; eauto.
   eapply eagree_ge; eauto.
@@ -1108,17 +1175,20 @@ Proof.
   intros. apply Genv.find_invert_symbol in H0. congruence.
 Qed.
   
+Definition eventually := Smallstep.eventually RTL.step (RTL.at_external ge) RTL.final_state ge.
+
 Theorem step_simulation:
   forall S1 wp t S2, step ge S1 t S2 ->
   forall S1', match_states wp S1 S1' -> sound_state prog se wp S1 ->
-  exists S2', step tge S1' t S2' /\ match_states wp S2 S2'.
+     (exists S2', step tge S1' t S2' /\ match_states wp S2 S2')
+  \/ (exists S2' n, plus step tge S1' t S2' /\ eventually n S2 (fun S3 => match_states wp S3 S2')).
 Proof.
 
 Ltac TransfInstr :=
   match goal with
   | [INSTR: (fn_code _)!_ = Some _,
-     FUN: transf_function _ _ = OK _,
-     ANL: analyze _ _ = Some _ |- _ ] =>
+     FUN: transf_function _ _ _ = OK _,
+     ANL: analyze _ _ _ = Some _ |- _ ] =>
        generalize (transf_function_at _ _ _ _ _ _ FUN ANL INSTR);
        let TI := fresh "TI" in
        intro TI; unfold transf_instr in TI
@@ -1127,7 +1197,7 @@ Ltac TransfInstr :=
 Ltac UseTransfer :=
   match goal with
   | [INSTR: (fn_code _)!?pc = Some _,
-     ANL: analyze _ _ = Some ?an |- _ ] =>
+     ANL: analyze _ _ _ = Some ?an |- _ ] =>
        destruct (an!!pc) as [ne nm] eqn:ANPC;
        unfold transfer in *;
        rewrite INSTR in *;
@@ -1138,7 +1208,7 @@ Ltac UseTransfer :=
 
 - (* nop *)
   TransfInstr; UseTransfer.
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Inop; eauto.
   eapply match_succ_states; eauto. simpl; auto.
 
@@ -1148,13 +1218,13 @@ Ltac UseTransfer :=
   [idtac|destruct (is_int_zero (nreg ne res)) eqn:INTZERO;
   [idtac|destruct (operation_is_redundant op (nreg ne res)) eqn:REDUNDANT]].
 + (* dead instruction, turned into a nop *)
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Inop; eauto.
   eapply match_succ_states; eauto. simpl; auto.
   apply eagree_update_dead; auto with na.
   
 + (* instruction with needs = [I Int.zero], turned into a load immediate of zero. *)
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Iop with (v := Vint Int.zero); eauto.
   eapply match_succ_states; eauto. simpl; auto.
   apply eagree_update; auto.
@@ -1170,7 +1240,7 @@ Ltac UseTransfer :=
   destruct w. inv GE. inv ACCE. eapply Genv.match_stbls_incr_noglobal; eauto.
   intros. eapply ma_perm; eauto. eapply ma_representable; eauto. eapply ma_no_overlap; eauto.
   eauto. instantiate (1 := nreg ne res). eauto with na. eauto with na. intros [tv [A B]].
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Iop with (v := tv); eauto.
   eapply match_succ_states; eauto. simpl; auto.
   apply eagree_update; auto.
@@ -1180,7 +1250,7 @@ Ltac UseTransfer :=
   assert (VA: vagree j v te#r (nreg ne res)).
   { eapply operation_is_redundant_sound with (arg1' := te#r) (args' := te##args).
     eauto. eauto. exploit add_needs_vagree; eauto. }
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Iop; eauto. simpl; reflexivity.
   eapply match_succ_states; eauto. simpl; auto.
   eapply eagree_update; eauto 2 with na.
@@ -1193,7 +1263,7 @@ Ltac UseTransfer :=
   intros. eapply ma_perm; eauto. eapply ma_representable; eauto. eapply ma_no_overlap; eauto.
   eauto 2 with na. eauto with na.
   intros [tv [A B]].
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Iop with (v := tv); eauto.
   eapply match_succ_states; eauto. simpl; auto.
   apply eagree_update; eauto 2 with na.
@@ -1205,12 +1275,12 @@ Ltac UseTransfer :=
   [idtac|destruct (is_int_zero (nreg ne dst)) eqn:INTZERO];
   simpl in *.
 + (* dead instruction, turned into a nop *)
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Inop; eauto.
   eapply match_succ_states; eauto. simpl; auto.
   apply eagree_update_dead; auto with na.
 + (* instruction with needs = [I Int.zero], turned into a load immediate of zero. *)
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Iop with (v := Vint Int.zero); eauto.
   eapply match_succ_states; eauto. simpl; auto.
   apply eagree_update; auto.
@@ -1222,12 +1292,11 @@ Ltac UseTransfer :=
   eauto.
   eapply add_needs_all_inject; eauto. eauto.
   intros (ta & U & V). inv V; try discriminate.
-  exploit magree_load; eauto. 
+  exploit magree_loadv; eauto.
   exploit aaddressing_sound; eauto. intros (bc & A & B & C).
   intros. eapply nlive_add; eauto.
   intros (tv & P & Q).
-  econstructor; split.
-  erewrite <- address_inject in P; eauto with mem.
+  left; econstructor; split.
   rewrite eval_shift_stack_addressing in U.
   eapply exec_Iload with (a := Vptr b2 (Ptrofs.add ofs1 (Ptrofs.repr delta))); eauto.
   eapply match_succ_states; eauto. simpl; auto.
@@ -1243,12 +1312,15 @@ Ltac UseTransfer :=
   eauto. eapply add_needs_all_inject; eauto. eauto.
   intros (ta & U & V). inv V; try discriminate.
   rewrite eval_shift_stack_addressing in U.
-  exploit magree_store_parallel. eauto. eauto. instantiate (1 := te#src). eauto with na. eauto.
+  exploit magree_storev_parallel. eauto. eauto. instantiate (1 := te#src). eauto with na. eauto.
   instantiate (1 := nlive ge sp0 nm).
   exploit aaddressing_sound; eauto. intros (bc & A & B & C).
   intros. eapply nlive_remove; eauto.
   intros (tm' & P & Q).
-  econstructor; split. erewrite <- address_inject in P; eauto with mem.
+  pose proof (Mem.storev_store _ _ _ _ _ _ H1) as ST1.
+  pose proof (Mem.storev_store _ _ _ _ _ _ P) as ST2.
+  erewrite address_inject in ST2; eauto with mem.
+  left; econstructor; split.
   eapply exec_Istore with (a := Vptr b2 (Ptrofs.add ofs1 (Ptrofs.repr delta))). eauto.
   eauto. eauto.
   eapply match_succ_states; eauto. simpl; auto.
@@ -1262,7 +1334,7 @@ Ltac UseTransfer :=
   eauto. eapply add_needs_all_inject; eauto. admit. eauto.
   intros (ta & U & V). inv V; try discriminate. *)
   
-  destruct a; simpl in H1; try discriminate.
+  destruct a; try discriminate. apply Mem.storev_store in H1.
   assert (MA': magree j m' tm (nlive ge sp0 nm)).
   eapply magree_store_left; eauto.
   exploit aaddressing_sound; eauto. intros (bc & A & B & C).
@@ -1288,7 +1360,7 @@ Ltac UseTransfer :=
     - split; eauto with mem.
     - red. intros. elim H7. eauto with mem.
   }
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Inop; eauto.
   eapply match_succ_states; eauto. simpl; auto.
   inv GWJ. eapply injp_acce_magree_tl; eauto; eapply ma_thread; eauto.
@@ -1298,13 +1370,62 @@ Ltac UseTransfer :=
   TransfInstr; UseTransfer.
   assert (Hse: Genv.match_stbls j se tse).
   destruct w. inv GE. inv ACCE. eapply Genv.match_stbls_incr_noglobal; eauto.
+  destruct (is_known_runtime_function (prog_defmap prog) ros) as [bf|] eqn:KNOWN.
++ (* known runtime function *)
+  exploit is_known_runtime_function_sound; [exact SEVALID | exact KNOWN | apply linkorder_refl | exact H0 |].
+  intros (name & sg & EQ & LK). subst fd.
+  assert (EV: forall (P: state -> Prop),
+            (forall vres, builtin_function_sem bf rs##args = Some vres ->
+               P (State s f (Vptr sp0 Ptrofs.zero) pc' (rs#res <- vres) m)) ->
+            eventually 2%nat
+                (Callstate (Stackframe res f (Vptr sp0 Ptrofs.zero) pc' rs :: s) vf rs##args m) P).
+  { intros P PSPEC. apply Smallstep.eventually_later. intros rr F; inv F. intros q F; inv F; congruence.
+    intros t s1 S1. inv S1; [congruence|].
+    match goal with A: Genv.find_funct ge vf = Some (External ?e) |- _ =>
+      assert (e = EF_runtime name sg) by congruence; subst e end.
+    match goal with X: external_call _ _ _ _ _ _ _ |- _ => hnf in X; rewrite LK in X; inv X end.
+    split; auto. apply Smallstep.eventually_later. intros rr F; inv F. intros q F; inv F.
+    intros t s2 S2. inv S2.
+    split; auto. apply Smallstep.eventually_now; auto. }
+  destruct (is_dead (nreg ne res)) eqn:DEAD.
+  * (* dead result, call turned into a nop *)
+    right; econstructor; exists 2%nat; split.
+    apply plus_one. apply exec_Inop; eauto.
+    apply EV. intros.
+    eapply match_succ_states; eauto. simpl; auto.
+    apply eagree_update_dead; auto with na.
+  * (* live result, call is preserved *)
+    exploit functions_translated; eauto.
+    eapply ros_address_translated; eauto 2 with na.
+    intros (tfd & A & B). simpl in B; inv B.
+    destruct (builtin_function_sem bf rs##args) as [vres|] eqn:BFSEM.
+    ** (* external call succeeds *)
+       assert (SI: exists vres', builtin_function_sem bf te##args = Some vres' /\ Val.inject j vres vres').
+       { assert (IA: Val.inject_list j rs##args te##args) by eauto 2 with na.
+         pose proof (bs_inject _ (builtin_function_sem bf) j _ _ IA) as BI.
+         unfold val_opt_inject in BI. rewrite BFSEM in BI.
+         destruct (builtin_function_sem bf te##args); [eauto | contradiction]. }
+       destruct SI as (vres' & BFSEM' & LD).
+       right; econstructor; exists 2%nat; split.
+       eapply plus_three.
+       eapply exec_Icall; eauto.
+       eapply exec_function_external. eexact A. hnf. rewrite LK. econstructor; eauto.
+       constructor.
+       auto.
+       apply EV. intros v SV. inv SV. eapply match_succ_states; eauto. simpl; auto.
+       apply eagree_update; eauto 3 with na.
+    ** (* external call fails *)
+       right; econstructor; exists 2%nat; split.
+       apply plus_one. eapply exec_Icall; eauto.
+       apply EV. intros; discriminate.
++ (* default case *)
   exploit functions_translated; eauto.
   eapply ros_address_translated; eauto 2 with na.
   intros (tfd & A & B).
   (* assert (MA: magree j m tm (nlive se sp0 nmem_all)). *)
   assert (Hm : Mem.inject j m tm).
   eapply magree_inject; eauto. apply nlive_all.
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Icall; eauto. eapply sig_function_translated; eauto.
   eapply match_call_states; eauto.
   constructor; auto. eapply match_stackframes_intro; eauto.
@@ -1328,7 +1449,7 @@ Ltac UseTransfer :=
   intros. eapply nlive_dead_stack; eauto.
   intros (tm' & C & D).
   exploit magree_inject; eauto. apply nlive_all. intro Hm.
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Itailcall; eauto. eapply sig_function_translated; eauto.
   erewrite stacksize_translated by eauto. rewrite !Z.add_0_r in C. eexact C.
   eapply match_call_states; eauto 2 with na.
@@ -1367,18 +1488,18 @@ Ltac UseTransfer :=
     + simpl. unfold Genv.block_is_volatile in *. inv Hse. erewrite <- mge_info; eauto.
     + inv Hse. eapply mge_symb; eauto.
     + apply Val.load_result_inject. auto.
-  * inv B. exploit magree_load; eauto.
+  * inv B. exploit magree_loadv; eauto.
     exploit aaddr_arg_sound_1; eauto. rewrite <- AN. intros.
     intros. eapply nlive_add; eassumption.
     intros (tv & P & Q).
     exists tv; split; auto. constructor; auto.
     unfold Genv.block_is_volatile in *. inv Hse.
-    erewrite <- mge_info; eauto. erewrite address_inject; eauto with mem.
+    erewrite <- mge_info; eauto.
   }
   destruct X as (tvres & P & Q).
   assert (MA: magree j m' tm (nlive ge (fresh_block sps) nm)).
   eapply magree_monotone. eauto. intros. apply incl_nmem_add; auto.
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Ibuiltin; eauto.
   constructor. eauto. constructor.
   constructor. simpl. eauto.
@@ -1401,12 +1522,14 @@ Ltac UseTransfer :=
   {
     inv P; inv H1. inv H7; inv H8. constructor; eauto; try (red; intros; congruence).
     split; eauto with mem.    split; eauto with mem. inv B1.
-    eapply injp_acc_tl_store'; eauto. instantiate (1:= tv2).
-    erewrite <- address_inject. eauto. apply D2.
-    apply Mem.store_valid_access_3 in H5. destruct H5. apply H5. split. lia. destruct chunk; simpl; lia.
-    eauto.
+    repeat match goal with S: Mem.storev _ _ (Vptr _ _) _ = Some _ |- _ => apply Mem.storev_store in S end.
+    match goal with S1: Mem.store _ m _ _ _ = Some m', S2: Mem.store _ tm _ _ _ = Some tm' |- _ =>
+      pose proof S1 as ST1; pose proof S2 as ST2 end.
+    erewrite address_inject in ST2; [ | exact D2 |
+      apply (Mem.store_valid_access_3 _ _ _ _ _ _ ST1); destruct chunk; simpl; lia | eassumption].
+    eapply injp_acc_tl_store'; eauto.
   }
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Ibuiltin; eauto.
   constructor. eauto. constructor. eauto. constructor.
   simpl; eauto.
@@ -1455,7 +1578,7 @@ Ltac UseTransfer :=
     inv Q.
     subst. exploit Mem.storebytes_empty; eauto. intro. subst.
     exploit Mem.storebytes_empty; eauto. intro. subst.
-    econstructor; split.
+    left; econstructor; split.
     destruct (Mem.range_perm_storebytes tm' b0 (Ptrofs.unsigned (Ptrofs.add odst (Ptrofs.repr delta0))) nil)
       as [m2' SB]. simpl. red. intros; extlia.
     exploit Mem.storebytes_empty; eauto. intro. subst m2'.
@@ -1485,7 +1608,7 @@ Ltac UseTransfer :=
     eapply list_forall2_length; eauto. eauto.
     intro X. inv X. constructor; eauto.
   }
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Ibuiltin; eauto.
   constructor. eauto. constructor. eauto. constructor.
   simpl. econstructor; eauto.
@@ -1539,7 +1662,7 @@ Ltac UseTransfer :=
     - split; eauto with mem.
     - red. intros. elim H13. eauto with mem. 
   }
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Inop; eauto.
   eapply match_succ_states; eauto. simpl; auto.
   destruct res; auto. apply eagree_set_undef; auto.
@@ -1552,7 +1675,7 @@ Ltac UseTransfer :=
   exploit transfer_builtin_args_sound; eauto.
   intros (tvl & A & B & C & D).
   inv H1.
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Ibuiltin; eauto.
   constructor. eapply eventval_list_match_inject; eauto 2 with na.
   eapply match_symbols_inject; eauto.
@@ -1564,7 +1687,7 @@ Ltac UseTransfer :=
   exploit transfer_builtin_args_sound; eauto.
   intros (tvl & A & B & C & D).
   inv H1. inv B. inv H6.
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Ibuiltin; eauto.
   constructor.
   eapply eventval_match_inject; eauto 2 with na.
@@ -1574,14 +1697,70 @@ Ltac UseTransfer :=
 + (* debug *)
   inv H1.
   exploit can_eval_builtin_args; eauto. intros (vargs' & A).
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Ibuiltin; eauto. constructor.
   eapply match_succ_states; eauto. simpl; auto.
   apply eagree_set_res; auto.
++ (* known EF_builtin, dead *)
+  rewrite e1, e2 in TI.
+  unfold builtin_or_external_sem in H1.
+  rewrite e1 in H1. destruct H1.
+  left; econstructor; split.
+  eapply exec_Inop; eauto.
+  eapply match_succ_states; eauto. simpl; auto.
+  destruct res; auto. simpl.
+  apply eagree_update_dead; auto with na.
++ (* known EF_builtin, not dead *)
+  rewrite e1, e2 in TI.
+  destruct (transfer_builtin_args (kill_builtin_res res ne, nm) args0) as (ne1, nm1) eqn:TR.
+  InvSoundState.
+  exploit transfer_builtin_args_sound; eauto. intros (tvl & A & B & C & D).
+  unfold builtin_or_external_sem in H1; rewrite e1 in H1.
+  assert (m' = m) by (inv H1; auto). subst m'.
+  exploit known_builtin_sem_inject; eauto. intros (vres' & P & Q).
+  left; econstructor; split.
+  eapply exec_Ibuiltin; eauto.
+  simpl; unfold builtin_or_external_sem; rewrite e1. eauto.
+  eapply match_succ_states; eauto. simpl; auto.
+  apply eagree_set_res; auto.
++ (* other EF_builtin *)
+  assert (external_call (EF_builtin name sg) ge vargs m t vres m') by auto.
+  assert ((fn_code tf)!pc = Some(Ibuiltin (EF_builtin name sg) args0 res pc')).
+  {
+    destruct (Builtins.lookup_builtin_function name sg) eqn:BR; auto. contradiction.
+  }
+  destruct (transfer_builtin_args (kill_builtin_res res ne, nmem_all) args0) as (ne1, nm1) eqn:TR.
+  InvSoundState.
+  exploit transfer_builtin_args_sound; eauto.
+  intros (tvl & A & B & C & D).
+  exploit external_call_mem_inject; eauto 2 with na.
+  eapply magree_inject; eauto. intros. apply nlive_all.
+  intros (j' & v' & tm' & P & Q & R & S & T & U & V & W & X1 & X2 & X3).
+  assert (ACCTL: injp_acc_tl' (injpw' j m tm) (injpw' j' m' tm')).
+  econstructor; eauto.
+  red. intro. eauto using external_call_readonly; eauto.
+  red. intro. eauto using external_call_readonly; eauto.
+  red. intros. eapply external_call_max_perm; eauto.
+  red. intros. eapply external_call_max_perm; eauto.
+  left; econstructor; split.
+  eapply exec_Ibuiltin; eauto.
+  eapply match_succ_states. instantiate (1:= j').
+  eapply match_stackframes_incr; eauto.
+  all: eauto.
+  eauto. simpl; auto.
+  apply eagree_set_res; auto. eapply eagree_incr; eauto.
+  eapply minject_agree; eauto.
+  eapply injp_acce_magree_tl; eauto. eapply ma_thread; eauto. eapply Mem.mi_thread; eauto.
+  eapply injp_acci_magree_tl; eauto. eapply ma_thread; eauto. eapply Mem.mi_thread; eauto.
+  inv GWJ. constructor. intros b b' d F1 F2.
+  destruct (j b) as [[b'' d']|] eqn :Hjb.
+  apply U in Hjb as Heq. rewrite F2 in Heq. inv Heq. eauto.
+  exploit W; eauto. intro.
+  erewrite <- acci_magree_tid1. eauto. eauto.
 + (* all other builtins *)
   assert ((fn_code tf)!pc = Some(Ibuiltin _x _x0 res pc')).
   {
-    destruct _x; auto. destruct _x0; auto. destruct _x0; auto. destruct _x0; auto. contradiction.
+    destruct _x; auto. inv y. destruct _x0; auto. destruct _x0; auto. destruct _x0; auto. contradiction.
   }
   clear y TI.
   destruct (transfer_builtin_args (kill_builtin_res res ne, nmem_all) _x0) as (ne1, nm1) eqn:TR.
@@ -1597,7 +1776,7 @@ Ltac UseTransfer :=
   red. intro. eauto using external_call_readonly; eauto.
   red. intros. eapply external_call_max_perm; eauto.
   red. intros. eapply external_call_max_perm; eauto.
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Ibuiltin; eauto.
   eapply match_succ_states. instantiate (1:= j').
   eapply match_stackframes_incr; eauto.
@@ -1607,19 +1786,19 @@ Ltac UseTransfer :=
   eapply minject_agree; eauto.
   eapply injp_acce_magree_tl; eauto. eapply ma_thread; eauto. eapply Mem.mi_thread; eauto.
   eapply injp_acci_magree_tl; eauto. eapply ma_thread; eauto. eapply Mem.mi_thread; eauto.
-  inv GWJ. constructor. intros.
+  inv GWJ. constructor. intros b b' d F1 F2.
   destruct (j b) as [[b'' d']|] eqn :Hjb.
-  apply U in Hjb as Heq. rewrite H4 in Heq. inv Heq. eauto.
+  apply U in Hjb as Heq. rewrite F2 in Heq. inv Heq. eauto.
   exploit W; eauto. intro.
   erewrite <- acci_magree_tid1. eauto. eauto.
 
 - (* conditional *)
   TransfInstr; UseTransfer. destruct (peq ifso ifnot).
 + replace (if b then ifso else ifnot) with ifso by (destruct b; congruence).
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Inop; eauto.
   eapply match_succ_states; eauto. simpl; auto.
-+ econstructor; split.
++ left; econstructor; split.
   eapply exec_Icond; eauto.
   eapply needs_of_condition_sound. intros. eapply ma_perm; eauto.
   eapply ma_representable; eauto. eapply ma_no_overlap; eauto.
@@ -1631,7 +1810,7 @@ Ltac UseTransfer :=
   TransfInstr; UseTransfer.
   assert (INJ: Val.inject j rs#arg te#arg) by eauto 2 with na.
   rewrite H0 in INJ. inv INJ.
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Ijumptable; eauto.
   eapply match_succ_states; eauto 2 with na.
   simpl. eapply list_nth_z_in; eauto.
@@ -1644,7 +1823,7 @@ Ltac UseTransfer :=
   exploit magree_inject; eauto. apply nlive_all. intro Hm.
   assert (ACCTL: injp_acc_tl' (injpw' j m tm) (injpw' j m' tm')).
   eapply injp_acc_tl_free_0'. eauto. eauto. eauto. lia.
-  econstructor; split.
+  left; econstructor; split.
   eapply exec_Ireturn; eauto.
   erewrite stacksize_translated by eauto. eexact A.
   econstructor; eauto.
@@ -1660,13 +1839,13 @@ Ltac UseTransfer :=
   destruct w. inv GE. inv ACCE. eapply Genv.match_stbls_incr_noglobal; eauto.
   exploit functions_translated; eauto. intros (tf & FIND' & FUN).
   monadInv FUN. generalize EQ. unfold transf_function. fold (vanalyze prog f). intros EQ'.
-  destruct (analyze (vanalyze prog f) f) as [an|] eqn:AN; inv EQ'.
+  destruct (analyze f (prog_defmap prog) (vanalyze prog f)) as [an|] eqn:AN; inv EQ'.
   exploit Mem.alloc_parallel_inject; eauto. apply Z.le_refl. apply Z.le_refl.
   intros (j' & tm' & A & B & C & D & E & F).
   assert (ACCTL: injp_acc_tl (injpw j m tm Hm) (injpw j' m' tm' C)).
   eapply injp_acc_tl_alloc. eauto. eauto. eauto. eauto. eauto.
-  econstructor; split.
-  econstructor; simpl; eauto.
+  left; econstructor; split.
+  econstructor; simpl; eauto using Val.has_argtype_list_inject.
   simpl. econstructor. instantiate (1:= j'). all: eauto.
   eapply match_stackframes_incr; eauto.
   apply eagree_init_regs; auto. eauto with mem.
@@ -1676,8 +1855,8 @@ Ltac UseTransfer :=
   assert (X : injp_acci wp (injpw j' m' tm' C)). etransitivity. eauto.
   eapply injp_acc_tl_i. eauto. inv X. constructor; eauto.
   inv GWJ. constructor. intros. destruct (eq_block b stk).
-  subst. apply Mem.alloc_result in H. rewrite H.
-  erewrite <- acci_tid1. 2: eauto. eauto. erewrite F in H1. eauto. eauto.
+  subst. apply Mem.alloc_result in H0. rewrite H0.
+  erewrite <- acci_tid1. 2: eauto. eauto. erewrite F in H2. eauto. eauto.
 - (* external function *)
   assert (Hse: Genv.match_stbls j se tse).
   destruct w. inv GE. inv ACCE. eapply Genv.match_stbls_incr_noglobal; eauto.
@@ -1691,7 +1870,7 @@ Ltac UseTransfer :=
   red. intro. eauto using external_call_readonly; eauto.
   red. intros. eapply external_call_max_perm; eauto.
   red. intros. eapply external_call_max_perm; eauto.
-  econstructor; split.
+  left; econstructor; split.
   econstructor; eauto.
   econstructor. instantiate (1:= j'). all: eauto.
   eapply match_stackframes_incr; eauto. instantiate (1:= C).
@@ -1705,7 +1884,7 @@ Ltac UseTransfer :=
 
 - (* return *)
   inv STACKS. inv H1.
-  econstructor; split.
+  left; econstructor; split.
   constructor.
   econstructor; eauto. apply minject_agree. auto.
   inv ACCE. constructor; eauto. inv ACCI. constructor; eauto.
@@ -1726,7 +1905,7 @@ Proof.
   exploit functions_translated; eauto. inversion GE. eauto.
   intros (tf & FIND & TFD).
   exists (Callstate nil vf2 vargs2 m2); repeat apply conj.
-  - setoid_rewrite <- (sig_function_translated (romem_for prog) (Internal f)); eauto.
+  - setoid_rewrite <- (sig_function_translated (prog_defmap prog) (romem_for prog) (Internal f)); eauto.
     monadInv TFD. constructor; auto.
   - cbn in *. econstructor; eauto.
     constructor. rewrite Hw. reflexivity. reflexivity.
@@ -1931,7 +2110,7 @@ Proof.
            ++ intros. destruct (bc b1) eqn:BC; unfold j'' in H; rewrite BC in H; eauto.
               destruct (j b1) as [[b2' d']|] eqn:Hjb1; eauto.
               inv H. inversion Hm. inv mi_inj. eapply mi_align0; eauto.
-              red. intros. exploit H0; eauto.
+              red. intros. exploit H1; eauto.
               intro. inv H9. eapply unchanged_on_perm; eauto with mem.
               red. split; eauto.
               eapply Mem.valid_block_inject_1; eauto.
@@ -1998,6 +2177,9 @@ Proof.
            inv H9. eapply unchanged_on_perm; eauto with mem. split; eauto.
            congruence.
            eapply Mem.valid_block_inject_1; eauto. 
+        -- intros. destruct (j''_INV _ _ _ H) as [A|[A1 A2]]; eauto.
+           inversion Hm. eapply mi_metadata0; eauto.
+           eapply H7; eauto. eapply Mem.valid_block_inject_1; eauto.
       }
       econstructor.
       instantiate (1:= j'').
@@ -2250,7 +2432,7 @@ Proof.
   eapply GS.Forward_simulation.
   - try fsim_skel MATCH.
   - intros se1 se2 w Hse Hse1. simpl in w.
-    eapply GS.forward_simulation_step with
+    eapply GS.forward_simulation_eventually_plus with
                                           (match_states := fun gw s1 s2 => match_states prog (fst w) (snd (snd w)) (snd gw) s1 s2
                                           /\ sound_state prog se1 (snd gw) s1
                                           /\ ro_mem (fst (snd w)) = m01 (snd (snd w))).
@@ -2299,8 +2481,15 @@ Proof.
     inv Hser.
     intros s1 t s1' STEP gw s2 (Hs & SOUND & M0). subst. cbn in *.
     exploit step_simulation; eauto.
-    intros [s2' [A B]].
-    exists s2'; split; auto. split. eauto. split.
-    eapply sound_step; eauto. auto.
-  - try solve [auto using well_founded_ltof].
+    intros [(s2' & A & B) | (s2' & n & A & B)].
+    * exists O, s2'. split; [apply plus_one; exact A|]. apply eventually_now.
+      split; [exact B|]. split; [eapply sound_step; eauto | auto].
+    * exists n, s2'. split; [exact A|].
+      eapply eventually_implies.
+      -- eapply eventually_and_invariant with (Inv := fun s => sound_state prog se (snd gw) s).
+         ++ intros. eapply sound_step; eauto.
+         ++ exact B.
+         ++ eapply sound_step; eauto.
+      -- cbn. intros s3 [X Y]. auto.
+  - auto using wf_lex_ord, lt_wf.
 Qed.

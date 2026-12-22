@@ -16,7 +16,7 @@ Require Import UrsaSplitproof UrsaVRel UrsaFrontOC UrsaValues UrsaClose UrsaClos
 Require Asm.
 
 
-Definition main_sg : signature := mksignature nil (Tret Tint) cc_default.
+Definition main_sg : signature := mksignature nil Xint cc_default.
 
 Section INIT.
 

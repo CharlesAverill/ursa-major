@@ -121,15 +121,15 @@ Lemma loc_arguments_always_one sg p:
 Proof.
   unfold loc_arguments. replace Archi.ptr64 with true by reflexivity.
   destruct Archi.win64.
-* cut (forall x y, In p (loc_arguments_win64 (sig_args sg) x y) -> exists l, p = One l).
+* cut (forall x y, In p (loc_arguments_win64 (proj_sig_args sg) x y) -> exists l, p = One l).
   - eauto.
-  - induction (sig_args sg); cbn.
+  - induction (proj_sig_args sg); cbn.
     + contradiction.
     + intros x y.
       destruct a, (if zeq x _ then _ else _); cbn; intros [? | ?]; eauto.
-* cut (forall x y z, In p (loc_arguments_elf64 (sig_args sg) x y z) -> exists l, p = One l).
+* cut (forall x y z, In p (loc_arguments_elf64 (proj_sig_args sg) x y z) -> exists l, p = One l).
   - intros. apply (H 0 0 0). apply H0.
-  - induction sig_args; cbn -[list_nth_z].
+  - induction (proj_sig_args sg); cbn -[list_nth_z].
     + tauto.
     + intros x y z.
       destruct a, list_nth_z; cbn; intros [? | ?]; eauto.
@@ -869,8 +869,8 @@ Proof.
            erewrite (Mem.address_inject f m1 m2); eauto. extlia.
            eapply H; eauto. extlia. extlia.
         -- eapply Mem.perm_max, Mem.perm_implies; eauto. constructor.
-      * eapply Mem.mi_align with (chunk := Mint64); [eapply (Mem.mi_inj f m1 m2); eauto | ..]; eauto.
-        instantiate (2 := offset_sarg sofs1 0). intros ofs Hofs.
+      * change (min_safe_alignment 8 | delta). eapply Mem.mi_align with (sz := 8) (ofs := offset_sarg sofs1 0); [eapply (Mem.mi_inj f m1 m2); eauto | eauto | lia |].
+        intros ofs Hofs.
         eapply Mem.perm_max, H; eauto; unfold offset_sarg in *; cbn in Hofs; extlia.
     + eapply Mem.unchanged_on_implies; eauto using Mem.mix_updated.
       inversion 1; auto.
@@ -927,8 +927,8 @@ Proof.
            erewrite (Mem.address_inject f m1 m2); eauto. extlia.
            eapply H; eauto. extlia. extlia.
         -- eapply Mem.perm_max, Mem.perm_implies; eauto. constructor.
-      * eapply Mem.mi_align with (chunk := Mint64); [eapply (Mem.mi_inj f m1 m2); eauto | ..]; eauto.
-        instantiate (2 := offset_sarg sofs1 0). intros ofs Hofs.
+      * change (min_safe_alignment 8 | delta). eapply Mem.mi_align with (sz := 8) (ofs := offset_sarg sofs1 0); [eapply (Mem.mi_inj f m1 m2); eauto | eauto | lia |].
+        intros ofs Hofs.
         eapply Mem.perm_max, H; eauto; unfold offset_sarg in *; cbn in Hofs; extlia.
     }
     exists (injpw f0 m1' m2' Hm''), m1'. repeat apply conj.
@@ -1479,7 +1479,7 @@ Proof.
       * apply always_has_mreg_type.
       * cbn -[Z.add Z.mul]. rewrite <- (type_of_chunk_of_type ty) at 2.
         destruct sp; cbn -[Z.add Z.mul]; auto.
-        destruct Mem.load eqn:Hl; cbn; auto.
+        destruct zle; [|cbn; auto]. destruct Mem.load eqn:Hl; cbn; auto.
         eapply Mem.load_type. eauto.
     + intros r1 r2 (_ & [Hr1] & Hr). auto.
 Qed.
@@ -1562,9 +1562,9 @@ Lemma ro_acc_assign_loc : forall m m' ce t b ofs bt v,
     ro_acc m m'.
 Proof.
   intros. inv H.
-  - unfold Mem.storev in H1. eapply ro_acc_store; eauto.
+  - eapply ro_acc_store; eauto using Mem.storev_store.
   - eapply ro_acc_storebytes; eauto.
-  - inv H0. cbn in H5. eapply ro_acc_store; eauto.
+  - inv H0. eapply ro_acc_store; eauto using Mem.storev_store.
 Qed.
 
 Lemma ro_acc_free_list : forall l m m',

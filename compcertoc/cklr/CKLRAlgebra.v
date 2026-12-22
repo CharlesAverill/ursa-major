@@ -551,6 +551,17 @@ Next Obligation. (* sup include *)
   etransitivity; eapply cklr_sup_include; eauto; eexists; split; eauto.
 Qed.
 
+Next Obligation. (* metadata *)
+  destruct H as (mI & Hm1I & HmI2). cbn in H0. unfold compose_meminj in H0.
+  destruct (mi R1 w b) as [[bI d1]|] eqn:E1; [|discriminate].
+  destruct (mi R2 w0 bI) as [[b2 d2]|] eqn:E2; [|discriminate]. inv H0.
+  assert (d1 = 0) by (eapply (cklr_metadata R1); eauto). subst d1.
+  assert (P: Mem.perm mI bI (ofs + 0) Max Nonempty).
+  { revert H1. change (impl (Mem.perm m1 b ofs Max Nonempty) (Mem.perm mI bI (ofs + 0) Max Nonempty)).
+    eapply (cklr_perm R1 w m1 mI Hm1I (b, ofs) (bI, ofs + 0)). constructor; auto. }
+  assert (d2 = 0) by (eapply (cklr_metadata R2); eauto; lia). lia.
+Qed.
+
 Declare Scope cklr_scope.
 Bind Scope cklr_scope with cklr.
 Delimit Scope cklr_scope with cklr.

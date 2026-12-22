@@ -41,7 +41,7 @@ Definition wt_c : invariant li_c :=
       fun '(se, sg) => eq se;
     query_inv :=
       fun '(se, sg) q =>
-        sg = cq_sg q /\ Val.has_type_list (cq_args q) (sig_args sg);
+        sg = cq_sg q /\ Val.has_type_list (cq_args q) (proj_sig_args sg);
     reply_inv :=
       fun '(se, sg) r =>
         Val.has_type (cr_retval r) (proj_sig_res sg);
@@ -583,7 +583,7 @@ Proof.
     intros [Hsg Hq2]. subst.
     destruct Hq; cbn in *.
     exists (se1, sg). cbn. intuition auto.
-    revert Hq2. generalize (sig_args sg). clear - H0.
+    revert Hq2. generalize (proj_sig_args sg). clear - H0.
     induction H0; auto. cbn. intros [ | t tl]; auto. intuition eauto.
     destruct H, t; cbn in *; tauto.
 Qed.

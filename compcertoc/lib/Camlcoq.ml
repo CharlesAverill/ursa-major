@@ -179,6 +179,11 @@ module Z = struct
   let le x y = (Z.compare x y <> Gt)
   let ge x y = (Z.compare x y <> Lt)
   let compare x y = match Z.compare x y with Lt -> -1 | Eq -> 0 | Gt -> 1
+  let max = Z.max
+  let min = Z.min
+  let logor = Z.coq_lor
+  let logand = Z.coq_land
+  let logxor = Z.coq_lxor
 
   let to_int = function
   | Z0 -> 0
@@ -252,6 +257,9 @@ module Z = struct
 
   let is_power2 x =
     gt x zero && eq (Z.coq_land x (pred x)) zero
+
+  let shl x n = Z.shiftl x (of_uint n)
+  let shr x n = Z.shiftr x (of_uint n)
 
   let (+) = add
   let (-) = sub
@@ -373,30 +381,6 @@ let first_unused_ident () =
   if !use_canonical_atoms
   then P.of_int 128
   else !next_atom
-
-(* Strings *)
-
-let camlstring_of_coqstring (s: char list) =
-  let r = Bytes.create (List.length s) in
-  let rec fill pos = function
-  | [] -> r
-  | c :: s -> Bytes.set r pos c; fill (pos + 1) s
-  in Bytes.to_string (fill 0 s)
-
-let coqstring_of_camlstring s =
-  let rec cstring accu pos =
-    if pos < 0 then accu else cstring (s.[pos] :: accu) (pos - 1)
-  in cstring [] (String.length s - 1)
-
-let coqstring_uppercase_ascii_of_camlstring s =
-  let rec cstring accu pos =
-    if pos < 0 then accu else
-    let d = if s.[pos] >= 'a' && s.[pos] <= 'z' then
-      Char.chr (Char.code s.[pos] - 32)
-    else
-      s.[pos] in
-    cstring (d :: accu) (pos - 1)
-  in cstring [] (String.length s - 1)
 
 (* Floats *)
 

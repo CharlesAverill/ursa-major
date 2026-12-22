@@ -1,3 +1,171 @@
+# Release 3.18, 2026-08-31
+
+Code generation and optimization:
+- Branch relaxation implemented for AArch64 and revised for PowerPC.
+- AArch64: shorten function preludes by using pre-indexed store-pair instructions (#583)
+
+Bug fixes:
+- More prudent handling of static names for string literals (#579)
+- Enforce minimal safe alignment on global variables (#581)
+- x86 / Win64 ABI: fix inconsistency on callee-save XMM registers (#584)
+- Reject `aligned` attribute on bit fields in struct types.
+- Thread the current typing environment through `Elab.elab_initializer`.
+- Printing of assembly files: quote command-line arguments when needed (#586)
+- Printing of assembly files: revised string quoting in debugging information (#588)
+- x86 64 bits, `Pjmptbl` instruction: make sure the 32-bit argument is zero-extended to 64 bits before indexing in the jump table (#595)
+
+Usability:
+- AArch64 asm clobbers: recognize more register names (#576)
+
+Specifications and proofs:
+- Memory model: support target-dependent alignments for 64-bit chunks.
+  (Before, default alignments were used for all targets, causing an
+  incompatibility with the x86-32 ABI.)
+- `Mem.loadv`, `Mem.storev`: explicit check that all addressed bytes
+  are at offsets <= `Ptrofs.max_unsigned`
+  (Previously, this was implicitly ensured by the alignment check, but
+  the revised alignment handling makes an explicit check necessary.)
+- Stricter formal semantics for `free`, enforcing the requirement that
+  the argument is a pointer obtained via `malloc` (#592)
+- Implement `Iteration.WfIter` without axioms, and make explicit
+  the dependency of `Iteration.GenIter` on classical axioms.
+- Provide counted "for" loops in `Iteration.CountedLoop` and use them
+  in ValueDomain.
+
+Rocq/Coq development:
+- Support Rocq 9.2.
+- If Rocq is installed, call the `rocq` command directly instead of
+  going through the `coq*` compatibility wrappers (#587)
+- Updated the Rocq code to address most Rocq 9.2 warnings (#587)
+- Update to Flocq 4.2.2.
+- OCaml 5 is now officially supported.
+
+# Release 3.17, 2026-02-13
+
+Bug fixes:
+- Elaboration of switch statements: convert case values to the type of the controlling expression
+- cparser/Ceval.ml: minor errors in compile-time evaluation (#565, #566, #568)
+- AArch64: unsupported addressing modes were sometimes generated for volatile accesses (#569)
+- Warning `unknown-warning-option` was not handled correctly.
+
+Performance:
+- RISC-V: enable the use of compressed instructions (C extension); favor the use of registers x10-x15 to improve code compressibility.
+
+Usability:
+- AArch64/macOS: silence the 'redefining builtin macro' preprocessor warning
+
+Rocq/Coq development:
+- Extract Rocq strings to OCaml strings (#571)
+- Support Rocq 9.1.
+- Support Menhir >= 20260203.
+
+# Release 3.16, 2025-09-01
+
+Code generation and optimization:
+- Extend neededness analysis to 64-bit integer operations, enabling more useless integer computations to be removed.
+- Extend common subexpression elimination (CSE) and dead code elimination to calls to known pure built-in functions and to known pure arithmetic helper functions.
+- Generation of position-independent code (PIC) for AArch64, RISC-V and x86-64 (option `-fpic`) (#551)
+- Generation of position-independent executables (PIE) for AArch64, RISC-V and x86-64 (option `-fpie`) (#551)
+- RISC-V: use PC-relative addressing instead of absolute addressing where possible (#550)
+- PowerPC and x86/ELF: put jump tables in `.rodata` section instead of `.text` section (#508)
+
+Bug fixes:
+- Reject identifiers consisting of a single `$` sign.  This can cause errors with some assemblers, and is not ISO C.
+- Remove syntactic support for `[*]` array declarators, which was introduced in 3.15 (#539).  They are usable only with variable-length arrays, which CompCert doesn't support.
+- Check that `[static <size>]` declarators occur only in function prototypes and only in outermost position, as prescribed by ISO C.
+- Fix corner case of designated initializers involving union with anonymous members.
+- Fix wrong lexing of `#pragma` directives that immediately follow a `//` single-line comment.  (Affects only non-preprocessed `.i` input files; preprocessed `.c` files are not affected.)
+
+Usability:
+- Added warning `dollar-in-identifier-extension` for identifiers that contain `$` signs. (This is not ISO C, just a popular extension.)
+- Revised handling of unknown warnings: `-W<unknown warning>` is now a warning instead of an error; `-Wno-<unknown warning>` is silently ignored (#554).
+- Added warning `unknown-warning-option`, so that warnings about unknown warnings can be ignored (`-Wno-unknown-warning-option`) or turned into an error (`-Werror=unknown-warning-option`) (#554).
+- Recognize option `-shared` and pass it to the linker.
+- Recognize options `-pie` and `-no-pie` and pass them to the linker.
+- Recognize options `-MD` and `-MMD` and pass them to the preprocessor.
+- On BSD platforms, use `cc` instead of `gcc` as the default preprocessor and linker.
+- On BSD platforms, add `-z nobtcfi` linker option.  (This turns IBT/BTI off on OpenBSD, until it is properly supported by CompCert.)
+
+Rocq/Coq development:
+- Support Coq 8.21 (#545)
+- Support Rocq 9.0 (using the `coq` compatibility command) (#547)
+- Earliest version supported is now Coq 8.15.
+- Updated vendored Flocq to version 4.2.1
+
+# Release 3.15, 2024-12-13
+
+C language support:
+- Minimal syntactic support for `_Float16` type (half-precision FP numbers).  Function declarations using `_Float16` are correctly parsed, but any actual use of `_Float16` is rejected later during compilation. (#525)
+- Support C99 array declarator syntax involving `static` and `*`. These annotations are correctly parsed, but ignored during typing and compilation. (#539)
+
+Code generation and optimization:
+- Better support for `_Bool` type in the back-end and in the memory model.
+  This avoids redundant normalizations to `_Bool`.
+- Take types of function parameters into account during value analysis.
+  This avoids redundant normalizations on parameters of small integer types.
+- More conservative static analysis of pointer comparisons. (#516)
+- Refined heuristic for if-conversion. Turn if-conversion off in some cases where it would prevent later optimization of conditional branches in the continuation of the `if`.
+- CSE: remember pointer alias information in `Load` equations, making it possible to remove more redundant memory loads. (#518)
+- More precise value analysis of integer multiplication, division, modulus.
+- Constant propagation: optimize "known integer or undefined" results.  For example, `&x == &x`, which is either 1 or undefined, is now replaced by 1.
+- Optimize `(x ^ cst) != 0` into `x != cst`.
+- Avoid quadratic compile-time behavior on deeply-nested `if` statements. (#519)
+
+Bug fixes:
+- More robust determination of symbols that may be defined in a shared object. (#538)
+- Escape `$NNN` identifiers in generated x86 and ARM assembly code (#541).
+- Wrong parameter scoping in function definitions such as `int (*f(int y))(int x) { ... }` (a function returning a pointer to a prototyped function).
+
+Usability:
+- Mark stack as non-executable in binaries produced by `ccomp`.
+- Check that preprocessed sources (`.i` files) do not contain backslash-newline sequences.
+- `./configure arm-linux` now selects the hard-FP ABI, since Linux distributions no longer use the soft-FP ABI.
+
+Supporting libraries:
+- ARM library for 64-bit integer arithmetic: faster division, cleaned-up code.
+
+Coq development:
+- Support Coq 8.20.
+- Build: support TIMING and PROFILING like `coq_makefile`. (#512)
+- Make dependency on `Extraction` explicit. (#515)
+- Install `.glob` and `.v` files along `.vo` files. (#527)
+
+
+# Release 3.14, 2024-05-02
+
+ISO C conformance:
+- `free` has well-defined semantics on blocks of size 0 (#509).
+
+Code generation and optimization:
+- More simplifications of comparison operations and selection operations during the CSE pass.
+- Replace selection operations with moves if both branches are equal.
+- ARM 32 bits: several minor improvements to the generated code (#503 and more).
+
+Bug fixes:
+- x86 under Windows: the wrong `sub` instruction was generated for `Pallocframe`.
+- ARM: fix PC displacement overflow involving floating-point constants.
+- ARM: fix error on printing of "s17" register.
+- RISC-V: do not use 64-bit FP registers for `memcpy` if option `-fno-fpu` is given.
+
+Usability:
+- Added generation of CFI debugging directives for AArch64 and RISC-V.
+- Removed the command-line option `-fstruct-return`, deprecated since release 2.6.
+
+Formal semantics:
+- The big-step semantics for Clight now supports the two models for function arguments (either as stack-allocated variables or as register-like temporaries).
+
+Coq development:
+- Support Coq 8.17, 8.18, and 8.19.
+- Revised most uses of the `intuition` tactic (#496 and more).
+- Address most other deprecation warnings from Coq 8.18 and 8.19.
+- Updated local copy of MenhirLib to version 20231231.
+- Updated local copy of Flocq to version 4.1.4.
+
+Distribution:
+- The small test suite was moved to a separate Git repository.
+  Use `git submodule init && git submodule update` to download it.
+
+
 # Release 3.13, 2023-07-04
 
 Code generation and optimization:

@@ -1355,7 +1355,7 @@ Qed.
 Global Instance val_load_result_inject f:
   Monotonic (@Val.load_result) (- ==> Val.inject f ++> Val.inject f).
 Proof.
-  unfold Val.load_result. rauto.
+  intros chunk v1 v2 H. apply Val.load_result_inject; auto.
 Qed.
 
 Global Instance val_negativel_inject f:

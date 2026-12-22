@@ -230,6 +230,7 @@ Section ASM_LINKING.
     Proof.
       unfold exec_store, Mem.storev.
       destruct eval_addrmode; try discriminate.
+      destruct zle; [|discriminate].
       destruct Mem.store eqn:Hm'; inversion 1; clear H; subst.
       apply Mem.support_store in Hm'. rewrite Hm'. auto.
     Qed.
@@ -289,6 +290,7 @@ Section ASM_LINKING.
         rewrite Heqo in H. inv H. exists y.
         intuition auto. constructor. reflexivity.
       - (* Pallocframe *)
+        destruct zle in Heqo; [|discriminate]. destruct zle in Heqo0; [|discriminate].
         apply Mem.support_store in Heqo0. rewrite Heqo0.
         apply Mem.support_store in Heqo. rewrite Heqo.
         apply Mem.support_alloc in Heqp0. rewrite Heqp0.
@@ -331,7 +333,7 @@ Section ASM_LINKING.
           destruct ef; try contradiction; inv Hlo; auto.
         }
         replace (Pregmap.set _ _ _ RSP) with rs#SP
-          by (destruct ef_sig, sig_res as [[ | | | | | ] | | | | | ]; reflexivity).
+          by (unfold loc_external_result, Conventions1.loc_result; change Archi.ptr64 with true; cbv iota; unfold Conventions1.loc_result_64; destruct (proj_sig_res (ef_sig ef)); reflexivity).
         pose proof (match_inner_sp nb (rs RSP) Hnb) as NB. rewrite ISP in NB. inv NB.
         eexists. intuition eauto using exec_step_external, Some_le_def.
         apply Events.external_call_support in CALL. eauto.

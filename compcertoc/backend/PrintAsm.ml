@@ -84,9 +84,9 @@ module Printer(Target:TARGET) =
       print_debug_label oc s;
       fprintf oc "%a:\n" Target.symbol name;
       print_location oc (C2C.atom_location name);
-      Target.cfi_startproc oc;
+      cfi_startproc oc;
       Target.print_instructions oc fn;
-      Target.cfi_endproc oc;
+      cfi_endproc oc;
       print_debug_label oc e;
       Target.print_fun_info oc name;
       emit_constants oc lit;
@@ -127,13 +127,11 @@ module Printer(Target:TARGET) =
           symbol_offset (symb, ofs)
 
 
-    let print_init_data oc name id =
-      if Str.string_match PrintCsyntax.re_string_literal (extern_atom name) 0
-          && List.for_all (function Init_int8 _ -> true | _ -> false) id
-      then
-        fprintf oc "	.ascii	\"%s\"\n" (PrintCsyntax.string_of_init id)
+    let print_init_data oc name il =
+      if C2C.atom_literal name = C2C.String_literal then
+        fprintf oc "	.ascii	\"%s\"\n" (PrintCsyntax.string_of_init il)
       else
-        List.iter (print_init oc) id
+        List.iter (print_init oc) il
 
     let print_var oc name v =
       match v.gvar_init with
@@ -182,7 +180,7 @@ module Printer(Target:TARGET) =
             print_addr oc Target.label lbl
           | AisAnnot.Symbol symb ->
             print_addr oc Target.symbol symb
-          | AisAnnot.String a -> fprintf oc "	.ascii %S\n" a in
+          | AisAnnot.String a -> fprintf oc "	.ascii %s\n" (quote_string a) in
         let annot oc str =
           List.iter (annot_part oc) str
         in
@@ -210,6 +208,7 @@ let print_program oc p =
   List.iter (Printer.print_globdef oc) p.prog_defs;
   Target.print_epilogue oc;
   Printer.print_ais_annot oc;
+  print_nonexec_stack_note oc;
   if !Clflags.option_g then
     begin
       let atom_to_s s =

@@ -55,7 +55,7 @@ Proof.
   - reflexivity.
   - intros r1 r2 V TY.
     exists (cr r1 m1'). split.
-    { constructor. constructor. destruct a1; try discriminate. eapply ro_acc_store. exact ST. }
+    { constructor. constructor. destruct a1; try discriminate. eapply ro_acc_store. eapply Mem.storev_store. exact ST. }
     exists (cr r1 m1'). split. { constructor. exact TY. }
     exists (asm_ret sg r2 rs, tm'). split.
     + destruct (loc_result_one sg) as (r0 & E0 & CS0).

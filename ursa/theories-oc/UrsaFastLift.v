@@ -73,14 +73,14 @@ Inductive vanswer_f (ty: bool) (se: Genv.symtbl) : vdev -> c_query -> c_reply ->
       Genv.find_symbol se (mmio_read_ident k) = Some b ->
       H u = Some f ->
       (Int.unsigned i = kreg_index KRstatus -> vready (d u) /\ xposted f (d u) = None) ->
-      (ty = true -> Val.has_type (vread (d u) (Int.unsigned i)) (xtype_of_kind k)) ->
+      (ty = true -> Val.has_type (vread (d u) (Int.unsigned i)) (proj_xtype (xtype_of_kind k))) ->
       vanswer_f ty se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
                      (cr (vread (d u) (Int.unsigned i)) m) d
   | vanswer_f_store d k b sg u i m f ch src s m':
       Genv.find_symbol se (mmio_read_ident k) = Some b ->
       H u = Some f ->
       Int.unsigned i = kreg_index KRstatus -> vready (d u) ->
-      (ty = true -> Val.has_type (vread (d u) (Int.unsigned i)) (xtype_of_kind k)) ->
+      (ty = true -> Val.has_type (vread (d u) (Int.unsigned i)) (proj_xtype (xtype_of_kind k))) ->
       xposted f (d u) = Some (ch, src, s) ->
       Mem.storev ch m (vu_ret (d u)) (vu_regs (d u))#src = Some m' ->
       vanswer_f ty se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)

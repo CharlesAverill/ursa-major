@@ -262,7 +262,7 @@ Proof.
     edestruct functions_translated as (c & tfd & TF & MF); eauto.
     apply match_fundef_ok in MF. destruct tfd; try contradiction.
     destruct MF as (nm & nw & L & OK).
-    eexists; split. eapply exec_function_internal; eauto. erewrite ro_stack; eauto.
+    eexists; split. eapply exec_function_internal; eauto. erewrite ro_sig; eauto. erewrite ro_stack; eauto.
     rewrite (ro_entry _ _ _ _ _ OK), (ro_params _ _ _ _ _ OK).
     econstructor; eauto. intros r Lr. rewrite (ro_init _ _ _ _ _ OK r Lr). auto.
   - (* external function *)

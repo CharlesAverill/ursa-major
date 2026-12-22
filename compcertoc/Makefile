@@ -52,25 +52,110 @@ endif
 # unused-pattern-matching-variable:
 #    warning introduced in 8.13
 #    the code rewrite that avoids the warning is not desirable
-# deprecated-ident-entry:
-#    warning introduced in 8.13
-#    suggested change (use `name` instead of `ident`) supported since 8.13
+# deprecated-since-8.19
+# deprecated-since-8.20
+# deprecated-reference-since-9.0
+# deprecated-reference-since-Stdlib-9.0
+# deprecated-reference-since-9.1
+# deprecated-reference-since-Stdlib-9.1
+#    renamings performed in Coq's standard library;
+#    using the new names would break compatibility with earlier Coq versions.
+# deprecated-from-Coq
+#    Rocq wants "From Stdlib Require" while Coq wants "From Coq Require".
+# register-all
+#    Rocq 9.2 warns on inductive datatypes that recurse through list or prod
+# notation-for-abbreviation
+#    The warning and the `Abbreviation` keyword needed to fix it
+#    were both introduced in Rocq 9.2.
+# implicit-create-rewrite-hint-db
+#    The warning and the `Create Rewrite Hintdb` command needed to fix it
+#    were both introduced in Rocq 9.2.
+# deprecated-end-tac
+#    Warning introduced in Rocq 9.2, removed in Rocq 9.3
+COQCOPTS ?= \
+  -w -unused-pattern-matching-variable \
+  -w -deprecated-since-8.19 \
+  -w -deprecated-since-8.20 \
+  -w -deprecated-reference-since-9.0 \
+  -w -deprecated-reference-since-Stdlib-9.0 \
+  -w -deprecated-reference-since-9.1 \
+  -w -deprecated-reference-since-Stdlib-9.1 \
+  -w -deprecated-from-Coq \
+  -w -register-all \
+  -w -notation-for-abbreviation \
+  -w -implicit-create-rewrite-hint-db \
+  -w -deprecated-end-tac
+
 # deprecated-instance-without-locality:
-#    warning introduced in 8.14
+#    warning introduced in 8.14, removed in 8.18
+#    triggered by Menhir-generated files, to be solved upstream in Menhir
+# deprecated-exact-proof:
+#    warning introduced in 9.2
 #    triggered by Menhir-generated files, to be solved upstream in Menhir
 
-COQCOPTS ?= -w -deprecated -w -notation-overridden -w -missing-proof-command \
-  -w -unused-pattern-matching-variable \
-  -w -deprecated-ident-entry
+cparser/Parser.vo: COQCOPTS += -w -deprecated-instance-without-locality -w -deprecated-exact-proof
 
-cparser/Parser.vo: COQCOPTS += -w -deprecated-instance-without-locality
+# Flocq and Menhirlib run into other renaming issues.
+# These warnings can only be addressed upstream.
 
-# Ursa Major: Rocq 9.3 has a single `rocq` driver.
-COQC="$(COQBIN)rocq" c -q $(COQINCLUDES) $(COQCOPTS)
-COQDEP="$(COQBIN)rocq" dep $(COQINCLUDES)
-COQDOC="$(COQBIN)rocq" doc
-COQEXEC="$(COQBIN)rocq" repl $(COQINCLUDES) -batch -load-vernac-source
-COQCHK="$(COQBIN)rocqchk" $(COQINCLUDES)
+flocq/%.vo MenhirLib/%.vo: COQCOPTS+=\
+  -w -deprecated-syntactic-definition \
+  -w -deprecated-since-9.0 \
+  -w -deprecated-since-Stdlib-9.0 \
+  -w -deprecated-since-9.1 \
+  -w -deprecated-since-Stdlib-9.1 \
+  -w -deprecated-since-9.2 \
+  -w -deprecated-since-Stdlib-9.2
+
+# For the extraction phase, we silence other warnings:
+# change-dir-deprecated:
+#    warning introduced in 8.20, no alternative before 8.20
+# extraction-default-directory:
+#    warning introduced in 8.20, no alternative before 8.20
+# deprecated-from-Coq:
+#    see above
+# unknown-option:
+#    the "Set Extraction Prefix" command was introduced in 9.4
+
+COQEXTRACTOPTS ?= \
+  -w -change-dir-deprecated \
+  -w -extraction-default-directory \
+  -w -deprecated-from-Coq  \
+  -w -unknown-option
+
+ifneq ($(INSTALL_COQDEV),true)
+# Disable costly generation of .cmx files, which are not used locally
+  COQCOPTS += -w -deprecated-native-compiler-option -native-compiler no
+endif
+
+ifneq (,$(TIMING))
+  # does this coq version support -time-file ? (Coq >= 8.18)
+  ifeq (,$(shell "$(COQBIN)coqc" -time-file /dev/null 2>&1))
+    COQCOPTS += -time-file $<.timing
+  endif
+endif
+
+ifneq (,$(PROFILING))
+  # does this coq version dupport -profile ? (Coq >= 8.19)
+  ifeq (,$(shell "$(COQBIN)coqc" -profile /dev/null 2>&1))
+    COQCOPTS += -profile $<.prof.json
+    PROFILE_ZIP = gzip -f $<.prof.json
+  else
+  endif
+endif
+PROFILE_ZIP ?= true
+
+ifeq ($(USE_ROCQ),true)
+COQCOMMAND="$(COQBIN)rocq" $(2)
+else
+COQCOMMAND="$(COQBIN)$(1)"
+endif
+
+COQC=$(call COQCOMMAND,coqc,compile) -q $(COQINCLUDES) $(COQCOPTS)
+COQDEP=$(call COQCOMMAND,coqdep,dep) $(COQINCLUDES)
+COQEXEC=$(call COQCOMMAND,coqtop,repl) $(COQINCLUDES) $(COQEXTRACTOPTS) -batch -load-vernac-source
+COQCHK=$(call COQCOMMAND,coqchk,check) $(COQINCLUDES)
+COQ2HTML=coq2html
 MENHIR=menhir
 CP=cp
 
@@ -130,11 +215,11 @@ BACKEND=\
   Cminor.v Cminortyping.v Op.v CminorSel.v \
   SelectOp.v SelectDiv.v SplitLong.v SelectLong.v Selection.v \
   SelectOpproof.v SelectDivproof.v SplitLongproof.v \
-  SelectLongproof.v Selectionproof.v \
+  SelectLongproof.v \
   Registers.v RTL.v \
-  RTLgen.v RTLgenspec.v RTLgenproof.v \
-  Tailcall.v Tailcallproof.v \
-  Inlining.v Inliningspec.v Inliningproof.v \
+  RTLgen.v RTLgenspec.v \
+  Tailcall.v \
+  Inlining.v Inliningspec.v \
   Renumber.v Renumberproof.v \
   RTLtyping.v \
   Kildall.v Liveness.v \
@@ -144,7 +229,7 @@ BACKEND=\
   NeedDomain.v NeedOp.v Deadcode.v \
   Machregs.v Locations.v Conventions1.v Conventions.v LTL.v \
   Allocation.v Allocproof.v \
-  Tunneling.v Tunnelingproof.v \
+  Tunneling.v \
   Linear.v Lineartyping.v \
   Linearize.v Linearizeproof.v \
   CleanupLabels.v CleanupLabelsproof.v \
@@ -158,9 +243,9 @@ BACKEND=\
 
 CFRONTEND=Ctypes.v Cop.v Csyntax.v Csem.v Ctyping.v Cstrategy.v \
   SimplExpr.v SimplExprspec.v SimplExprproof.v \
-  Clight.v SimplLocals.v SimplLocalsproof.v \
+  Clight.v SimplLocals.v \
   Cshmgen.v Cshmgenproof.v \
-  Csharpminor.v Cminorgen.v Cminorgenproof.v \
+  Csharpminor.v Cminorgen.v \
   Initializers.v
 # ClightBigstep.v
 
@@ -256,19 +341,19 @@ ifeq ($(INSTALL_COQDEV),true)
 	$(MAKE) compcert.config
 endif
 
+light:
+	@test -f .depend || $(MAKE) depend
+	$(MAKE) proof
+	$(MAKE) extraction
+	$(MAKE) ccomp
+
 proof: $(FILES:.v=.vo)
-
-# Turn off some warnings for Flocq and Menhirlib
-# These warnings can only be addressed upstream
-
-flocq/%.vo: COQCOPTS+=-w -deprecated-syntactic-definition
-MenhirLib/%.vo: COQCOPTS+=-w -deprecated-syntactic-definition
 
 extraction: extraction/STAMP
 
 extraction/STAMP: $(FILES:.v=.vo) extraction/extraction.v $(ARCH)/extractionMachdep.v
 	rm -f extraction/*.ml extraction/*.mli
-	$(COQEXEC) extraction/extraction.v
+	$(COQEXEC) ./extraction/extraction.v
 	@if grep 'AXIOM TO BE REALIZED' extraction/*.ml; then \
             echo "An error occured during extraction to OCaml code."; \
             echo "Check the versions of Flocq and MenhirLib used."; \
@@ -299,21 +384,22 @@ FORCE:
 documentation: $(FILES)
 	mkdir -p doc/html
 	rm -f doc/html/*.html
-	coq2html -d doc/html/ -base compcert -short-names doc/*.glob \
-          $(filter-out doc/coq2html cparser/Parser.v, $^)
+	$(COQ2HTML) -d doc/html/ -base compcert -short-names \
+	  $(patsubst %, %/*.glob, $(DIRS)) \
+          $(filter-out cparser/Parser.v, $^)
 
 tools/ndfun: tools/ndfun.ml
 ifeq ($(OCAML_NATIVE_COMP),true)
-	ocamlopt -o tools/ndfun str.cmxa tools/ndfun.ml
+	ocamlopt -o tools/ndfun -I +str str.cmxa tools/ndfun.ml
 else
-	ocamlc -o tools/ndfun str.cma tools/ndfun.ml
+	ocamlc -o tools/ndfun -I +str str.cma tools/ndfun.ml
 endif
 
 tools/modorder: tools/modorder.ml
 ifeq ($(OCAML_NATIVE_COMP),true)
-	ocamlopt -o tools/modorder str.cmxa tools/modorder.ml
+	ocamlopt -o tools/modorder -I +str str.cmxa tools/modorder.ml
 else
-	ocamlc -o tools/modorder str.cma tools/modorder.ml
+	ocamlc -o tools/modorder -I +str str.cma tools/modorder.ml
 endif
 
 latexdoc:
@@ -321,8 +407,9 @@ latexdoc:
 
 %.vo: %.v
 	@rm -f doc/$(*F).glob
-	@echo "COQC $*.v"
-	@$(COQC) -dump-glob doc/$(*F).glob $*.v
+	@echo "CROCQ $*.v"
+	@$(COQC) $*.v
+	@$(PROFILE_ZIP)
 
 %.v: %.vp tools/ndfun
 	@rm -f $*.v
@@ -331,7 +418,7 @@ latexdoc:
 	@chmod a-w $*.v
 
 compcert.ini: Makefile.config
-	(echo "stdlib_path=$(LIBDIR)"; \
+	(echo "stdlib_path=$(RELLIBDIR)"; \
          echo "prepro=$(CPREPRO)"; \
          echo "linker=$(CLINKER)"; \
          echo "asm=$(CASM)"; \
@@ -346,7 +433,8 @@ compcert.ini: Makefile.config
          echo "has_runtime_lib=$(HAS_RUNTIME_LIB)"; \
          echo "has_standard_headers=$(HAS_STANDARD_HEADERS)"; \
          echo "asm_supports_cfi=$(ASM_SUPPORTS_CFI)"; \
-	 echo "response_file_style=$(RESPONSEFILE)";) \
+	 echo "response_file_style=$(RESPONSEFILE)"; \
+	 echo "pic_supported=$(PIC_SUPPORTED)") \
         > compcert.ini
 
 compcert.config: Makefile.config
@@ -376,7 +464,7 @@ cparser/Parser.v: cparser/Parser.vy
 
 depend: $(GENERATED) depend1
 
-depend1: $(FILES) export/Clightdefs.v
+depend1: $(FILES)
 	@echo "Analyzing Coq dependencies"
 	@$(COQDEP) $^ > .depend
 
@@ -396,7 +484,7 @@ ifeq ($(INSTALL_COQDEV),true)
 	for d in $(DIRS); do \
           set -e; \
           install -d $(DESTDIR)$(COQDEVDIR)/$$d; \
-          install -m 0644 $$d/*.vo $(DESTDIR)$(COQDEVDIR)/$$d/; \
+          install -m 0644 $$d/*.v $$d/*.vo $$d/*.glob $(DESTDIR)$(COQDEVDIR)/$$d/; \
           if test -d $$d/.coq-native; then \
             install -d $(DESTDIR)$(COQDEVDIR)/$$d/.coq-native; \
             install -m 0644 $$d/.coq-native/* $(DESTDIR)$(COQDEVDIR)/$$d/.coq-native/; \
@@ -411,23 +499,30 @@ endif
 clean:
 	rm -f $(patsubst %, %/*.vo*, $(DIRS))
 	rm -f $(patsubst %, %/.*.aux, $(DIRS))
-	rm -rf doc/html doc/*.glob
+	rm -rf $(patsubst %, %/.coq-native, $(DIRS))
+	rm -f $(patsubst %, %/*.glob, $(DIRS))
+	rm -rf doc/html
 	rm -f driver/Version.ml
 	rm -f compcert.ini compcert.config
 	rm -f extraction/STAMP extraction/*.ml extraction/*.mli .depend.extr
 	rm -f tools/ndfun tools/modorder tools/*.cm? tools/*.o
 	rm -f $(GENERATED) .depend
 	rm -f .lia.cache
+	rm -rf build
 	$(MAKE) -f Makefile.extr clean
 	$(MAKE) -C runtime clean
-	$(MAKE) -C test clean
 
 distclean:
 	$(MAKE) clean
 	rm -f Makefile.config
 
 check-admitted: $(FILES)
-	@grep -w 'admit\|Admitted\|ADMITTED' $^ || echo "Nothing admitted."
+	@if grep -w 'admit\|Admitted\|ADMITTED' $^; \
+         then exit 2; else echo "Nothing admitted."; fi
+
+check-leftovers: $(FILES)
+	@if grep -w '^Check\|^Print\|^Search' $^; \
+         then exit 2; else echo "No leftover interactive commands."; fi
 
 check-proof: $(FILES)
 	$(COQCHK) compcert.driver.Complements
@@ -438,23 +533,6 @@ print-includes:
 CoqProject:
 	@echo $(COQINCLUDES) > _CoqProject
 
-# Building the CompCertO artifact
-
-DIFFFLAGS= -U10
-
-compcerto: FORCE
-	rm -rf $@.n $@
-	mkdir $@.n
-	git archive HEAD | tar -C $@.n -x
-	(cd coqrel && git archive HEAD --prefix=coqrel/) | tar -C $@.n -x
-	git diff $(DIFFFLAGS) v3.6 > $@.n/compcerto.diff
-	mv $@.n $@
-
-%.tar.bz2: %
-	tar -cjf $@.n $<
-	mv $@.n $@
-
-artifact: compcerto.tar.bz2
 
 -include .depend
 

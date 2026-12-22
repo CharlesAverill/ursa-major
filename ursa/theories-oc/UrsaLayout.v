@@ -128,7 +128,7 @@ Proof.
 Qed.
 
 Lemma shrinks_storev ch m a v m': Mem.storev ch m a v = Some m' -> shrinks m m'.
-Proof. destruct a; cbn; try discriminate. apply shrinks_store. Qed.
+Proof. destruct a; try discriminate. intros ST. apply Mem.storev_store in ST. eapply shrinks_store; eauto. Qed.
 
 Lemma shrinks_free m b lo hi m': Mem.free m b lo hi = Some m' -> shrinks m m'.
 Proof.

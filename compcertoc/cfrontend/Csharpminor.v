@@ -451,6 +451,7 @@ Inductive step: state -> trace -> state -> Prop :=
 
   | step_internal_function: forall vf f vargs k m m1 e le,
       forall FIND: Genv.find_funct ge vf = Some (Internal f),
+      Val.has_argtype_list vargs f.(fn_sig).(sig_args) ->
       list_norepet (map fst f.(fn_vars)) ->
       list_norepet f.(fn_params) ->
       list_disjoint f.(fn_params) f.(fn_temps) ->

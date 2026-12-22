@@ -251,7 +251,7 @@ Proof.
     exists w'; split; rauto.
   - edestruct cklr_alloc as (w' & Hw' & Halloc); eauto.
     transport e. clear Halloc. transport FIND.
-    eexists; split. eapply c; eauto; fail.
+    eexists; split. eapply c; eauto using Val.has_argtype_list_inject; fail.
     exists w'; split. rauto.
     repeat rstep.
     clear - H7 Hw'.

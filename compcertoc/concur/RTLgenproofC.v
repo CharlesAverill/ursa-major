@@ -12,7 +12,8 @@
 
 (** Correctness proof for RTL generation. *)
 
-Require Import Wellfounded Coqlib Maps AST Linking.
+From Coq Require Import Wellfounded.
+Require Import Coqlib Maps AST Linking.
 Require Import Integers Values Memory Events Smallstep Globalenvs.
 Require Import Switch Registers Cminor Op CminorSel RTL.
 Require Import RTLgen RTLgenspec.
@@ -866,8 +867,8 @@ Theorem transl_expr_correct:
   forall le a v,
   eval_expr ge sp e m le a v ->
   transl_expr_prop le a v.
-Proof
-  (eval_expr_ind3 ge sp e m
+Proof.
+  exact (eval_expr_ind3 ge sp e m
      transl_expr_prop
      transl_exprlist_prop
      transl_condexpr_prop
@@ -884,13 +885,14 @@ Proof
      transl_condexpr_CEcond_correct
      transl_condexpr_CEcondition_correct
      transl_condexpr_CElet_correct).
+Qed.
 
 Theorem transl_exprlist_correct:
   forall le a v,
   eval_exprlist ge sp e m le a v ->
   transl_exprlist_prop le a v.
-Proof
-  (eval_exprlist_ind3 ge sp e m
+Proof.
+  exact (eval_exprlist_ind3 ge sp e m
      transl_expr_prop
      transl_exprlist_prop
      transl_condexpr_prop
@@ -907,6 +909,7 @@ Proof
      transl_condexpr_CEcond_correct
      transl_condexpr_CEcondition_correct
      transl_condexpr_CElet_correct).
+Qed.
 
 Theorem transl_condexpr_correct:
   forall le a v,
@@ -1565,14 +1568,14 @@ Proof.
     exploit (add_vars_valid (CminorSel.fn_params f)); eauto. intros [A B].
     eapply add_vars_wf; eauto. eapply add_vars_wf; eauto. apply init_mapping_wf.
   edestruct Mem.alloc_extends as [tm' [ ]]; eauto; try apply Z.le_refl.
-  exploit ext_acci_alloc. apply H. eauto. intro ACCI.
+  exploit ext_acci_alloc. apply H0. eauto. intro ACCI.
   econstructor; split.
-  left; apply plus_one. eapply exec_function_internal; simpl; eauto.
+  left; apply plus_one. eapply exec_function_internal; simpl; eauto using Val.has_argtype_list_lessdef.
   simpl. econstructor; eauto.
   econstructor; eauto.
   inversion MS; subst; econstructor; eauto.
-  etransitivity. eauto. instantiate (1:= H6). eauto.
-  etransitivity; eauto.
+  instantiate (1:= H7). etransitivity; [exact ACI | apply ACCI].
+  etransitivity; [exact ACE | apply ext_acci_acce; apply ACCI].
 
   (* external call *)
   exploit functions_translated; eauto. intros [tf' [P TF]].

@@ -64,18 +64,18 @@ Definition mmio_kind_of_typ (t: typ) : mmio_kind :=
   | Tfloat => MK_f64
   end.
 
-Definition xtype_of_kind (k: mmio_kind) : typ :=
+Definition xtype_of_kind (k: mmio_kind) : xtype :=
   match k with
-  | MK_i32 => Tint
-  | MK_i64 => Tlong
-  | MK_f32 => Tsingle
-  | MK_f64 => Tfloat
+  | MK_i32 => Xint
+  | MK_i64 => Xlong
+  | MK_f32 => Xsingle
+  | MK_f64 => Xfloat
   end.
 
 Definition mmio_read_sig (k: mmio_kind) : signature :=
-  mksignature (Tint :: Tint :: nil) (Tret (xtype_of_kind k)) cc_default.
+  mksignature (Xint :: Xint :: nil) (xtype_of_kind k) cc_default.
 Definition mmio_write_sig (k: mmio_kind) : signature :=
-  mksignature (Tint :: Tint :: xtype_of_kind k :: nil) Tvoid cc_default.
+  mksignature (Xint :: Xint :: xtype_of_kind k :: nil) Xvoid cc_default.
 
 Definition mmio_kind_suffix (k: mmio_kind) : String.string :=
   match k with
@@ -223,8 +223,8 @@ Definition writeback (defs: list reg) (succ: node) (loop: node) : bm node :=
 
 Definition ret_kind (sg: signature) : option mmio_kind :=
   match sg.(sig_res) with
-  | Tvoid => None
-  | x => Some (mmio_kind_of_typ (proj_rettype x))
+  | Xvoid => None
+  | x => Some (mmio_kind_of_typ (proj_xtype x))
   end.
 
 (** Service the upcall for instruction [i] at node [n]. Returns the entry

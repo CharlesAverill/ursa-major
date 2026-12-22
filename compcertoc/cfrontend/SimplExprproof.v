@@ -12,7 +12,7 @@
 
 (** Correctness proof for expression simplification. *)
 
-Require Import FunInd.
+From Coq Require Import FunInd.
 Require Import Coqlib Maps Errors Integers.
 Require Import AST Linking.
 Require Import Values Memory Events Globalenvs Smallstep.
@@ -185,12 +185,12 @@ Qed.
 Lemma tr_simple_expr_nil:
   forall le dst r sl a tmps, tr_expr ce le dst r sl a tmps ->
   dst = For_val \/ dst = For_effects -> simple r = true -> sl = nil.
-Proof (proj1 tr_simple_nil).
+Proof. exact (proj1 tr_simple_nil). Qed.
 
 Lemma tr_simple_exprlist_nil:
   forall le rl sl al tmps, tr_exprlist ce le rl sl al tmps ->
   simplelist rl = true -> sl = nil.
-Proof (proj2 tr_simple_nil).
+Proof. exact (proj2 tr_simple_nil). Qed.
 
 (** Translation of [deref_loc] and [assign_loc] operations. *)
 
@@ -485,8 +485,8 @@ Ltac UNCHANGED :=
   apply leftcontext_leftcontextlist_ind; intros.
 
 - (* base *)
-  TR. rewrite <- app_nil_end; auto. red; auto.
-  intros. rewrite <- app_nil_end; auto.
+  TR. rewrite app_nil_r; auto. red; auto.
+  intros. rewrite app_nil_r; auto.
 - (* deref *)
   inv H1.
   exploit H0; eauto. intros [dst' [sl1' [sl2' [a' [tmp' [P [Q [R S]]]]]]]].
@@ -836,7 +836,7 @@ Proof.
   split. apply tr_top_val_val; eauto.
   split. instantiate (1 := nil); auto.
   split. apply incl_refl.
-  intros. rewrite <- app_nil_end. constructor; auto.
+  intros. rewrite app_nil_r. constructor; auto.
 (* base *)
   subst r. exploit tr_expr_leftcontext; eauto.
   intros [dst' [sl1 [sl2 [a' [tmp' [P [Q [R S]]]]]]]].

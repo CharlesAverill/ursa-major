@@ -55,6 +55,7 @@ Lemma val_load_result_idemp chunk v:
   Val.load_result chunk (Val.load_result chunk v) = Val.load_result chunk v.
 Proof.
   destruct chunk, v; simpl; try reflexivity.
+  - destruct (Val.norm_bool_cases (Vint (Int.zero_ext 8 i))) as [A | [A | A]]; rewrite A; reflexivity.
   - rewrite Int.sign_ext_widen; eauto. extlia.
   - rewrite Int.zero_ext_widen; eauto. extlia.
   - rewrite Int.sign_ext_widen; eauto. extlia.
@@ -169,30 +170,22 @@ Proof.
   intros w ge1 ge2 Hge vargs1 vargs2 Hvargs m1 m2 Hm t [vres1 m1'] H.
   simpl in *.
   destruct H.
-+ inv Hvargs. inv H6.
-  apply val_inject_vptr_inv in H4 as (b2 & lo2 & ? & Hptr). subst.
-  assert (ptr_inject (mi R w) (b,  Ptrofs.unsigned lo  - size_chunk Mptr)
-                              (b2, Ptrofs.unsigned lo2 - size_chunk Mptr)).
-  {
-    rewrite <- ?Z.add_opp_r.
-    apply ptr_inject_shift.
-    eapply ptrbits_ptr_inject; eauto.
-    eapply Mem.free_range_perm in H1.
-    eapply H1. pose proof (size_chunk_pos Mptr). extlia.
-  }
-  transport H. apply val_inject_vptrofs_inv in H4. subst.
-  assert
-    (ptrrange_inject (mi R w)
-      (b,  Ptrofs.unsigned lo  - size_chunk Mptr,
-           Ptrofs.unsigned lo  + Ptrofs.unsigned sz)
-      (b2, Ptrofs.unsigned lo2 - size_chunk Mptr,
-           Ptrofs.unsigned lo2 + Ptrofs.unsigned sz)).
-  {
-    eapply ptr_ptrrange_inject. split.
-    - rauto.
-    - extlia.
-  }
-  transport H1.
++ inversion Hvargs as [|v1 v2 l1 l2 Hv Hl]; subst. inversion Hl; subst.
+  apply val_inject_vptr_inv in Hv as (b2 & lo2 & ? & Hptr). subst.
+  inversion Hptr as [? ? ? delta Hb]; subst.
+  pose proof (size_chunk_pos Mptr) as POS.
+  assert (P: Mem.perm m b (- size_chunk Mptr) Cur Readable).
+  { eapply Mem.load_valid_access; eauto. lia. }
+  assert (delta = 0).
+  { eapply cklr_metadata; eauto. eapply Mem.perm_cur_max. eapply Mem.perm_implies; eauto. constructor. lia. }
+  subst delta. rewrite Ptrofs.add_zero.
+  assert (PI: ptr_inject (mi R w) (b, - size_chunk Mptr) (b2, - size_chunk Mptr)).
+  { replace (- size_chunk Mptr) with (- size_chunk Mptr + 0) at 2 by lia. constructor; auto. }
+  transport H. match goal with V: _ (Vptrofs _) ?x |- _ => apply val_inject_vptrofs_inv in V end. subst.
+  assert (PR: ptrrange_inject (mi R w) (b, - size_chunk Mptr, Ptrofs.unsigned sz)
+                                       (b2, - size_chunk Mptr, Ptrofs.unsigned sz)).
+  { eapply ptr_ptrrange_inject. split; auto. }
+  transport H0.
   eexists (_, _). simpl. split.
   - econstructor; eauto.
   - rauto.

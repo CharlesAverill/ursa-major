@@ -1373,7 +1373,7 @@ Section CONSTR_PROOF.
       + intros. destruct (subinj_dec _ _ _ _ _ INCR1 H).
         * inversion INJ12. inversion mi_inj.
           eapply mi_align; eauto.
-          red. intros. exploit H0; eauto.
+          red. intros. exploit H1; eauto.
           intro. eapply MAXPERM1; eauto. unfold Mem.valid_block. eauto.
         * exploit ADDZERO; eauto. intro. subst.
           exists 0. lia.
@@ -1473,6 +1473,10 @@ Section CONSTR_PROOF.
              unfold Mem.valid_block. eauto.
         * left. eapply step2_perm2; eauto. replace (ofs + delta - ofs) with delta by lia.
           eauto.
+    - intros. destruct (subinj_dec _ _ _ _ _ INCR1 H).
+      * inversion INJ12. eapply mi_metadata; eauto.
+        eapply MAXPERM1; eauto. unfold Mem.valid_block. eauto.
+      * eapply ADDZERO; eauto.
   Qed.
 
 
@@ -1565,7 +1569,7 @@ Section CONSTR_PROOF.
           eapply Mem.perm_inject. 2: apply INJ14'. unfold compose_meminj.
           rewrite MAP1', MAP2'. eauto. eauto.
       + (*align*)
-        intros b2 b3 d2 chunk o2 p MAP2' RP2. destruct (subinj_dec _ _ _ _ _ INCR2 MAP2').
+        intros b2 b3 d2 o2 sz p MAP2' SZ RP2. destruct (subinj_dec _ _ _ _ _ INCR2 MAP2').
         * inversion INJ34. inversion mi_inj. eapply mi_align; eauto.
           red. red in RP2. intros.
           exploit RP2; eauto.
@@ -1580,7 +1584,7 @@ Section CONSTR_PROOF.
           exploit mi_align.
           unfold compose_meminj. rewrite MAP1', MAP2'.
           replace (0 + d2) with d2 by lia. reflexivity.
-          2: eauto.
+          exact SZ. 2: eauto.
           red. red in RP2. intros.
           exploit RP2; eauto.
           intros. eapply step2_perm2'_m3; eauto.
@@ -1828,6 +1832,16 @@ Section CONSTR_PROOF.
         left. eapply step2_perm1_m3; eauto. replace (o2 - o2) with 0 by lia. eauto. eauto with mem.
         right. intro. apply P1. eapply step2_perm2_m3; eauto.
         replace (o2 - o2) with 0 by lia. eauto.
+    - intros b2 b3 d2 o2 MAP2' PERM2' NEG. destruct (subinj_dec _ _ _ _ _ INCR2 MAP2').
+      + inversion INJ34. eapply mi_metadata; eauto. generalize MAXPERM3. intro UNC2.
+        eapply UNC2; eauto. unfold Mem.valid_block. destruct (Mem.sup_dec b2 (Mem.support m3)); auto.
+        exploit mi_freeblocks; eauto.
+      + exploit ADDSAME; eauto. intros [b1 [MAP1' SAME]].
+        assert (Z0: 0 + d2 = 0).
+        { eapply Mem.mi_metadata; [apply INJ14' | | | exact NEG].
+          unfold compose_meminj. rewrite MAP1', MAP2'. reflexivity.
+          eapply step2_perm2'_m3; eauto. replace (o2 - o2) with 0 by lia. eauto. }
+        lia.
   Qed.
 
   Theorem EXT23' : Mem.extends m2' m3'.

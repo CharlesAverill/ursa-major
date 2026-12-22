@@ -763,7 +763,7 @@ Module PTree <: TREE.
 
   Lemma prev_involutive i :
     prev (prev i) = i.
-  Proof (prev_append_prev i xH).
+  Proof. exact (prev_append_prev i xH). Qed.
 
   Lemma prev_append_inj i j j' :
     prev_append i j = prev_append i j' -> j = j'.
@@ -1813,7 +1813,7 @@ Module ZTree := ITree(ZIndexed).
 
 (** * Additional properties over trees *)
 
-Require Import Equivalence EquivDec.
+From Coq Require Import Equivalence EquivDec.
 
 Module Tree_Properties(T: TREE).
 
@@ -1848,7 +1848,7 @@ Proof.
   intros m EQV. apply H_base.
   intros. destruct (T.get k m) as [v|] eqn:G; auto.
   apply EQV in G. contradiction.
-Qed.
+Defined.
 
 Let H_rec':
   forall k v l a,
@@ -1867,7 +1867,7 @@ Proof.
   + apply EQV. simpl; auto.
   + congruence.
   + apply EQV in H. simpl in H. intuition congruence.
-Qed.
+Defined.
 
 Lemma fold_ind_aux:
   forall l,

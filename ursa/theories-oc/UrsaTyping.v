@@ -26,7 +26,7 @@ Require Import RTL.
 Require Import RTLtyping.
 Require Import UrsaDevice.
 
-Inductive pt_stackframes (ty: rettype): list stackframe -> signature -> Prop :=
+Inductive pt_stackframes (ty: xtype): list stackframe -> signature -> Prop :=
   | pt_stackframes_nil sg:
       sig_res sg = ty ->
       pt_stackframes ty nil sg
@@ -41,7 +41,7 @@ Section SUBJECT_REDUCTION.
 
 Variable p: program.
 Variable se: Genv.symtbl.
-Variable ty: rettype.
+Variable ty: xtype.
 
 Hypothesis wt_p: wt_program p.
 
@@ -56,7 +56,7 @@ Inductive pt_state: state -> Prop :=
   | pt_state_call s vf fd args m:
       pt_stackframes ty s (funsig fd) ->
       wt_fundef fd ->
-      Val.has_type_list args (sig_args (funsig fd)) ->
+      Val.has_type_list args (proj_sig_args (funsig fd)) ->
       Genv.find_funct ge vf = Some fd ->
       pt_state (Callstate s vf args m)
   | pt_state_return s v m sg:

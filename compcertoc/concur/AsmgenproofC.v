@@ -421,7 +421,7 @@ Lemma exec_instr_support f i rs m rs' m' b:
 Proof.
   destruct i; simpl;
   try (unfold exec_load; destruct (Mem.loadv _ _ _));
-  try (unfold exec_store; destruct (eval_addrmode _ _ _); simpl);
+  try unfold exec_store;
   unfold goto_label;
   unfold free';
   repeat
@@ -431,6 +431,8 @@ Proof.
         destruct x eqn:H;
         try apply Mem.support_free in H;
         try apply Mem.support_store in H;
+        try (destruct zle; [apply Mem.support_store in H | discriminate H]);
+        try apply Mem.support_storev in H;
         try apply Mem.support_alloc in H
     end;
   inversion 1;
@@ -545,8 +547,7 @@ Lemma support_storev chunk m ptr v m':
   Mem.storev chunk m ptr v = Some m' ->
   Mem.support m' = Mem.support m.
 Proof.
-  destruct ptr; try discriminate. cbn.
-  apply Mem.support_store.
+  intros H. symmetry. eapply Mem.support_storev; eauto.
 Qed.
 
 (** This is the simulation diagram.  We prove it by case analysis on the Mach transition. *)
@@ -1035,8 +1036,8 @@ Transparent destroyed_by_jumptable.
   assert (Mem.support m3' = Mem.sup_incr (Mem.support m')).
   {
     apply Mem.support_alloc in C.
-    apply Mem.support_store in F.
-    apply Mem.support_store in P.
+    apply support_storev in F.
+    apply support_storev in P.
     congruence.
   }
   econstructor; eauto.

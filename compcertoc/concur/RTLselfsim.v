@@ -138,8 +138,8 @@ Proof.
     eexists. split. eapply exec_Ireturn; eauto. econstructor; eauto.
     destruct or;  eauto. instantiate (1:= Hm1). etransitivity; eauto. etransitivity; eauto.
   - exploit Mem.alloc_extends; eauto. reflexivity. reflexivity.
-    intros [m'1 [ALLOC Hm1]]. exploit ext_acci_alloc. apply H. eauto. intro.
-    eexists. split. eapply exec_function_internal; eauto. eapply find_funct_lessdef; eauto.
+    intros [m'1 [ALLOC Hm1]]. exploit ext_acci_alloc. apply H0. eauto. intro.
+    eexists. split. eapply exec_function_internal; eauto using Val.has_argtype_list_lessdef. eapply find_funct_lessdef; eauto.
     econstructor; eauto. apply regs_lessdef_init_regs. eauto. instantiate (1:= Hm1).
     etransitivity; eauto. etransitivity; eauto.
   - exploit external_call_mem_extends; eauto. intros (vres' & m'1 & A & B & C & D & E).
@@ -423,9 +423,9 @@ Proof.
     eexists. split. eapply exec_Ireturn; eauto. econstructor; eauto.
     destruct or;  eauto. instantiate (1:= Hm1). etransitivity; eauto. etransitivity; eauto.
   - inv Hse. exploit Mem.alloc_parallel_inject; eauto. reflexivity. reflexivity.
-    intros [f' [m'1 [stk' [ALLOC [Hm' [INCR [JSP DIFF]]]]]]]. exploit injp_acc_tl_alloc. apply H. eauto. eauto.
+    intros [f' [m'1 [stk' [ALLOC [Hm' [INCR [JSP DIFF]]]]]]]. exploit injp_acc_tl_alloc. apply H0. eauto. eauto.
     eauto. eauto. intro.
-    eexists. split. eapply exec_function_internal; eauto. eapply find_funct_inject; eauto.
+    eexists. split. eapply exec_function_internal; eauto using Val.has_argtype_list_inject. eapply find_funct_inject; eauto.
     econstructor. 3: eauto. eapply match_stackframes_incr; eauto.
     eapply init_regs_inject. eauto.
     instantiate (1:= Hm').

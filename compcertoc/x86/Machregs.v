@@ -10,13 +10,9 @@
 (*                                                                     *)
 (* *********************************************************************)
 
-Require Import String.
-Require Import Coqlib.
-Require Import Decidableplus.
-Require Import Maps.
-Require Import AST.
-Require Import Integers.
-Require Import Op.
+From Coq Require Import String.
+Require Import Coqlib Decidableplus Maps.
+Require Import AST Integers Op.
 
 (** ** Machine registers *)
 
@@ -149,7 +145,7 @@ Definition destroyed_by_load (chunk: memory_chunk) (addr: addressing): list mreg
 
 Definition destroyed_by_store (chunk: memory_chunk) (addr: addressing): list mreg :=
   match chunk with
-  | Mint8signed | Mint8unsigned => if Archi.ptr64 then nil else AX :: CX :: nil
+  | Mbool | Mint8signed | Mint8unsigned => if Archi.ptr64 then nil else AX :: CX :: nil
   | _ => nil
   end.
 
@@ -173,7 +169,7 @@ Definition destroyed_by_builtin (ef: external_function): list mreg :=
   match ef with
   | EF_memcpy sz al =>
       if zle sz 32 then CX :: X7 :: nil else CX :: SI :: DI :: nil
-  | EF_vstore (Mint8unsigned|Mint8signed) =>
+  | EF_vstore (Mbool | Mint8unsigned | Mint8signed) =>
       if Archi.ptr64 then nil else AX :: CX :: nil
   | EF_builtin name sg =>
       if string_dec name "__builtin_va_start" then AX :: nil

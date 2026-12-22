@@ -531,7 +531,7 @@ Proof.
         intros [b [Hload]]. simpl in H1.
         eapply (val_has_type_inject); eauto.
         unfold load_stack in Hload. unfold Mem.loadv in Hload.
-        destr_in Hload.
+        destr_in Hload. destruct zle; [|discriminate].
         eapply Mem.load_type. eauto.
       * econstructor; eauto. 
     + intros r1 r2 [t1 [j' m1' m2' Hm']] wp2 [t2 [j'' m1'' m2'' Hm'']].

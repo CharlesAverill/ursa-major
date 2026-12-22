@@ -273,8 +273,9 @@ Lemma injp_acc_storev : forall f chunk v1 v2 a1 a2 m1 m2 m1' m2' Hm Hm',
     injp_acc (injpw f m1 m2 Hm) (injpw f m1' m2' Hm').
 Proof.
   intros. unfold Mem.storev in *. destruct a1; try congruence.
-  inv H1.
+  inv H1. destruct zle; try congruence.
   erewrite Mem.address_inject in H0. 2: apply Hm. 3: eauto.
+  destruct zle; try congruence.
   eapply injp_acc_store; eauto.
   apply Mem.store_valid_access_3 in H.
   destruct H as [A B].
@@ -479,6 +480,10 @@ Next Obligation.
   destruct H0 as (w' & Hw' & Hm').
   destruct Hw'. inv H. inv Hm'. destruct H5, H4.
   split; eauto using Mem.unchanged_on_support.
+Qed.
+
+Next Obligation. (* metadata *)
+  destruct H. eapply Mem.mi_metadata; eauto.
 Qed.
 
 (** injp ⋅ injp ⊑ injp, the injp refinement for incoming side. *)

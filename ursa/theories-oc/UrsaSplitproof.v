@@ -255,7 +255,7 @@ Qed.
 
 (** ** Exact types *)
 
-Lemma exact_kind t: typ_exact t = true -> xtype_of_kind (mmio_kind_of_typ t) = t.
+Lemma exact_kind t: typ_exact t = true -> proj_xtype (xtype_of_kind (mmio_kind_of_typ t)) = t.
 Proof. destruct t; cbn; congruence. Qed.
 
 Lemma regs_exact_spec env n r:
@@ -278,7 +278,7 @@ Proof.
 Qed.
 
 Lemma ret_kind_exact f env k:
-  types_exact f env = true -> ret_kind (fn_sig f) = Some k -> xtype_of_kind k = proj_sig_res (fn_sig f).
+  types_exact f env = true -> ret_kind (fn_sig f) = Some k -> proj_xtype (xtype_of_kind k) = proj_sig_res (fn_sig f).
 Proof.
   unfold types_exact, ret_kind, proj_sig_res. intros E R. apply andb_true_iff in E as [_ E].
   unfold proj_sig_res in E.
@@ -615,7 +615,7 @@ Qed.
 Lemma exec_read_answer stk sp k idx dst succ rs m d f':
   units u = Some f' ->
   (Int.unsigned (Int.repr idx) = kreg_index KRstatus -> vready (d u)) ->
-  Val.has_type (vread (d u) (Int.unsigned (Int.repr idx))) (xtype_of_kind k) ->
+  Val.has_type (vread (d u) (Int.unsigned (Int.repr idx))) (proj_xtype (xtype_of_kind k)) ->
   Plus TL (Callstate (Stackframe dst tf sp succ rs :: stk)
                      (rd_vf k)
                      (Vint u :: Vint (Int.repr idx) :: nil) m, d) E0
@@ -636,7 +636,7 @@ Qed.
 Lemma exec_read stk sp n k idx dst succ rs m d:
   read_at P c n k idx dst succ ->
   (Int.unsigned (Int.repr idx) = kreg_index KRstatus -> vready (d u)) ->
-  Val.has_type (vread (d u) (Int.unsigned (Int.repr idx))) (xtype_of_kind k) ->
+  Val.has_type (vread (d u) (Int.unsigned (Int.repr idx))) (proj_xtype (xtype_of_kind k)) ->
   Plus TL (State stk tf sp n rs m, d) E0
        (State stk tf sp succ (((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr idx)))
                                  # dst <- (vread (d u) (Int.unsigned (Int.repr idx)))) m, d).
@@ -906,7 +906,7 @@ Qed.
 
 Lemma exec_done stk sp rs m d b m':
   vu_status (d u) = st_done -> vu_cmd (d u) = cmd_none ->
-  (forall k, ret_kind (fn_sig f) = Some k -> Val.has_type (vu_ret (d u)) (xtype_of_kind k)) ->
+  (forall k, ret_kind (fn_sig f) = Some k -> Val.has_type (vu_ret (d u)) (proj_xtype (xtype_of_kind k))) ->
   sp = Vptr b Ptrofs.zero -> Mem.free m b 0 f.(fn_stacksize) = Some m' ->
   Plus TL (pending stk sp rs m, d) E0
        (Returnstate stk (match ret_kind (fn_sig f) with None => Vundef | Some _ => vu_ret (d u) end) m', d).
@@ -1368,10 +1368,10 @@ Proof.
     assert (T: vtick f m (d1 u) x2) by (apply vtick_return; auto; rewrite PC1; auto).
     assert (ST2: vu_status (vupd d1 u x2 u) = st_done) by (rewrite vupd_same; auto).
     assert (CM2: vu_cmd (vupd d1 u x2 u) = cmd_none) by (rewrite vupd_same; cbn; auto).
-    assert (RTY: forall k, ret_kind (fn_sig f) = Some k -> Val.has_type (vu_ret (vupd d1 u x2 u)) (xtype_of_kind k)).
+    assert (RTY: forall k, ret_kind (fn_sig f) = Some k -> Val.has_type (vu_ret (vupd d1 u x2 u)) (proj_xtype (xtype_of_kind k))).
     { intros k RK. rewrite (ret_kind_exact f env k (hd_exact _ _ _ _ _ _ _ HW) RK).
       rewrite vupd_same. cbn. generalize (wt_instrs _ _ WT _ _ C). intros WI. inv WI.
-      - unfold ret_kind in RK. match goal with H: sig_res (fn_sig f) = Tvoid |- _ => rewrite H in RK end. discriminate.
+      - unfold ret_kind in RK. match goal with H: sig_res (fn_sig f) = Xvoid |- _ => rewrite H in RK end. discriminate.
       - cbn. rewrite RG1, (USES _ arg C) by (cbn; auto).
         match goal with H: env arg = _ |- _ => rewrite <- H end. apply WTRS. }
     generalize (exec_done id f tf env live upcalls sn HW stk' (Vptr blk Ptrofs.zero) rs' m (vupd d1 u x2) blk mret
@@ -1379,7 +1379,7 @@ Proof.
     assert (RV: match ret_kind (fn_sig f) with None => Vundef | Some _ => vu_ret (vupd d1 u x2 u) end
                 = regmap_optget or Vundef rs).
     { rewrite vupd_same. cbn. generalize (wt_instrs _ _ WT _ _ C). intros WI. inv WI.
-      - unfold ret_kind. match goal with H: sig_res (fn_sig f) = Tvoid |- _ => rewrite H end. auto.
+      - unfold ret_kind. match goal with H: sig_res (fn_sig f) = Xvoid |- _ => rewrite H end. auto.
       - unfold ret_kind. destruct (sig_res (fn_sig f)); try congruence; cbn;
         rewrite RG1; apply (USES _ arg C); cbn; auto. }
     rewrite RV in DN.
@@ -1395,11 +1395,12 @@ Qed.
 Lemma hw_entry stk vf args m stk' d m' b:
   match_stackframes stk stk' -> all_ready d ->
   Genv.find_funct tge vf = Some (Internal tf) ->
+  Val.has_argtype_list args f.(fn_sig).(sig_args) ->
   Mem.alloc m 0 f.(fn_stacksize) = (m', b) ->
   exists s2', Plus TL (Callstate stk' vf args m, d) E0 s2'
            /\ match_states (State stk f (Vptr b Ptrofs.zero) f.(fn_entrypoint) (init_regs args f.(fn_params)) m') s2'.
 Proof.
-  intros MS AR TF AL.
+  intros MS AR TF AT AL.
   destruct (hd_shape _ _ _ _ _ _ _ HW) as [EN STA _ _ _ _ _ _ _].
   set (rs0 := init_regs args f.(fn_params)).
   set (l := nodup_regs (fn_params f ++ live_at_entry f live)).
@@ -1417,7 +1418,7 @@ Proof.
     as (rs3 & S3).
   eexists. split.
   - eapply plus_left. tstep. econstructor.
-    exact TF. rewrite (hd_stack _ _ _ _ _ _ _ HW); eauto.
+    exact TF. rewrite (hd_sig _ _ _ _ _ _ _ HW); exact AT. rewrite (hd_stack _ _ _ _ _ _ _ HW); eauto.
     eapply star_trans. rewrite (hd_params _ _ _ _ _ _ _ HW). exact S1.
     eapply star_trans. apply plus_star; exact S2. apply plus_star; exact S3.
     reflexivity. reflexivity. reflexivity.

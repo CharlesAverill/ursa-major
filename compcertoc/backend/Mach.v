@@ -618,6 +618,7 @@ Next Obligation.
     pose proof (typesize_pos ty).
     eexists; split; eauto.
     edestruct H1 as (sb' & sofs' & Hsp & PERM & FITS). extlia. inv Hsp.
+    unfold load_stack in *. cbn [Val.offset_ptr Mem.loadv] in *. destruct zle; try discriminate.
     eapply Mem.load_unchanged_on; eauto. intros. constructor.
     rewrite <- access_fits in H8 by (apply FITS; extlia). unfold offset_sarg in *.
     destruct ty; cbn [typesize size_chunk chunk_of_type] in *; extlia.

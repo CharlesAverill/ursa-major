@@ -17,7 +17,7 @@
 *)
 
 Require Import Coqlib Maps.
-Require Import AST Integers Values Events Memory Globalenvs LanguageInterface Smallstep.
+Require Import AST Linking Integers Values Builtins Events Memory Globalenvs LanguageInterface Smallstep.
 Require Import Op Registers.
 
 (** * Abstract syntax *)
@@ -267,6 +267,7 @@ Inductive step: state -> trace -> state -> Prop :=
   | exec_function_internal:
       forall s vf f args m m' stk,
       forall FIND: Genv.find_funct ge vf = Some (Internal f),
+      Val.has_argtype_list args f.(fn_sig).(sig_args) ->
       Mem.alloc m 0 f.(fn_stacksize) = (m', stk) ->
       step (Callstate s vf args m)
         E0 (State s
@@ -583,3 +584,39 @@ Proof.
   { apply X; auto. }
   unfold max_reg_function. extlia.
 Qed.
+
+(** Recognition of function calls to runtime functions with known semantics. *)
+
+Definition defmap := PTree.t (globdef fundef unit).
+
+Definition is_known_runtime_function (dm: defmap) (ros: reg + ident) : option builtin_function :=
+  match ros with
+  | inl r => None
+  | inr id =>
+      match dm!id with
+      | Some(Gfun(External(EF_runtime name sg))) => lookup_builtin_function name sg
+      | _ => None
+      end
+  end.
+
+Lemma is_known_runtime_function_sound:
+  forall cu prog se ros bf rs fd,
+  Genv.valid_for (erase_program prog) se ->
+  is_known_runtime_function (prog_defmap cu) ros = Some bf ->
+  linkorder cu prog ->
+  Genv.find_funct (Genv.globalenv se prog) (ros_address (Genv.globalenv se prog) ros rs) = Some fd ->
+  exists name sg, fd = External(EF_runtime name sg)
+               /\ lookup_builtin_function name sg = Some bf.
+Proof.
+  unfold is_known_runtime_function; intros until fd; intros VALID; intros.
+  destruct ros as [r|id]; try discriminate.
+  destruct (prog_defmap cu)!id as [gd|] eqn:D; try discriminate.
+  destruct gd as [f|v]; try discriminate.
+  destruct f as [f|ef]; try discriminate.
+  destruct ef; try discriminate.
+  exploit (prog_defmap_linkorder cu prog); eauto.
+  intros (gd & D2 & LD). inv LD. inv H3.
+  apply (Genv.find_def_symbol (se := se)) in D2; auto. destruct D2 as (b & F1 & F2).
+  unfold ros_address, Genv.symbol_address in H1. rewrite F1 in H1. rewrite Genv.find_funct_find_funct_ptr in H1. apply Genv.find_funct_ptr_iff in H1.
+  exists name, sg; intuition congruence.
+Qed. 

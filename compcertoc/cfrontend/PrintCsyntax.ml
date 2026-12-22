@@ -109,7 +109,7 @@ let rec name_cdecl id ty =
       else Buffer.add_string b id;
       Buffer.add_char b '(';
       let rec add_args first = function
-      | Tnil ->
+      | [] ->
           if first then
             Buffer.add_string b
                (if cconv.cc_vararg <> None then "..." else "void")
@@ -117,7 +117,7 @@ let rec name_cdecl id ty =
             Buffer.add_string b ", ..."
           else
             ()
-      | Tcons(t1, tl) ->
+      | t1 :: tl ->
           if not first then Buffer.add_string b ", ";
           Buffer.add_string b (name_cdecl "" t1);
           add_args false tl in
@@ -256,14 +256,14 @@ let rec expr p (prec, e) =
                 exprlist (true, args)
   | Ebuiltin(EF_annot(_,txt, _), _, args, _) ->
       fprintf p "__builtin_annot@[<hov 1>(%S%a)@]"
-                (camlstring_of_coqstring txt) exprlist (false, args)
+                txt exprlist (false, args)
   | Ebuiltin(EF_annot_val(_,txt, _), _, args, _) ->
       fprintf p "__builtin_annot_intval@[<hov 1>(%S%a)@]"
-                (camlstring_of_coqstring txt) exprlist (false, args)
+                txt exprlist (false, args)
   | Ebuiltin(EF_external(id, sg), _, args, _) ->
-      fprintf p "%s@[<hov 1>(%a)@]" (camlstring_of_coqstring id) exprlist (true, args)
+      fprintf p "%s@[<hov 1>(%a)@]" id exprlist (true, args)
   | Ebuiltin(EF_runtime(id, sg), _, args, _) ->
-      fprintf p "%s@[<hov 1>(%a)@]" (camlstring_of_coqstring id) exprlist (true, args)
+      fprintf p "%s@[<hov 1>(%a)@]" id exprlist (true, args)
   | Ebuiltin(EF_inline_asm(txt, sg, clob), _, args, _) ->
       extended_asm p txt None args clob
   | Ebuiltin(EF_debug(kind,txt,_),_,args,_) ->
@@ -271,7 +271,7 @@ let rec expr p (prec, e) =
         (P.to_int kind) (extern_atom txt) exprlist (false,args)
   | Ebuiltin(EF_builtin(name, _), _, args, _) ->
       fprintf p "%s@[<hov 1>(%a)@]"
-                (camlstring_of_coqstring name) exprlist (true, args)
+                name exprlist (true, args)
   | Ebuiltin(_, _, args, _) ->
       fprintf p "<unknown builtin>@[<hov 1>(%a)@]" exprlist (true, args)
   | Eparen(a1, tycast, ty) ->
@@ -288,7 +288,7 @@ and exprlist p (first, rl) =
       exprlist p (false, rl)
 
 and extended_asm p txt res args clob =
-  fprintf p "asm volatile (@[<hv 0>%S" (camlstring_of_coqstring txt);
+  fprintf p "asm volatile (@[<hv 0>%S" txt;
   fprintf p "@ :";
   begin match res with
   | None -> ()
@@ -305,9 +305,9 @@ and extended_asm p txt res args clob =
   begin match clob with
   | [] -> ()
   | c1 :: cl ->
-      fprintf p "@ : @[<hov 0>%S" (camlstring_of_coqstring c1);
+      fprintf p "@ : @[<hov 0>%S" c1;
       List.iter
-        (fun c -> fprintf p ",@ %S" (camlstring_of_coqstring c))
+        (fun c -> fprintf p ",@ %S" c)
         cl;
       fprintf p "@]"
   end;
@@ -450,7 +450,9 @@ let string_of_init id =
   let b = Buffer.create (List.length id) in
   let add_init = function
   | Init_int8 n ->
-      let c = Int32.to_int (camlint_of_coqint n) in
+      let n = camlint_of_coqint n in
+      assert (n >= 0l && n < 256l);
+      let c = Int32.to_int n in
       if c >= 32 && c <= 126 && c <> Char.code '\"' && c <> Char.code '\\'
       then Buffer.add_char b (Char.chr c)
       else Buffer.add_string b (Printf.sprintf "\\%03o" c)
@@ -486,8 +488,6 @@ let print_composite_init p il =
     il;
   fprintf p "}"
 
-let re_string_literal = Str.regexp "__stringlit_[0-9]+"
-
 let print_globvar p id v =
   let name1 = extern_atom id in
   let name2 = if v.gvar_readonly then "const " ^ name1 else name1 in
@@ -506,8 +506,7 @@ let print_globvar p id v =
         [i1] ->
           print_init p i1
       | _, il ->
-          if Str.string_match re_string_literal (extern_atom id) 0
-          && List.for_all (function Init_int8 _ -> true | _ -> false) il
+          if C2C.atom_literal id = C2C.String_literal
           then fprintf p "\"%s\"" (string_of_init (chop_last_nul il))
           else print_composite_init p il
       end;

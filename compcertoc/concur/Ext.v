@@ -62,8 +62,9 @@ Lemma ext_acci_storev : forall m m' tm tm' Hm chunk a1 a2 v1 v2 Hm',
     Val.lessdef a1 a2 ->
     ext_acci (extw m tm Hm) (extw m' tm' Hm').
 Proof.
-  intros. inv H1; try inv H.
-  destruct a2; inv H0. inv H2. eapply ext_acci_store; eauto.
+  intros. inv H1; try discriminate.
+  destruct a2; try discriminate.
+  apply Mem.storev_store in H. apply Mem.storev_store in H0. eapply ext_acci_store; eauto.
 Qed.
 (*
 Lemma ext_acci_storebytes : forall m m' tm tm' Hm b ofs vs1 vs2 Hm',

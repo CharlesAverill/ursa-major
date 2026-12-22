@@ -31,11 +31,11 @@ Definition is_callee_save (r: mreg) : bool :=
   match r with
   | AX | CX | DX => false
   | BX | BP => true
-  | SI | DI => negb Archi.ptr64 || Archi.win64 (**r callee-save in ELF 64 bits *)
+  | SI | DI => negb Archi.ptr64 || Archi.win64 (**r caller-save in ELF 64 bits *)
   | R8 | R9 | R10 | R11 => false
   | R12 | R13 | R14 | R15 => true
-  | X0 | X1 | X2 | X3 | X4 | X5 | X6 | X7 => false
-  | X8 | X9 | X10 | X11 | X12 | X13 | X14 | X15 => Archi.win64
+  | X0 | X1 | X2 | X3 | X4 | X5 => false
+  | X6 | X7 | X8 | X9 | X10 | X11 | X12 | X13 | X14 | X15 => Archi.win64
   | FP0 => false
   end.
 
@@ -280,9 +280,9 @@ Fixpoint loc_arguments_win64
 Definition loc_arguments (s: signature) : list (rpair loc) :=
   if Archi.ptr64
   then if Archi.win64
-       then loc_arguments_win64 s.(sig_args) 0 0
-       else loc_arguments_elf64 s.(sig_args) 0 0 0
-  else loc_arguments_32 s.(sig_args) 0.
+       then loc_arguments_win64 (proj_sig_args s) 0 0
+       else loc_arguments_elf64 (proj_sig_args s) 0 0 0
+  else loc_arguments_32 (proj_sig_args s) 0.
 
 (** Argument locations are either caller-save registers or [Outgoing]
   stack slots at nonnegative offsets. *)
@@ -296,7 +296,7 @@ Definition loc_argument_acceptable (l: loc) : Prop :=
 
 Definition loc_argument_32_charact (ofs: Z) (l: loc) : Prop :=
   match l with
-  | S Outgoing ofs' ty => ofs' >= ofs /\ typealign ty = 1
+  | S Outgoing ofs' ty => ofs' >= ofs
   | _ => False
   end.
 
@@ -319,7 +319,7 @@ Remark loc_arguments_32_charact:
   In p (loc_arguments_32 tyl ofs) -> forall_rpair (loc_argument_32_charact ofs) p.
 Proof.
   assert (X: forall ofs1 ofs2 l, loc_argument_32_charact ofs2 l -> ofs1 <= ofs2 -> loc_argument_32_charact ofs1 l).
-  { destruct l; simpl; intros; auto. destruct sl; auto. intuition lia. }
+  { destruct l; simpl; intros; auto. destruct sl; auto. lia. }
   induction tyl as [ | ty tyl]; simpl loc_arguments_32; intros.
 - contradiction.
 - destruct H.
@@ -434,8 +434,10 @@ Proof.
   unfold forall_rpair; destruct p; intuition auto.
 
 - (* 32 bits *)
+  assert (A: forall ty, typealign ty = 1).
+  { intros. discriminate SF || (destruct ty; reflexivity). }
   assert (X: forall l, loc_argument_32_charact 0 l -> loc_argument_acceptable l).
-  { destruct l as [r | [] ofs ty]; simpl; intuition auto. rewrite H2; apply Z.divide_1_l. }
+  { destruct l as [r | [] ofs ty]; simpl; intuition auto. rewrite A; apply Z.divide_1_l. }
   exploit loc_arguments_32_charact; eauto.
   unfold forall_rpair; destruct p; intuition auto.
 Qed.
@@ -450,19 +452,19 @@ Qed.
 
 (** ** Normalization of function results and parameters *)
 
-(** In the x86 ABI, a return value of type "char" is returned in
+(** In the x86 ABI, a return value of type "char" or "_Bool" is returned in
     register AL, leaving the top 24 bits of EAX unspecified.
     Likewise, a return value of type "short" is returned in register
     AH, leaving the top 16 bits of EAX unspecified.  Hence, return
     values of small integer types need re-normalization after calls. *)
 
-Definition return_value_needs_normalization (t: rettype) : bool :=
+Definition return_value_needs_normalization (t: xtype) : bool :=
   match t with
-  | Tint8signed | Tint8unsigned | Tint16signed | Tint16unsigned => true
+  | Xbool | Xint8signed | Xint8unsigned | Xint16signed | Xint16unsigned => true
   | _ => false
   end.
 
 (** Function parameters are passed in normalized form and do not need
     to be re-normalized at function entry. *)
 
-Definition parameter_needs_normalization (t: rettype) := false.
+Definition parameter_needs_normalization (t: xtype) := false.

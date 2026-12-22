@@ -359,7 +359,8 @@ Proof.
     rewrite (op_depends_on_memory_correct ge sp o (rs##l) m' m D). auto.
   - destruct (eval_addressing ge sp a0 rs##l) as [vb|] eqn:EB; auto.
     destruct va as [| | | | |b1 o1]; try discriminate. destruct vb as [| | | | |b2 o2]; auto.
-    cbn in ST |- *. replace (Mem.load m0 m' b2 (Ptrofs.unsigned o2)) with (Mem.load m0 m b2 (Ptrofs.unsigned o2)); auto.
+    apply Mem.storev_store in ST. cbn [Mem.loadv]. destruct zle; auto.
+    replace (Mem.load m0 m' b2 (Ptrofs.unsigned o2)) with (Mem.load m0 m b2 (Ptrofs.unsigned o2)); auto.
     symmetry. eapply Mem.load_store_other; eauto.
     destruct IM as [IM|IM]; cbn in IM.
     + destruct (disjoint_ok _ _ _ _ _ _ _ _ _ _ _ _ IM K EA EB) as [D|[D|D]]; auto.
@@ -381,10 +382,10 @@ Proof.
     destruct (eval_addressing ge sp a0 rs##l0) as [vb|] eqn:EB; [|discriminate].
     destruct (Mem.storev m1 mj vb rs#r0) as [mi|] eqn:S2; inv E2.
     destruct va as [| | | | |b1 o1]; try discriminate. destruct vb as [| | | | |b2 o2]; try discriminate.
-    cbn in S1, S2, IM.
+    cbn in S1, S2, IM. destruct zle as [L1|] in S1; [|discriminate]. destruct zle as [L2|] in S2; [|discriminate].
     destruct (store_comm _ _ _ _ _ _ _ _ _ _ _ S1 S2) as (m1' & S1' & S2').
     { exact (disjoint_ok _ _ _ _ _ _ _ _ _ _ _ _ IM K EA EB). }
-    exists (rs, m1'). cbn. rewrite EA, EB. cbn. rewrite S1', S2'. auto.
+    exists (rs, m1'). cbn. rewrite EA, EB. cbn. rewrite !zle_true by assumption. rewrite S1', S2'. auto.
   - (* a store, then a definition *)
     destruct j; try discriminate. cbn in E1.
     destruct (eval_addressing ge sp a rs##l) as [va|] eqn:EA; [|discriminate].
@@ -461,7 +462,8 @@ Proof.
     cbn in E |- *. destruct (eval_addressing ge sp a rs##l0) as [va|] eqn:EA; [|discriminate].
     destruct (Mem.storev m0 m va rs#r) as [m1|] eqn:S1; [|discriminate]. cbn [estep] in E. rewrite EA in E.
     destruct (Mem.storev m0 m1 va rs#r0) as [m2|] eqn:S2; [|discriminate].
-    destruct va; try discriminate. cbn in *. rewrite (store_over _ _ _ _ _ _ _ _ S1 S2). auto.
+    destruct va; try discriminate. cbn in *. destruct zle as [L1|]; [|discriminate].
+    rewrite (store_over _ _ _ _ _ _ _ _ S1 S2). auto.
   - destruct (indep k i j) eqn:IN; [|discriminate]. cbn [exec] in E.
     destruct (estep i (rs, m)) as [s1|] eqn:S1; [|discriminate].
     destruct (estep j s1) as [s2|] eqn:S2; [|discriminate].

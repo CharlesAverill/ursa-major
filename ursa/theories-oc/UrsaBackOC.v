@@ -73,7 +73,7 @@ Qed.
 Require Import Compopts VCompBig CallConv Compiler RTLselfsim InvariantC.
 Require RTL RTLtyping LTL Linear Mach.
 Require Allocation Tunneling Linearize CleanupLabels Debugvar Stacking Asmgen.
-Require Allocproof Tunnelingproof Linearizeproof CleanupLabelsproof Debugvarproof Asmgenproof.
+Require Allocproof Linearizeproof CleanupLabelsproof Debugvarproof Asmgenproof.
 Require AllocproofC TunnelingproofC StackingproofC AsmgenproofC.
 Require Import UrsaCompiler.
 
@@ -81,7 +81,7 @@ Lemma transf_rtl_backend_inv tp asm:
   transf_rtl_backend tp = OK asm ->
   exists p15 p16 p17 p18 p19 p20,
     Allocproof.match_prog tp p15 /\
-    Tunnelingproof.match_prog p15 p16 /\
+    TunnelingproofC.match_prog p15 p16 /\
     Linearizeproof.match_prog p16 p17 /\
     CleanupLabelsproof.match_prog p17 p18 /\
     match_if Compopts.debug Debugvarproof.match_prog p18 p19 /\
@@ -97,7 +97,7 @@ Proof.
   destruct (Stacking.transf_program p19) as [p20|e] eqn:P20; simpl in T; try discriminate.
   exists p15, p16, p17, p18, p19, p20.
   split; [apply Allocproof.transf_program_match; auto|].
-  split; [apply Tunnelingproof.transf_program_match|].
+  split; [apply TunnelingproofC.transf_program_match|].
   split; [apply Linearizeproof.transf_program_match; auto|].
   split; [apply CleanupLabelsproof.transf_program_match; auto|].
   split; [eapply partial_if_match; eauto; apply Debugvarproof.transf_program_match|].

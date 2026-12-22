@@ -536,6 +536,7 @@ Inductive step: state -> trace -> state -> Prop :=
 
   | step_internal_function: forall vf f vargs k m m' sp e,
       forall FIND: Genv.find_funct ge vf = Some (Internal f),
+      Val.has_argtype_list vargs f.(fn_sig).(sig_args) ->
       Mem.alloc m 0 f.(fn_stackspace) = (m', sp) ->
       set_locals f.(fn_vars) (set_params vargs f.(fn_params)) = e ->
       step (Callstate vf vargs k m)
@@ -746,6 +747,7 @@ Inductive eval_funcall:
         mem -> val -> Prop :=
   | eval_funcall_internal:
       forall m f vargs m1 sp e t e2 m2 out vres m3,
+      list_forall2 Val.has_argtype vargs f.(fn_sig).(sig_args) ->
       Mem.alloc m 0 f.(fn_stackspace) = (m1, sp) ->
       set_locals f.(fn_vars) (set_params vargs f.(fn_params)) = e ->
       exec_stmt f (Vptr sp Ptrofs.zero) e m1 f.(fn_body) t e2 m2 out ->
@@ -871,6 +873,7 @@ CoInductive evalinf_funcall:
         mem -> fundef -> list val -> traceinf -> Prop :=
   | evalinf_funcall_internal:
       forall m f vargs m1 sp e t,
+      list_forall2 Val.has_argtype vargs f.(fn_sig).(sig_args) ->
       Mem.alloc m 0 f.(fn_stackspace) = (m1, sp) ->
       set_locals f.(fn_vars) (set_params vargs f.(fn_params)) = e ->
       execinf_stmt f (Vptr sp Ptrofs.zero) e m1 f.(fn_body) t ->
@@ -1030,11 +1033,11 @@ Proof.
   apply eval_funcall_exec_stmt_ind2; intros.
 
 (* funcall internal *)
-  destruct (H2 k) as [S [A B]].
+  destruct (H3 k) as [S [A B]].
   assert (call_cont k = k) by (apply call_cont_is_call_cont; auto).
   eapply star_left. econstructor; eauto.
   eapply star_trans. eexact A.
-  inversion B; clear B; subst out; simpl in H3; simpl; try contradiction.
+  inversion B; clear B; subst out; simpl in H4; simpl; try contradiction.
   (* Out normal *)
   subst vres. apply star_one. apply step_skip_call; auto.
   (* Out_return None *)
@@ -1045,7 +1048,7 @@ Proof.
   replace k with (call_cont k') by congruence.
   apply star_one. eapply step_return_1; eauto.
   (* Out_tailcall_return *)
-  subst vres. red in H4. subst m3. rewrite H6. apply star_refl.
+  subst vres. red in H5. subst m3. rewrite H7. apply star_refl.
 
   reflexivity. traceEq.
 
@@ -1182,7 +1185,7 @@ Lemma eval_funcall_steps:
    is_call_cont k ->
    star step ge (Callstate fd args k m)
               t (Returnstate res k m').
-Proof (proj1 eval_funcall_exec_stmt_steps).
+Proof. exact (proj1 eval_funcall_exec_stmt_steps). Qed.
 
 Lemma exec_stmt_steps:
    forall f sp e m s t e' m' out,
@@ -1191,7 +1194,7 @@ Lemma exec_stmt_steps:
    exists S,
    star step ge (State f s k sp e m) t S
    /\ outcome_state_match sp e' m' f k out S.
-Proof (proj2 eval_funcall_exec_stmt_steps).
+Proof. exact (proj2 eval_funcall_exec_stmt_steps). Qed.
 
 Lemma evalinf_funcall_forever:
   forall m fd args T k,
