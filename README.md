@@ -1,15 +1,15 @@
 # Ursa Major
 
-A formally-verified heterogeneous C compiler, built atop [CompCert](https://github.com/AbsInt/CompCert) and [Kôika](https://github.com/mit-plv/koika).
-Mark a function `__attribute((hardware))` and it's compiled to a circuit, the rest of the program is compiled to x86-64, and the two talk over MMIO.
+A formally-verified heterogeneous C compiler.
+Functions marked with `__attribute((hardware))` are compiled to circuits in [Kôika](https://github.com/mit-plv/koika), and everything else is compiled to x86-64 by [CompCert](https://github.com/AbsInt/CompCert).
+The two sides communicate over MMIO.
 
-The [end-to-end theorem](ursa/theories-oc/UrsaEnd.v) says that the compiled assembly, running next to the generated Kôika circuits, behaves like the original C program.
-It's proved in [Rocq](https://rocq-prover.org/) with no admits, on top of [CompCertOC](compcertoc/).
-[These notes](docs/correctness.md) cover the proof and what it leaves trusted.
+[UrsaEnd.v](ursa/theories-oc/UrsaEnd.v) contains the end-to-end correctness theorem, built atop CompCertOC.
+[correctness.md](docs/correctness.md) describes the proof and its trusted base.
 
 ## Example
 
-[`example.c`](ursa/examples/example.c) runs one function in hardware:
+[example.c](ursa/examples/example.c) contains a hardware function that calls `printf`:
 
 ```c
 __attribute((hardware))
@@ -19,8 +19,8 @@ uint32_t is_even_and_print_hello(uint32_t x) {
 }
 ```
 
-Circuits can't call `printf`, so the hardware asks the CPU to do it and then picks up where it left off.
-Set `URSA_TRACE=1` to watch the conversation:
+The hardware can't run `printf`, so it asks the CPU to.
+`URSA_TRACE=1` prints the MMIO traffic:
 
 ```
 $ ccomp ursa/examples/example.c -o example
@@ -37,57 +37,58 @@ Hello, 3!
 is_even(3) = 0
 ```
 
-The hardware runs in a simulator for now, but Verilog is generated too.
+This is all simulated, I haven't run it on a real board yet.
+Verilog is generated as well.
 
 ## Building
 
 ```bash
-# Install Dependencies (you'll also need g++, Boost, and rsync)
+# Install Dependencies (also needs g++, Boost, and rsync)
 opam switch create ursa-major ocaml-base-compiler.5.5.2
 opam install rocq-core.9.3.1 rocq-stdlib menhir dune zarith \
     base core core_unix hashcons parsexp ppx_jane stdio
 
 # Clone and build
 git clone https://github.com/CharlesAverill/ursa-major && cd ursa-major
-dune build # checks the proofs and builds ccomp
+dune build
+export PATH=$PWD/_build/default/dist/bin:$PATH
 
 # Run tests
 dune test
-dune build @fuzz # moves every function of some real C projects to hardware, takes a while
 
-# Use it
-export PATH=$PWD/_build/default/dist/bin:$PATH
+# Run the fuzzer (slow)
+dune build @fuzz
 ```
 
 ## Optimizations
 
-The default compiler is verified but slow.
-`-fhw-fast` turns on the optimizing one, which is [competitive with HLS tools like Bambu](comparison/).
-Its verified parts have [their own theorem](ursa/theories-oc/UrsaFastEnd.v):
+`-fhw-fast` enables an optimizing hardware backend, with its own correctness theorem in [UrsaFastEnd.v](ursa/theories-oc/UrsaFastEnd.v).
+[Benchmarks](comparison/) against other HLS compilers are provided.
 
-- [x] Chaining and if-conversion (`-fhw-fast`)
+Currently-verified optimizations:
+- [x] Chaining and if-conversion
 - [x] Inlining (`-fhw-inline`)
 - [x] Loop unrolling (`-fhw-unroll`)
 - [x] Scheduling (`-fhw-sched`)
 - [x] Narrow registers (`-fhw-narrow`)
 - [ ] Floating-point units (`-fhw-fpu`)
-- [ ] Memory ports (on by default with `-fhw-fast`)
+- [ ] Memory ports (`-fhw-memport`)
 
 > [!WARNING]
-> Memory ports are where most of the speed comes from, but they aren't verified yet.
-> Pass `-fhw-fast -fno-hw-memport` to stay within the theorem.
+> `-fhw-fast` enables memory ports by default, which are not verified yet.
+> Use `-fhw-fast -fno-hw-memport` if you want the theorem to apply.
 
 ## Layout
 
-- [ursa/theories-oc](ursa/theories-oc/) - the compiler passes and their proofs
-- [ursa/theories](ursa/theories/) - the same passes on CompCert 3.18
-- [ursa/hwgen](ursa/hwgen/) - generates the simulator and Verilog from Kôika
-- [ursa/tests](ursa/tests/) - unit tests and the [fuzzer](docs/fuzzing.md)
-- [comparison](comparison/) - benchmarks against other C-to-hardware compilers
-- [compcert](compcert/), [compcertoc](compcertoc/), [koika](koika/) - vendored, with small changes
-- [docs](docs/) - start with the [design](docs/design.md), then maybe [related work](docs/related-work.md)
+- [ursa/theories-oc](ursa/theories-oc/) - compiler passes and proofs
+- [ursa/theories](ursa/theories/) - the same passes for CompCert 3.18
+- [ursa/hwgen](ursa/hwgen/) - simulator and Verilog generation
+- [ursa/tests](ursa/tests/) - unit tests and fuzzer
+- [comparison](comparison/) - benchmarks
+- [docs](docs/) - design notes, related work, fuzzing results
+- [compcert](compcert/), [compcertoc](compcertoc/), [koika](koika/) - vendored dependencies
 
 ## License
 
-GPL-3.0-or-later, except for the vendored projects.
-Note that CompCert is [free for research, education, and evaluation only](compcert/LICENSE).
+GPL-3.0-or-later, except for the vendored dependencies.
+CompCert is only free for [non-commercial use](compcert/LICENSE).
