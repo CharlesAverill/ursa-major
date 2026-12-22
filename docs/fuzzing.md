@@ -246,3 +246,10 @@ builds in 160 s.
 | f13 | proved configuration, with the stubs that keep registers | **1743/1743 PASS** |
 | f14 | every flag, including the unproved ports | **1743/1743 PASS** (the f9 and f12 timeout is gone) |
 | f16 | `-fhw-fast -fhw-load-ports=4 -fhw-inline -fhw-inline-loops -fhw-unroll -fhw-sched -fhw-narrow`: verified loads and floating point | **1743/1743 PASS** |
+| f17 | the same, with verified stores (no upcalls for loads, stores or floating point) | **1743/1743 PASS** |
+
+After f17, one change to the proved conversion to Kôika: zero-extension no
+longer prints as an out-of-range slice, which is undefined in Verilog
+(it was right in the simulator). `dune test` passes with it, and yosys
+reads the Verilog of sha256 without warnings, for the default units and
+for `-fhw-fast`.

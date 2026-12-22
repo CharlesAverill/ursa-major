@@ -51,7 +51,8 @@ Definition conv_unop (op: kunop) (x: kexp) : kexp :=
   let (w, a) := x in
   match op with
   | KNot => existT _ w (Unop (Bits1 (Not w)) a)
-  | KZExt w' => existT _ w' (Unop (Bits1 (Slice w 0 w')) a)
+  | KZExt w' => (* not a slice of [a]: out of range, that is undefined in Verilog *)
+      existT _ w' (Unop (Bits1 (Slice (Nat.max w w') 0 w')) (Unop (Bits1 (ZExtL w w')) a))
   | KSExt w' => existT _ w' (Unop (Bits1 (Slice (Nat.max w w') 0 w')) (Unop (Bits1 (SExt w w')) a))
   | KSlice ofs wd => existT _ wd (Unop (Bits1 (Slice w ofs wd)) a)
   end.
@@ -319,7 +320,7 @@ Proof.
   - apply not_ok.
   - rewrite bz_slice, bz_sext, Z.pow_0_r, Z.div_1_r, pow_le_mod by lia.
     rewrite signed_of_sv. unfold mask. rewrite two_power_nat_pow. reflexivity.
-  - rewrite bz_slice, Z.pow_0_r, Z.div_1_r. unfold mask. rewrite two_power_nat_pow. reflexivity.
+  - rewrite bz_slice, bz_extend_end, Z.add_0_r, Z.pow_0_r, Z.div_1_r. unfold mask. rewrite two_power_nat_pow. reflexivity.
   - rewrite bz_slice, Z.shiftr_div_pow2 by lia. unfold mask. rewrite two_power_nat_pow. reflexivity.
 Qed.
 
