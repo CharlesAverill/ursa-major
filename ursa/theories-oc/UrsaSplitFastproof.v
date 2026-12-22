@@ -41,7 +41,7 @@ Require Import Op Registers RTL RTLtyping Liveness.
 Require Import KIR RTLtoKIR HWStub UrsaStubspec UrsaStubspecPro UrsaCompiler.
 Require Import LanguageInterface Smallstep UrsaGenv UrsaDevice Invariant UrsaTyping.
 Require Import UrsaSplitproof.
-Require Import HWFast HWFast0 HWFast0proof HWFastproof UrsaFastLift.
+Require Import HWFast HWFast0 HWFast0proof HWFastproof HWNarrowproof UrsaFastLift.
 
 (** ** Exits of chains, at the value level *)
 
@@ -171,7 +171,6 @@ Variables p tp: RTL.program.
 Variable opts: options.
 Hypothesis NOMEM: o_memport opts = false.
 Hypothesis NOFPU: o_fports opts = O.
-Hypothesis NONARROW: o_narrow opts = false.
 Variable units: int -> option function.
 
 Record hw_data (id: ident) (f tf: function) (env: regenv) (live: PMap.t Regset.t)
@@ -816,24 +815,24 @@ Lemma exec_cycle stk sp rs m d h x':
   vchain opts (fast_fn f) m (block_fuel f) true (PTree.empty _) O (o_branches opts) (xhead (d u) h) x' ->
   exists d2,
      Plus TL (pending stk sp rs m, d) E0 (pending stk sp rs m, d2)
-  /\ others_same d d2 /\ d2 u = x'.
+  /\ others_same d d2 /\ d2 u = vnorm (narrow_regs opts f) x'.
 Proof.
   intros UA HD CH.
   assert (BLK: forall d0, d0 u = xhead (d u) h ->
-                 Step TL (pending stk sp rs m, d0) E0 (pending stk sp rs m, vupd d0 u x')).
+                 Step TL (pending stk sp rs m, d0) E0 (pending stk sp rs m, vupd d0 u (vnorm (narrow_regs opts f) x'))).
   { intros d0 E. apply exec_tick.
     - rewrite E. intros [A _]. apply A. reflexivity.
-    - unfold vfast_of. rewrite E. apply vfast_block; auto. }
+    - unfold vfast_of. rewrite E. apply vfast_n_busy; auto. apply vfast_block; auto. }
   destruct UA as [(ST & CM & PC) | [(ST & CM & PC) | (ST & CM & PC)]].
   - assert (E: d u = xhead (d u) h).
     { unfold xhead. destruct (d u); cbn in *; subst; auto. }
-    exists (vupd d u x'). split. apply plus_one. apply BLK; auto.
+    exists (vupd d u (vnorm (narrow_regs opts f) x')). split. apply plus_one. apply BLK; auto.
     split. apply others_same_upd. apply vupd_same.
   - set (d1 := vupd d u (xhead (d u) h)).
-    exists (vupd d1 u x'). split.
+    exists (vupd d1 u (vnorm (narrow_regs opts f) x')). split.
     + eapply plus_two.
       * apply exec_tick. intros [_ E]. rewrite CM in E. discriminate.
-        unfold vfast_of. apply vfast_idle; auto.
+        unfold vfast_of. apply vfast_n_idle; auto. apply vfast_idle; auto.
         assert (T: vtick (fast_fn f) m (d u) (xhead (d u) h)).
         { unfold xhead. rewrite <- PC. apply vtick_resume; auto. }
         exact T.
@@ -841,10 +840,10 @@ Proof.
       * reflexivity.
     + split. eapply others_same_trans; apply others_same_upd. apply vupd_same.
   - set (d1 := vupd d u (xhead (d u) h)).
-    exists (vupd d1 u x'). split.
+    exists (vupd d1 u (vnorm (narrow_regs opts f) x')). split.
     + eapply plus_two.
       * apply exec_tick. intros [_ E]. rewrite CM in E. discriminate.
-        unfold vfast_of. apply vfast_idle; auto.
+        unfold vfast_of. apply vfast_n_idle; auto. apply vfast_idle; auto.
         assert (T: vtick (fast_fn f) m (d u) (xhead (d u) h)).
         { unfold xhead. rewrite PC. apply (vtick_start (fast_fn f)); auto. }
         exact T.
@@ -1017,6 +1016,30 @@ Local Notation ff := (fast_fn f).
 Let LIVE := hd_live _ _ _ _ _ _ _ HW.
 Let WT := hd_wt _ _ _ _ _ _ _ HW.
 Let CHECK := hd_check _ _ _ _ _ _ _ HW.
+Local Notation nw := (narrow_regs opts f).
+
+(** The narrow registers keep the values that agree with the source's,
+    which are well typed. *)
+Lemma nregs_agree1 regs rs r:
+  wt_regset env rs -> regs # r = rs # r -> (nregs nw regs) # r = rs # r.
+Proof.
+  intros W A. rewrite <- A. apply nregs_wt with env. exact (hd_tf _ _ _ _ _ _ _ HW).
+  rewrite A. apply W.
+Qed.
+
+Lemma nregs_agree S regs rs: wt_regset env rs -> agree S regs rs -> agree S (nregs nw regs) rs.
+Proof. intros W A r IN. apply nregs_agree1; auto. Qed.
+
+(** Native instructions keep the source's registers well typed. *)
+Lemma native_wt stk sp pc rs m t pc' rs' m' i:
+  RTL.step ge (State stk f sp pc rs m) t (State stk f sp pc' rs' m') ->
+  f.(fn_code)!pc = Some i -> needs_upcall i = false -> wt_regset env rs -> wt_regset env rs'.
+Proof.
+  intros STEP C NU W.
+  inv STEP; match goal with H: (fn_code f)!_ = Some _ |- _ => rewrite C in H; inv H end;
+    cbn in NU; try discriminate; auto.
+  eapply wt_exec_Iop; eauto. eapply wt_instrs; eauto.
+Qed.
 
 Lemma succ_small pc i s:
   f.(fn_code)!pc = Some i -> In s (successors_instr i) -> Zpos s < two_p 62.
@@ -1054,7 +1077,7 @@ Qed.
 Lemma resume_head pc i s:
   f.(fn_code)!pc = Some i -> needs_upcall i = true -> In s (successors_instr i) -> sts!s <> None.
 Proof.
-  intros C NU IN. apply (fast_resume_in opts NOMEM NOFPU NONARROW f CHECK).
+  intros C NU IN. apply (fast_resume_in_n opts NOMEM NOFPU f CHECK).
   unfold upcall_succs. apply (fold_upcall_in (fast_upcall opts) (fun _ i => successors_instr i) _ pc i); auto.
   rewrite fast_upcall_needs; auto.
 Qed.
@@ -1069,7 +1092,7 @@ Proof.
     as (_ & _ & _ & INC).
   apply INC in IN. cbn [vu_pc xhead] in IN.
   destruct (sts!h) as [a|] eqn:A; [|congruence].
-  apply (proj2 (proj2 (fast_check_spec opts NOMEM NOFPU NONARROW f CHECK) h a A)).
+  apply (proj2 (proj2 (fast_check_spec_n opts NOMEM NOFPU f CHECK) h a A)).
   rewrite block_nomem by auto. exact IN.
 Qed.
 
@@ -1209,7 +1232,7 @@ Proof.
   { intros s IN. eapply exit_head; eauto. rewrite PC; auto. }
   assert (CYCLE: forall x', vchain opts ff m fuel first cenv cd nb x x' ->
             exists d2, Plus TL (pending id f tf sn stk' sp rs' m, d) E0 (pending id f tf sn stk' sp rs' m, d2)
-                    /\ others_same id d d2 /\ d2 u = x').
+                    /\ others_same id d d2 /\ d2 u = vnorm nw x').
   { intros x' CH. eapply exec_cycle; eauto. eapply vprefix_chain; eauto. }
   destruct (step_code _ _ _ _ _ _ _ _ STEP) as (i & C).
   assert (USES: forall r, In r (instr_uses i) -> (vu_regs x) # r = rs # r).
@@ -1234,45 +1257,48 @@ Proof.
       exists bf, (pending id f tf sn stk' sp rs' m, d2). split. left. exact S2.
       eapply ms_hw with (h := pc') (x := xhead (d2 u) pc'); eauto.
       - eapply others_ready_same; eauto.
-      - left. rewrite E2. split; auto. split; [congruence|auto].
+      - left. rewrite E2. cbn. split; auto. split; [congruence|auto].
       - apply vprefix_refl.
-      - cbn. rewrite E2. exact AG'. }
+      - cbn. rewrite E2. cbn. apply nregs_agree; auto. eapply native_wt; eauto. }
     assert (UPC: needs_upcall i = true ->
       exists exec rs3 d2,
          Plus TL (pending id f tf sn stk' sp rs' m, d) E0 (State stk' tf sp exec rs3 m, d2)
       /\ exec_at P tf.(fn_code) (live_after live pc) i exec (sn_loop sn)
       /\ others_ready d2 u /\ vready (d2 u) /\ vu_status (d2 u) <> st_busy
-      /\ vu_regs (d2 u) = vu_regs x
+      /\ (forall r, (vu_regs x) # r = rs # r -> (vu_regs (d2 u)) # r = rs # r)
       /\ (forall r, In r (instr_uses i) -> rs3 # r = rs # r)
-      /\ (forall r, In r (service_uses (live_after live pc) i) -> rs3 # r = (vu_regs x) # r)).
+      /\ (forall r, In r (service_uses (live_after live pc) i) -> rs3 # r = rs # r)).
     { intros NU.
       set (x2 := mkvunit st_upcall (vu_cmd x) (vu_pc x) (vu_ret x) (vu_regs x)).
       assert (T: vtick ff m x x2) by (apply vtick_upcall with i; auto; rewrite PC; exact C).
       destruct (CYCLE x2) as (d2 & S2 & O2 & E2).
       { eapply vchain_end; eauto. rewrite PC; auto. }
-      assert (TYU: forall r, In r (service_uses (live_after live pc) i) -> Val.has_type (vu_regs (d2 u)) # r (env r)).
+      assert (RG2: forall r, (vu_regs x) # r = rs # r -> (vu_regs (d2 u)) # r = rs # r).
+      { intros r E. rewrite E2. cbn. apply nregs_agree1; auto. }
+      assert (SU: forall r, In r (service_uses (live_after live pc) i) -> (vu_regs (d2 u)) # r = rs # r).
       { intros r IN. unfold service_uses in IN. rewrite nodup_regs_in in IN. apply in_app_or in IN.
-        assert (E: (vu_regs x) # r = rs # r).
+        apply RG2.
         { destruct IN as [IN|IN].
           - apply USES; auto.
           - destruct i; try contradiction. apply filter_In in IN as [IN NE].
             apply negb_true_iff, Pos.eqb_neq in NE.
             apply AG. eapply livein_after; [exact C | apply elements_in; exact IN | cbn; auto]. }
-        rewrite E2. cbn. rewrite E. apply WTRS. }
+      }
+      assert (TYU: forall r, In r (service_uses (live_after live pc) i) -> Val.has_type (vu_regs (d2 u)) # r (env r)).
+      { intros r IN. rewrite SU by auto. apply WTRS. }
       destruct (upcall_service sp pc i m stk' rs' d2) as (exec & rs3 & S3 & EX & IN3); auto.
       { rewrite E2. reflexivity. }
       { rewrite E2. cbn. exact CX. }
       { rewrite E2. cbn. exact PC. }
-      assert (RG2: vu_regs (d2 u) = vu_regs x) by (rewrite E2; reflexivity).
       exists exec, rs3, d2. split.
       { eapply plus_trans. exact S2. exact S3. reflexivity. }
       split; auto. split. eapply others_ready_same; eauto.
       split. apply ready_upcall; rewrite E2; cbn; auto.
       split. rewrite E2. cbn. unfold st_upcall, st_busy. lia.
       split; auto. split.
-      - intros r IN. rewrite IN3, RG2. apply USES; auto.
+      - intros r IN. assert (IN': In r (service_uses (live_after live pc) i)). 2: { rewrite IN3; auto. }
         unfold service_uses. rewrite nodup_regs_in. apply in_or_app; auto.
-      - intros r IN. rewrite IN3, RG2; auto. }
+      - intros r IN. rewrite IN3; auto. }
     pose proof STEP as STEP0.
     inv STEP; match goal with H: (fn_code f)!_ = Some _ |- _ => rewrite C in H; inv H end;
     try (match goal with H: Genv.find_funct ge _ = Some _ |- _ => rename H into FF end);
@@ -1290,7 +1316,7 @@ Proof.
         -- cbn; auto.
         -- intros r _ [<- | []]. rewrite !Regmap.gss; auto.
         -- intros r IN NIN. assert (r <> res) by (intro; subst; apply NIN; auto with coqlib).
-           rewrite RG2, Regmap.gso by auto. after_tac AFTER.
+           rewrite Regmap.gso by auto. apply RG2. after_tac AFTER.
         -- exists bf, s2'. split; [left|exact M'].
            eapply plus_trans. exact S. eapply plus_left. tstep. eapply exec_Iop. exact CE.
            rewrite (regs_agree_list _ rs) by auto. eauto.
@@ -1304,7 +1330,7 @@ Proof.
       * cbn; auto.
       * intros r _ [<- | []]. rewrite !Regmap.gss; auto.
       * intros r IN NIN. assert (r <> dst) by (intro; subst; apply NIN; auto with coqlib).
-        rewrite RG2, Regmap.gso by auto. after_tac AFTER.
+        rewrite Regmap.gso by auto. apply RG2. after_tac AFTER.
       * exists bf, s2'. split; [left|exact M'].
         eapply plus_trans. exact S. eapply plus_left. tstep. eapply exec_Iload. exact CE.
         rewrite (regs_agree_list _ rs) by auto. eauto. eauto.
@@ -1316,7 +1342,7 @@ Proof.
       * intros r [].
       * cbn; auto.
       * intros r _ [].
-      * intros r IN _. rewrite RG2. after_tac AFTER.
+      * intros r IN _. apply RG2. after_tac AFTER.
       * exists bf, s2'. split; [left|exact M'].
         eapply plus_trans. exact S. eapply plus_left. tstep. eapply exec_Istore. exact CE.
         rewrite (regs_agree_list _ rs) by (intros; apply U3; cbn; auto). eauto.
@@ -1336,8 +1362,7 @@ Proof.
         reflexivity.
       * eapply ms_call; auto.
         -- eapply msf_hw; eauto.
-           intros r IN NE. rewrite SV3.
-           ++ apply AG. eapply livein_after; [exact C | apply elements_in; exact IN | cbn; auto].
+           intros r IN NE. apply SV3.
            ++ unfold service_uses. rewrite nodup_regs_in. apply in_or_app. right.
               apply filter_In. split; auto. apply negb_true_iff, Pos.eqb_neq. auto.
         -- intros u'. destruct (Int.eq_dec u' u). subst; auto. apply OR2; auto.
@@ -1367,9 +1392,9 @@ Proof.
       * cbn; auto.
       * intros r _ IN. destruct res; cbn in IN; try contradiction.
         destruct IN as [<- | []]. cbn. rewrite !Regmap.gss; auto.
-      * intros r IN NIN. rewrite RG2. destruct res; cbn in *.
-        -- rewrite Regmap.gso by (intro; subst; auto). after_tac AFTER.
-        -- after_tac AFTER.
+      * intros r IN NIN. destruct res; cbn in *.
+        -- rewrite Regmap.gso by (intro; subst; auto). apply RG2. after_tac AFTER.
+        -- apply RG2. after_tac AFTER.
         -- contradiction.
       * exists bf, s2'. split; [left|exact M'].
         eapply plus_trans. exact S. eapply plus_left. tstep. eapply exec_Ibuiltin. exact CE.
@@ -1387,7 +1412,7 @@ Proof.
         -- intros r [].
         -- destruct b; cbn; auto.
         -- intros r _ [].
-        -- intros r IN _. rewrite RG2. eapply AFTER; eauto; try (destruct b; cbn; auto; fail); cbn; auto.
+        -- intros r IN _. apply RG2. eapply AFTER; eauto; try (destruct b; cbn; auto; fail); cbn; auto.
         -- exists bf, s2'. split; [left|exact M'].
            eapply plus_trans. exact S. eapply plus_left. tstep. eapply exec_Icond. exact CE.
            rewrite (regs_agree_list _ rs) by auto. eauto. reflexivity.
@@ -1463,7 +1488,7 @@ Proof.
   - eapply others_ready_same; eauto.
   - left. rewrite E1. repeat split; auto.
   - apply vprefix_refl.
-  - cbn. rewrite E1. auto.
+  - cbn. rewrite E1. cbn. apply nregs_agree; auto.
   - unfold block_fuel, memo1. eapply ckind_fresh; eauto.
   - exists i', s2'. split; auto. left.
     destruct ST as [P2 | [S2 _]].
@@ -1520,7 +1545,7 @@ Proof.
     + right; right. rewrite vupd_same; cbn. split.
       rewrite ST1. destruct (AR u) as [A _]; auto.
       split; [reflexivity | auto].
-    + apply (fast_entry_in opts NOMEM NOFPU NONARROW f CHECK).
+    + apply (fast_entry_in_n opts NOMEM NOFPU f CHECK).
     + apply vprefix_refl.
     + intros r IN. cbn. rewrite vupd_same; cbn. apply IN1.
       unfold l. rewrite nodup_regs_in.
@@ -1723,7 +1748,6 @@ Section SPLIT_FAST.
 Variable opts: options.
 Hypothesis NOMEM: o_memport opts = false.
 Hypothesis NOFPU: o_fports opts = O.
-Hypothesis NONARROW: o_narrow opts = false.
 
 (** How [ursa_split_fast] relates definitions. *)
 Inductive gsplit (designs: list (kdesign * function)) (id: ident) :

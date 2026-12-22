@@ -3,7 +3,7 @@
     The analogue of [UrsaEnd.ursa_correct] for the pipeline of
     [-fhw-fast] ([UrsaCompiler.transf_c_program_hw_fast]), in the
     configuration of the reference model HWFast0 (HWFast0proof): no
-    memory ports, no FPU ports, no narrowing, and without the unverified
+    memory ports, no FPU ports, and without the unverified
     RTL passes of hardware functions ([o_rtlopt = false]: no
     [-fhw-unroll] or [-fhw-sched]).  Chaining ([-fhw-depth]),
     if-conversion ([-fhw-branches]) and hardware inlining
@@ -37,7 +37,6 @@ Section FAST.
 Variable opts: options.
 Hypothesis NOMEM: o_memport opts = false.
 Hypothesis NOFPU: o_fports opts = O.
-Hypothesis NONARROW: o_narrow opts = false.
 Hypothesis NORTLOPT: o_rtlopt opts = false.
 
 (** ** The front end, with the hardware inlining pass

@@ -607,7 +607,8 @@ Each optimization is a ccomp flag. The default compiler is the one
 | address hoisting, frame and globals | (default) | fewer upcalls | **proved** (`HWAddrproof`, `mem = false`) |
 | address hoisting, loads and stores | `-fhw-fast` (ports) | needed by the ports | **proved** (`HWAddrproof`, `mem = true`) |
 | inlining callees into hardware functions | `-fhw-inline` | neutral; 25× on tiny-aes with `-fhw-inline-loops` | **proved** (`HWInlineproof`, in `ursa_fast_correct`) |
-| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | **proved end to end** (`UrsaFastEnd.ursa_fast_correct`; no memory ports, FPU, narrowing, `-fhw-unroll` or `-fhw-sched`) |
+| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | **proved end to end** (`UrsaFastEnd.ursa_fast_correct`; with `-fno-hw-memport`, and no FPU, `-fhw-unroll` or `-fhw-sched`) |
+| 32-bit registers | `-fhw-narrow` | area | **proved** (`HWNarrowproof`, in `ursa_fast_correct`) |
 | if-conversion | `-fhw-branches=N` | 5–10% | as chaining (same proof) |
 | memory ports | `-fhw-fast` | the end-to-end gain | planned |
 
@@ -621,7 +622,7 @@ proofs are stated about a reference model, `HWFast0`: `chain0`,
 made): `chain_eq`, `block_eq`, `states_eq`, `fast_states_eq`, and
 `fast_pcw_eq` (the `pc` width is then `pc_width`). `fast_check`
 validates the closure of the state set over nodes and wait states
-alike. The theorems below take these three hypotheses.
+alike. The circuit-level theorems below take these three hypotheses; `HWNarrowproof` then removes the last one.
 
 **Status of `-fhw-fast` without memory ports** (`o_memport = false`).
 Proved end to end: **`UrsaFastEnd.ursa_fast_correct`** (step 5
@@ -750,8 +751,9 @@ not change.
       (kproduct_asm base designs (Asm.semantics asm))
   ```
 
-  It has four hypotheses: `o_memport`, `o_narrow` and
-  `o_rtlopt` are `false`, and `o_fports` is `0`. The new option
+  It has three hypotheses: `o_memport` and `o_rtlopt` are `false`, and
+  `o_fports` is `0`. **`-fhw-fast` turns the memory ports on by
+  default, so the proved configuration needs `-fno-hw-memport`.** The new option
   `o_rtlopt` says whether the unverified RTL passes of hardware
   functions run: `HWUnroll` and `HWSched`, the OCaml oracles of
   `-fhw-unroll` and `-fhw-sched`. ccomp sets it only when one of those
@@ -789,11 +791,22 @@ not change.
   - `HWSched.schedule` and `HWUnroll.unroll`: the pipeline names them,
     but under `o_rtlopt = false` it never calls them.
 
-  So the configurations of `-fhw-fast` proved correct are chaining
-  (`-fhw-depth`), if-conversion (`-fhw-branches`) and inlining
-  (`-fhw-inline`, `-fhw-inline-loops`, `-fhw-inline-size`). They exclude
-  memory ports, `-fhw-fpu`, `-fhw-narrow`, `-fhw-unroll` and
-  `-fhw-sched`.
+  *Narrowing* (`HWNarrowproof`). The registers of a 32-bit type are
+  written masked to 32 bits. The masked circuit is related to the
+  unmasked one (`arel`: the same actions, except that the writes to
+  narrow registers are masked; `exec_arel`), and `HWFastproof` is about
+  the latter. Masking keeps the encoding of a value of a 32-bit type. A
+  narrow register holds a value of another type only if the CPU wrote
+  it there, so the value-level unit forgets such values at the end of a
+  busy cycle (`vnorm`: they become `Vundef`, which any bits encode).
+  The split shows that this changes no live register, because the
+  source program is well typed (`nregs_agree`).
+
+  So the proved configuration of `-fhw-fast` is `-fno-hw-memport` with
+  any of: chaining (`-fhw-depth`), if-conversion (`-fhw-branches`),
+  inlining (`-fhw-inline`, `-fhw-inline-loops`, `-fhw-inline-size`) and
+  narrowing (`-fhw-narrow`). It excludes memory ports, `-fhw-fpu`,
+  `-fhw-unroll` and `-fhw-sched`.
 
 **Remaining** (each stays opt-in, outside the proved configuration):
 
@@ -807,15 +820,17 @@ not change.
      Kôika level and at the assembly level (`kproduct_asm`). It is then
      trusted the way the MMIO bus model is, and `ursa-hwgen` must
      implement it.
-   - *Deterministic latency.* With a nondeterministic adapter (a load
-     answered at any later cycle), the forward simulation would still
-     hold. But the device would no longer be deterministic, so the
-     simulation would no longer flip into the backward one that gives
-     the guarantee. So the latency is a parameter: a fixed function, and
-     the theorem holds for every one. The value-level unit models it
-     exactly, with a wait counter in its state. The split absorbs the
-     waits as extra iterations of the polling loop: target-only steps,
-     which a forward simulation allows.
+   - *Latency.* The proof does not model a latency; it shows that the
+     result does not depend on it. A cycle spent waiting leaves the
+     unit's registers unchanged (`KAif ready ... KAskip`), and a poll of
+     a busy unit is an internal step without effect on memory. So:
+     (1) correctness is proved with one fixed adapter that answers in
+     the next cycle, which keeps the device deterministic; (2) a general
+     lemma shows that an adapter with any finite, possibly varying
+     delays only inserts stutter steps. Assumed of the real memory
+     system: every request is answered eventually, stores are applied in
+     order and seen by later loads, and nothing else writes the memory
+     while the unit runs.
    - *Addresses.* Today the theorem holds for any pointer encoding
      `base`, because the unit never dereferences an address; upcalls do.
      A port does dereference one, so the adapter decodes an integer
@@ -840,8 +855,8 @@ not change.
    - the device lift (`kasm_fsim_fast` with the adapter);
    - the split, where loads and stores are no longer upcalls.
 
-5. **FPU ports and narrowing**: extensions of the reference model
-   `HWFast0`.
+5. **FPU ports**: an extension of the reference model `HWFast0` with
+   wait states.
 6. **The RTL passes** `-fhw-unroll` and `-fhw-sched`: translation
    validators.
 
@@ -1025,6 +1040,7 @@ files above have copies there, adapted to CompCert 3.13's API):
 | `UrsaEnd.v` | **`ursa_correct`** (end to end) | ✅ no admits, axioms checked by the build |
 | `HWFast0.v`, `HWFast0proof.v` | the reference model of `-fhw-fast` without ports, FPU or narrowing; `HWFast` coincides with it there | ✅ no admits |
 | `HWFastproof.v` | fast units at the circuit level (`vfast_cycle`, `fast_design_vfast`) | ✅ no admits |
+| `HWNarrowproof.v` | narrowing: the masked circuit against the unmasked one, `vfast_n` | ✅ no admits |
 | `UrsaFastLift.v` | fast units at the device level, `kasm_fsim_fast` | ✅ no admits |
 | `UrsaStubspecPro.v` | structural specification of the prologue stubs (`transl_stub_pro_shape`) | ✅ no admits |
 | `UrsaSplitFastproof.v` | the split with fast units, **`ursa_split_fast_correct`** | ✅ no admits |

@@ -147,7 +147,7 @@ Definition transf_c_program_hw (p: Csyntax.program) : res (Asm.program * list (k
   transf_rtl_program_hw p6.
 
 (** * Fast hardware units (ccomp -fhw-fast; proved without memory ports,
-    FPU ports, narrowing and the RTL oracles: UrsaFastEnd.ursa_fast_correct)
+    FPU ports and the RTL oracles: UrsaFastEnd.ursa_fast_correct)
 
     The same pipeline with the translation of HWFast (chaining, memory
     port) in place of RTLtoKIR.  [ursa_correct] covers

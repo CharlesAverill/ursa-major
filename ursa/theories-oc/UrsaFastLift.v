@@ -19,7 +19,7 @@ Require Import CallconvBig Injp Ext CAnew Composition CA.
 Require Import ValueAnalysis Invariant.
 Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice UrsaCircuit UrsaUnit.
 Require Import UrsaSplitproof UrsaLayer2 UrsaLayer3 UrsaVRel UrsaKAsm UrsaKAsmProof.
-Require Import HWFast HWFast0 HWFast0proof HWFastproof.
+Require Import HWFast HWFast0 HWFast0proof HWFastproof HWNarrowproof.
 Require KoikaUnit.
 Require Asm.
 From Stdlib Require Import Classical.
@@ -30,9 +30,9 @@ Local Open Scope Z_scope.
 
 (** The unit implementing [f0]: the function without its prologue
     ([fast_fn f0]: the stub runs the prologue), its heads and block
-    fuel. *)
+    fuel; narrow registers forget ill-typed values ([vfast_n]). *)
 Definition vfast_of (opts: options) (f0: function) (m: mem) (x x': vunit) : Prop :=
-  vfast opts (fast_fn f0) (fast_states opts f0) (block_fuel f0) m x x'.
+  vfast_n opts f0 m x x'.
 
 Section VFDEVICE.
 
@@ -78,11 +78,12 @@ Proof.
     exists x2'. split; auto. eapply vchain_next; eauto. rewrite <- (vi_pc _ _ _ X). eauto.
 Qed.
 
-Lemma vfast_inject m1 m2 x1 x1' x2:
-  match_mem R w m1 m2 -> vunit_inject j x1 x2 -> vfast_of opts f0 m1 x1 x1' ->
-  exists x2', vfast_of opts f0 m2 x2 x2' /\ vunit_inject j x1' x2'.
+Lemma vfast_inject1 m1 m2 x1 x1' x2:
+  match_mem R w m1 m2 -> vunit_inject j x1 x2 ->
+  vfast opts (fast_fn f0) (fast_states opts f0) (block_fuel f0) m1 x1 x1' ->
+  exists x2', vfast opts (fast_fn f0) (fast_states opts f0) (block_fuel f0) m2 x2 x2' /\ vunit_inject j x1' x2'.
 Proof.
-  intros M X V. unfold vfast_of in *.
+  intros M X V.
   destruct V as [x x' NB T | x B N | x x' B N C].
   - destruct (vtick_inject R w (fast_fn f0) m1 m2 x x' x2 M X T) as (x2' & T2 & X').
     exists x2'. split; auto. apply vfast_idle; auto. rewrite <- (vi_status _ _ _ X). auto.
@@ -95,38 +96,57 @@ Proof.
     + rewrite <- (vi_pc _ _ _ X). auto.
 Qed.
 
+Lemma vnorm_inject nw x1 x2: vunit_inject j x1 x2 -> vunit_inject j (vnorm nw x1) (vnorm nw x2).
+Proof.
+  intros X. destruct X. constructor; cbn; auto. apply nregs_inject; auto.
+Qed.
+
+Lemma vfast_inject m1 m2 x1 x1' x2:
+  match_mem R w m1 m2 -> vunit_inject j x1 x2 -> vfast_of opts f0 m1 x1 x1' ->
+  exists x2', vfast_of opts f0 m2 x2 x2' /\ vunit_inject j x1' x2'.
+Proof.
+  intros M X V. unfold vfast_of in *. destruct V as [x x' NB V | x x' B V];
+  destruct (vfast_inject1 m1 m2 x x' x2 M X V) as (x2' & V2 & X').
+  - exists x2'. split; auto. apply vfast_n_idle; auto. rewrite <- (vi_status _ _ _ X). auto.
+  - eexists. split; [|apply vnorm_inject; exact X'].
+    apply vfast_n_busy; auto. rewrite <- (vi_status _ _ _ X). auto.
+Qed.
+
 End INJECT.
 
 (** * Ranges *)
 
 Lemma fast_bounds opts f0:
-  o_memport opts = false -> o_fports opts = O -> o_narrow opts = false ->
+  o_memport opts = false -> o_fports opts = O ->
   stub_bounds_ok f0 = true -> fast_check opts f0 = true -> stub_bounds_ok (fast_fn f0) = true.
 Proof.
-  intros N1 N2 N3 B C. generalize B. unfold stub_bounds_ok, stub_bounds_ok_with. intros B'.
+  intros N1 N2 B C. generalize B. unfold stub_bounds_ok, stub_bounds_ok_with. intros B'.
   apply andb_prop in B'. destruct B' as [B1 _]. apply andb_true_intro. split; [exact B1|].
   apply Pos.leb_le. destruct (fast_states opts f0) ! (fn_entrypoint (fast_fn f0)) as [a|] eqn:A.
-  - exact (proj1 (proj2 (fast_check_spec opts N1 N2 N3 f0 C) _ a A)).
-  - exfalso. eapply fast_entry_in; eauto.
+  - exact (proj1 (proj2 (fast_check_spec_n opts N1 N2 f0 C) _ a A)).
+  - exfalso. eapply fast_entry_in_n; eauto.
 Qed.
 
 Lemma vchain_ranges opts f0 m fuel first env cd nb x x':
-  o_memport opts = false -> o_fports opts = O -> o_narrow opts = false ->
+  o_memport opts = false -> o_fports opts = O ->
   stub_bounds_ok f0 = true -> fast_check opts f0 = true ->
   vchain opts (fast_fn f0) m fuel first env cd nb x x' -> vranges f0 x -> vranges f0 x'.
 Proof.
-  intros N1 N2 N3 B C V. induction V; intros RG; auto.
-  - exact (vtick_ranges (fast_fn f0) m x x' (fast_bounds opts f0 N1 N2 N3 B C) H0 RG).
-  - apply IHV. exact (vtick_ranges (fast_fn f0) m x x1 (fast_bounds opts f0 N1 N2 N3 B C) H0 RG).
+  intros N1 N2 B C V. induction V; intros RG; auto.
+  - exact (vtick_ranges (fast_fn f0) m x x' (fast_bounds opts f0 N1 N2 B C) H0 RG).
+  - apply IHV. exact (vtick_ranges (fast_fn f0) m x x1 (fast_bounds opts f0 N1 N2 B C) H0 RG).
 Qed.
 
 Lemma vfast_ranges opts f0 m x x':
-  o_memport opts = false -> o_fports opts = O -> o_narrow opts = false ->
+  o_memport opts = false -> o_fports opts = O ->
   stub_bounds_ok f0 = true -> fast_check opts f0 = true ->
   vfast_of opts f0 m x x' -> vranges f0 x -> vranges f0 x'.
 Proof.
-  intros N1 N2 N3 B C V RG. destruct V; auto.
-  - exact (vtick_ranges (fast_fn f0) m x x' (fast_bounds opts f0 N1 N2 N3 B C) H0 RG).
+  intros N1 N2 B C V RG.
+  assert (G: forall y, vfast opts (fast_fn f0) (fast_states opts f0) (block_fuel f0) m x y -> vranges f0 y).
+  2: { destruct V as [x x' NB V | x x' BB V]; auto. exact (G x' V). }
+  clear V x'. intros x' V. destruct V; auto.
+  - exact (vtick_ranges (fast_fn f0) m x x' (fast_bounds opts f0 N1 N2 B C) H0 RG).
   - eapply vchain_ranges; eauto.
 Qed.
 
@@ -142,7 +162,6 @@ Notation enc := (encodes (penc base)).
 Variable opts: options.
 Hypothesis NOMEM: o_memport opts = false.
 Hypothesis NOFPU: o_fports opts = O.
-Hypothesis NONARROW: o_narrow opts = false.
 Variable designs: list (kdesign * function).
 
 (** What the compiler guarantees about every fast design it emits. *)
@@ -158,7 +177,7 @@ Lemma kw_fast id f:
 Proof.
   change (kreg_width (HWFast.transl_function opts id f)) with (HWFast.W (fast_pcw opts f)).
   change (kreg_width (RTLtoKIR.transl_function id f)) with (HWFast.W (pc_width f)).
-  rewrite fast_pcw_eq by auto. reflexivity.
+  rewrite fast_pcw_narrow by auto. reflexivity.
 Qed.
 
 Lemma kwrite_fast id f st idx z:
@@ -167,7 +186,7 @@ Lemma kwrite_fast id f st idx z:
 Proof.
   change (kreg_width (HWFast.transl_function opts id f)) with (HWFast.W (fast_pcw opts f)).
   change (kreg_width (RTLtoKIR.transl_function id f)) with (HWFast.W (pc_width f)).
-  rewrite fast_pcw_eq by auto. reflexivity.
+  rewrite fast_pcw_narrow by auto. reflexivity.
 Qed.
 
 Lemma tick_sim_f se d q d' k:
@@ -182,7 +201,7 @@ Proof.
   assert (E': exists st' e', unit_enc base f x' st' /\ KoikaUnit.krel kd st' e' /\
                 (realizes base m -> existT _ kd e' = kcycu (k u))).
   { destruct (classic (realizes base m)) as [REAL|NREAL].
-    - destruct (fast_design_vfast base opts NOMEM NOFPU NONARROW (kd_name kd) f B CK st m (d u) x'
+    - destruct (fast_design_vfast_n opts NOMEM NOFPU f CK base (kd_name kd) B st m (d u) x'
                   (proj1 (unit_enc_fast _ _ _ _) E) REAL H3) as (s & K & E2).
       exists s, (KoikaUnit.kcyc kd e). split; [apply unit_enc_fast; auto|]. split.
       + eapply KoikaUnit.krel_cycle; eauto. rewrite KD. exact K.
@@ -230,7 +249,6 @@ Variable base: Values.block -> Z.
 Variable opts: options.
 Hypothesis NOMEM: o_memport opts = false.
 Hypothesis NOFPU: o_fports opts = O.
-Hypothesis NONARROW: o_narrow opts = false.
 Variable designs: list (kdesign * RTL.function).
 Hypothesis OKF: designs_ok_fast opts designs.
 Hypothesis WF: designs_wf designs.
@@ -238,8 +256,8 @@ Hypothesis WF: designs_wf designs.
 Let Hu := units_of designs.
 
 Notation drel := (UrsaKAsmProof.drel base designs).
-Let tick_sim_f := tick_sim_f base opts NOMEM NOFPU NONARROW designs OKF WF.
-Let answer_sim_f := answer_sim_f base opts NOMEM NOFPU NONARROW designs OKF.
+Let tick_sim_f := tick_sim_f base opts NOMEM NOFPU designs OKF WF.
+Let answer_sim_f := answer_sim_f base opts NOMEM NOFPU designs OKF.
 
 Lemma dev_tick_f wa se1 se2 q1 q2 d d' k:
   GS.match_senv cc_compcert wa se1 se2 ->
@@ -324,7 +342,6 @@ Variable base: Values.block -> Z.
 Variable opts: options.
 Hypothesis NOMEM: o_memport opts = false.
 Hypothesis NOFPU: o_fports opts = O.
-Hypothesis NONARROW: o_narrow opts = false.
 Variable designs: list (kdesign * RTL.function).
 Hypothesis OKF: designs_ok_fast opts designs.
 Hypothesis WF: designs_wf designs.
@@ -344,8 +361,8 @@ Hypothesis ext_mmio_sig: forall se s q kk b,
   (Genv.find_symbol se (mmio_read_ident kk) = Some b -> cq_sg q = mmio_read_sig kk) /\
   (Genv.find_symbol se (mmio_write_ident kk) = Some b -> cq_sg q = mmio_write_sig kk).
 
-Let dev_tick_f := dev_tick_f base opts NOMEM NOFPU NONARROW designs OKF WF.
-Let dev_answer_f := dev_answer_f base opts NOMEM NOFPU NONARROW designs OKF.
+Let dev_tick_f := dev_tick_f base opts NOMEM NOFPU designs OKF WF.
+Let dev_answer_f := dev_answer_f base opts NOMEM NOFPU designs OKF.
 
 Theorem kasm_fsim_fast:
   GS.forward_simulation cc_compcert L1 L2 ->
