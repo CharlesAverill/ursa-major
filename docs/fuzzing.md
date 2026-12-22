@@ -268,3 +268,12 @@ model, behind the simulated bus and `ursa/board/ursa_fpu_sim.v`:
 
 This tests the parts that the theorems trust: the `.kir` printer and
 reader, and Kôika's Verilog printer.
+
+**On the CompCert 3.18 base (2026-12-22).** The first full runs of the
+proved compiler after its move from CompCert 3.13 to 3.18, on the
+Cuttlesim models:
+
+| run | what | result |
+|---|---|---|
+| g1 | the default compiler | **1743/1743 PASS** |
+| g2 | the flags of f16 (every verified option) | **1743/1743 PASS** |
