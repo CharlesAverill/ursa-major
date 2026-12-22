@@ -3,7 +3,7 @@ Ursa Major is Copyright (c) 2026 Charles Averill.
 Ursa Major is built on the CompCert verified compiler, which is Copyright
 by Institut National de Recherche en Informatique et en Automatique (INRIA)
 and AbsInt Angewandte Informatik GmbH. Some files are adapted from CompCert,
-CompCertO, and CompCertOC, as noted in the files.
+CompCertO, and CompCertOC.
 
 All files in this directory are distributed under the same terms as
 CompCert: the INRIA Non-Commercial License Agreement given below. It allows
