@@ -236,15 +236,9 @@ Definition ret_kind (sg: signature) : option mmio_kind :=
     [saved] (its registers live after the call) in its own pseudo-registers -- which
     have the same numbers -- i.e. on the CPU stack, and writes it back
     afterwards. *)
-Definition service (sg: signature) (saved: list reg) (i: instruction) (loop: node) : bm node :=
-  (* the call's result register is not read: it is written back from the
-     result of the call *)
-  let uses := nodup_regs (instr_uses i ++
-                          match i with
-                          | Icall _ _ _ res _ => List.filter (fun r => negb (Pos.eqb r res)) saved
-                          | _ => nil
-                          end) in
-  bdo exec <-
+(** Execute [i] on the CPU, whose operands the stub's registers hold,
+    write back its results and resume the unit. *)
+Definition service_exec (sg: signature) (saved: list reg) (i: instruction) (loop: node) : bm node :=
     match i with
     | Iop op args res s =>
         bdo k <- writeback (res :: nil) s loop; emit (Iop op args res k)
@@ -269,8 +263,21 @@ Definition service (sg: signature) (saved: list reg) (i: instruction) (loop: nod
     | Inop s => resume_at s loop
     | Ijumptable r tbl => emit (Ijumptable r tbl)  (* not reached: native *)
     | Ireturn o => emit (Ireturn o)                (* not reached: native *)
-    end;
-  bfold_right read_reg uses exec.
+    end.
+
+(** The registers that the service of [i] reads from the unit. *)
+Definition service_reads (saved: list reg) (i: instruction) : list reg :=
+  (* the call's result register is not read: it is written back from the
+     result of the call *)
+  nodup_regs (instr_uses i ++
+              match i with
+              | Icall _ _ _ res _ => List.filter (fun r => negb (Pos.eqb r res)) saved
+              | _ => nil
+              end).
+
+Definition service (sg: signature) (saved: list reg) (i: instruction) (loop: node) : bm node :=
+  bdo exec <- service_exec sg saved i loop;
+  bfold_right read_reg (service_reads saved i) exec.
 
 Definition dispatch (sg: signature) (saved: node -> list reg) (c: code) (upcalls: list node) (loop: node) : bm node :=
   bfold_right
@@ -278,6 +285,46 @@ Definition dispatch (sg: signature) (saved: node -> list reg) (c: code) (upcalls
        match c!n with
        | Some i =>
            bdo site <- service sg (saved n) i loop;
+           emit (Icond (Ccompluimm Ceq (Int64.repr (Zpos n))) (r_pc :: nil) site next)
+       | None => bret next
+       end)
+    upcalls loop.
+
+(** The registers whose values the stub keeps itself, among [cand]: those
+    that no instruction of the unit (at a node not in [upcalls]) defines.
+    The stub starts with the function's registers and executes every
+    instruction that defines them, so its copies are current: it writes
+    them back to the unit after a call, but never reads them. *)
+Definition ndefs (i: instruction) : list reg :=
+  match i with
+  | Iop _ _ r _ | Iload _ _ _ r _ | Icall _ _ _ r _ | Ibuiltin _ _ (BR r) _ => r :: nil
+  | _ => nil
+  end.
+
+Definition stub_keep (f: function) (upcalls: list node) (cand: list reg) : PTree.t unit :=
+  let m := max_reg_function f in
+  let ups := List.fold_left (fun t n => PTree.set n tt t) upcalls (PTree.empty unit) in
+  PTree.fold (fun k n i =>
+                match ups!n with
+                | Some _ => k
+                | None => List.fold_left (fun k r => PTree.remove r k) (ndefs i) k
+                end) f.(fn_code)
+    (List.fold_left (fun k r => if Pos.leb r m then PTree.set r tt k else k) cand (PTree.empty unit)).
+
+Definition kept (keep: PTree.t unit) (r: reg) : bool :=
+  match keep!r with Some _ => true | None => false end.
+
+Definition service_keep (keep: PTree.t unit) (sg: signature) (saved: list reg) (i: instruction) (loop: node) : bm node :=
+  bdo exec <- service_exec sg saved i loop;
+  bfold_right read_reg (List.filter (fun r => negb (kept keep r)) (service_reads saved i)) exec.
+
+Definition dispatch_keep (keep: PTree.t unit) (sg: signature) (saved: node -> list reg) (c: code)
+                         (upcalls: list node) (loop: node) : bm node :=
+  bfold_right
+    (fun n next =>
+       match c!n with
+       | Some i =>
+           bdo site <- service_keep keep sg (saved n) i loop;
            emit (Icond (Ccompluimm Ceq (Int64.repr (Zpos n))) (r_pc :: nil) site next)
        | None => bret next
        end)
@@ -307,7 +354,7 @@ Definition stub_code (f: function) (live: PMap.t Regset.t) (upcalls: list node) 
     CPU knows): the stub computes them itself before START and sends
     them with the registers live at entry. *)
 Definition stub_code_pro (f: function) (live: PMap.t Regset.t) (upcalls: list node)
-                         (pro: list (reg * operation)) : bm node :=
+                         (pro: list (reg * operation)) (keep: PTree.t unit) : bm node :=
   bdo loop <- reserve;
   (* DONE: read [ret] and return *)
   bdo n_done <-
@@ -316,10 +363,9 @@ Definition stub_code_pro (f: function) (live: PMap.t Regset.t) (upcalls: list no
     | Some k => bdo n <- emit (Ireturn (Some r_ret)); mmio_read k (kreg_index KRret) r_ret n
     end;
   (* UPCALL: read [pc] and dispatch *)
-  (* every register live across a call is saved: the environment may
-     change the unit's registers while the call runs (a register of the
-     prologue holding a global address included) *)
-  bdo n_disp <- dispatch f.(fn_sig) (live_after live) f.(fn_code) upcalls loop;
+  (* every register live across a call is written back after it: the
+     environment may change the unit's registers while the call runs *)
+  bdo n_disp <- dispatch_keep keep f.(fn_sig) (live_after live) f.(fn_code) upcalls loop;
   bdo n_upcall <- mmio_read MK_i64 (kreg_index KRpc) r_pc n_disp;
   bdo n_isup <- emit (Icond (Ccompluimm Ceq (Int64.repr st_upcall)) (r_status :: nil) n_upcall loop);
   bdo n_isdone <- emit (Icond (Ccompluimm Ceq (Int64.repr st_done)) (r_status :: nil) n_done n_isup);
@@ -395,6 +441,12 @@ Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res func
   OK (mkfunction f.(fn_sig) f.(fn_params) f.(fn_stacksize) s.(b_code) entry)
   end.
 
+(** The registers that the stub keeps if it can ([stub_keep]; any choice
+    is correct): all of them.  Those that qualify are mostly base
+    addresses (the prologue's), parameters, and values that the CPU
+    loads. *)
+Definition keep_cand (f: function) (pro: list (reg * operation)) : list reg := used_regs f.
+
 (** The stub of a fast unit [d] (HWFast.v), whose prologue is [pro]. *)
 Definition transl_stub_pro (id: ident) (f: function) (d: kdesign) (pro: list (reg * operation)) : res function :=
   if negb (stub_bounds_ok f) then Error (msg "function too large for a hardware unit") else
@@ -416,6 +468,7 @@ Definition transl_stub_pro (id: ident) (f: function) (d: kdesign) (pro: list (re
   let r6 := Pos.succ r5 in
   let r7 := Pos.succ r6 in
   let (entry, s) := stub_code_pro (unit_id_of id) env r1 r2 r3 r4 r5 r6 r7 f live d.(kd_upcalls) pro
+                              (stub_keep f d.(kd_upcalls) (keep_cand f pro))
                               (mkbstate 1%positive (PTree.empty instruction)) in
   OK (mkfunction f.(fn_sig) f.(fn_params) f.(fn_stacksize) s.(b_code) entry)
   end.

@@ -738,8 +738,16 @@ not change.
   nothing but re-entrant activations of the same stub writing the
   unit's registers during the call, which the interface convention does
   not guarantee: the environment may hand back any ready device state.
-  `stub_code_pro` now saves every register live across a call, as
-  `stub_code` does.
+  `stub_code_pro` now restores every register live across a call.
+
+  It does not read them all back first. The stub keeps its own copy of
+  any register that only the CPU defines (`stub_keep`: no instruction of
+  the unit defines it), since it starts with the function's registers
+  and executes every instruction that defines one. The relation `ms_hw`
+  says that these copies equal the source's registers (`native_keep`:
+  the unit's instructions do not change them). This removes up to a
+  quarter of the MMIO reads (md5) at the same cycle count, for any
+  choice of registers to keep.
 
 * *End to end* (`ursa/theories-oc/UrsaFastEnd.v`, step 5, proved, no
   admits). **`ursa_fast_correct`** is `ursa_correct`'s statement for

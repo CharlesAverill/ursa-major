@@ -309,10 +309,15 @@ Qed.
 #[local] Hint Resolve mmio_read_good mmio_write_good mmio_write_const_good read_reg_good
   write_reg_good resume_at_good writeback_good : good.
 
+Lemma service_exec_good sg saved i loop: good (service_exec uid env r_unit r_idx r_tmp r_void sg saved i loop).
+Proof. unfold service_exec. destruct i; eauto 10 with good. Qed.
+
+#[local] Hint Resolve service_exec_good : good.
+
 Lemma service_good sg saved i loop: good (service uid env r_unit r_idx r_tmp r_void sg saved i loop).
 Proof.
   unfold service. apply bbind_good.
-  - destruct i; eauto 10 with good.
+  - apply service_exec_good.
   - intros; apply bfold_right_good; intros; apply read_reg_good.
 Qed.
 
@@ -397,11 +402,10 @@ Qed.
 Ltac emit_then H :=
   bsplit H; eexists; split; [eapply emit_sat; eauto | eapply writeback_sat; eauto].
 
-Lemma service_sat sg saved i loop:
-  sat (service uid env r_unit r_idx r_tmp r_void sg saved i loop) (fun c n => service_at c n saved i loop).
+Lemma service_exec_sat sg saved i loop:
+  sat (service_exec uid env r_unit r_idx r_tmp r_void sg saved i loop) (fun c n => exec_at c saved i n loop).
 Proof.
-  intros s n s' H W c INCL. unfold service in H. cbv zeta in H.
-  destruct i; cbv beta iota in H; bsplit H; exists x; (split; [eapply reads_sat; eauto|]); clear H; cbn.
+  intros s x s' E W c INCL. unfold service_exec in E. destruct i; cbv beta iota in E; cbn.
   - eapply resume_sat; eauto.
   - emit_then E.
   - emit_then E.
@@ -415,6 +419,14 @@ Proof.
     + eapply writeback_sat; eauto.
   - eapply emit_sat; eauto.
   - eapply emit_sat; eauto.
+Qed.
+
+Lemma service_sat sg saved i loop:
+  sat (service uid env r_unit r_idx r_tmp r_void sg saved i loop) (fun c n => service_at c n saved i loop).
+Proof.
+  intros s n s' H W c INCL. unfold service in H.
+  bsplit H.
+  exists x. split; [eapply reads_sat; eauto | eapply service_exec_sat; eauto].
 Qed.
 
 Lemma dispatch_sat sg saved fc l loop:

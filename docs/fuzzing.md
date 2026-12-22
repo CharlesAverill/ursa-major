@@ -225,3 +225,16 @@ build timeout**, in 3,916 s (f8: 5,734 s). No output was wrong.
   The fix is to recompute those registers after a call rather than save
   them: a global's address is a constant, and the frame address is the
   same within an activation.
+
+**The proved optimizations (2026-12-22).** Three runs:
+
+| run | flags | result |
+|---|---|---|
+| f10 | proved configuration, before `-fhw-sched` was proved: `-fhw-fast -fno-hw-memport -fhw-inline -fhw-inline-loops -fhw-unroll -fhw-narrow` | **1743/1743 PASS** |
+| f11 | the same with the verified `-fhw-sched` | **1743/1743 PASS** |
+| f12 | every flag, including the unproved memory and FPU ports | 1742 PASS, 1 build timeout (`ammunition_arithm_test`, as in f9) |
+
+The timeout is fixed since: the stub keeps the registers that only the
+CPU defines instead of reading them back at every upcall. The stub of
+`ammunition_arithm_test` went from 96,186 to 56,133 RTL nodes, and it
+builds in 160 s.

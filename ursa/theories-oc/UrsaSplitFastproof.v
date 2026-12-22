@@ -173,6 +173,10 @@ Hypothesis NOMEM: o_memport opts = false.
 Hypothesis NOFPU: o_fports opts = O.
 Variable units: int -> option function.
 
+(** The registers that the stub of [f] keeps itself. *)
+Definition hkeep (f: function) (upcalls: list node) : PTree.t unit :=
+  stub_keep f upcalls (keep_cand f (fst (prologue_of f))).
+
 Record hw_data (id: ident) (f tf: function) (env: regenv) (live: PMap.t Regset.t)
                (upcalls: list node) (sn: stub_nodes) : Prop := {
   hd_unit: units (uid_of id) = Some f;
@@ -188,8 +192,9 @@ Record hw_data (id: ident) (f tf: function) (env: regenv) (live: PMap.t Regset.t
   hd_params: tf.(fn_params) = f.(fn_params);
   hd_stack: tf.(fn_stacksize) = f.(fn_stacksize);
   hd_shape: stub_shape_pro (stub_params id f env) tf.(fn_code) f live upcalls
-                           (fst (prologue_of f)) tf.(fn_entrypoint) sn;
+                           (fst (prologue_of f)) (hkeep f upcalls) tf.(fn_entrypoint) sn;
   hd_complete: forall n i, f.(fn_code)!n = Some i -> needs_upcall i = true -> In n upcalls;
+  hd_sound: forall n i, f.(fn_code)!n = Some i -> In n upcalls -> needs_upcall i = true;
   hd_mmio: mmio_decls_ok tp = true;
   hd_tf: type_function f = OK env;
   hd_exact: types_exact f env = true
@@ -673,11 +678,13 @@ Definition pending (stk: list stackframe) (sp: val) (rs: regset) (m: mem) : RTL.
 
 Lemma exec_loop stk sp rs m d:
   exists rs',
-  Plus TL (State stk tf sp (sn_loop sn) rs m, d) E0 (pending stk sp rs' m, d).
+  Plus TL (State stk tf sp (sn_loop sn) rs m, d) E0 (pending stk sp rs' m, d) /\ below rs rs'.
 Proof.
   destruct SH as [_ _ L PO _ _ _ _ _].
-  eexists. eapply plus_left. tstep. eapply exec_Inop. exact L.
-  apply plus_star. eapply exec_read_call. exact PO. reflexivity.
+  eexists. split.
+  - eapply plus_left. tstep. eapply exec_Inop. exact L.
+    apply plus_star. eapply exec_read_call. exact PO. reflexivity.
+  - eapply below_trans; apply below_set; apply sr_plt.
 Qed.
 
 Lemma exec_tick stk sp rs m d x':
@@ -706,6 +713,7 @@ Lemma exec_writeback_pending stk sp n defs succ rs m d:
   (forall r, In r defs -> Ple r mr) -> Zpos succ < two_p 62 -> Ple succ (max_pc_function f) ->
   exists rs' d',
      Plus TL (State stk tf sp n rs m, d) E0 (pending stk sp rs' m, d')
+  /\ below rs rs'
   /\ others_same d d'
   /\ vu_status (d' u) = vu_status (d u) /\ vu_cmd (d' u) = cmd_resume /\ vu_pc (d' u) = succ
   /\ (forall r, In r defs -> (vu_regs (d' u)) # r = rs # r)
@@ -715,23 +723,24 @@ Proof.
   destruct (exec_writes stk sp defs n k rs m d W B)
     as (rs1 & d1 & S1 & B1 & O1 & ST1 & CM1 & PC1 & RT1 & IN1 & OUT1).
   destruct (exec_resume stk sp k succ (sn_loop sn) rs1 m d1 R S SM) as (rs2 & d2 & S2 & B2 & O2 & E2).
-  destruct (exec_loop stk sp rs2 m d2) as (rs3 & S3).
+  destruct (exec_loop stk sp rs2 m d2) as (rs3 & S3 & B3).
   exists rs3, d2. split.
   { eapply star_plus_trans. exact S1. eapply plus_trans. exact S2. exact S3. reflexivity. reflexivity. }
+  split. { eapply below_trans. exact B1. eapply below_trans; eauto. }
   split. { eapply others_same_trans; eauto. }
   rewrite E2; cbn. repeat split; auto.
 Qed.
 
 Lemma exec_dispatch stk sp l n pc i rs m d:
-  dispatch_at P c (fn_code f) (live_after live) n l (sn_loop sn) ->
+  dispatch_keep_at P c (hkeep f upcalls) (fn_code f) (live_after live) n l (sn_loop sn) ->
   In pc l -> (fn_code f)!pc = Some i ->
   rs # (sr5 f) = Vlong (Int64.repr (Zpos pc)) ->
   exists site,
      Star TL (State stk tf sp n rs m, d) E0 (State stk tf sp site rs m, d)
-  /\ service_at P c site (live_after live pc) i (sn_loop sn).
+  /\ service_keep_at P c (hkeep f upcalls) site (live_after live pc) i (sn_loop sn).
 Proof.
   revert n. induction l as [|x l IH]; intros n D IN C R; [contradiction|].
-  cbn [dispatch_at] in D. destruct ((fn_code f)!x) as [ix|] eqn:CX.
+  cbn [dispatch_keep_at] in D. destruct ((fn_code f)!x) as [ix|] eqn:CX.
   - destruct D as (site & next & CI & SV & D').
     destruct (peq x pc) as [E|NE].
     + subst x. rewrite C in CX. inv CX. exists site. split; auto.
@@ -754,7 +763,8 @@ Lemma exec_upcall_dispatch stk sp rs m d pc i:
   (fn_code f)!pc = Some i -> needs_upcall i = true ->
   exists site rs',
      Plus TL (pending stk sp rs m, d) E0 (State stk tf sp site rs' m, d)
-  /\ service_at P c site (live_after live pc) i (sn_loop sn).
+  /\ below rs rs'
+  /\ service_keep_at P c (hkeep f upcalls) site (live_after live pc) i (sn_loop sn).
 Proof.
   intros ST CM PC C NU.
   destruct SH as [_ _ _ _ ISD ISU UP DISP _].
@@ -768,7 +778,10 @@ Proof.
   destruct (exec_dispatch stk sp upcalls (sn_disp sn) pc i rs2 m d DISP) as (site & S & SV).
   eapply hd_complete; eauto. exact C.
   unfold rs2. rewrite Regmap.gss, vread_pc, PC. reflexivity.
-  exists site, rs2. split; auto.
+  exists site, rs2. split; [|split; auto].
+  2: { unfold rs2, rs1. eapply below_trans; [|apply below_set; apply sr_plt].
+       eapply below_trans; [|apply below_set; apply sr_plt].
+       eapply below_trans; [|apply below_set; apply sr_plt]. apply below_set; apply sr_plt. }
   eapply plus_trans. apply exec_poll; auto.
   eapply plus_left. tstep. eapply exec_Icond. exact ISD.
   change (sp_status P) with (sr4 f). cbn [List.map]. unfold rs1. rewrite Regmap.gss, ST. apply eval_ccompluimm_eq. reflexivity.
@@ -908,6 +921,7 @@ Inductive match_stackframes: list stackframe -> list stackframe -> Prop :=
       writeback_at (stub_params id f env) tf.(fn_code) k
                    (res :: List.filter (fun r => negb (Pos.eqb r res)) (live_after live n)) pc (sn_loop sn) ->
       (forall r, In r (live_after live n) -> r <> res -> rs' # r = rs # r) ->
+      (forall r, kept (hkeep f upcalls) r = true -> r <> res -> rs' # r = rs # r) ->
       match_stackframes stk stk' ->
       match_stackframes (Stackframe res f sp pc rs :: stk) (Stackframe res tf sp k rs' :: stk').
 
@@ -945,6 +959,8 @@ Inductive match_states: nat -> RTL.state -> (RTL.state * vdev) -> Prop :=
               (xhead (d (uid_of id)) h) fuel first cenv cd nb x ->
       vu_pc x = pc ->
       agree (livein f live pc) (vu_regs x) rs ->
+      (* the stub's copies of the registers it keeps *)
+      (forall r, kept (hkeep f upcalls) r = true -> rs' # r = rs # r) ->
       match_states fuel (State stk f sp pc rs m) (pending id f tf sn stk' sp rs' m, d).
 
 Lemma ckind_next_native f fuel first env cd nb n fuel' env' cd' nb' i:
@@ -978,6 +994,21 @@ Qed.
 
 Lemma fast_upcall_needs i: fast_upcall opts i = needs_upcall i.
 Proof. rewrite (fast_upcall_eq opts NOMEM NOFPU). apply fast_upcall_nomem; auto. Qed.
+
+Lemma fast_upcall_nodes_sound f pcw n i:
+  f.(fn_code)!n = Some i -> In n (fast_upcall_nodes opts f pcw) -> needs_upcall i = true.
+Proof.
+  intros C. unfold fast_upcall_nodes. rewrite PTree.fold_spec.
+  assert (G: forall l acc,
+    In n (fold_left (fun a p => if fast_upcall opts (snd p) then fst p :: a else a) l acc) ->
+    In n acc \/ exists i0, In (n, i0) l /\ fast_upcall opts i0 = true).
+  { induction l as [|[n0 i0] l IH]; intros acc IN; cbn in *; auto.
+    destruct (IH _ IN) as [IN'|(j & J & U)]; [|right; eauto].
+    destruct (fast_upcall opts i0) eqn:U; auto. destruct IN' as [<-|IN']; auto. right; eauto. }
+  intros IN. destruct (G _ _ IN) as [[]|(j & J & U)].
+  apply PTree.elements_complete in J. assert (j = i) by congruence. subst j.
+  rewrite <- fast_upcall_needs. exact U.
+Qed.
 
 Lemma fast_upcall_nodes_complete f pcw n i:
   f.(fn_code)!n = Some i -> needs_upcall i = true -> In n (fast_upcall_nodes opts f pcw).
@@ -1029,6 +1060,24 @@ Qed.
 
 Lemma nregs_agree S regs rs: wt_regset env rs -> agree S regs rs -> agree S (nregs nw regs) rs.
 Proof. intros W A r IN. apply nregs_agree1; auto. Qed.
+
+Local Notation keeps := (fun r => kept (hkeep f upcalls) r = true).
+
+Lemma keep_below r: keeps r -> Ple r mr.
+Proof. intros K. apply (proj1 (stub_keep_ok _ _ _ _ K)). Qed.
+
+(** Native instructions do not define the registers that the stub keeps. *)
+Lemma native_keep stk sp pc rs m t pc' rs' m' i:
+  RTL.step ge (State stk f sp pc rs m) t (State stk f sp pc' rs' m') ->
+  f.(fn_code)!pc = Some i -> needs_upcall i = false ->
+  forall r, keeps r -> rs' # r = rs # r.
+Proof.
+  intros STEP C NU r K. destruct (stub_keep_ok _ _ _ _ K) as [_ ND].
+  specialize (ND _ _ C (fun IN => ltac:(rewrite (hd_sound _ _ _ _ _ _ _ HW _ _ C IN) in NU; discriminate))).
+  inv STEP; match goal with H: (fn_code f)!_ = Some _ |- _ => rewrite C in H; inv H end;
+    cbn in NU, ND; try discriminate; auto.
+  apply Regmap.gso. intro; subst; auto.
+Qed.
 
 (** Native instructions keep the source's registers well typed. *)
 Lemma native_wt stk sp pc rs m t pc' rs' m' i:
@@ -1154,18 +1203,23 @@ Lemma upcall_service sp pc i m stk' rs' d:
   exists exec rs3,
      Plus TL (pending id f tf sn stk' sp rs' m, d) E0 (State stk' tf sp exec rs3 m, d)
   /\ exec_at P tf.(fn_code) (live_after live pc) i exec (sn_loop sn)
-  /\ (forall r, In r (service_uses (live_after live pc) i) -> rs3 # r = (vu_regs (d u)) # r).
+  /\ (forall r, In r (service_uses (live_after live pc) i) -> ~ keeps r -> rs3 # r = (vu_regs (d u)) # r)
+  /\ (forall r, keeps r -> rs3 # r = rs' # r).
 Proof.
   intros ST CM PC C NU TYU.
   destruct (exec_upcall_dispatch id f tf env live upcalls sn HW stk' sp rs' m d pc i ST CM PC C NU)
-    as (site & rs2 & S2 & (exec & RD & EX)).
+    as (site & rs2 & S2 & B2 & (exec & RD & EX)).
   destruct (exec_reads id f tf env live upcalls sn HW stk' sp _ site exec rs2 m d RD)
-    as (rs3 & S3 & IN3 & _).
-  intros r IN. eapply uses_bounded; eauto.
-  intros r IN. auto.
+    as (rs3 & S3 & IN3 & OUT3).
+  intros r IN. apply filter_In in IN as [IN _]. eapply uses_bounded; eauto.
+  intros r IN. apply filter_In in IN as [IN _]. auto.
   exists exec, rs3. split.
   { eapply plus_star_trans. exact S2. exact S3. reflexivity. }
-  split; auto.
+  split; auto. split.
+  - intros r IN NK. apply IN3. apply filter_In. split; auto.
+    destruct (kept (hkeep f upcalls) r) eqn:K; auto; exfalso; auto.
+  - intros r K. rewrite OUT3; [apply B2; apply keep_below; auto | | apply keep_below; auto].
+    intros IN. apply filter_In in IN as [_ N]. cbn beta in K. rewrite K in N. discriminate.
 Qed.
 
 (** Back to waiting on the unit, resumed at node [s] (a head), after the
@@ -1178,13 +1232,14 @@ Lemma resume_suffix stk stk' sp n defs s rs rs3 m d2 pc i:
   others_ready d2 u -> vu_status (d2 u) <> st_busy ->
   (forall r, Regset.In r (L s) -> In r defs -> rs3 # r = rs # r) ->
   (forall r, Regset.In r (L s) -> ~ In r defs -> (vu_regs (d2 u)) # r = rs # r) ->
+  (forall r, keeps r -> rs3 # r = rs # r) ->
   exists s2',
      Plus TL (State stk' tf sp n rs3 m, d2) E0 s2'
   /\ match_states bf (State stk f sp s rs m) s2'.
 Proof.
-  intros WB B C NU SUCC MS OR NB IN OUT.
+  intros WB B C NU SUCC MS OR NB IN OUT KP.
   destruct (exec_writeback_pending id f tf env live upcalls sn HW stk' sp n defs s rs3 m d2 WB B)
-    as (rs4 & d3 & S & O3 & ST3 & CM3 & PC3 & IN3 & OUT3).
+    as (rs4 & d3 & S & B4 & O3 & ST3 & CM3 & PC3 & IN3 & OUT3).
   eapply succ_small; eauto. eapply succ_le; eauto.
   exists (pending id f tf sn stk' sp rs4 m, d3). split; auto.
   eapply ms_hw with (h := s) (x := xhead (d3 u) s); eauto.
@@ -1195,7 +1250,12 @@ Proof.
   - intros r LR. cbn. destruct (In_dec peq r defs).
     + rewrite IN3; auto.
     + rewrite OUT3; auto.
+  - intros r K. rewrite (B4 r (keep_below r K)). auto.
 Qed.
+
+(** A definition by the CPU is made by the stub too. *)
+Lemma keep_set (rs3 rs: regset) d v r: (keeps r -> rs3 # r = rs # r) -> keeps r -> (rs3 # d <- v) # r = (rs # d <- v) # r.
+Proof. intros E K. rewrite !Regmap.gsspec. destruct (peq r d); auto. Qed.
 
 Lemma ready_upcall x: vu_status x = st_upcall -> vu_cmd x = cmd_none -> vready x.
 Proof. intros A B. split; auto. rewrite A. unfold st_upcall, st_busy. lia. Qed.
@@ -1217,6 +1277,7 @@ Lemma hw_block stk sp pc rs m t s' stk' rs' d h fuel first cenv cd nb x:
   vprefix opts ff m bf true (PTree.empty _) O nb0 (xhead (d u) h) fuel first cenv cd nb x ->
   vu_pc x = pc ->
   agree (L pc) (vu_regs x) rs ->
+  (forall r, keeps r -> rs' # r = rs # r) ->
   wt_regset env rs ->
   ckind opts ff fuel first cenv cd nb pc <> KStop ->
   RTL.step ge (State stk f sp pc rs m) t s' ->
@@ -1224,7 +1285,7 @@ Lemma hw_block stk sp pc rs m t s' stk' rs' d h fuel first cenv cd nb x:
                   \/ (Star TL (pending id f tf sn stk' sp rs' m, d) t s2' /\ (i' < fuel)%nat))
               /\ match_states i' s' s2'.
 Proof.
-  intros MS OR UA HD PF PC AG WTRS NS STEP.
+  intros MS OR UA HD PF PC AG KP WTRS NS STEP.
   destruct (vprefix_exits opts NOMEM ff (pc_width ff) _ _ _ _ _ _ _ _ _ _ _ _ _ PF eq_refl)
     as (BX & CX & RX & _).
   cbn [vu_cmd vu_ret xhead] in CX, RX.
@@ -1259,7 +1320,8 @@ Proof.
       - eapply others_ready_same; eauto.
       - left. rewrite E2. cbn. split; auto. split; [congruence|auto].
       - apply vprefix_refl.
-      - cbn. rewrite E2. cbn. apply nregs_agree; auto. eapply native_wt; eauto. }
+      - cbn. rewrite E2. cbn. apply nregs_agree; auto. eapply native_wt; eauto.
+      - intros r Kr. rewrite KP by auto. symmetry. exact (native_keep _ _ _ _ _ _ _ _ _ _ STEP C NU r Kr). }
     assert (UPC: needs_upcall i = true ->
       exists exec rs3 d2,
          Plus TL (pending id f tf sn stk' sp rs' m, d) E0 (State stk' tf sp exec rs3 m, d2)
@@ -1267,7 +1329,8 @@ Proof.
       /\ others_ready d2 u /\ vready (d2 u) /\ vu_status (d2 u) <> st_busy
       /\ (forall r, (vu_regs x) # r = rs # r -> (vu_regs (d2 u)) # r = rs # r)
       /\ (forall r, In r (instr_uses i) -> rs3 # r = rs # r)
-      /\ (forall r, In r (service_uses (live_after live pc) i) -> rs3 # r = rs # r)).
+      /\ (forall r, In r (service_uses (live_after live pc) i) -> rs3 # r = rs # r)
+      /\ (forall r, keeps r -> rs3 # r = rs # r)).
     { intros NU.
       set (x2 := mkvunit st_upcall (vu_cmd x) (vu_pc x) (vu_ret x) (vu_regs x)).
       assert (T: vtick ff m x x2) by (apply vtick_upcall with i; auto; rewrite PC; exact C).
@@ -1286,19 +1349,23 @@ Proof.
       }
       assert (TYU: forall r, In r (service_uses (live_after live pc) i) -> Val.has_type (vu_regs (d2 u)) # r (env r)).
       { intros r IN. rewrite SU by auto. apply WTRS. }
-      destruct (upcall_service sp pc i m stk' rs' d2) as (exec & rs3 & S3 & EX & IN3); auto.
+      destruct (upcall_service sp pc i m stk' rs' d2) as (exec & rs3 & S3 & EX & IN3 & KP3); auto.
       { rewrite E2. reflexivity. }
       { rewrite E2. cbn. exact CX. }
       { rewrite E2. cbn. exact PC. }
+      assert (ALL3: forall r, In r (service_uses (live_after live pc) i) -> rs3 # r = rs # r).
+      { intros r IN. destruct (kept (hkeep f upcalls) r) eqn:Kr.
+        - rewrite KP3, KP; auto.
+        - rewrite IN3; auto. rewrite Kr. discriminate. }
       exists exec, rs3, d2. split.
       { eapply plus_trans. exact S2. exact S3. reflexivity. }
       split; auto. split. eapply others_ready_same; eauto.
       split. apply ready_upcall; rewrite E2; cbn; auto.
       split. rewrite E2. cbn. unfold st_upcall, st_busy. lia.
       split; auto. split.
-      - intros r IN. assert (IN': In r (service_uses (live_after live pc) i)). 2: { rewrite IN3; auto. }
+      - intros r IN. assert (IN': In r (service_uses (live_after live pc) i)). 2: { apply ALL3; auto. }
         unfold service_uses. rewrite nodup_regs_in. apply in_or_app; auto.
-      - intros r IN. rewrite IN3; auto. }
+      - split; [exact ALL3|]. intros r Kr. rewrite KP3, KP; auto. }
     pose proof STEP as STEP0.
     inv STEP; match goal with H: (fn_code f)!_ = Some _ |- _ => rewrite C in H; inv H end;
     try (match goal with H: Genv.find_funct ge _ = Some _ |- _ => rename H into FF end);
@@ -1309,7 +1376,7 @@ Proof.
       destruct (tr_operation op args) as [e|] eqn:TR.
       * apply NATIVE; [cbn; rewrite TR; auto | congruence].
       * assert (NU: needs_upcall (Iop op args res pc') = true) by (cbn; rewrite TR; auto).
-        destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & _).
+        destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & _ & K3).
         edestruct (resume_suffix stk stk' sp k (res :: nil) pc' (rs # res <- v) (rs3 # res <- v) m d2)
           as (s2' & S' & M'); eauto.
         -- intros r [<- | []]. eapply max_reg_function_def; eauto; reflexivity.
@@ -1317,13 +1384,14 @@ Proof.
         -- intros r _ [<- | []]. rewrite !Regmap.gss; auto.
         -- intros r IN NIN. assert (r <> res) by (intro; subst; apply NIN; auto with coqlib).
            rewrite Regmap.gso by auto. apply RG2. after_tac AFTER.
+        -- intros r Kr. apply keep_set; auto.
         -- exists bf, s2'. split; [left|exact M'].
            eapply plus_trans. exact S. eapply plus_left. tstep. eapply exec_Iop. exact CE.
            rewrite (regs_agree_list _ rs) by auto. eauto.
            apply plus_star; eauto. reflexivity. reflexivity.
     + (* Iload *)
       match type of C with _ = Some ?i => assert (NU: needs_upcall i = true) by reflexivity end.
-      destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & _).
+      destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & _ & K3).
       edestruct (resume_suffix stk stk' sp k (dst :: nil) pc' (rs # dst <- v) (rs3 # dst <- v) m d2)
         as (s2' & S' & M'); eauto.
       * intros r [<- | []]. eapply max_reg_function_def; eauto; reflexivity.
@@ -1331,17 +1399,17 @@ Proof.
       * intros r _ [<- | []]. rewrite !Regmap.gss; auto.
       * intros r IN NIN. assert (r <> dst) by (intro; subst; apply NIN; auto with coqlib).
         rewrite Regmap.gso by auto. apply RG2. after_tac AFTER.
+      * intros r Kr. apply keep_set; auto.
       * exists bf, s2'. split; [left|exact M'].
         eapply plus_trans. exact S. eapply plus_left. tstep. eapply exec_Iload. exact CE.
         rewrite (regs_agree_list _ rs) by auto. eauto. eauto.
         apply plus_star; eauto. reflexivity. reflexivity.
     + (* Istore *)
       match type of C with _ = Some ?i => assert (NU: needs_upcall i = true) by reflexivity end.
-      destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & _).
+      destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & _ & K3).
       edestruct (resume_suffix stk stk' sp k nil pc' rs rs3 m' d2) as (s2' & S' & M'); eauto.
       * intros r [].
       * cbn; auto.
-      * intros r _ [].
       * intros r IN _. apply RG2. after_tac AFTER.
       * exists bf, s2'. split; [left|exact M'].
         eapply plus_trans. exact S. eapply plus_left. tstep. eapply exec_Istore. exact CE.
@@ -1350,7 +1418,7 @@ Proof.
         apply plus_star; eauto. reflexivity. reflexivity.
     + (* Icall *)
       match type of C with _ = Some ?i => assert (NU: needs_upcall i = true) by reflexivity end.
-      destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & SV3).
+      destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & SV3 & K3).
       destruct (find_function_translated _ fd FF) as (tfd & TF & MF).
       exists O. eexists (Callstate (Stackframe res tf sp k rs3 :: stk') _ rs##args m, d2). split.
       * left. eapply plus_right. apply plus_star; exact S. tstep. eapply exec_Icall_args. exact CE.
@@ -1363,12 +1431,12 @@ Proof.
       * eapply ms_call; auto.
         -- eapply msf_hw; eauto.
            intros r IN NE. apply SV3.
-           ++ unfold service_uses. rewrite nodup_regs_in. apply in_or_app. right.
-              apply filter_In. split; auto. apply negb_true_iff, Pos.eqb_neq. auto.
+           unfold service_uses. rewrite nodup_regs_in. apply in_or_app. right.
+           apply filter_In. split; auto. apply negb_true_iff, Pos.eqb_neq. auto.
         -- intros u'. destruct (Int.eq_dec u' u). subst; auto. apply OR2; auto.
     + (* Itailcall *)
       match type of C with _ = Some ?i => assert (NU: needs_upcall i = true) by reflexivity end.
-      destruct (UPC NU) as (exec & rs3 & d2 & S & CE & OR2 & RD2 & NB2 & RG2 & U3 & _).
+      destruct (UPC NU) as (exec & rs3 & d2 & S & CE & OR2 & RD2 & NB2 & RG2 & U3 & _ & K3).
       destruct (find_function_translated _ fd FF) as (tfd & TF & MF).
       exists O. eexists (Callstate stk' _ rs##args m', d2). split.
       * left. eapply plus_right. apply plus_star; exact S. tstep. eapply exec_Itailcall_args. exact CE.
@@ -1383,7 +1451,7 @@ Proof.
         intros u'. destruct (Int.eq_dec u' u). subst; auto. apply OR2; auto.
     + (* Ibuiltin *)
       match type of C with _ = Some ?i => assert (NU: needs_upcall i = true) by reflexivity end.
-      destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & _).
+      destruct (UPC NU) as (exec & rs3 & d2 & S & (k & CE & WB) & OR2 & RD2 & NB2 & RG2 & U3 & _ & K3).
       assert (NS' := no_splitlong id f tf env live upcalls sn HW _ _ _ _ _ C).
       edestruct (resume_suffix stk stk' sp k (params_of_builtin_res res) pc'
                    (regmap_setres res vres rs) (regmap_setres res vres rs3) m' d2) as (s2' & S' & M'); eauto.
@@ -1396,6 +1464,7 @@ Proof.
         -- rewrite Regmap.gso by (intro; subst; auto). apply RG2. after_tac AFTER.
         -- apply RG2. after_tac AFTER.
         -- contradiction.
+      * intros r Kr. destruct res; cbn; auto. apply keep_set; auto.
       * exists bf, s2'. split; [left|exact M'].
         eapply plus_trans. exact S. eapply plus_left. tstep. eapply exec_Ibuiltin. exact CE.
         eapply eval_builtin_args_agree; eauto.
@@ -1405,13 +1474,12 @@ Proof.
       destruct (tr_condition cond args) as [e|] eqn:TR.
       * apply NATIVE; [cbn; rewrite TR; auto | congruence].
       * assert (NU: needs_upcall (Icond cond args ifso ifnot) = true) by (cbn; rewrite TR; auto).
-        destruct (UPC NU) as (exec & rs3 & d2 & S & (k1 & k2 & CE & WB1 & WB2) & OR2 & RD2 & NB2 & RG2 & U3 & _).
+        destruct (UPC NU) as (exec & rs3 & d2 & S & (k1 & k2 & CE & WB1 & WB2) & OR2 & RD2 & NB2 & RG2 & U3 & _ & K3).
         edestruct (resume_suffix stk stk' sp (if b then k1 else k2) nil (if b then ifso else ifnot) rs rs3 m d2)
           as (s2' & S' & M'); eauto.
         -- destruct b; auto.
         -- intros r [].
         -- destruct b; cbn; auto.
-        -- intros r _ [].
         -- intros r IN _. apply RG2. eapply AFTER; eauto; try (destruct b; cbn; auto; fail); cbn; auto.
         -- exists bf, s2'. split; [left|exact M'].
            eapply plus_trans. exact S. eapply plus_left. tstep. eapply exec_Icond. exact CE.
@@ -1456,6 +1524,7 @@ Proof.
     exists fuel', (pending id f tf sn stk' sp rs' m, d). split.
     + right. split. apply star_refl. lia.
     + eapply ms_hw with (x := x'); eauto. eapply vprefix_snoc; eauto.
+      intros r Kr. rewrite KP by auto. symmetry. exact (native_keep _ _ _ _ _ _ _ _ _ _ STEP C NU r Kr).
 Qed.
 
 (** Any source step of a hardware function. *)
@@ -1465,13 +1534,14 @@ Lemma hw_step stk sp pc rs m t s' stk' rs' d h fuel first cenv cd nb x:
   vprefix opts ff m bf true (PTree.empty _) O nb0 (xhead (d u) h) fuel first cenv cd nb x ->
   vu_pc x = pc ->
   agree (L pc) (vu_regs x) rs ->
+  (forall r, keeps r -> rs' # r = rs # r) ->
   wt_regset env rs ->
   RTL.step ge (State stk f sp pc rs m) t s' ->
   exists i' s2', (Plus TL (pending id f tf sn stk' sp rs' m, d) t s2'
                   \/ (Star TL (pending id f tf sn stk' sp rs' m, d) t s2' /\ (i' < fuel)%nat))
               /\ match_states i' s' s2'.
 Proof.
-  intros MS OR UA HD PF PC AG WTRS STEP.
+  intros MS OR UA HD PF PC AG KP WTRS STEP.
   destruct (ckind opts ff fuel first cenv cd nb pc) eqn:K.
   2, 3: eapply hw_block; eauto; congruence.
   (* the chain stops before [pc]: the unit catches up first, then [pc] is a head *)
@@ -1535,7 +1605,7 @@ Proof.
   destruct (exec_loop id f tf env live upcalls sn HW stk' sp rs2 m
               (vupd d1 (uid_of id) (mkvunit (vu_status (d1 u)) (Int64.unsigned (Int64.repr cmd_start))
                                             (vu_pc (d1 u)) (vu_ret (d1 u)) (vu_regs (d1 u)))))
-    as (rs3 & S3).
+    as (rs3 & S3 & B3).
   eexists. split.
   - eapply star_plus_trans. exact S1. eapply plus_trans. exact S2. exact S3. reflexivity. reflexivity.
   - eapply ms_hw with (h := fast_entry f)
@@ -1552,6 +1622,7 @@ Proof.
       destruct (live_pro (fn_entrypoint f) (fst (prologue_of f)) pro_spec r IN) as [IN'|IN'].
       * apply in_or_app. right. apply in_or_app. left. unfold live_at_entry. apply elements_in. exact IN'.
       * apply in_or_app. right. apply in_or_app. right. exact IN'.
+    + intros r K. assert (Kr := keep_below r K). rewrite (B3 r Kr), (B2 r Kr). auto.
 Qed.
 
 Lemma hw_entry_pro stk stk' sp rs m d l send:
@@ -1613,11 +1684,12 @@ Lemma hw_return stk stk' res sp pc rs rs' n sig ros args k v m d:
   f.(fn_code)!n = Some (Icall sig ros args res pc) ->
   writeback_at P tf.(fn_code) k (res :: List.filter (fun r => negb (Pos.eqb r res)) (live_after live n)) pc (sn_loop sn) ->
   (forall r, In r (live_after live n) -> r <> res -> rs' # r = rs # r) ->
+  (forall r, keeps r -> r <> res -> rs' # r = rs # r) ->
   match_stackframes stk stk' -> all_ready d ->
   exists i' s2', Plus TL (Returnstate (Stackframe res tf sp k rs' :: stk') v m, d) E0 s2'
            /\ match_states i' (State stk f sp pc (rs # res <- v) m) s2'.
 Proof.
-  intros C WB FR MS AR.
+  intros C WB FR KF MS AR.
   assert (INF: forall r, In r (List.filter (fun r => negb (Pos.eqb r res)) (live_after live n)) <->
                          In r (live_after live n) /\ r <> res).
   { intros r. rewrite filter_In. rewrite negb_true_iff, Pos.eqb_neq. tauto. }
@@ -1634,6 +1706,7 @@ Proof.
     assert (LA: In r (live_after live n)).
     { unfold live_after. apply elements_in. eapply livein_succ; eauto. cbn; auto. }
     destruct (peq r res). left; auto. right. apply INF; auto.
+  - intros r Kr. rewrite !Regmap.gsspec. destruct (peq r res); auto.
   - exists bf, s2'. split; auto. eapply plus_left. tstep. constructor. apply plus_star; eauto. reflexivity.
 Qed.
 
@@ -1822,6 +1895,7 @@ Proof.
       try exact (type_function_correct _ _ TF).
     + exact (units_of_spec designs (HWFast.transl_function opts id f) f IN DISTINCT).
     + intros; eapply fast_upcall_nodes_complete; eauto.
+    + intros n i C IN0. eapply (fast_upcall_nodes_sound opts) with (pcw := O); [exact NOMEM | exact NOFPU | exact C | exact IN0].
     + apply split_mmio. intro E; rewrite E in IN; contradiction.
 Qed.
 
