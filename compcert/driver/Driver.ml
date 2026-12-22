@@ -47,6 +47,14 @@ let ursa_hwgen () =
       let here = Filename.concat (Filename.dirname Sys.executable_name) "ursa-hwgen" in
       if Sys.file_exists here then here else "ursa-hwgen"
 
+(* The C++ compiler and the linker for the simulation model: those of the
+   target ([aarch64-linux-gnu-g++] next to the linker driver
+   [aarch64-linux-gnu-gcc]). *)
+let ursa_tool name =
+  match Configuration.linker with
+  | gcc :: _ when Filename.check_suffix gcc "-gcc" -> Filename.chop_suffix gcc "gcc" ^ name
+  | _ -> name
+
 let ursa_process_designs sourcename designs =
   let kirfile = output_filename sourcename ~suffix:".kir" in
   let hwdir = output_filename sourcename ~suffix:".ursa" in
@@ -59,8 +67,9 @@ let ursa_process_designs sourcename designs =
   if rc <> 0 then command_error "ursa-hwgen" rc;
   if not !option_S then begin
     let obj = tmp_file ".o" in
-    let rc = command ["g++"; "-std=c++17"; "-O1"; "-w"; "-DNEEDS_BOOST_MULTIPRECISION"; "-I"; hwdir; "-c";
-                      Filename.concat hwdir "ursa_sim.cpp"; "-o"; obj] in
+    let rc = command ([ursa_tool "g++"; "-std=c++17"; "-O1"; "-w"; "-DNEEDS_BOOST_MULTIPRECISION"; "-I"; hwdir; "-c";
+                      Filename.concat hwdir "ursa_sim.cpp"; "-o"; obj]
+                     @ List.filter ((<>) "") (String.split_on_char ' ' (try Sys.getenv "URSA_CXXFLAGS" with Not_found -> ""))) in
     if rc <> 0 then command_error "g++ (hardware simulator)" rc;
     ursa_pending_bus := Some obj
   end
@@ -73,13 +82,13 @@ let ursa_merge_bus objname =
   | Some bus ->
       ursa_pending_bus := None;
       let tmp = tmp_file ".o" in
-      let rc = command ["ld"; "-r"; "-o"; tmp; objname; bus] in
+      let rc = command [ursa_tool "ld"; "-r"; "-o"; tmp; objname; bus] in
       if rc <> 0 then command_error "ld -r (hardware simulator)" rc;
       let rc = command ["cp"; tmp; objname] in
       if rc <> 0 then command_error "cp" rc
 
 (* The models are C++: link libstdc++ when (and only when) needed. *)
-let ursa_link_args = ["-Wl,--push-state,--as-needed"; "-lstdc++"; "-Wl,--pop-state"]
+let ursa_link_args = ["-Wl,--push-state,--as-needed"; "-lstdc++"; "-lm"; "-Wl,--pop-state"]
 
 (* From CompCert C AST to asm *)
 

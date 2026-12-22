@@ -9,15 +9,7 @@
     ones, past instructions that are independent of it ([indep]). *)
 
 Require Import Coqlib Maps AST Integers Memdata Op Registers RTL.
-
-(** * Address facts
-
-    What is known of a register that holds an address: the block (a
-    symbol's or the stack frame's) and, maybe, the offset. *)
-
-Inductive pbase : Type := Psym (id: ident) | Pstk.
-Definition fact : Type := (pbase * option Z)%type.
-Definition facts : Type := PTree.t fact.
+Require Export HWArch.
 
 Definition pbase_eq (a b: pbase) : bool :=
   match a, b with
@@ -38,38 +30,17 @@ Definition fact_le (p q: fact) : bool :=
 Definition weaker (k' k: facts) : bool :=
   PTree_Properties.for_all k' (fun r p => match k!r with Some q => fact_le p q | None => false end).
 
-(** The address computed by [a args]. *)
-Definition resolve (k: facts) (a: addressing) (args: list reg) : option fact :=
-  match a, args with
-  | Aglobal id ofs, nil => Some (Psym id, Some (Ptrofs.unsigned ofs))
-  | Ainstack ofs, nil => Some (Pstk, Some (Ptrofs.unsigned ofs))
-  | Aindexed n, r :: nil =>
-      match k!r with
-      | Some (b, Some o) => Some (b, Some (o + n))
-      | x => x
-      end
-  | Aindexed2 _, r1 :: r2 :: nil =>
-      match k!r1, k!r2 with
-      | Some (b, _), _ => Some (b, None)
-      | None, Some (b, _) => Some (b, None)
-      | None, None => None
-      end
-  | Aindexed2scaled _ _, r1 :: r2 :: nil =>
-      match k!r1 with
-      | Some (b, _) => Some (b, None)
-      | None => None
-      end
-  | _, _ => None
-  end.
-
 Definition setk (r: reg) (p: option fact) (k: facts) : facts :=
   match p with Some p => PTree.set r p k | None => PTree.remove r k end.
 
 Definition transfer (k: facts) (i: instruction) : facts :=
   match i with
-  | Iop (Oleal a) args res _ => setk res (resolve k a args) k
   | Iop Omove (r :: nil) res _ => setk res (k!r) k
-  | Iop _ _ res _ => PTree.remove res k
+  | Iop op args res _ =>
+      match op_addr op with
+      | Some a => setk res (resolve k a args) k
+      | None => PTree.remove res k
+      end
   | Iload _ _ _ dst _ => PTree.remove dst k
   | Icall _ _ _ res _ => PTree.remove res k
   | Ibuiltin _ _ (BR res) _ => PTree.remove res k
@@ -77,16 +48,6 @@ Definition transfer (k: facts) (i: instruction) : facts :=
   end.
 
 (** * Independence *)
-
-(** The offset of an addressing mode, apart from the rest. *)
-Definition aoffset (a: addressing) : option (Z * addressing) :=
-  match a with
-  | Aindexed n => Some (n, Aindexed 0)
-  | Aindexed2 n => Some (n, Aindexed2 0)
-  | Ascaled sc n => Some (n, Ascaled sc 0)
-  | Aindexed2scaled sc n => Some (n, Aindexed2scaled sc 0)
-  | _ => None
-  end.
 
 (** Accesses of [s1] and [s2] bytes at offsets [o1] and [o2] from the
     same address do not overlap (offsets are modulo 2^64). *)

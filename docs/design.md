@@ -490,6 +490,24 @@ adpcm-enc 257 → 245; iir 208 → 193. matrix1 gets about 4% slower
   (Vericert does this for the whole stack frame).
 * Division/floating point are software-assisted.
 
+## 6b. CPUs
+
+The split and the stubs are RTL, but RTL's operations and addressing
+modes belong to the CPU: x86 has `lea`, AArch64 has shifted and extended
+operands, bit-field extracts and multiply-add. What the passes need to
+know of them is in one directory per CPU, `ursa/arch/<cpu>`:
+
+* `HWArch.v`: each operation, condition and addressing mode as a hardware
+  expression (`tr_operation`, `tr_condition`, `tr_addressing64`), on
+  constants (`cop`, `ccond`), and as an address (`op_addr`, `resolve`,
+  `aoffset`, `frame_index`). An operation that is left out is an upcall,
+  so a missing case costs time, not correctness.
+* `Ursaarch.ml`: which operations are addresses, for the OCaml heuristics.
+
+`HWBase.v` has the helpers they share. Everything else is common.
+`compcert/configure` picks the CPU; `theories-oc` keeps its own copy of
+the x86 `HWArch.v`.
+
 ## 7. Working on the repository
 
 * `dune build` installs the verified compiler (CompCertOC, CompCert 3.18

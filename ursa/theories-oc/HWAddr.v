@@ -10,7 +10,8 @@
     This pass computes each base address once, in a prologue at the
     function's entry, into a fresh register, and rewrites every such
     instruction into [Oleal (Aindexed ofs) [base]], an addition the unit
-    performs itself.  On x86-64, [Val.addl (Vptr b 0) (Vlong ofs)] is
+    performs itself.  (Definitions only in this CompCert 3.18 copy; the
+    proof is ursa/theories-oc/HWAddrproof.v.)  On x86-64, [Val.addl (Vptr b 0) (Vlong ofs)] is
     [Vptr b ofs]: HWAddrproof.v proves the pass correct.
 
     The fresh registers and nodes are checked (they must be above the
@@ -18,6 +19,7 @@
     if the check fails. *)
 
 Require Import Coqlib Maps AST Integers Op Registers RTL.
+Require Export HWArch.
 
 (** ** The plan: which base addresses go into which registers *)
 
@@ -46,22 +48,22 @@ Variable mem: bool.
 Definition hoist_addr (pl: plan) (a: addressing) (args: list reg) : option (addressing * list reg) :=
   match a, args with
   | Ainstack ofs, nil =>
-      match p_sp pl with Some r => Some (Aindexed (Ptrofs.unsigned ofs), r :: nil) | None => None end
+      match p_sp pl with Some r => Some (Aplus (to_off (Ptrofs.unsigned ofs)), r :: nil) | None => None end
   | Aglobal id ofs, nil =>
-      match gfind id (p_globs pl) with Some r => Some (Aindexed (Ptrofs.unsigned ofs), r :: nil) | None => None end
+      match gfind id (p_globs pl) with Some r => Some (Aplus (to_off (Ptrofs.unsigned ofs)), r :: nil) | None => None end
   | _, _ => None
   end.
 
 Definition hoist (pl: plan) (i: instruction) : instruction :=
   match i with
-  | Iop (Oleal (Ainstack ofs)) nil d s =>
+  | Iop (Oaddr_stack ofs) nil d s =>
       match p_sp pl with
-      | Some r => Iop (Oleal (Aindexed (Ptrofs.unsigned ofs))) (r :: nil) d s
+      | Some r => Iop (Oaddr_plus (to_off (Ptrofs.unsigned ofs))) (r :: nil) d s
       | None => i
       end
-  | Iop (Oleal (Aglobal id ofs)) nil d s =>
+  | Iop (Oaddr_global id ofs) nil d s =>
       match gfind id (p_globs pl) with
-      | Some r => Iop (Oleal (Aindexed (Ptrofs.unsigned ofs))) (r :: nil) d s
+      | Some r => Iop (Oaddr_plus (to_off (Ptrofs.unsigned ofs))) (r :: nil) d s
       | None => i
       end
   | Iload ch a args d s =>
@@ -77,8 +79,8 @@ Definition hoist (pl: plan) (i: instruction) : instruction :=
 
 (** The prologue: one [Iop] per base address. *)
 Definition items (pl: plan) : list (reg * operation) :=
-  match p_sp pl with Some r => (r, Oleal (Ainstack Ptrofs.zero)) :: nil | None => nil end
-  ++ map (fun sr => (snd sr, Oleal (Aglobal (fst sr) Ptrofs.zero))) (p_globs pl).
+  match p_sp pl with Some r => (r, Oaddr_stack Ptrofs.zero) :: nil | None => nil end
+  ++ map (fun sr => (snd sr, Oaddr_global (fst sr) Ptrofs.zero)) (p_globs pl).
 
 Definition item_regs (pl: plan) : list reg := map fst (items pl).
 
@@ -96,7 +98,7 @@ Fixpoint place (its: list (reg * operation)) (n exit: node) (c: code) : code :=
 
 Definition uses_sp (c: code) : bool :=
   PTree.fold (fun b _ i => b || match i with
-                               | Iop (Oleal (Ainstack _)) nil _ _ => true
+                               | Iop (Oaddr_stack _) nil _ _ => true
                                | Iload _ (Ainstack _) _ _ _ | Istore _ (Ainstack _) _ _ _ => mem
                                | _ => false end)
              c false.
@@ -104,7 +106,7 @@ Definition uses_sp (c: code) : bool :=
 Definition globals_used (c: code) : list ident :=
   map fst (PTree.elements
     (PTree.fold (fun s _ i => match i with
-                              | Iop (Oleal (Aglobal id _)) nil _ _ => PTree.set id tt s
+                              | Iop (Oaddr_global id _) nil _ _ => PTree.set id tt s
                               | Iload _ (Aglobal id _) _ _ _ | Istore _ (Aglobal id _) _ _ _ =>
                                   if mem then PTree.set id tt s else s
                               | _ => s end) c (PTree.empty unit))).

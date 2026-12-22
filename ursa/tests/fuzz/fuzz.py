@@ -159,11 +159,11 @@ def defined_functions(prog, work):
         rc, _, _ = run(ccomp_cmd(prog, ["-fno-hardware", "-c"]) + [src, "-o", obj], work, 300)
         if rc != 0:
             continue
-        p = subprocess.run(["nm", "--defined-only", obj], capture_output=True, text=True)
+        p = subprocess.run([os.environ.get("NM", "nm"), "--defined-only", obj], capture_output=True, text=True)
         for line in p.stdout.splitlines():
             parts = line.split()
             if len(parts) == 3 and parts[1] in ("T", "t") and parts[2] != "main" \
-                    and not parts[2].startswith("__ursa"):
+                    and not parts[2].startswith(("__ursa", "$")):
                 names.append(parts[2])
     return sorted(set(names))
 

@@ -21,7 +21,7 @@ work=$src/_build/ursa-compcertoc
 # file it depends on changed: sync again, with Ursa Major's OCaml glue and
 # header.  Files deleted from the source are deleted here too.
 sh "$src/ursa/build/sync-tree.sh" "$src" "$work" compcertoc ursa/theories-oc
-sh "$src/ursa/build/sync-tree.sh" "$src" "$work" ursa/ocaml ursa/include
+sh "$src/ursa/build/sync-tree.sh" "$src" "$work" ursa/ocaml ursa/include ursa/arch
 log=$work/ccomp.log
 : >"$log"
 jobs=${URSA_JOBS:-4}
@@ -42,7 +42,7 @@ make URSA_COQINCLUDES="$inc" extraction >>"$log" 2>&1 || { tail -40 "$log"; exit
 sh "$src/ursa/build/clean-extraction.sh" extraction
 # OCaml dependencies may change with the sources: recompute them.
 rm -f .depend.extr
-make -j"$jobs" MENHIR_DIR="$menhir" URSA_OCAMLDIRS=../ursa/ocaml ccomp >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
+make -j"$jobs" MENHIR_DIR="$menhir" URSA_OCAMLDIRS="../ursa/ocaml ../ursa/arch/x86" ccomp >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 make runtime >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 
 rm -rf "$dest"

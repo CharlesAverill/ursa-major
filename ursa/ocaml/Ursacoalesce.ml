@@ -97,8 +97,8 @@ let coalesce (f: coq_function) (live: Regset.t PMap.t) : BinNums.positive PTree.
           Hashtbl.replace ndefs d (1 + Option.value (Hashtbl.find_opt ndefs d) ~default:0)) (defs i)) code;
       let pinned = Hashtbl.create 7 in
       List.iter (fun (_, i) -> match i with
-          | Iop (Op.Oleal (Op.Aglobal _ | Op.Ainstack _), [], r, _)
-            when !Ursaaux.option_hw_fast
+          | Iop (op, [], r, _)
+            when Ursaarch.is_base op && !Ursaaux.option_hw_fast
                  && Hashtbl.find_opt ndefs r = Some 1 && not (List.mem r f.fn_params) ->
               Hashtbl.replace pinned r (- (1 + Hashtbl.length pinned))
           | _ -> ()) code;
@@ -108,14 +108,14 @@ let coalesce (f: coq_function) (live: Regset.t PMap.t) : BinNums.positive PTree.
       if !Ursaaux.option_hw_partition > 0 then begin
         let frame = Hashtbl.create 7 in
         List.iter (fun (_, i) -> match i with
-            | Iop (Op.Oleal (Op.Ainstack _), [], r, _) when Hashtbl.mem pinned r -> Hashtbl.replace frame r ()
+            | Iop (op, [], r, _) when Ursaarch.stack_addr op <> None && Hashtbl.mem pinned r -> Hashtbl.replace frame r ()
             | _ -> ()) code;
         let changed = ref true in
         while !changed do
           changed := false;
           List.iter (fun (_, i) -> match i with
-              | Iop ((Op.Oleal (Op.Aindexed _) | Op.Omove), [b], r, _)
-                when Hashtbl.mem frame b && not (Hashtbl.mem frame r)
+              | Iop (op, [b], r, _)
+                when (op = Op.Omove || Ursaarch.is_addr_plus op) && Hashtbl.mem frame b && not (Hashtbl.mem frame r)
                      && Hashtbl.find_opt ndefs r = Some 1 && not (List.mem r f.fn_params) ->
                   Hashtbl.replace frame r ();
                   Hashtbl.replace pinned r (- (1 + Hashtbl.length pinned));

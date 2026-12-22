@@ -128,3 +128,22 @@
      URSA_HWGEN
      %{workspace_root}/dist-3.18/bin/ursa-hwgen
      (run sh %{dep:run-fuzz.sh} --smoke))))))
+
+; The tests of the AArch64 compiler (needs a cross toolchain, and QEMU on
+; another CPU): dune build @test-aarch64
+(rule
+ (alias test-aarch64)
+ (deps
+  difftest.sh
+  run-unit.sh
+  run-multi.sh
+  run-fuzz.sh
+  (glob_files unit/*.c)
+  (glob_files multi/*.c)
+  (glob_files fuzz/*.py)
+  ../include/ursa.h
+  (env_var QEMU_LD_PREFIX)
+  (env_var URSA_CXXFLAGS)
+  %{workspace_root}/dist-aarch64)
+ (action
+  (run sh %{dep:run-aarch64.sh} %{workspace_root}/dist-aarch64)))

@@ -99,9 +99,9 @@ let hw_inline_analysis (p: program) =
       | Inop _ | Ireturn _ | Ijumptable _ | Icall (_, Coq_inr _, _, _, _)
       | Itailcall (_, Coq_inr _, _) -> true
       (* addresses of globals and of the frame: hoisted by HWAddr *)
-      | Iop (Op.Oleal (Op.Aglobal _ | Op.Ainstack _), [], _, _) -> true
-      | Iop (op, args, _, _) -> RTLtoKIR.tr_operation op args <> None
-      | Icond (c, args, _, _) -> RTLtoKIR.tr_condition c args <> None
+      | Iop (op, [], _, _) when Ursaarch.is_base op -> true
+      | Iop (op, args, _, _) -> HWArch.tr_operation op args <> None
+      | Icond (c, args, _, _) -> HWArch.tr_condition c args <> None
       | Iload _ | Istore _ -> memport
       | _ -> false in
     (* does the CFG of [f] have a cycle? *)

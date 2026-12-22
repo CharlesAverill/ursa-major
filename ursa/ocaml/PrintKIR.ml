@@ -133,7 +133,7 @@ let regions (d: kdesign) (f: RTL.coq_function) =
   if not !Ursaaux.option_hw_localmem then [] else begin
     let (pro, _) = HWFast.prologue_of f in
     let frame = List.filter_map (fun (r, op) ->
-        match op with Op.Oleal (Op.Ainstack ofs) -> Some (r, Z.to_int ofs) | _ -> None) pro in
+        Option.map (fun ofs -> (r, Z.to_int ofs)) (Ursaarch.stack_addr op)) pro in
     let ss = Z.to_int f.RTL.fn_stacksize in
     let fr =
       match frame with
@@ -145,11 +145,11 @@ let regions (d: kdesign) (f: RTL.coq_function) =
     let pro_regs = List.map fst pro in
     let no_upcalls = List.for_all (fun n ->
         match Maps.PTree.get n f.RTL.fn_code with
-        | Some (RTL.Iop (Op.Oleal (Op.Aglobal _ | Op.Ainstack _), [], r, _)) -> List.mem r pro_regs
+        | Some (RTL.Iop (op, [], r, _)) when Ursaarch.is_base op -> List.mem r pro_regs
         | _ -> false) d.kd_upcalls in
     let roms = List.filter_map (fun (r, op) ->
-        match op with
-        | Op.Oleal (Op.Aglobal (id, ofs)) ->
+        match Ursaarch.global_addr op with
+        | Some (id, ofs) ->
             (match Hashtbl.find_opt readonly_globals id with
              | Some n -> Some ("rom", r, Z.to_int ofs, n)
              | None ->

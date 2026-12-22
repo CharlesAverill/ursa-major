@@ -135,44 +135,6 @@ Fixpoint fport_all_regs (f: function) (n: nat) : list reg :=
   | S n' => fport_all_regs f n' ++ fport_regs (fport_of f n')
   end.
 
-Definition cmp_code (c: comparison) : Z :=
-  match c with Ceq => 0 | Cne => 1 | Clt => 2 | Cle => 3 | Cgt => 4 | Cge => 5 end.
-
-(** The operation codes of the FPU (ursa/hwgen/hwgen.ml implements them),
-    and the operands. *)
-Definition fpu_op (op: operation) (args: list reg) : option (Z * reg * reg) :=
-  match op, args with
-  | Oaddf, a :: b :: nil => Some (1, a, b)
-  | Osubf, a :: b :: nil => Some (2, a, b)
-  | Omulf, a :: b :: nil => Some (3, a, b)
-  | Odivf, a :: b :: nil => Some (4, a, b)
-  | Oaddfs, a :: b :: nil => Some (5, a, b)
-  | Osubfs, a :: b :: nil => Some (6, a, b)
-  | Omulfs, a :: b :: nil => Some (7, a, b)
-  | Odivfs, a :: b :: nil => Some (8, a, b)
-  | Osingleoffloat, a :: nil => Some (9, a, a)
-  | Ofloatofsingle, a :: nil => Some (10, a, a)
-  | Ointoffloat, a :: nil => Some (11, a, a)
-  | Ofloatofint, a :: nil => Some (12, a, a)
-  | Ointofsingle, a :: nil => Some (13, a, a)
-  | Osingleofint, a :: nil => Some (14, a, a)
-  | Olongoffloat, a :: nil => Some (15, a, a)
-  | Ofloatoflong, a :: nil => Some (16, a, a)
-  | Olongofsingle, a :: nil => Some (17, a, a)
-  | Osingleoflong, a :: nil => Some (18, a, a)
-  | Onegf, a :: nil => Some (19, a, a)
-  | Oabsf, a :: nil => Some (20, a, a)
-  | Onegfs, a :: nil => Some (21, a, a)
-  | Oabsfs, a :: nil => Some (22, a, a)
-  | Omaxf, a :: b :: nil => Some (23, a, b)
-  | Ominf, a :: b :: nil => Some (24, a, b)
-  | Ocmp (Ccompf c), a :: b :: nil => Some (32 + cmp_code c, a, b)
-  | Ocmp (Cnotcompf c), a :: b :: nil => Some (40 + cmp_code c, a, b)
-  | Ocmp (Ccompfs c), a :: b :: nil => Some (48 + cmp_code c, a, b)
-  | Ocmp (Cnotcompfs c), a :: b :: nil => Some (56 + cmp_code c, a, b)
-  | _, _ => None
-  end.
-
 (** Store ports: port 0 is the store half of [mport]; ports 1, 2, ... are
     four more registers each, after the FPU ports.  The adapter performs
     a cycle's stores in port order, which is program order. *)
@@ -223,11 +185,11 @@ Definition frame_aliases (f: function) : PTree.t Z :=
   let step al :=
     PTree.fold (fun al _ i =>
       match i with
-      | Iop (Oleal (Ainstack ofs)) nil d _ =>
+      | Iop (Oaddr_stack ofs) nil d _ =>
           if once d then PTree.set d (Ptrofs.signed ofs) al else al
-      | Iop (Oleal (Aindexed c)) (r :: nil) d _ =>
+      | Iop (Oaddr_plus c) (r :: nil) d _ =>
           match al!r, al!d with
-          | Some o, None => if once d then PTree.set d (o + c) al else al
+          | Some o, None => if once d then PTree.set d (o + of_off c) al else al
           | _, _ => al
           end
       | Iop Omove (r :: nil) d _ =>
@@ -238,37 +200,6 @@ Definition frame_aliases (f: function) : PTree.t Z :=
       | _ => al
       end) f.(fn_code) al in
   Nat.iter (List.length (PTree.elements f.(fn_code))) step (PTree.empty _).
-
-(** The frame slot of an access, if it is one: [Some (inl j)] for a
-    constant slot, [Some (inr e)] for slot [e] (an expression of the
-    other address argument). *)
-Definition frame_index (al: PTree.t Z) (s lg: Z) (a: addressing) (args: list reg)
-  : option (Z + kexpr) :=
-  match a, args with
-  | Ainstack ofs, nil =>
-      let o := Ptrofs.signed ofs in
-      if Z.eqb (Z.modulo o s) 0 then Some (inl (Z.div o s)) else None
-  | Aindexed ofs, r :: nil =>
-      match al!r with
-      | Some o => if Z.eqb (Z.modulo (o + ofs) s) 0 then Some (inl (Z.div (o + ofs) s)) else None
-      | None => None
-      end
-  | Aindexed2scaled sc ofs, r :: ri :: nil =>
-      match al!r with
-      | Some o =>
-          if Z.eqb sc s && Z.eqb (Z.modulo (o + ofs) s) 0
-          then Some (inr (bin KPlus (rd ri) (z64c (Z.div (o + ofs) s)))) else None
-      | None => None
-      end
-  | Aindexed2 ofs, r :: ri :: nil =>
-      match al!r with
-      | Some o =>
-          if Z.eqb (Z.modulo (o + ofs) s) 0
-          then Some (inr (bin KPlus (bin KLsr (rd ri) (z64c lg)) (z64c (Z.div (o + ofs) s)))) else None
-      | None => None
-      end
-  | _, _ => None
-  end.
 
 Definition is_frame_access (al: PTree.t Z) (a: addressing) (args: list reg) : bool :=
   match a, args with
@@ -299,8 +230,8 @@ Definition frame_uses_ok (al: PTree.t Z) (s lg: Z) (i: instruction) : bool :=
       negb (existsb isal (List.tl args))
     else negb (existsb isal args) in
   match i with
-  | Iop (Oleal (Ainstack _)) nil d _ => isal d
-  | Iop (Oleal (Aindexed _)) (r :: nil) d _ => if isal d then true else negb (isal r)
+  | Iop (Oaddr_stack _) nil d _ => isal d
+  | Iop (Oaddr_plus _) (r :: nil) d _ => if isal d then true else negb (isal r)
   | Iop Omove (r :: nil) d _ => if isal d then true else negb (isal r)
   | Iload _ (Ainstack _) _ _ _ | Istore _ (Ainstack _) _ _ _ => false
   | Iload ch a args _ _ => access ch a args
@@ -911,10 +842,10 @@ Fixpoint prologue (c: code) (fuel: nat) (n: node) : list (reg * operation) * nod
   | O => (nil, n)
   | S fuel' =>
       match c!n with
-      | Some (Iop (Oleal (Ainstack ofs)) nil r s) =>
-          let (l, e) := prologue c fuel' s in ((r, Oleal (Ainstack ofs)) :: l, e)
-      | Some (Iop (Oleal (Aglobal id ofs)) nil r s) =>
-          let (l, e) := prologue c fuel' s in ((r, Oleal (Aglobal id ofs)) :: l, e)
+      | Some (Iop (Oaddr_stack ofs) nil r s) =>
+          let (l, e) := prologue c fuel' s in ((r, Oaddr_stack ofs) :: l, e)
+      | Some (Iop (Oaddr_global id ofs) nil r s) =>
+          let (l, e) := prologue c fuel' s in ((r, Oaddr_global id ofs) :: l, e)
       | _ => (nil, n)
       end
   end.

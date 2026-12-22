@@ -88,3 +88,4 @@
 # Build auxiliaries
 /build
 /runtime/include/ursa.h
+/.ursa-config

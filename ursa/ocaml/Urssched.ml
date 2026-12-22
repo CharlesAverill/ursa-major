@@ -66,14 +66,14 @@ let reads_mem = function Iop (op, _, _, _) -> Op.op_depends_on_memory op | _ -> 
 module C = HWSchedCheck
 
 let is_base = function
-  | Iop (Op.Oleal (Op.Aglobal _ | Op.Ainstack _), [], _, _) -> true
+  | Iop (op, [], _, _) -> Ursaarch.is_base op
   | _ -> false
 
 let inter a b = List.exists (fun x -> List.mem x b) a
 
 (* what the address of an access is known to be *)
 type access = { chunk : AST.memory_chunk; addr : Op.addressing; args : Registers.reg list;
-                fact : C.fact option }
+                fact : HWBase.fact option }
 
 let disjoint a b =
   match a, b with
@@ -82,9 +82,8 @@ let disjoint a b =
          facts about two registers *)
       let one = P.one and two = P.succ P.one in
       let k = C.setk one a.fact (C.setk two b.fact PTree.empty) in
-      let z = Camlcoq.Z.zero in
-      C.disjoint k (Op.Aindexed z) [one] (Memdata.size_chunk a.chunk)
-        (Op.Aindexed z) [two] (Memdata.size_chunk b.chunk)
+      C.disjoint k Ursaarch.addr_plus_zero [one] (Memdata.size_chunk a.chunk)
+        Ursaarch.addr_plus_zero [two] (Memdata.size_chunk b.chunk)
       || C.disjoint PTree.empty a.addr a.args (Memdata.size_chunk a.chunk)
            b.addr b.args (Memdata.size_chunk b.chunk)
   | _ -> false
@@ -93,7 +92,7 @@ let disjoint a b =
    later store to the same address overwrites, with only independent
    instructions in between (HWSchedCheck.dead), looking at the next 64
    instructions. *)
-let removed (instrs: instruction array) (k: C.facts) : bool array =
+let removed (instrs: instruction array) (k: HWBase.facts) : bool array =
   let n = Array.length instrs in
   let k = ref k in
   Array.mapi (fun j i ->
@@ -301,7 +300,7 @@ let rename (f: coq_function) : (P.t PTree.t * P.t option) PTree.t option =
 (* The address facts at the heads of the runs: a forward dataflow
    analysis with HWSchedCheck.transfer. *)
 let facts (f: coq_function) rs =
-  let kin : (P.t, C.facts) Hashtbl.t = Hashtbl.create 997 in
+  let kin : (P.t, HWBase.facts) Hashtbl.t = Hashtbl.create 997 in
   Hashtbl.replace kin f.fn_entrypoint PTree.empty;
   let join k k' =
     PTree.fold (fun acc r ((b, _) as p) ->
@@ -357,7 +356,7 @@ let schedule (f: coq_function) : C.cert option =
             let addrs = Array.map (fun i ->
                 let a = match i with
                   | Iload (c, a, args, _, _) | Istore (c, a, args, _, _) ->
-                      Some { chunk = c; addr = a; args; fact = C.resolve !kc a args }
+                      Some { chunk = c; addr = a; args; fact = HWArch.resolve !kc a args }
                   | _ -> None in
                 kc := C.transfer !kc i; a) kept in
             let order = if Array.length kept = 0 then [] else schedule_run kept addrs in
