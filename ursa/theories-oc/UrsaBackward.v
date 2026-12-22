@@ -119,6 +119,27 @@ Proof.
   - eapply backend_gs; eauto.
 Qed.
 
+Lemma vasm_determinate p asm designs:
+  transf_c_program_hw p = OK (asm, designs) ->
+  determinate (vproduct_asm (vtick_q (units_of designs)) (vanswer (units_of designs)) (Asm.semantics asm)).
+Proof.
+  intros T.
+  destruct (transf_c_program_hw_inv _ _ _ T)
+    as (? & p2 & p3 & p4 & p5 & p6 & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & X).
+  assert (D: designs <> nil -> mmio_decls_ok tp = true).
+  { intros NE. eapply ursa_split_mmio; [|exact NE]. decompose [and ex] X. eassumption. }
+  apply vproduct_asm_determinate with (used := designs <> nil).
+  + apply Asm.semantics_determinate.
+  + apply tick_used_d.
+  + apply ans_used_d2.
+  + intros U k1 k2. exact (decls_read_inj tp k1 k2 (D U)).
+  + intros U k1 k2. exact (decls_write_inj tp k1 k2 (D U)).
+  + intros U k1 k2. exact (decls_read_write tp k1 k2 (D U)).
+  + apply tick_det_d.
+  + apply ans_det_d.
+  + apply tick_ans_d.
+Qed.
+
 Theorem ursa_correct_backward p asm designs:
   transf_c_program_hw p = OK (asm, designs) ->
   exists p1,
@@ -130,20 +151,7 @@ Proof.
   intros T. destruct (ursa_forward_values p asm designs T) as (p1 & P1 & F).
   exists p1. split; auto. apply GS.forward_to_backward_simulation; auto.
   - apply reserve_receptive. apply Clight.semantics_receptive.
-  - destruct (transf_c_program_hw_inv _ _ _ T)
-      as (? & p2 & p3 & p4 & p5 & p6 & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & X).
-    assert (D: designs <> nil -> mmio_decls_ok tp = true).
-    { intros NE. eapply ursa_split_mmio; [|exact NE]. decompose [and ex] X. eassumption. }
-    apply vproduct_asm_determinate with (used := designs <> nil).
-    + apply Asm.semantics_determinate.
-    + apply tick_used_d.
-    + apply ans_used_d2.
-    + intros U k1 k2. exact (decls_read_inj tp k1 k2 (D U)).
-    + intros U k1 k2. exact (decls_write_inj tp k1 k2 (D U)).
-    + intros U k1 k2. exact (decls_read_write tp k1 k2 (D U)).
-    + apply tick_det_d.
-    + apply ans_det_d.
-    + apply tick_ans_d.
+  - eapply vasm_determinate; eauto.
 Qed.
 
 (** [-fhw-fast]. *)
@@ -198,6 +206,27 @@ Proof.
   - eapply backend_gs; eauto.
 Qed.
 
+Lemma vasm_determinate_fast p asm designs:
+  transf_c_program_hw_fast opts p = OK (asm, designs) ->
+  determinate (vproduct_asm (vtick_qf opts (units_of designs)) (vanswer_f opts (units_of designs) false) (Asm.semantics asm)).
+Proof.
+  intros T.
+  destruct (transf_c_program_hw_fast_inv opts NOMEM _ _ _ T)
+    as (? & p2 & p3 & p4 & p5 & p6 & p6' & p6u & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & X).
+  assert (D: designs <> nil -> mmio_decls_ok tp = true).
+  { intros NE. eapply (ursa_split_fast_mmio opts); [|exact NE]. decompose [and ex] X. eassumption. }
+  apply vproduct_asm_determinate with (used := designs <> nil).
+  + apply Asm.semantics_determinate.
+  + apply tick_used_f.
+  + apply ans_used_f.
+  + intros U k1 k2. exact (decls_read_inj tp k1 k2 (D U)).
+  + intros U k1 k2. exact (decls_write_inj tp k1 k2 (D U)).
+  + intros U k1 k2. exact (decls_read_write tp k1 k2 (D U)).
+  + apply tick_det_f; auto.
+  + apply ans_det_f.
+  + apply tick_ans_f.
+Qed.
+
 Theorem ursa_fast_correct_backward p asm designs:
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
   exists p1,
@@ -209,20 +238,7 @@ Proof.
   intros T. destruct (ursa_fast_forward_values p asm designs T) as (p1 & P1 & F).
   exists p1. split; auto. apply GS.forward_to_backward_simulation; auto.
   - apply reserve_receptive. apply Clight.semantics_receptive.
-  - destruct (transf_c_program_hw_fast_inv opts NOMEM _ _ _ T)
-      as (? & p2 & p3 & p4 & p5 & p6 & p6' & p6u & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & X).
-    assert (D: designs <> nil -> mmio_decls_ok tp = true).
-    { intros NE. eapply (ursa_split_fast_mmio opts); [|exact NE]. decompose [and ex] X. eassumption. }
-    apply vproduct_asm_determinate with (used := designs <> nil).
-    + apply Asm.semantics_determinate.
-    + apply tick_used_f.
-    + apply ans_used_f.
-    + intros U k1 k2. exact (decls_read_inj tp k1 k2 (D U)).
-    + intros U k1 k2. exact (decls_write_inj tp k1 k2 (D U)).
-    + intros U k1 k2. exact (decls_read_write tp k1 k2 (D U)).
-    + apply tick_det_f; auto.
-    + apply ans_det_f.
-    + apply tick_ans_f.
+  - eapply vasm_determinate_fast; eauto.
 Qed.
 
 End FASTEND.

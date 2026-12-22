@@ -6,6 +6,7 @@ The two sides communicate over MMIO.
 
 [UrsaEnd.v](ursa/theories-oc/UrsaEnd.v) contains the end-to-end correctness theorem, built atop CompCertOC.
 [UrsaBackward.v](ursa/theories-oc/UrsaBackward.v) contains the converse: the compiled program has no behaviors that a well-defined source doesn't.
+[UrsaClosed.v](ursa/theories-oc/UrsaClosed.v) states this for whole programs, from `main`, like CompCert's own theorem.
 [correctness.md](docs/correctness.md) describes the proof and its trusted base.
 
 ## Example

@@ -300,9 +300,25 @@ memory is **realized** by `base` (`UrsaCircuit.realizes`):
   between 0 and 2^64;
 * valid pointers into different blocks have different addresses.
 
-This is an assumption about the machine. The placement of blocks at
-addresses that the real system uses (stack frames, globals, heap) must
-realize every memory of the run. Accordingly, the circuit's cycle is
+This is about the machine: the placement of blocks at addresses that the
+real system uses (stack frames, globals, heap) must realize every memory
+of the run. `UrsaLayout.v` (on CompCertOC) reduces it to what allocators
+do:
+
+* `whole_run_realizes`: every memory of a run of the compiled whole
+  program is realized, if the initial memory has its blocks apart
+  (`layout`) and each new block is placed apart from the live ones
+  (`placed`). Stores, frees, clock cycles, bus answers and library
+  functions need nothing: they only shrink existing blocks.
+* `placed_alloc`: a stack frame is well placed if its bytes, one past
+  the end included, are above 0, below 2^64, and not those of a live
+  block. Freed addresses can be used again.
+* `enough_addresses`: a placement that realizes all the memories of a
+  finite run exists if its blocks have fewer than 2^64 - 1 bytes in
+  total. So the condition can be met, even without reusing an address.
+
+What stays assumed is that the linker, the stack and `malloc` never hand
+out an address that is in use. Accordingly, the circuit's cycle is
 specified only when the memory of the polling query is realized by
 `base`. Otherwise it is unconstrained (any next state), and no claim is
 made about the hardware. The theorem holds for every `base`.
@@ -580,8 +596,8 @@ holds because `tp` passes Allocation.
   Ursa-specific passes are identical, but its CompCert passes are 3.18's,
   so the theorem covers it only through that correspondence.
 * **`realizes`** (§2b.2): a tick of a circuit is specified only in
-  memories where `base` keeps valid pointers non-null and distinct. The
-  running system's address map does so.
+  memories where `base` keeps valid pointers non-null and distinct. This
+  holds in every run whose allocations are apart (`UrsaLayout.v`).
 * **Preconditions of the conventions** are those of CompCertOC's
   `cc_compcert` (`ro`, `wt_c`) plus `cc_ready`. An open semantics has no
   initial memory or device state to discharge them from.
@@ -616,10 +632,42 @@ So one link stays informal: that a CPU which reads bits behaves as one
 which reads the value that they encode. CompCert's assembly semantics
 makes the same step from values to machine words.
 
-**Not proved: the closed form**, i.e. inclusion of traces for a whole
-program with its `main`. The theorems are about open components.
-CompCertOC closes its own compiler theorem in `close/`, which could be
-followed here.
+### Whole programs (proved, no admits)
+
+The theorems above are about open components. `UrsaClosed.v` states them
+for a whole program that runs from `main`:
+
+> `ursa_correct_whole`, `ursa_fast_correct_whole`: every behavior
+> (trace and exit code, divergence) of the compiled program next to its
+> units is a behavior of the source program, or improves on one that
+> goes wrong. If the source never goes wrong, the compiled program has
+> only the source's behaviors.
+
+This is the statement of CompCert's `transf_c_program_correct`, except
+that the source is the Clight program that CompCert's `SimplExpr` makes,
+as in the open theorems.
+
+* **Library functions.** In CompCertO a call to `printf` leaves the
+  component and records no event. `UrsaClose.closed` runs a component
+  with an environment that performs these calls with CompCert's
+  `external_functions_sem`, events included. The theorems hold for any
+  choice `lib` of the library functions. The intended one is `lib_of p`,
+  the functions that `p` declares and does not define. A source that
+  calls anything else is stuck, so it goes wrong.
+* **Closing.** `close_forward`: an open simulation closes if its
+  convention lets the environment act (`ecompat`) and relates the first
+  call and the exit code (`icompat`). Both compose, so they are proved
+  for each part of the convention (`UrsaCloseCC.v`, `UrsaCloseInit.v`).
+* **Start.** The source is a call to `main` in the initial memory. The
+  assembly program has `PC` at `main`, a null return address and an empty
+  stack block, and the units are at reset. The C startup code is not
+  modeled, as in CompCert.
+* **Exit codes.** The program ends when `main` returns to the null
+  address, with the code in `RAX`.
+
+CompCertOC's own `close/` states closed theorems but aborts the main
+ones, so only its closed small-step library is used here
+(`ClosedSmallstep.v`), with CompCert's `Behaviors.v` over it.
 
 ## 3c. The optimizations (opt-in): status and plan
 
@@ -1131,6 +1179,8 @@ files above have copies there, adapted to CompCert 3.13's API):
 | `HWRename.v`, `HWRenameproof.v` | node-by-node register renaming, validated | ✅ no admits |
 | `HWSchedCheck.v`, `HWSched.v`, `HWMemComm.v`, `HWSchedproof1.v`, `HWSchedproof.v` | scheduling and dead-store removal, validated from a certificate | ✅ no admits |
 | `UrsaValues.v`, `UrsaValuesDev.v`, `UrsaBackward.v` | the assembly program next to the value-level units: determinism, and the backward theorems | ✅ no admits |
+| `ClosedSmallstep.v`, `ClosedBehaviors.v`, `UrsaClose.v`, `UrsaCloseCC.v`, `UrsaCloseInit.v`, `UrsaClosed.v` | whole programs: **`ursa_correct_whole`**, **`ursa_fast_correct_whole`** | ✅ no admits, axioms checked by the build |
+| `UrsaLayout.v` | the memories of a run are realized: `whole_run_realizes`, `enough_addresses` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapter.v`, `UrsaXtick.v`, `UrsaKAsmStore.v` | the adapter; the unit's step with loads, stores and floating point; replies with a changed memory | ✅ no admits |
 | `HWNarrowproof.v` | narrowing: the masked circuit against the unmasked one, `vfast_n` | ✅ no admits |
 | `UrsaFastLift.v` | fast units at the device level, `kasm_fsim_fast` | ✅ no admits |

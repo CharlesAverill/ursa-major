@@ -20,8 +20,10 @@ The gaps left, easiest to hardest (2026-12-22):
 - [x] a memory adapter in Verilog, for boards (`ursa/hwgen/board.ml`)
 - [x] tests of the trusted printers: the generated Verilog runs the test
   programs (`ursa/tests/verilog.sh`)
-- [ ] the closed theorem, about a whole program and its traces
-- [ ] the memory-layout assumption (`realizes`)
+- [x] the closed theorem, about a whole program and its traces
+  (`ursa/theories-oc/UrsaClosed.v`)
+- [x] the memory-layout assumption (`realizes`): it follows from
+  allocations being apart (`ursa/theories-oc/UrsaLayout.v`)
 - [ ] the CompCert 3.18 build, outside the end-to-end theorems
 
 What stays trusted is listed in correctness.md §6. Verification work
@@ -31,8 +33,6 @@ that could still shrink it, not scheduled:
   (`Koika.CompilerCorrectness`), to trust only the Verilog printer;
 * a proved printer/reader pair for the `.kir` file, or `ccomp` calling
   Kôika's backends itself (one process, no text interface);
-* discharge `realizes` (address placement) against a concrete memory
-  layout, or keep pointers opaque in hardware (correctness.md §4);
 * a model of the bus fabric of a real SoC (evaluation.md).
 
 ## Phase 2: performance (next)

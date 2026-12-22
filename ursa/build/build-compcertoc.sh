@@ -86,6 +86,14 @@ if [ -f UrsaBackward.v ]; then
   check_axioms ursa_fast_correct_backward UrsaBackward "$work/allowed-fast.txt"
   fast="$fast; backward simulations checked"
 fi
+# The theorems about whole programs and their traces.
+if [ -f UrsaClosed.v ]; then
+  check_axioms ursa_correct_whole UrsaClosed "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ursa_fast_correct_whole UrsaClosed "$work/allowed-fast.txt"
+  check_axioms whole_run_realizes UrsaLayout "$src/ursa/build/allowed-axioms.txt"
+  check_axioms enough_addresses UrsaLayout "$src/ursa/build/allowed-axioms.txt"
+  fast="$fast; whole-program theorems checked"
+fi
 
 echo "CompCertOC proofs checked; ursa_correct axioms: $(wc -l <"$work/AxiomCheck.ursa_correct") allowed$fast (log: $log)" >"$stamp"
 # The rules that use the checked theories depend on this stamp: it changes
