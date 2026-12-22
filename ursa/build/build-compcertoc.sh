@@ -73,9 +73,10 @@ check_axioms() {
 }
 check_axioms ursa_correct UrsaEnd "$src/ursa/build/allowed-axioms.txt"
 # -fhw-fast: the same axioms, plus three OCaml oracles:
-# - the inlining choice of -fhw-inline: any answer is sound (HWInlineproof);
-# - the unverified RTL passes (-fhw-unroll, -fhw-sched): the pipeline names
-#   them, but the theorem's hypothesis (o_rtlopt = false) leaves them unused.
+# - the inlining choice of -fhw-inline and the unrolling certificate of
+#   -fhw-unroll: any answer is sound (HWInlineproof, HWUnrollproof);
+# - the unverified RTL pass (-fhw-sched): the pipeline names it, but the
+#   theorem's hypothesis (o_rtlopt = false) leaves it unused.
 { cat "$src/ursa/build/allowed-axioms.txt"; printf 'HWInline.hw_inline_set\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed-fast.txt"
 fast=""
 if [ -f UrsaFastEnd.v ]; then

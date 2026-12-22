@@ -55,7 +55,7 @@ Record options : Type := mkoptions {
   o_sports: nat;     (**r store ports (stores per cycle); >= 1 with [o_memport] *)
   o_partition: nat;  (**r frames of up to this many slots become registers (0: off) *)
   o_hwinline: bool;  (**r callees are inlined into hardware functions (HWInline, proved) *)
-  o_rtlopt: bool     (**r the unverified RTL passes of hardware functions run (HWUnroll, HWSched) *)
+  o_rtlopt: bool     (**r the unverified RTL pass of hardware functions runs (HWSched) *)
 }.
 
 (** * Memory port registers *)

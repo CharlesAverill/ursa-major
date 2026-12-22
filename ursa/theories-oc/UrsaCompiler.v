@@ -193,13 +193,11 @@ Definition transf_rtl_program_hw_fast (p: RTL.program) : res (Asm.program * list
   do p0 <- (if HWFast.o_hwinline opts
             then time "Hardware inlining" (HWInline.transf_program is_hardware_function) p
             else OK p);
-  (* the unverified RTL passes of hardware functions, when asked for *)
-  let p0u := if HWFast.o_rtlopt opts
-             then time "Hardware unrolling" (HWUnroll.transf_program is_hardware_function) p0
-             else p0 in
+  do p0u <- time "Hardware unrolling" (HWUnroll.transf_program is_hardware_function) p0;
   do p1 <- transf_rtl_opt p0u;
   do p1a <- time "Hardware address hoisting"
               (HWAddr.transf_program_gen (HWFast.o_memport opts) is_hardware_function) p1;
+  (* the unverified RTL pass of hardware functions, when asked for *)
   let p1s := if HWFast.o_rtlopt opts
              then time "Hardware scheduling" (HWSched.transf_program is_hardware_function) p1a
              else p1a in

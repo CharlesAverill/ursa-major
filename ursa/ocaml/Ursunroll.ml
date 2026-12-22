@@ -32,7 +32,11 @@
    (t = T).  The latch of copy t goes to the header of copy t+1.  Copy T
    after X is unreachable and is dropped by renumbering.
 
-   Untrusted, unverified.  It is used only on the -fhw-fast path. *)
+   Untrusted: the result is a certificate (HWUnroll.v), i.e. for each
+   node of the unrolled function the node of the original function that
+   it copies, its successors, and the constants known before it
+   (HWKnown.v).  HWUnroll builds the unrolled code from the certificate
+   and checks it (proved in HWUnrollproof.v). *)
 
 open Maps
 open RTL
@@ -163,7 +167,7 @@ let decide env unknown cond args =
   else None
 
 (* Try to unroll the loop with header [h]; the new code, or None. *)
-let try_loop g entry h latch =
+let try_loop g orig entry h latch =
   let body = loop_body g h latch in
   let nodes = Hashtbl.fold (fun n () l -> n :: l) body [] in
   let size = List.length nodes in
@@ -227,7 +231,10 @@ let try_loop g entry h latch =
                                   (List.map (fun (n, _) -> posi n) (PTree.elements g.code))) in
                 let ids = Hashtbl.create 97 in
                 for t = 0 to trip do
-                  List.iter (fun n -> Hashtbl.replace ids (t, n) !next; incr next) nodes
+                  List.iter (fun n ->
+                      Hashtbl.replace ids (t, n) !next;
+                      Hashtbl.replace orig !next (Hashtbl.find orig n);
+                      incr next) nodes
                 done;
                 let id t n = pos (Hashtbl.find ids (t, n)) in
                 let code = List.fold_left (fun c n -> PTree.remove (pos n) c) g.code nodes in
@@ -255,11 +262,42 @@ let try_loop g entry h latch =
        | _ -> None)
   | _ -> None
 
-let unroll (f: coq_function) : coq_function =
-  if !budget <= 0 then f else begin
+(* The constants known before each reachable node: a forward dataflow
+   analysis with HWKnown.transfer, where a join keeps the constants on
+   which its predecessors agree. *)
+let constants (f: coq_function) orig g entry =
+  let kin : (int, HWKnown.known) Hashtbl.t = Hashtbl.create 997 in
+  Hashtbl.replace kin entry PTree.empty;
+  let join k k' =
+    PTree.fold (fun acc r v ->
+        match PTree.get r k' with
+        | Some v' when HWKnown.ceq v v' -> acc
+        | _ -> PTree.remove r acc) k k in
+  let changed = ref true in
+  while !changed do
+    changed := false;
+    List.iter (fun n ->
+        match Hashtbl.find_opt kin n, PTree.get (pos (Hashtbl.find orig n)) f.fn_code with
+        | Some k, Some i ->
+            let k1 = HWKnown.transfer k i in
+            List.iter (fun s ->
+                match Hashtbl.find_opt kin s with
+                | None -> Hashtbl.replace kin s k1; changed := true
+                | Some k0 ->
+                    if not (HWKnown.weaker k0 k1) then begin
+                      Hashtbl.replace kin s (join k0 k1); changed := true
+                    end) (succs g.code n)
+        | _ -> ()) g.rpo
+  done;
+  kin
+
+let unroll (f: coq_function) : (HWUnrollCert.cert * node) option =
+  if !budget <= 0 then None else begin
     let code = ref f.fn_code and entry = ref (posi f.fn_entrypoint) in
+    let orig = Hashtbl.create 997 in   (* node -> the node of [f] that it copies *)
+    List.iter (fun (n, _) -> Hashtbl.replace orig (posi n) (posi n)) (PTree.elements f.fn_code);
     let tried = Hashtbl.create 17 in   (* headers that failed, by node *)
-    let progress = ref true and fuel = ref 64 in
+    let progress = ref true and fuel = ref 64 and unrolled = ref false in
     while !progress && !fuel > 0 do
       progress := false; decr fuel;
       let g = analyse !code !entry in
@@ -273,16 +311,25 @@ let unroll (f: coq_function) : coq_function =
          List.iter (fun h ->
              match List.filter (fun (h', _) -> h' = h) backs with
              | [(_, latch)] when not (Hashtbl.mem tried h) ->
-                 (match try_loop g !entry h latch with
+                 (match try_loop g orig !entry h latch with
                   | Some (c, e) ->
-                      code := c; entry := e; progress := true;
+                      code := c; entry := e; progress := true; unrolled := true;
                       Hashtbl.reset tried; raise Exit
                   | None -> Hashtbl.replace tried h ())
              | _ -> ()) headers
        with Exit -> ())
     done;
-    if Sys.getenv_opt "URSA_UNROLL_DEBUG" <> None then
-      Printf.eprintf "hw-unroll: %d -> %d instructions\n%!"
-        (List.length (PTree.elements f.fn_code)) (List.length (PTree.elements !code));
-    { f with fn_code = !code; fn_entrypoint = pos !entry }
+    if not !unrolled then None else begin
+      let g = analyse !code !entry in
+      let kin = constants f orig g !entry in
+      let cert = List.fold_left (fun c n ->
+          let ss = List.map pos (succs g.code n) in
+          PTree.set (pos n) ((pos (Hashtbl.find orig n), ss), Hashtbl.find kin n) c)
+          PTree.empty g.rpo in
+      if Sys.getenv_opt "URSA_UNROLL_DEBUG" <> None then
+        Printf.eprintf "hw-unroll: %d -> %d instructions%s\n%!"
+          (List.length (PTree.elements f.fn_code)) (List.length g.rpo)
+          (if HWUnrollCert.check f cert (pos !entry) then "" else " (REFUSED by the check)");
+      Some (cert, pos !entry)
+    end
   end

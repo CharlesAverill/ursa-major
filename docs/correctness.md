@@ -607,7 +607,8 @@ Each optimization is a ccomp flag. The default compiler is the one
 | address hoisting, frame and globals | (default) | fewer upcalls | **proved** (`HWAddrproof`, `mem = false`) |
 | address hoisting, loads and stores | `-fhw-fast` (ports) | needed by the ports | **proved** (`HWAddrproof`, `mem = true`) |
 | inlining callees into hardware functions | `-fhw-inline` | neutral; 25× on tiny-aes with `-fhw-inline-loops` | **proved** (`HWInlineproof`, in `ursa_fast_correct`) |
-| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | **proved end to end** (`UrsaFastEnd.ursa_fast_correct`; with `-fno-hw-memport`, and no FPU, `-fhw-unroll` or `-fhw-sched`) |
+| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | **proved end to end** (`UrsaFastEnd.ursa_fast_correct`; with `-fno-hw-memport`, and no FPU or `-fhw-sched`) |
+| loop unrolling | `-fhw-unroll` | matrix1 2112 → 1202 cycles (with ports) | **proved** (validated: `HWUnrollproof`, in `ursa_fast_correct`) |
 | 32-bit registers | `-fhw-narrow` | area | **proved** (`HWNarrowproof`, in `ursa_fast_correct`) |
 | if-conversion | `-fhw-branches=N` | 5–10% | as chaining (same proof) |
 | memory ports | `-fhw-fast` | the end-to-end gain | planned |
@@ -753,13 +754,15 @@ not change.
 
   It has three hypotheses: `o_memport` and `o_rtlopt` are `false`, and
   `o_fports` is `0`. **`-fhw-fast` turns the memory ports on by
-  default, so the proved configuration needs `-fno-hw-memport`.** The new option
-  `o_rtlopt` says whether the unverified RTL passes of hardware
-  functions run: `HWUnroll` and `HWSched`, the OCaml oracles of
-  `-fhw-unroll` and `-fhw-sched`. ccomp sets it only when one of those
-  flags is given. Without them the pipeline is `ursa_correct`'s:
+  default, so the proved configuration needs `-fno-hw-memport`.** The option
+  `o_rtlopt` says whether the unverified RTL pass of hardware functions
+  runs: `HWSched`, the OCaml oracle of `-fhw-sched`. ccomp sets it only
+  when that flag is given. Without it the pipeline is `ursa_correct`'s,
+  with these passes in addition:
   - the hardware inlining pass when `-fhw-inline` is given (`o_hwinline`,
     see below);
+  - loop unrolling (`HWUnroll`, which changes nothing without
+    `-fhw-unroll`);
   - the front end and the RTL optimizations;
   - `HWAddr` with `mem = false`, then `HWCoalesce`;
   - `ursa_split_fast` in place of `ursa_split`;
@@ -787,9 +790,10 @@ not change.
   `dune build` checks the axioms of both theorems. Those of
   `ursa_fast_correct` are `ursa_correct`'s plus three oracle
   parameters:
-  - `HWInline.hw_inline_set`: any answer is sound;
-  - `HWSched.schedule` and `HWUnroll.unroll`: the pipeline names them,
-    but under `o_rtlopt = false` it never calls them.
+  - `HWInline.hw_inline_set` and `HWUnroll.unroll`: any answer is
+    sound;
+  - `HWSched.schedule`: the pipeline names it, but under
+    `o_rtlopt = false` it never calls it.
 
   *Narrowing* (`HWNarrowproof`). The registers of a 32-bit type are
   written masked to 32 bits. The masked circuit is related to the
@@ -802,11 +806,23 @@ not change.
   The split shows that this changes no live register, because the
   source program is well typed (`nregs_agree`).
 
+  *Unrolling* (`HWKnown`, `HWUnrollCert`, `HWUnroll`,
+  `HWUnrollproof`). The oracle (`Ursunroll.ml`) returns a certificate:
+  for each node of the unrolled function, the node of the original one
+  that it copies, its successors, and the integer constants known before
+  it. The unrolled code is built in Rocq from the original instructions.
+  A loop test becomes a jump only if the known constants decide it
+  (`HWKnown.decide`). The check is local: every edge leads to a copy of
+  the original successor, which claims only constants that hold there.
+  The proof is a lock-step simulation with identical registers and
+  memory, so the pass needs no new convention. If the check fails, the
+  function is left alone.
+
   So the proved configuration of `-fhw-fast` is `-fno-hw-memport` with
   any of: chaining (`-fhw-depth`), if-conversion (`-fhw-branches`),
-  inlining (`-fhw-inline`, `-fhw-inline-loops`, `-fhw-inline-size`) and
-  narrowing (`-fhw-narrow`). It excludes memory ports, `-fhw-fpu`,
-  `-fhw-unroll` and `-fhw-sched`.
+  inlining (`-fhw-inline`, `-fhw-inline-loops`, `-fhw-inline-size`),
+  unrolling (`-fhw-unroll`) and narrowing (`-fhw-narrow`). It excludes
+  memory ports, `-fhw-fpu` and `-fhw-sched`.
 
 **Remaining** (each stays opt-in, outside the proved configuration):
 
@@ -857,8 +873,7 @@ not change.
 
 5. **FPU ports**: an extension of the reference model `HWFast0` with
    wait states.
-6. **The RTL passes** `-fhw-unroll` and `-fhw-sched`: translation
-   validators.
+6. **Scheduling** (`-fhw-sched`): a translation validator.
 
 ## 4. Joining the *values*: CompCert `val` vs. hardware bits
 
@@ -1040,6 +1055,7 @@ files above have copies there, adapted to CompCert 3.13's API):
 | `UrsaEnd.v` | **`ursa_correct`** (end to end) | ✅ no admits, axioms checked by the build |
 | `HWFast0.v`, `HWFast0proof.v` | the reference model of `-fhw-fast` without ports, FPU or narrowing; `HWFast` coincides with it there | ✅ no admits |
 | `HWFastproof.v` | fast units at the circuit level (`vfast_cycle`, `fast_design_vfast`) | ✅ no admits |
+| `HWKnown.v`, `HWUnrollCert.v`, `HWUnroll.v`, `HWUnrollproof.v` | loop unrolling, validated from a certificate | ✅ no admits |
 | `HWNarrowproof.v` | narrowing: the masked circuit against the unmasked one, `vfast_n` | ✅ no admits |
 | `UrsaFastLift.v` | fast units at the device level, `kasm_fsim_fast` | ✅ no admits |
 | `UrsaStubspecPro.v` | structural specification of the prologue stubs (`transl_stub_pro_shape`) | ✅ no admits |

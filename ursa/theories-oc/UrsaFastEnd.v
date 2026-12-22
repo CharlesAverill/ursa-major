@@ -3,12 +3,13 @@
     The analogue of [UrsaEnd.ursa_correct] for the pipeline of
     [-fhw-fast] ([UrsaCompiler.transf_c_program_hw_fast]), in the
     configuration of the reference model HWFast0 (HWFast0proof): no
-    memory ports, no FPU ports, and without the unverified
-    RTL passes of hardware functions ([o_rtlopt = false]: no
-    [-fhw-unroll] or [-fhw-sched]).  Chaining ([-fhw-depth]),
+    memory ports, no FPU ports, and without the unverified RTL pass of
+    hardware functions ([o_rtlopt = false]: no [-fhw-sched]).  Chaining ([-fhw-depth]),
     if-conversion ([-fhw-branches]) and hardware inlining
     ([-fhw-inline], HWInlineproof: in the slot of CompCertOC's front end
-    where an RTL injp self-simulation stands) are covered.
+    where an RTL injp self-simulation stands) are covered, as are
+    loop unrolling ([-fhw-unroll], HWUnrollproof) and narrowing
+    ([-fhw-narrow], HWNarrowproof).
 
     The chain is that of [ursa_correct], with [ursa_split_fast_correct]
     (UrsaSplitFastproof) in place of the split and [kasm_fsim_fast]
@@ -24,7 +25,7 @@ Require Import Maps CKLR Inject InjectFootprint Extends Injp Ext InvariantC Valu
 Require Import Compopts CallConv Compiler RTLselfsim.
 Require SimplLocalsproofC Cshmgenproof CminorgenproofC SelectionproofC RTLgenproofC.
 Require TailcallproofC InliningproofC Renumberproof ConstpropproofC CSEproofC DeadcodeproofC.
-Require HWCoalesceproof HWInline HWInlineproof.
+Require HWCoalesceproof HWInline HWInlineproof HWUnroll HWUnrollproof.
 Require CallconvAlgebra.
 Require Clight RTL Asm RTLtyping.
 Require Import KIR HWStub UrsaCompiler UrsaDevice UrsaSplitproof UrsaLayer2 UrsaLayer3.
@@ -45,14 +46,15 @@ Hypothesis NORTLOPT: o_rtlopt opts = false.
     after RTLgen is replaced by the inlining pass when it runs (the same
     convention). *)
 
-Lemma front_gs_hw p1 p2 p3 p4 p5 p6 p6' p7 p8 p9 p10 p11 p12 p13:
+Lemma front_gs_hw p1 p2 p3 p4 p5 p6 p6' p6u p7 p8 p9 p10 p11 p12 p13:
   SimplLocalsproofC.match_prog p1 p2 ->
   Cshmgenproof.match_prog p2 p3 ->
   CminorgenproofC.match_prog p3 p4 ->
   SelectionproofC.match_prog p4 p5 ->
   RTLgenproofC.match_prog p5 p6 ->
   p6' = p6 \/ HWInlineproof.match_prog p6 p6' ->
-  match_if optim_tailcalls TailcallproofC.match_prog p6' p7 ->
+  HWUnrollproof.match_prog p6' p6u ->
+  match_if optim_tailcalls TailcallproofC.match_prog p6u p7 ->
   InliningproofC.match_prog p7 p8 ->
   Renumberproof.match_prog p8 p9 ->
   match_if optim_constprop ConstpropproofC.match_prog p9 p10 ->
@@ -61,7 +63,7 @@ Lemma front_gs_hw p1 p2 p3 p4 p5 p6 p6' p7 p8 p9 p10 p11 p12 p13:
   match_if optim_redundancy DeadcodeproofC.match_prog p12 p13 ->
   GS.forward_simulation cc_front (Clight.semantics1 p1) (RTL.semantics p13).
 Proof.
-  intros M1 M2 M3 M4 M5 M5' M6 M7 M8 M9 M10 M11 M12. unfold cc_front.
+  intros M1 M2 M3 M4 M5 M5' M5u M6 M7 M8 M9 M10 M11 M12. unfold cc_front.
   eapply st_fsim_vcomp. apply NEWSIM.
     eapply top_ro_selfsim; eassumption.
   eapply st_fsim_vcomp.
@@ -78,6 +80,8 @@ Proof.
   { destruct M5' as [<- | M5'].
     - eapply RTL_injp_selfsim.
     - eapply HWInlineproof.transf_program_correct; eassumption. }
+  eapply compose_identity_pass.
+    eapply HWUnrollproof.transf_program_correct; eassumption.
   eapply st_fsim_vcomp.
     unfold match_if in M6. destruct (optim_tailcalls tt).
     eapply TailcallproofC.transf_program_correct; eauto.
@@ -107,7 +111,7 @@ Qed.
 
 Lemma transf_c_program_hw_fast_inv p asm designs:
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
-  exists p1 p2 p3 p4 p5 p6 p6' p7 p8 p9 p10 p11 p12 p13 p14 tp,
+  exists p1 p2 p3 p4 p5 p6 p6' p6u p7 p8 p9 p10 p11 p12 p13 p14 tp,
     SimplExpr.transl_program p = OK p1 /\
     SimplLocalsproofC.match_prog p1 p2 /\
     Cshmgenproof.match_prog p2 p3 /\
@@ -115,7 +119,8 @@ Lemma transf_c_program_hw_fast_inv p asm designs:
     SelectionproofC.match_prog p4 p5 /\
     RTLgenproofC.match_prog p5 p6 /\
     (p6' = p6 \/ HWInlineproof.match_prog p6 p6') /\
-    match_if Compopts.optim_tailcalls TailcallproofC.match_prog p6' p7 /\
+    HWUnrollproof.match_prog p6' p6u /\
+    match_if Compopts.optim_tailcalls TailcallproofC.match_prog p6u p7 /\
     InliningproofC.match_prog p7 p8 /\
     Renumberproof.match_prog p8 p9 /\
     match_if Compopts.optim_constprop ConstpropproofC.match_prog p9 p10 /\
@@ -143,9 +148,12 @@ Proof.
     - right. unfold time in P6'. eapply HWInlineproof.hw_transf_program_match; eauto.
     - left. congruence. }
   clear P6'.
+  destruct (time "Hardware unrolling" (HWUnroll.transf_program is_hardware_function) p6')
+    as [p6u|e] eqn:P6u; simpl in T; try discriminate.
+  unfold time in P6u.
   rewrite NORTLOPT in T. cbv beta iota zeta in T.
   unfold bind at 1 in T.
-  destruct (transf_rtl_opt p6') as [p13|e] eqn:P13; simpl in T; try discriminate.
+  destruct (transf_rtl_opt p6u) as [p13|e] eqn:P13; simpl in T; try discriminate.
   rewrite NOMEM in T.
   destruct (time "Hardware address hoisting" (HWAddr.transf_program_gen false is_hardware_function) p13)
     as [p13a|e] eqn:P13a; simpl in T; try discriminate.
@@ -158,13 +166,13 @@ Proof.
   destruct (transf_rtl_backend tp) as [a|e] eqn:PB; simpl in T; try discriminate.
   inv T.
   unfold transf_rtl_opt, time in P13. rewrite ! compose_print_identity in P13. simpl in P13.
-  set (p7 := total_if Compopts.optim_tailcalls Tailcall.transf_program p6') in *.
+  set (p7 := total_if Compopts.optim_tailcalls Tailcall.transf_program p6u) in *.
   destruct (Inlining.transf_program p7) as [p8|e] eqn:P8; simpl in P13; try discriminate.
   set (p9 := Renumber.transf_program p8) in *.
   set (p10 := total_if Compopts.optim_constprop Constprop.transf_program p9) in *.
   set (p11 := total_if Compopts.optim_constprop Renumber.transf_program p10) in *.
   destruct (partial_if Compopts.optim_CSE CSE.transf_program p11) as [p12|e] eqn:P12; simpl in P13; try discriminate.
-  exists p1, p2, p3, p4, p5, p6, p6', p7, p8, p9, p10, p11, p12, p13, p14, tp.
+  exists p1, p2, p3, p4, p5, p6, p6', p6u, p7, p8, p9, p10, p11, p12, p13, p14, tp.
   split; [auto|].
   split; [apply SimplLocalsproof.match_transf_program; auto|].
   split; [apply Cshmgenproof.transf_program_match; auto|].
@@ -172,6 +180,7 @@ Proof.
   split; [apply SelectionproofC.transf_program_match; auto|].
   split; [apply RTLgenproofC.transf_program_match; auto|].
   split; [exact I6|].
+  split; [eapply HWUnrollproof.transf_program_match; eauto|].
   split; [apply total_if_match; apply TailcallproofC.transf_program_match|].
   split; [apply InliningproofC.transf_program_match; auto|].
   split; [apply Renumberproof.transf_program_match; auto|].
@@ -197,8 +206,8 @@ Theorem ursa_fast_correct p asm designs:
 Proof.
   intros T.
   destruct (transf_c_program_hw_fast_inv _ _ _ T)
-    as (p1 & p2 & p3 & p4 & p5 & p6 & p6' & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp &
-        P1 & M1 & M2 & M3 & M4 & M5 & M5' & M6 & M7 & M8 & M9 & M10 & M11 & M12 & (p13a & RA & R) & S & B).
+    as (p1 & p2 & p3 & p4 & p5 & p6 & p6' & p6u & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp &
+        P1 & M1 & M2 & M3 & M4 & M5 & M5' & M5u & M6 & M7 & M8 & M9 & M10 & M11 & M12 & (p13a & RA & R) & S & B).
   assert (WT: RTLtyping.wt_program p14).
   { eapply ursa_split_fast_wt; eauto. eapply transf_rtl_backend_wt; eauto. }
   destruct (ursa_split_fast_designs opts p14 tp designs S) as [OKF WF].
