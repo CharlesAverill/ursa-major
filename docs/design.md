@@ -488,3 +488,20 @@ adpcm-enc 257 → 245; iir 208 → 193. matrix1 gets about 4% slower
   correct). Planned: keep non-escaping stack slots in on-chip registers
   (Vericert does this for the whole stack frame).
 * Division/floating point are software-assisted.
+
+## 7. Working on the repository
+
+* `dune build` installs the verified compiler (CompCertOC, CompCert 3.13
+  base) in `_build/default/dist`, and the same passes on CompCert 3.18 in
+  `_build/default/dist-3.18`. CompCert's own Makefiles do the CompCert
+  parts, in incremental work trees (`_build/ursa-compcertoc`,
+  `_build/ursa-compcert`) that `ursa/build/` keeps in sync with the
+  sources, deletions included.
+* `-fhardware-functions=f,g` (or `=*`) moves functions to hardware without
+  editing the source, `-fno-hardware` ignores the attribute, and
+  `-fno-hardware-verilog` generates only the simulation model. Separate
+  compilation (`ccomp -c`) works: each object carries its units' models.
+* `dune build @perf` (or `ursa/perf/perf.py`) runs the performance suite
+  (performance.md).
+* To merge upstream CompCert:
+  `git fetch compcert master && git merge -X subtree=compcert compcert/master`.
