@@ -201,8 +201,9 @@ Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/ver
   cycle-accurate simulator (Cuttlesim). (3) Vericert's memory = on-chip
   RAM for the stack only; we additionally model *shared CPU memory*
   accessed by upcalls.
-* License note: Vericert is GPL-3.0; Kôika is GPL-3.0; CompCert is
-  INRIA non-commercial/GPL dual. We only reuse *design*, not code, so far.
+* License note: Vericert is GPL-3.0; Kôika is LGPL-2.1; CompCert is
+  INRIA non-commercial, with some files also under LGPL-2.1. We reuse
+  Vericert's *design* only, not its code.
 
 ### Kôika — Bourgeat, Pit-Claudel, Chlipala, Arvind (PLDI 2020)
 "The Essence of Bluespec: A Core Language for Rule-Based Hardware Design".

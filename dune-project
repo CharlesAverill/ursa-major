@@ -15,7 +15,7 @@
 (maintainers
  "Charles Averill")
 
-(license "INRIA Non-Commercial License Agreement (CompCert), GPL-3.0-or-later (Koika, Ursa Major additions)")
+(license MIT LGPL-2.1-only LicenseRef-INRIA-Non-Commercial)
 
 (documentation https://github.com/CharlesAverill/ursa-major)
 

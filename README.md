@@ -37,9 +37,6 @@ Hello, 3!
 is_even(3) = 0
 ```
 
-This is all simulated, I haven't run it on a real board yet.
-Verilog is generated as well.
-
 ## Building
 
 ```bash
@@ -74,10 +71,6 @@ Currently-verified optimizations:
 - [ ] Floating-point units (`-fhw-fpu`)
 - [ ] Memory ports (`-fhw-memport`)
 
-> [!WARNING]
-> `-fhw-fast` enables memory ports by default, which are not verified yet.
-> Use `-fhw-fast -fno-hw-memport` if you want the theorem to apply.
-
 ## Layout
 
 - [ursa/theories-oc](ursa/theories-oc/) - compiler passes and proofs
@@ -90,5 +83,6 @@ Currently-verified optimizations:
 
 ## License
 
-GPL-3.0-or-later, except for the vendored dependencies.
-CompCert is only free for [non-commercial use](compcert/LICENSE).
+The code in [ursa](ursa/) is under the [MIT license](ursa/LICENSE), except for [a few files](ursa/LICENSE-EXCEPTIONS.md) adapted from CompCert.
+[CompCert](compcert/LICENSE), [CompCertOC](compcertoc/LICENSE), and [Kôika](koika/LICENSE) keep their own licenses.
+CompCert's only allows non-commercial use, which also applies to the compiler built here.
