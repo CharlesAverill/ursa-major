@@ -492,9 +492,9 @@ adpcm-enc 257 → 245; iir 208 → 193. matrix1 gets about 4% slower
 
 ## 7. Working on the repository
 
-* `dune build` installs the verified compiler (CompCertOC, CompCert 3.13
-  base) in `_build/default/dist`, and the same passes on CompCert 3.18 in
-  `_build/default/dist-3.18`. CompCert's own Makefiles do the CompCert
+* `dune build` installs the verified compiler (CompCertOC, CompCert 3.18
+  base) in `_build/default/dist`, and the same passes on plain CompCert
+  (not proved, for other CPUs) in `_build/default/dist-3.18`. CompCert's own Makefiles do the CompCert
   parts, in incremental work trees (`_build/ursa-compcertoc`,
   `_build/ursa-compcert`) that `ursa/build/` keeps in sync with the
   sources, deletions included.

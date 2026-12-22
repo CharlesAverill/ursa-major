@@ -5,10 +5,10 @@
 ;     instance (compcertoc/ + ursa/{theories-oc,ocaml,include}), by
 ;     ursa/build/build-ccomp-oc.sh, installed into _build/default/dist:
 ;        dist/bin/ccomp  dist/bin/ursa-hwgen  dist/lib/compcert  dist/share
-;   - the same Ursa Major passes on CompCert 3.18 (compcert/ +
+;   - the same Ursa Major passes on plain CompCert (compcert/ +
 ;     ursa/theories), by ursa/build/build-compcert.sh, in dist-3.18/
-;     (newer CompCert; the theorem covers it only through the shared
-;     Ursa Major sources, see docs/correctness.md section 3.5).
+;     (for CPUs other than x86-64; the end-to-end theorems are not about
+;     it, see docs/correctness.md section 3.5).
 ; `dune test` runs the differential tests (ursa/tests).
 
 ; CompCert has no dune files; it is built by its Makefile (rule below).

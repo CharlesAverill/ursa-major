@@ -70,8 +70,8 @@ vertically (pass after pass) and horizontally (component with component).
 The end-to-end proof uses **CompCertOC** (Zhang, Wang, Liang, Shao, PLDI
 2025, `compcertoc/`). It extends CompCertO with *big-step* simulations,
 `GS.forward_simulation`, whose worlds are accessible from one external
-call to the next. CompCertOC is based on CompCert 3.13 and Coq 8.x. It is
-ported to Rocq 9.3 here (`compcertoc/URSA.md`), and its proof of
+call to the next. Upstream, CompCertOC is based on CompCert 3.13 and Coq 8.x. It is
+ported to CompCert 3.18 and Rocq 9.3 here (`compcertoc/URSA.md`), and its proof of
 CompCert, `clight_semantic_preservation`, checks with standard axioms
 only. Its accessible worlds are what let the hardware units, which hold
 pointers, stay related across calls (§3.2).
@@ -96,8 +96,10 @@ with state shared through the interface**, linked to the CPU-side program
 by an operator through which a verified compiler for the CPU side lifts
 (`kasm_fsim`). The split is verified once, at RTL.
 
-**The 3.18 instance.** An alternative `ccomp` (`dist-3.18`) is built from CompCert 3.18
-(`compcert/`) and the same Ursa Major sources (`ursa/theories`). That
+**The build on plain CompCert.** A second `ccomp` (`dist-3.18`) is built
+from plain CompCert 3.18 (`compcert/`) and the same Ursa Major sources
+(`ursa/theories`). It is there for CPUs other than x86-64, which
+CompCertOC does not support. That
 copy contains an earlier, self-contained port of CompCertO's framework
 (`LanguageInterface.v`, `OpenSmallstep.v`, `OpenLinking.v`,
 `RTLopen.v`) and checks Layers 1–3 at the RTL level against it
@@ -121,7 +123,7 @@ Theorem ursa_split_correct p tp designs:
 
 `cc_ready` passes queries and replies unchanged. On the target side it
 attaches the state of the units, which must be ready at every call and
-return across the interface (§3.3). (The 3.18 copy in `ursa/theories`
+return across the interface (§3.3). (The copy in `ursa/theories`
 states the same lemma with `cc_id` and private device state.)
 
 In words: if the split turns the RTL program `p` into the program `tp`,
@@ -249,7 +251,7 @@ on one side and the Kôika circuits on the other.
 
 ### 2b.1 Statement
 
-`ursa/theories/UrsaLayer2.v` (on the 3.18 instance; the CompCertOC copy
+`ursa/theories/UrsaLayer2.v` (on plain CompCert; the CompCertOC copy
 keeps the unit-level lemmas, which `kasm_fsim` uses):
 
 ```coq
@@ -358,7 +360,7 @@ made about the hardware. The theorem holds for every `base`.
 
 ### 2c.1 Statement
 
-`ursa/theories/UrsaLayer3.v` (3.18 instance). In the CompCertOC copy, the
+`ursa/theories/UrsaLayer3.v` (plain CompCert). In the CompCertOC copy, the
 unit-level lemmas `tick_sim` and `answer_sim` (a value-level clock cycle
 or bus access is matched by the Kôika circuit) are what `kasm_fsim`
 uses at the assembly level (§3.2).
@@ -585,16 +587,19 @@ holds because `tp` passes Allocation.
 ### 3.5 What the theorem assumes
 
 * **Which `ccomp` the theorem is about.** `ursa_correct` is about
-  `transf_c_program_hw` as defined on CompCertOC (based on CompCert
-  3.13). `dune build` extracts a `ccomp` from exactly these definitions,
+  `transf_c_program_hw` as defined on CompCertOC (on the CompCert 3.18
+  base, for x86-64). `dune build` extracts a `ccomp` from exactly these definitions,
   with CompCertOC's driver and Ursa Major's OCaml glue
   (`ursa/build/build-ccomp-oc.sh`), into `_build/default/dist`: it is
   the default compiler. `dune test` runs the differential tests and the
-  smoke fuzz with it, and with the alternative `dist-3.18/bin/ccomp`,
-  the CompCert 3.18 instance of the same Ursa Major sources (`ursa/theories`):
-  newer CompCert, with position-independent code and 3.18's fixes. Its
-  Ursa-specific passes are identical, but its CompCert passes are 3.18's,
-  so the theorem covers it only through that correspondence.
+  smoke fuzz with it. CompCertOC leaves out one pass of CompCert
+  (`Unusedglob`, which removes unreferenced static globals) and does not
+  normalize the small-integer results of calls to code compiled by other
+  compilers.
+* **The other build.** `dist-3.18` is plain CompCert 3.18 with the same
+  Ursa Major passes (`ursa/theories`), for CPUs other than x86-64. The
+  end-to-end theorems are not about it; what is proved there is the split
+  at the RTL level (`ursa_split_koika_correct`).
 * **`realizes`** (§2b.2): a tick of a circuit is specified only in
   memories where `base` keeps valid pointers non-null and distinct. This
   holds in every run whose allocations are apart (`UrsaLayout.v`).
@@ -1119,8 +1124,7 @@ Remaining obligations on this side:
   it during the polls.
 * The extraction of `ccomp` to OCaml, and the unverified OCaml parts of
   the driver (as for CompCert). The theorem is about the
-  default `dist` compiler; the alternative `dist-3.18` compiler is the
-  CompCert 3.18 instance (§3.5).
+  default `dist` compiler, not about `dist-3.18` (§3.5).
 * Unit numbers (`HWStub.unit_id_of`, a hash) must be distinct on the
   hardware functions of a program. `ursa_split` checks this and refuses
   the program otherwise, so the central lemma assumes nothing about the
@@ -1128,7 +1132,7 @@ Remaining obligations on this side:
 
 ## 7. Files
 
-**On CompCert 3.18** (`ursa/theories/`, built into `ccomp`):
+**On plain CompCert** (`ursa/theories/`, built into `dist-3.18`):
 
 | file | content | status |
 |---|---|---|
@@ -1156,11 +1160,11 @@ Remaining obligations on this side:
 | `ursa/theories/UrsaLayer3.v` | Kôika device product `kproduct`; `koika_fsim`; **`ursa_split_koika_correct`** (Layers 1 + 2 + 3) | ✅ no admits |
 
 **On CompCertOC** (`ursa/theories-oc/`, checked by `dune build`; the
-files above have copies there, adapted to CompCert 3.13's API):
+files above have copies there):
 
 | file | content | status |
 |---|---|---|
-| `compcertoc/` | CompCertOC, ported to Rocq 9.3 (`compcertoc/URSA.md`) | ✅ CompCertOC's proofs, standard axioms |
+| `compcertoc/` | CompCertOC, ported to CompCert 3.18 and Rocq 9.3 (`compcertoc/URSA.md`) | ✅ CompCertOC's proofs, standard axioms |
 | `UrsaDevice.v` | device product with the device state in queries and replies (`li_dev`), value-level units | ✅ |
 | `UrsaTyping.v` | principal RTL typing invariant `pt_state`, preserved by RTL and `reserve_mmio` | ✅ no admits |
 | `UrsaSplitproof.v` | Layer 1 under `cc_ready` | ✅ no admits |

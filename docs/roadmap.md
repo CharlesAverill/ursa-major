@@ -24,7 +24,9 @@ The gaps left, easiest to hardest (2026-12-22):
   (`ursa/theories-oc/UrsaClosed.v`)
 - [x] the memory-layout assumption (`realizes`): it follows from
   allocations being apart (`ursa/theories-oc/UrsaLayout.v`)
-- [ ] the CompCert 3.18 build, outside the end-to-end theorems
+- [x] CompCert 3.18 under the end-to-end theorems: CompCertOC and all
+  the proofs are on the 3.18 base (`compcertoc/URSA.md`). `dist-3.18`,
+  plain CompCert, stays for CPUs other than x86-64, unproved
 
 What stays trusted is listed in correctness.md §6. Verification work
 that could still shrink it, not scheduled:

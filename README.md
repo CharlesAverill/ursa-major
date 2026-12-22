@@ -4,7 +4,7 @@ A formally-verified heterogeneous C compiler.
 Functions marked with `__attribute((hardware))` are compiled to circuits in [Kôika](https://github.com/mit-plv/koika), and everything else is compiled to x86-64 by [CompCert](https://github.com/AbsInt/CompCert).
 The two sides communicate over MMIO.
 
-[UrsaEnd.v](ursa/theories-oc/UrsaEnd.v) contains the end-to-end correctness theorem, built atop CompCertOC.
+[UrsaEnd.v](ursa/theories-oc/UrsaEnd.v) contains the end-to-end correctness theorem, built atop CompCertOC, on CompCert 3.18.
 [UrsaBackward.v](ursa/theories-oc/UrsaBackward.v) contains the converse: the compiled program has no behaviors that a well-defined source doesn't.
 [UrsaClosed.v](ursa/theories-oc/UrsaClosed.v) states this for whole programs, from `main`, like CompCert's own theorem.
 [correctness.md](docs/correctness.md) describes the proof and its trusted base.
@@ -79,7 +79,7 @@ Currently-verified optimizations:
 ## Layout
 
 - [ursa/theories-oc](ursa/theories-oc/) - compiler passes and proofs
-- [ursa/theories](ursa/theories/) - the same passes for CompCert 3.18
+- [ursa/theories](ursa/theories/) - the same passes for plain CompCert, unproved, for CPUs other than x86-64
 - [ursa/hwgen](ursa/hwgen/) - simulator and Verilog generation
 - [ursa/tests](ursa/tests/) - unit tests and fuzzer
 - [comparison](comparison/) - benchmarks

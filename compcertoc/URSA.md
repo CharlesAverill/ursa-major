@@ -1,4 +1,4 @@
-# CompCertOC, ported to Rocq 9.3 for Ursa Major
+# CompCertOC, on CompCert 3.18 and Rocq 9.3, for Ursa Major
 
 Source: SJTU-PLV, *compcertoc-pldi25-artifact* (commit `5aa7325`),
 directory `CompCertOC`: CompCertOC (Zhang, Wang, Liang, Shao, PLDI 2025),
@@ -11,19 +11,43 @@ Ursa Major uses `GS.forward_simulation cc_compcert` for the back end
 units' state, which holds pointers, persist across MMIO calls under the
 current memory injection (docs/correctness.md).
 
-Changes for Rocq 9.3, beyond the artifact:
-* the Rocq 9.3 fixes of our earlier port of Direct-CompCertO v3.13
-  (formerly `compcerto/` in this repository, see git history), applied
-  as a patch (CompCertOC's `CompCertO` directory is that same code base):
-  the `rocq` driver in the Makefile, `intuition_solver` as before Coq
-  8.17 (lib/Coqlib.v), renamed automatic hypothesis names, notation
-  levels, the fixed `size_arguments` axiom;
-* `elimtype False` replaced by `exfalso`; the identifier `is` renamed
-  (now a keyword) in concur/CminorgenproofC.v; hypothesis names in
-  common/Memory.v, common/Separation.v, cfrontend/SimplLocalsproof.v;
-* not built: the other architectures, the multi-threaded linking
-  (`concur/ThreadLinking*.v`, `CMulti.v`, `AsmMulti.v`, `MultiLibs.v`)
-  and the `cdemo` examples, which Ursa Major does not use.
+The artifact is based on CompCert 3.13. This copy is moved to CompCert
+master after 3.18 (the version in `../compcert`), by a three-way merge
+followed by repairs to the proofs.
+
+What the new base changed in CompCertOC's part:
+* **Memory accesses do not wrap around.** `loadv` and `storev` fail past
+  the end of the address space. `cklr/CKLR.v` proves that this is
+  preserved by every memory relation (`cklr_address_below`).
+* **Metadata offsets.** An injection keeps the offset of a block with
+  live bytes at negative offsets (`mi_metadata`), which `free` needs. The
+  relations have a new axiom for it, `cklr_metadata`, proved for each
+  instance and for composition. The interpolation of injections
+  (`concur/InjpAccoComp.v`, `InjpExtAccoComp.v`) preserves it.
+* **Alignment** of injections is stated with `min_safe_alignment`.
+* **Argument types.** A function is entered only with arguments of its
+  signature's types (`Val.has_argtype_list`), in every language.
+* **Neededness of 64-bit integers** (`backend/NeedDomain.v`), restated
+  under memory injections.
+* **CSE and dead code elimination of builtins and known runtime
+  functions**, proved with CompCertOC's "eventually" simulations. As
+  before here, these passes use the analysis of the whole program instead
+  of a linked unit.
+
+Not in this copy:
+* the other architectures;
+* the multi-threaded linking (`concur/ThreadLinking*.v`, `CMulti.v`,
+  `AsmMulti.v`, `MultiLibs.v`) and the `cdemo` examples: not built, and
+  not ported to 3.18;
+* the front- and back-end proofs that CompCertOC replaces by those in
+  `concur/` (`SimplLocalsproof.v`, `Cminorgenproof.v`, `Selectionproof.v`,
+  `RTLgenproof.v`, `Tailcallproof.v`, `Inliningproof.v`,
+  `Tunnelingproof.v`): removed;
+* the pass `Unusedglob`, as upstream.
+
+Rocq 9.3 needed: the `rocq` driver in the Makefile, `intuition_solver` as
+before Coq 8.17 (lib/Coqlib.v), renamed automatic hypothesis names,
+notation levels, and the fixed `size_arguments` axiom.
 
 `Print Assumptions Compiler.clight_semantic_preservation` lists only
 CompCert's parameters and standard classical axioms.
@@ -35,13 +59,8 @@ the proof):
   and implements Ursa Major's four parameters and the register
   coalescing oracle (`HWCoalesce.coalesce`), as in `compcert/`;
 * `driver/Driver.ml`, `cfrontend/C2C.ml`: the `hardware` attribute, the
-  MMIO declarations, hardware generation and simulator linking, ported
-  from `compcert/` to CompCert 3.13's API;
+  MMIO declarations, hardware generation and simulator linking, as in
+  `compcert/`;
 * `Makefile`, `Makefile.extr`: hooks `URSA_COQINCLUDES` and
   `URSA_OCAMLDIRS` for Ursa Major's theories and OCaml glue;
-* `cparser/Lexer.mll`, `cfrontend/CPragmas.ml`: unknown pragmas are
-  dropped by the lexer, as in CompCert 3.18, so `_Pragma` inside a
-  declaration is accepted;
-* `runtime/Makefile`: installs `ursa.h` with the standard headers;
-* `cparser/ErrorReports.ml`: CompCert 3.18's version, for the current
-  Menhir library (which no longer has `MenhirLib.General`).
+* `runtime/Makefile`: installs `ursa.h` with the standard headers.

@@ -30,7 +30,8 @@ Two precise points:
 ## 2. Boards
 
 Ursa Major's split happens at CompCert's RTL, before any target-specific
-pass, so the CPU side can be any CompCert target. A board needs: a hard CPU
+pass, so the CPU side can be any CompCert target, with the plain CompCert
+build (`compcert/`). The proofs are for x86-64 only. A board needs: a hard CPU
 that CompCert targets, FPGA fabric on the same chip (MMIO latency of tens
 of cycles, not the ≈1 µs of PCIe), Linux or bare-metal support, and a way
 to measure power.
