@@ -607,7 +607,8 @@ Each optimization is a ccomp flag. The default compiler is the one
 | address hoisting, frame and globals | (default) | fewer upcalls | **proved** (`HWAddrproof`, `mem = false`) |
 | address hoisting, loads and stores | `-fhw-fast` (ports) | needed by the ports | **proved** (`HWAddrproof`, `mem = true`) |
 | inlining callees into hardware functions | `-fhw-inline` | neutral; 25× on tiny-aes with `-fhw-inline-loops` | **proved** (`HWInlineproof`, in `ursa_fast_correct`) |
-| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | **proved end to end** (`UrsaFastEnd.ursa_fast_correct`; with `-fno-hw-memport`, and no FPU or `-fhw-sched`) |
+| chaining (several RTL steps per cycle) | `-fhw-fast` | cycles 2–6× | **proved end to end** (`UrsaFastEnd.ursa_fast_correct`; with `-fno-hw-memport`, and no FPU) |
+| scheduling | `-fhw-sched` | sha256 853 → 363 cycles (with ports) | **proved** (validated: `HWRenameproof`, `HWSchedproof`, in `ursa_fast_correct`) |
 | loop unrolling | `-fhw-unroll` | matrix1 2112 → 1202 cycles (with ports) | **proved** (validated: `HWUnrollproof`, in `ursa_fast_correct`) |
 | 32-bit registers | `-fhw-narrow` | area | **proved** (`HWNarrowproof`, in `ursa_fast_correct`) |
 | if-conversion | `-fhw-branches=N` | 5–10% | as chaining (same proof) |
@@ -752,17 +753,15 @@ not change.
       (kproduct_asm base designs (Asm.semantics asm))
   ```
 
-  It has three hypotheses: `o_memport` and `o_rtlopt` are `false`, and
-  `o_fports` is `0`. **`-fhw-fast` turns the memory ports on by
-  default, so the proved configuration needs `-fno-hw-memport`.** The option
-  `o_rtlopt` says whether the unverified RTL pass of hardware functions
-  runs: `HWSched`, the OCaml oracle of `-fhw-sched`. ccomp sets it only
-  when that flag is given. Without it the pipeline is `ursa_correct`'s,
-  with these passes in addition:
+  It has two hypotheses: `o_memport` is `false` and `o_fports` is `0`. **`-fhw-fast` turns the memory ports on by
+  default, so the proved configuration needs `-fno-hw-memport`.** The
+  pipeline is `ursa_correct`'s, with these passes in addition:
   - the hardware inlining pass when `-fhw-inline` is given (`o_hwinline`,
     see below);
   - loop unrolling (`HWUnroll`, which changes nothing without
     `-fhw-unroll`);
+  - renaming and scheduling (`HWRename`, `HWSched`, which change nothing
+    without `-fhw-sched`), after `HWAddr`;
   - the front end and the RTL optimizations;
   - `HWAddr` with `mem = false`, then `HWCoalesce`;
   - `ursa_split_fast` in place of `ursa_split`;
@@ -788,12 +787,9 @@ not change.
   and the pass takes that place (`front_gs_hw`).
 
   `dune build` checks the axioms of both theorems. Those of
-  `ursa_fast_correct` are `ursa_correct`'s plus three oracle
-  parameters:
-  - `HWInline.hw_inline_set` and `HWUnroll.unroll`: any answer is
-    sound;
-  - `HWSched.schedule`: the pipeline names it, but under
-    `o_rtlopt = false` it never calls it.
+  `ursa_fast_correct` are `ursa_correct`'s plus four oracle parameters:
+  `HWInline.hw_inline_set`, `HWUnroll.unroll`, `HWRename.rename` and
+  `HWSched.schedule`. Any answer of theirs is sound.
 
   *Narrowing* (`HWNarrowproof`). The registers of a 32-bit type are
   written masked to 32 bits. The masked circuit is related to the
@@ -818,11 +814,37 @@ not change.
   memory, so the pass needs no new convention. If the check fails, the
   function is left alone.
 
+  *Scheduling*. The oracle (`Urssched.ml`) gives two certificates.
+  - Renaming (`HWRename`, `HWRenameproof`): for each node, the names of
+    the registers there and the new name of the register it defines. The
+    check uses `HWCoalesce`'s liveness; the proof is `HWCoalesceproof`'s,
+    with a renaming that depends on the node.
+  - Reordering (`HWSchedCheck`, `HWSched`): a division of the code into
+    straight-line runs, and for each run the dead stores to remove, the
+    new order, and facts about the registers that hold addresses (the
+    block, and maybe the offset). An instruction moves past those it is
+    independent of (`indep`). Two accesses are independent when they are
+    to different globals, or at separate offsets of the same address.
+
+  Within a run everything is an equality of registers and memories
+  (`HWSchedproof1`): independent instructions swap (`swap`), and a dead
+  store disappears (`dead_ok`). This rests on two equalities of CompCert
+  memories, `store_comm` and `store_over` (`HWMemComm`). The target waits
+  at the head of a run while the source executes it, then executes the
+  scheduled run (`HWSchedproof`).
+
+  The validator cannot separate the stack frame from globals or from
+  incoming pointers, which CompCert's value analysis could (the scheduler
+  used it before it was verified). This costs cycles on some kernels
+  (sha256 325 → 363, aes 106 → 146) and nothing, or less than nothing, on
+  others (md5 122 → 117). That the frame is a fresh block needs an
+  invariant on the validity of the globals' blocks in incoming memories.
+
   So the proved configuration of `-fhw-fast` is `-fno-hw-memport` with
   any of: chaining (`-fhw-depth`), if-conversion (`-fhw-branches`),
   inlining (`-fhw-inline`, `-fhw-inline-loops`, `-fhw-inline-size`),
-  unrolling (`-fhw-unroll`) and narrowing (`-fhw-narrow`). It excludes
-  memory ports, `-fhw-fpu` and `-fhw-sched`.
+  unrolling (`-fhw-unroll`), scheduling (`-fhw-sched`) and narrowing
+  (`-fhw-narrow`). It excludes memory ports and `-fhw-fpu`.
 
 **Remaining** (each stays opt-in, outside the proved configuration):
 
@@ -873,7 +895,9 @@ not change.
 
 5. **FPU ports**: an extension of the reference model `HWFast0` with
    wait states.
-6. **Scheduling** (`-fhw-sched`): a translation validator.
+6. **Scheduling**: the frame is disjoint from globals and incoming
+   pointers (see above), to recover the cycles that the verified
+   disambiguation costs.
 
 ## 4. Joining the *values*: CompCert `val` vs. hardware bits
 
@@ -1056,6 +1080,8 @@ files above have copies there, adapted to CompCert 3.13's API):
 | `HWFast0.v`, `HWFast0proof.v` | the reference model of `-fhw-fast` without ports, FPU or narrowing; `HWFast` coincides with it there | ✅ no admits |
 | `HWFastproof.v` | fast units at the circuit level (`vfast_cycle`, `fast_design_vfast`) | ✅ no admits |
 | `HWKnown.v`, `HWUnrollCert.v`, `HWUnroll.v`, `HWUnrollproof.v` | loop unrolling, validated from a certificate | ✅ no admits |
+| `HWRename.v`, `HWRenameproof.v` | node-by-node register renaming, validated | ✅ no admits |
+| `HWSchedCheck.v`, `HWSched.v`, `HWMemComm.v`, `HWSchedproof1.v`, `HWSchedproof.v` | scheduling and dead-store removal, validated from a certificate | ✅ no admits |
 | `HWNarrowproof.v` | narrowing: the masked circuit against the unmasked one, `vfast_n` | ✅ no admits |
 | `UrsaFastLift.v` | fast units at the device level, `kasm_fsim_fast` | ✅ no admits |
 | `UrsaStubspecPro.v` | structural specification of the prologue stubs (`transl_stub_pro_shape`) | ✅ no admits |

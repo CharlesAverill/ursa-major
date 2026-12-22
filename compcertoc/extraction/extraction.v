@@ -136,6 +136,7 @@ Extract Constant Initializers.block_to_ident => "(fun (n,x) -> x)".
 (* Ursa Major *)
 Extract Constant UrsaCompiler.is_hardware_function => "Ursaaux.is_hardware_function".
 Extract Constant HWCoalesce.coalesce => "Ursacoalesce.coalesce".
+Extract Constant HWRename.rename => "Urssched.rename".
 Extract Constant HWSched.schedule => "Urssched.schedule".
 Extract Constant HWInline.hw_inline_set => "Urshwinline.hw_inline_set".
 Extract Constant HWUnroll.unroll => "Ursunroll.unroll".

@@ -23,7 +23,7 @@ Local Open Scope Z_scope.
 
 Definition no_narrow (opts: options) : options :=
   mkoptions (o_depth opts) (o_branches opts) (o_memport opts) (o_lports opts) (o_fports opts)
-            false (o_sports opts) (o_partition opts) (o_hwinline opts) (o_rtlopt opts).
+            false (o_sports opts) (o_partition opts) (o_hwinline opts).
 
 (** * Values *)
 

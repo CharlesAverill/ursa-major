@@ -13,10 +13,11 @@
    Runs also contain stores (memory disambiguation, as in LegUp's and
    Bambu's alias analyses).  Register dependences are kept.  A store is
    kept in order with every load and store whose address may overlap
-   its own.  CompCert's value analysis (as its CSE uses it:
-   ValueDomain.pdisjoint on the abstract addresses) proves that two
-   accesses are disjoint, for example two different global arrays.  Two
-   loads can always swap.  Within a run, a store that a later store to
+   its own.  Two accesses are known disjoint when HWSchedCheck.disjoint
+   says so: different global arrays, or separate offsets from the same
+   address, from facts about the registers that hold addresses (a
+   dataflow analysis with HWSchedCheck.transfer).  Two loads can always
+   swap.  Within a run, a store that a later store to
    the same address overwrites, with no load in between that may read
    it, is dead and becomes a nop (dead-store elimination).  Registers
    that the run defines more than once are renamed (rename_run), which
@@ -25,7 +26,9 @@
    move, so the rest of the function (branch targets, the entry) is
    unchanged.
 
-   Untrusted, unverified.  It is used only on the -fhw-fast path. *)
+   Untrusted: the results are certificates.  HWRename and HWSched build
+   the code from them and check it (proved in HWRenameproof.v and
+   HWSchedproof.v). *)
 
 open Maps
 open RTL
@@ -57,47 +60,48 @@ let with_succ i s =
 let straight = function Inop _ | Iop _ | Iload _ | Istore _ -> true | _ -> false
 let is_load = function Iload _ -> true | _ -> false
 let is_store = function Istore _ -> true | _ -> false
+(* an operation that tests the validity of pointers *)
+let reads_mem = function Iop (op, _, _, _) -> Op.op_depends_on_memory op | _ -> false
 
-(* the abstract address of a memory access: (pointer, size), or None if
-   unknown *)
-type aaddr = (ValueDomain.aptr * Camlcoq.Z.t) option
+module C = HWSchedCheck
 
-let disjoint (a: aaddr) (b: aaddr) =
-  match a, b with
-  | Some (p, n), Some (q, m) -> ValueDomain.pdisjoint p n q m
-  | _ -> false
 let is_base = function
   | Iop (Op.Oleal (Op.Aglobal _ | Op.Ainstack _), [], _, _) -> true
   | _ -> false
 
 let inter a b = List.exists (fun x -> List.mem x b) a
 
-(* [j] (earlier) must stay before [i]: a register dependence, or two
-   accesses to memory, one a store, that may overlap. *)
-let depends (j, aj) (i, ai) =
-  inter (defs j) (uses i) || inter (defs j) (defs i) || inter (uses j) (defs i)
-  || ((is_store j && (is_load i || is_store i)) || (is_load j && is_store i))
-     && not (disjoint aj ai)
+(* what the address of an access is known to be *)
+type access = { chunk : AST.memory_chunk; addr : Op.addressing; args : Registers.reg list;
+                fact : C.fact option }
 
-(* Dead stores of a run: a store overwritten by a later store of the same
-   chunk at the same address (same addressing, same argument registers,
-   not redefined in between), with no load in between that may read it. *)
-let dead_stores (instrs: instruction array) (addrs: aaddr array) =
+let disjoint a b =
+  match a, b with
+  | Some a, Some b ->
+      (* the facts are those at each access: give them to the check as
+         facts about two registers *)
+      let one = P.one and two = P.succ P.one in
+      let k = C.setk one a.fact (C.setk two b.fact PTree.empty) in
+      let z = Camlcoq.Z.zero in
+      C.disjoint k (Op.Aindexed z) [one] (Memdata.size_chunk a.chunk)
+        (Op.Aindexed z) [two] (Memdata.size_chunk b.chunk)
+      || C.disjoint PTree.empty a.addr a.args (Memdata.size_chunk a.chunk)
+           b.addr b.args (Memdata.size_chunk b.chunk)
+  | _ -> false
+
+(* The instructions of a run to remove: no-ops, and the stores that a
+   later store to the same address overwrites, with only independent
+   instructions in between (HWSchedCheck.dead), looking at the next 64
+   instructions. *)
+let removed (instrs: instruction array) (k: C.facts) : bool array =
   let n = Array.length instrs in
+  let k = ref k in
   Array.mapi (fun j i ->
       match i with
-      | Istore (c, a, args, _, s) ->
-          (* bounded, so that long runs stay linear: past the bound the
-             store is kept *)
-          let rec scan k =
-            if k >= n || k > j + 256 then false else
-            match instrs.(k) with
-            | Istore (c', a', args', _, _) when c' = c && a' = a && args' = args -> true
-            | Iload _ when not (disjoint addrs.(j) addrs.(k)) -> false
-            | ik when inter (defs ik) args -> false
-            | _ -> scan (k + 1) in
-          if scan (j + 1) then Inop s else i
-      | i -> i) instrs
+      | Inop _ -> true
+      | Istore _ ->
+          C.dead !k i (Array.to_list (Array.sub instrs (j + 1) (min 64 (n - j - 1))))
+      | i -> k := C.transfer !k i; false) instrs
 
 (* Register renaming within a run: every definition of a register that
    the run defines again later gets a fresh register, and the uses that
@@ -106,35 +110,31 @@ let dead_stores (instrs: instruction array) (addrs: aaddr array) =
    unchanged.  This removes the false (write-after-read and
    write-after-write) dependences between the copies of an unrolled loop,
    which reuse the same registers. *)
-let rename_run (instrs: instruction array) (fresh: unit -> P.t) =
-  let n = Array.length instrs in
+let rename_run (nodes: P.t array) (instrs: instruction array) (fresh: unit -> P.t) cert =
   let last = Hashtbl.create 17 in
   Array.iteri (fun k i -> List.iter (fun r -> Hashtbl.replace last r k) (defs i)) instrs;
-  let cur = Hashtbl.create 17 in
-  let u r = try Hashtbl.find cur r with Not_found -> r in
-  let d k r =
-    if Hashtbl.find last r > k then begin
-      let r' = fresh () in Hashtbl.replace cur r r'; r'
-    end else (Hashtbl.remove cur r; r) in
-  Array.init n (fun k ->
-      match instrs.(k) with
-      | Iop (op, args, r, s) -> let args = List.map u args in Iop (op, args, d k r, s)
-      | Iload (c, a, args, r, s) -> let args = List.map u args in Iload (c, a, args, d k r, s)
-      | Istore (c, a, args, src, s) -> Istore (c, a, List.map u args, u src, s)
-      | i -> i)
+  let cur = ref PTree.empty in
+  Array.iteri (fun k n ->
+      let names = !cur in
+      let nw = match defs instrs.(k) with
+        | [r] when Hashtbl.find last r > k ->
+            let r' = fresh () in cur := PTree.set r r' !cur; Some r'
+        | [r] -> cur := PTree.remove r !cur; None
+        | _ -> None in
+      if names <> PTree.empty || nw <> None then cert := PTree.set n (names, nw) !cert) nodes
 
 (* The dependences of a run: for each instruction, the earlier ones that
-   must stay before it (the relation [depends], up to transitivity: the
+   must stay before it (up to transitivity: the
    last definition of each register it reads or writes, the reads of the
    registers it writes since their last definition, and the memory
    accesses it may conflict with).  Linear in the registers, so that
    the runs of unrolled or inlined code (thousands of instructions) stay
    cheap; quadratic only in the memory accesses (a load is checked
    against the earlier stores only). *)
-let dependences (instrs: instruction array) (addrs: aaddr array) : int list array =
+let dependences (instrs: instruction array) (addrs: access option array) : int list array =
   let n = Array.length instrs in
   let last_def = Hashtbl.create 64 and readers = Hashtbl.create 64 in
-  let loads = ref [] and stores = ref [] in
+  let loads = ref [] and stores = ref [] and tests = ref [] in
   let mark = Array.make n (-1) in
   Array.init n (fun i ->
       let ins = instrs.(i) in
@@ -149,7 +149,9 @@ let dependences (instrs: instruction array) (addrs: aaddr array) : int list arra
       if is_load ins then begin
         List.iter check !stores; loads := i :: !loads
       end else if is_store ins then begin
-        List.iter check !stores; List.iter check !loads; stores := i :: !stores
+        List.iter check !stores; List.iter check !loads; List.iter add !tests; stores := i :: !stores
+      end else if reads_mem ins then begin
+        List.iter add !stores; tests := i :: !tests
       end;
       List.iter (fun r -> Hashtbl.replace readers r (i :: (try Hashtbl.find readers r with Not_found -> []))) (uses ins);
       List.iter (fun r -> Hashtbl.replace last_def r i; Hashtbl.replace readers r []) (defs ins);
@@ -185,7 +187,7 @@ let is_mem_store = function
    unit registers. *)
 let window = ref 48
 
-let schedule_run (instrs: instruction array) (addrs: aaddr array) : instruction array =
+let schedule_run (instrs: instruction array) (addrs: access option array) : int list =
   let n = Array.length instrs in
   let preds = dependences instrs addrs in
   (* [i] needs the value of load [j] (or overwrites its result) *)
@@ -215,7 +217,7 @@ let schedule_run (instrs: instruction array) (addrs: aaddr array) : instruction 
   let frontier = ref 0 in             (* the first instruction not yet emitted *)
   let near i = i < !frontier + !window in
   let emit i =
-    (set i) := S.remove i !(set i); out := instrs.(i) :: !out;
+    (set i) := S.remove i !(set i); out := i :: !out;
     emitted.(i) <- true;
     while !frontier < n && emitted.(!frontier) do incr frontier done;
     List.iter (fun s -> if not (hard i s) then release s) succs.(i);
@@ -249,54 +251,121 @@ let schedule_run (instrs: instruction array) (addrs: aaddr array) : instruction 
     List.iter (fun j -> List.iter (fun s -> if hard j s then release s) succs.(j)) !seg;
     seg := []
   done;
-  Array.of_list (List.rev !out)
+  List.rev !out
 
-let schedule (f: coq_function) : coq_function =
-  if not !enabled then f else begin
-    let code = f.fn_code in
-    let npred = Hashtbl.create 64 in
-    let bump n = Hashtbl.replace npred n (1 + try Hashtbl.find npred n with Not_found -> 0) in
-    PTree.fold (fun () _ i -> List.iter bump (successors_instr i)) code ();
-    bump f.fn_entrypoint;   (* the entry is never in the middle of a run *)
-    (* [m] continues the run of [n]: [n] is straight-line with successor [m],
-       and [m] is straight-line with [n] as its only predecessor. *)
-    let next n =
-      match PTree.get n code with
-      | Some i when straight i ->
-          (match succ_of i with
-           | Some m when (try Hashtbl.find npred m with Not_found -> 0) = 1 ->
-               (match PTree.get m code with Some j when straight j -> Some m | _ -> None)
-           | _ -> None)
-      | _ -> None in
-    let internal = Hashtbl.create 64 in
-    PTree.fold (fun () n _ -> match next n with Some m -> Hashtbl.replace internal m () | None -> ()) code ();
-    let va = ValueAnalysis.analyze Maps.PTree.empty f in
-    let aaddr n i : aaddr =
-      match i, PMap.get n va with
-      | (Iload (c, a, args, _, _) | Istore (c, a, args, _, _)), ValueDomain.VA.State (ae, _) ->
-          Some (ValueDomain.aptr_of_aval
-                  (ValueAOp.eval_static_addressing a (List.map (ValueAnalysis.areg ae) args)),
-                Memdata.size_chunk c)
-      | _ -> None in
+(* The runs of a function: for each reachable head, the nodes of its run
+   (one node for an instruction that is not straight). *)
+let runs (f: coq_function) =
+  let code = f.fn_code in
+  let seen = Hashtbl.create 997 and npred = Hashtbl.create 997 in
+  let bump n = Hashtbl.replace npred n (1 + try Hashtbl.find npred n with Not_found -> 0) in
+  let rec dfs = function
+    | [] -> ()
+    | n :: l when Hashtbl.mem seen n -> dfs l
+    | n :: l ->
+        Hashtbl.replace seen n ();
+        let ss = match PTree.get n code with Some i -> successors_instr i | None -> [] in
+        List.iter bump ss; dfs (List.rev_append ss l) in
+  bump f.fn_entrypoint;   (* the entry is never in the middle of a run *)
+  dfs [f.fn_entrypoint];
+  (* [m] continues the run of [n]: [n] is straight-line with successor [m],
+     and [m] is straight-line with [n] as its only predecessor. *)
+  let next n =
+    match PTree.get n code with
+    | Some i when straight i ->
+        (match succ_of i with
+         | Some m when (try Hashtbl.find npred m with Not_found -> 0) = 1 ->
+             (match PTree.get m code with Some j when straight j -> Some m | _ -> None)
+         | _ -> None)
+    | _ -> None in
+  let internal = Hashtbl.create 997 in
+  Hashtbl.iter (fun n () -> match next n with Some m -> Hashtbl.replace internal m () | None -> ()) seen;
+  let rec collect n acc = match next n with Some m -> collect m (m :: acc) | None -> List.rev acc in
+  PTree.fold (fun l n _ ->
+      if Hashtbl.mem seen n && not (Hashtbl.mem internal n) then (n, collect n [n]) :: l else l) code []
+
+let instrs_of (f: coq_function) nodes =
+  Array.map (fun m -> match PTree.get m f.fn_code with Some i -> i | None -> assert false) nodes
+
+let rename (f: coq_function) : (P.t PTree.t * P.t option) PTree.t option =
+  if not !enabled then None else begin
     let next_reg = ref (P.succ (RTL.max_reg_function f)) in
     let fresh () = let r = !next_reg in next_reg := P.succ r; r in
-    let code' = ref code in
-    PTree.fold (fun () n i ->
-        if straight i && not (Hashtbl.mem internal n) then begin
-          (* the run from head n *)
-          let rec collect n acc =
-            match next n with Some m -> collect m (m :: acc) | None -> List.rev acc in
-          let nodes = Array.of_list (collect n [n]) in
-          if Array.length nodes > 1 then begin
-            let instrs = Array.map (fun m -> match PTree.get m code with Some i -> i | None -> assert false) nodes in
-            let addrs = Array.map2 aaddr nodes instrs in
-            let instrs' = rename_run (dead_stores instrs addrs) fresh in
-            let sched = schedule_run instrs' addrs in
-            Array.iteri (fun k m ->
-                let s = match succ_of instrs.(k) with Some s -> s | None -> assert false in
-                code' := PTree.set m (with_succ sched.(k) s) !code')
-              nodes
-          end
-        end) code ();
-    { f with fn_code = !code' }
+    let cert = ref PTree.empty in
+    List.iter (fun (_, nodes) ->
+        let nodes = Array.of_list nodes in
+        if Array.length nodes > 1 then rename_run nodes (instrs_of f nodes) fresh cert) (runs f);
+    Some !cert
+  end
+
+(* The address facts at the heads of the runs: a forward dataflow
+   analysis with HWSchedCheck.transfer. *)
+let facts (f: coq_function) rs =
+  let kin : (P.t, C.facts) Hashtbl.t = Hashtbl.create 997 in
+  Hashtbl.replace kin f.fn_entrypoint PTree.empty;
+  let join k k' =
+    PTree.fold (fun acc r ((b, _) as p) ->
+        match PTree.get r k' with
+        | Some q when C.fact_le p q -> acc
+        | Some (b', _) when C.pbase_eq b b' -> PTree.set r (b, None) acc
+        | _ -> PTree.remove r acc) k k in
+  let changed = ref true in
+  while !changed do
+    changed := false;
+    List.iter (fun (h, nodes) ->
+        match Hashtbl.find_opt kin h with
+        | None -> ()
+        | Some k ->
+            let is = instrs_of f (Array.of_list nodes) in
+            let k1 = Array.fold_left C.transfer k is in
+            List.iter (fun s ->
+                match Hashtbl.find_opt kin s with
+                | None -> Hashtbl.replace kin s k1; changed := true
+                | Some k0 ->
+                    if not (C.weaker k0 k1) then begin
+                      Hashtbl.replace kin s (join k0 k1); changed := true
+                    end) (successors_instr is.(Array.length is - 1))) rs
+  done;
+  kin
+
+(* The new order, as the positions of the instructions among the
+   remaining ones. *)
+let positions n (order: int list) : Datatypes.nat list =
+  let rec take i p = function
+    | [] -> assert false
+    | j :: l -> if i = j then (p, l) else let (q, l') = take i (p + 1) l in (q, j :: l') in
+  let rec go rest = function
+    | [] -> []
+    | i :: l -> let (p, rest) = take i 0 rest in Camlcoq.Nat.of_int p :: go rest l in
+  go (List.init n Fun.id) order
+
+let schedule (f: coq_function) : C.cert option =
+  if not !enabled then None else begin
+    let rs = runs f in
+    let kin = facts f rs in
+    let cert = List.fold_left (fun cert (h, nodes) ->
+        let k = Hashtbl.find kin h in
+        let arr = Array.of_list nodes in
+        let run =
+          if Array.length arr <= 1 then ((([], []), []), k)
+          else begin
+            let instrs = instrs_of f arr in
+            let gone = removed instrs k in
+            let kept = List.filteri (fun j _ -> not gone.(j)) (Array.to_list instrs) in
+            let kept = Array.of_list kept in
+            let kc = ref k in
+            let addrs = Array.map (fun i ->
+                let a = match i with
+                  | Iload (c, a, args, _, _) | Istore (c, a, args, _, _) ->
+                      Some { chunk = c; addr = a; args; fact = C.resolve !kc a args }
+                  | _ -> None in
+                kc := C.transfer !kc i; a) kept in
+            let order = if Array.length kept = 0 then [] else schedule_run kept addrs in
+            (((List.tl nodes, Array.to_list gone), positions (Array.length kept) order), k)
+          end in
+        PTree.set h run cert) PTree.empty rs in
+    if Sys.getenv_opt "URSA_SCHED_DEBUG" <> None then
+      Printf.eprintf "hw-sched: %d runs%s\n%!" (List.length rs)
+        (match C.scheduled f cert with Some _ -> "" | None -> " (REFUSED by the check)");
+    Some cert
   end

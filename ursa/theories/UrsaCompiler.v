@@ -30,7 +30,7 @@ Require Tailcall Inlining Renumber Constprop CSE Deadcode Unusedglob.
 Require Allocation Tunneling Linearize CleanupLabels Debugvar Stacking Asmgen.
 Require Import Compiler.
 Require Import KIR RTLtoKIR HWStub.
-Require HWAddr HWCoalesce HWFast HWSched HWInline HWUnroll.
+Require HWAddr HWCoalesce HWFast HWRename HWSched HWInline HWUnroll.
 
 Local Open Scope string_scope.
 Local Open Scope error_monad_scope.
@@ -147,8 +147,8 @@ Definition transf_c_program_hw (p: Csyntax.program) : res (Asm.program * list (k
   do p6 <- RTLgen.transl_program p5;
   transf_rtl_program_hw p6.
 
-(** * Fast hardware units (ccomp -fhw-fast; proved without memory ports,
-    FPU ports and the RTL oracles: UrsaFastEnd.ursa_fast_correct)
+(** * Fast hardware units (ccomp -fhw-fast; proved without memory ports
+    and FPU ports: UrsaFastEnd.ursa_fast_correct)
 
     The same pipeline with the translation of HWFast (chaining, memory
     port) in place of RTLtoKIR.  [ursa_correct] covers
@@ -198,10 +198,8 @@ Definition transf_rtl_program_hw_fast (p: RTL.program) : res (Asm.program * list
   do p1 <- transf_rtl_opt p0u;
   do p1a <- time "Hardware address hoisting"
               (HWAddr.transf_program_gen (HWFast.o_memport opts) is_hardware_function) p1;
-  (* the unverified RTL pass of hardware functions, when asked for *)
-  let p1s := if HWFast.o_rtlopt opts
-             then time "Hardware scheduling" (HWSched.transf_program is_hardware_function) p1a
-             else p1a in
+  do p1r <- time "Hardware register renaming" (HWRename.transf_program is_hardware_function) p1a;
+  do p1s <- time "Hardware scheduling" (HWSched.transf_program is_hardware_function) p1r;
   do p1' <- time "Hardware register coalescing" (HWCoalesce.transf_program is_hardware_function) p1s;
   do (p2, designs) <- time "Hardware translation" ursa_split_fast p1';
   do asm <- transf_rtl_backend p2;
