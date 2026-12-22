@@ -256,3 +256,15 @@ for `-fhw-fast`.
 
 The full run on that build (f18, same flags as f17) passes: **1743/1743
 PASS**.
+
+**On the generated Verilog (2026-12-22).** The same corpus, with each
+unit running as its emitted Verilog in Verilator instead of the Cuttlesim
+model, behind the simulated bus and `ursa/board/ursa_fpu_sim.v`:
+
+| run | what | result |
+|---|---|---|
+| v1 | the flags of f16 (every verified option) | **1743/1743 PASS** |
+| v2 | the default compiler | **1743/1743 PASS** |
+
+This tests the parts that the theorems trust: the `.kir` printer and
+reader, and Kôika's Verilog printer.
