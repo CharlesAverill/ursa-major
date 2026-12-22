@@ -80,6 +80,12 @@ if [ -f UrsaFastEnd.v ]; then
   check_axioms ursa_fast_correct UrsaFastEnd "$work/allowed-fast.txt"
   fast="; ursa_fast_correct axioms: $(wc -l <"$work/AxiomCheck.ursa_fast_correct") allowed"
 fi
+# The backward simulations, from the same axioms.
+if [ -f UrsaBackward.v ]; then
+  check_axioms ursa_correct_backward UrsaBackward "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ursa_fast_correct_backward UrsaBackward "$work/allowed-fast.txt"
+  fast="$fast; backward simulations checked"
+fi
 
 echo "CompCertOC proofs checked; ursa_correct axioms: $(wc -l <"$work/AxiomCheck.ursa_correct") allowed$fast (log: $log)" >"$stamp"
 # The rules that use the checked theories depend on this stamp: it changes

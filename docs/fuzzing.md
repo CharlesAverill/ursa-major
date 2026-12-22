@@ -253,3 +253,6 @@ longer prints as an out-of-range slice, which is undefined in Verilog
 (it was right in the simulator). `dune test` passes with it, and yosys
 reads the Verilog of sha256 without warnings, for the default units and
 for `-fhw-fast`.
+
+The full run on that build (f18, same flags as f17) passes: **1743/1743
+PASS**.

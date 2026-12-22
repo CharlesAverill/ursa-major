@@ -587,15 +587,39 @@ holds because `tp` passes Allocation.
   initial memory or device state to discharge them from.
 * The rest of the trusted base is listed in §6.
 
-## 3b. The closed (whole-program) form
+## 3b. The backward theorems (proved, no admits)
 
-An earlier draft phrased correctness as whole-program behavior inclusion,
-erasing MMIO events from CompCert traces (Lightbulb-style; see
-`Device.v`, which keeps the trace-level device LTS and erasure). The open
-form above supersedes it: it is compositional and reuses CompCertO's
-framework. The admitted statements of that draft (`HWStubproof.v`,
-`UrsaCorrectness.v`, `UrsaOpen.v`) were removed when the central lemma
-was proved.
+`ursa_correct` and `ursa_fast_correct` are forward simulations: the
+system can do what the source does. `UrsaBackward.v` proves the converse,
+which is what §1 asks for:
+
+> `ursa_correct_backward`, `ursa_fast_correct_backward`: whatever the
+> compiled assembly program does next to the units, the source program
+> does, unless the source goes wrong (`GS.backward_simulation`).
+
+As in CompCert, they follow from the forward simulation, a receptive
+source and a deterministic target (`vproduct_asm_determinate`).
+
+**The target is the assembly program next to the *value-level* units**
+(`UrsaValues.vproduct_asm`), not next to the circuits. In
+`kproduct_asm`, a program that reads a circuit's register gets *any*
+CompCert value that the bits encode (`Vundef` included). A forward
+simulation may pick the value, but such a system is not deterministic.
+The value-level units say which value it is. The circuits then implement
+these units: `vstep_circuits` and `vstep_circuits_fast` show that every
+step next to the units is a step next to the circuits, whose registers
+encode the units' values. In a clock cycle the circuit's new state is the
+one that its Kôika rule computes, when the memory is realized and the
+adapter is right (§3.5).
+
+So one link stays informal: that a CPU which reads bits behaves as one
+which reads the value that they encode. CompCert's assembly semantics
+makes the same step from values to machine words.
+
+**Not proved: the closed form**, i.e. inclusion of traces for a whole
+program with its `main`. The theorems are about open components.
+CompCertOC closes its own compiler theorem in `close/`, which could be
+followed here.
 
 ## 3c. The optimizations (opt-in): status and plan
 
@@ -1098,6 +1122,8 @@ files above have copies there, adapted to CompCert 3.13's API):
 | `HWKnown.v`, `HWUnrollCert.v`, `HWUnroll.v`, `HWUnrollproof.v` | loop unrolling, validated from a certificate | ✅ no admits |
 | `HWRename.v`, `HWRenameproof.v` | node-by-node register renaming, validated | ✅ no admits |
 | `HWSchedCheck.v`, `HWSched.v`, `HWMemComm.v`, `HWSchedproof1.v`, `HWSchedproof.v` | scheduling and dead-store removal, validated from a certificate | ✅ no admits |
+| `UrsaValues.v`, `UrsaValuesDev.v`, `UrsaBackward.v` | the assembly program next to the value-level units: determinism, and the backward theorems | ✅ no admits |
+| `UrsaAdapter.v`, `UrsaXtick.v`, `UrsaKAsmStore.v` | the adapter; the unit's step with loads, stores and floating point; replies with a changed memory | ✅ no admits |
 | `HWNarrowproof.v` | narrowing: the masked circuit against the unmasked one, `vfast_n` | ✅ no admits |
 | `UrsaFastLift.v` | fast units at the device level, `kasm_fsim_fast` | ✅ no admits |
 | `UrsaStubspecPro.v` | structural specification of the prologue stubs (`transl_stub_pro_shape`) | ✅ no admits |
