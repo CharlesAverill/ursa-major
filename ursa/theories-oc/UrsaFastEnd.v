@@ -3,8 +3,8 @@
     The analogue of [UrsaEnd.ursa_correct] for the pipeline of
     [-fhw-fast] ([UrsaCompiler.transf_c_program_hw_fast]), in the
     configuration of the reference model HWFast0 (HWFast0proof): no
-    old memory ports and FPU ports.  Loads and floating-point operations
-    in the unit ([o_ext], UrsaAdapter), chaining ([-fhw-depth]),
+    old memory ports and FPU ports.  Loads, stores and floating-point
+    operations in the unit ([o_ext], UrsaAdapter, UrsaKAsmStore), chaining ([-fhw-depth]),
     if-conversion ([-fhw-branches]), hardware inlining ([-fhw-inline],
     HWInlineproof: in the slot of CompCertOC's front end where an RTL
     injp self-simulation stands), loop unrolling ([-fhw-unroll],

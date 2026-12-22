@@ -30,6 +30,21 @@ Definition kgetu (ku: kunit) (idx: Z) : option Z := KoikaUnit.kget (projT1 ku) (
 Definition kputu (ku: kunit) (idx z: Z) : kunit := existT _ (projT1 ku) (KoikaUnit.kput (projT1 ku) (projT2 ku) idx z).
 Definition kresetu (d: kdesign) : kunit := existT _ d (KoikaUnit.kreset d).
 
+(** The store that the unit has posted, if any: it stopped with status 0
+    at one of the design's stores (the chunk, the register holding the
+    value, and the next node); the address is in [ret]. *)
+Definition kposted (ku: kunit) : option (memory_chunk * positive * positive) :=
+  match kgetu ku (kreg_index KRstatus), kgetu ku (kreg_index KRpc) with
+  | Some z, Some pc =>
+      if Z.eqb z st_idle then
+        match List.find (fun p => Z.eqb (Zpos (fst p)) pc) (kd_stores (projT1 ku)) with
+        | Some (_, st) => Some st
+        | None => None
+        end
+      else None
+  | _, _ => None
+  end.
+
 Definition kready (ku: kunit) : Prop :=
   kgetu ku (kreg_index KRstatus) <> Some st_busy /\ kgetu ku (kreg_index KRcmd) = Some cmd_none.
 
@@ -71,9 +86,22 @@ Inductive kanswer (se: symtbl) : kdev -> c_query -> c_reply -> kdev -> Prop :=
   | kanswer_read k kk b sg u i m kd f v:
       Genv.find_symbol se (mmio_read_ident kk) = Some b ->
       dunit_of designs u = Some (kd, f) ->
-      (Int.unsigned i = kreg_index KRstatus -> kready (k u)) ->
+      (Int.unsigned i = kreg_index KRstatus -> kready (k u) /\ kposted (k u) = None) ->
       (forall z, kgetu (k u) (Int.unsigned i) = Some z -> enc v z) ->
       kanswer se k (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) (cr v m) k
+  (** the status read while a store is posted: the adapter performs the
+      store and resumes the unit *)
+  | kanswer_store k kk b sg u i m kd f v ch src s va vd m':
+      Genv.find_symbol se (mmio_read_ident kk) = Some b ->
+      dunit_of designs u = Some (kd, f) ->
+      Int.unsigned i = kreg_index KRstatus -> kready (k u) ->
+      kposted (k u) = Some (ch, src, s) ->
+      (forall z, kgetu (k u) (kreg_index KRstatus) = Some z -> enc v z) ->
+      (forall z, kgetu (k u) (kreg_index KRret) = Some z -> enc va z) ->
+      (forall z, kgetu (k u) (kreg_index (KRpseudo src)) = Some z -> enc vd z) ->
+      Mem.storev ch m va vd = Some m' ->
+      kanswer se k (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) (cr v m')
+        (kupd k u (kputu (kputu (k u) (kreg_index KRpc) (Zpos s)) (kreg_index KRcmd) cmd_resume))
   | kanswer_write k kk b sg u i v z m kd f:
       Genv.find_symbol se (mmio_write_ident kk) = Some b ->
       dunit_of designs u = Some (kd, f) ->
@@ -176,8 +204,10 @@ Proof.
   - destruct (units_of_dunit _ _ _ H0) as (kd & D).
     destruct (OK kd f (dunit_of_in _ _ _ _ D)) as (KD & B).
     destruct (R u kd f D) as (e & st & KU & E & REL).
-    exists k. split; auto. econstructor; eauto.
-    + intros I. rewrite KU, <- (kready_iff _ _ _ _ _ E REL). auto.
+    exists k. split; auto. eapply kanswer_read; eauto.
+    + intros I. rewrite KU. split; [rewrite <- (kready_iff _ _ _ _ _ E REL); auto|].
+      unfold kposted. cbn [projT1]. replace (kd_stores kd) with (@nil (positive * (memory_chunk * positive * positive))) by (rewrite KD; reflexivity). cbn [List.find].
+      destruct (kgetu _ _); auto. destruct (kgetu _ _); auto. destruct (Z.eqb _ _); auto.
     + intros z G. rewrite KU in G. unfold kgetu in G. cbn [projT1 projT2] in G.
       rewrite (KoikaUnit.krel_get kd st e _ z REL G). eapply kread_correct; eauto.
   - destruct (units_of_dunit _ _ _ H0) as (kd & D).

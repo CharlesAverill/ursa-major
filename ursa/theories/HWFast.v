@@ -473,6 +473,22 @@ Definition tr_loadx (ch: memory_chunk) (a: addressing) (args: list reg) : option
     end
   else None.
 
+(** Stores that the unit hands to the adapter instead of the CPU: it stops
+    with the address in [ret], and status 0; the adapter performs the
+    store when the CPU next reads the status, and resumes the unit. *)
+Definition xstore (i: instruction)
+  : option (memory_chunk * addressing * list reg * reg * node * kexpr) :=
+  match i with
+  | Istore ch a args src s =>
+      if o_ext opts then
+        match tr_addressing64 a args with
+        | Some ea => Some (ch, a, args, src, s, ea)
+        | None => None
+        end
+      else None
+  | _ => None
+  end.
+
 (** The number of requests in an expression. *)
 Fixpoint next (e: kexpr) : nat :=
   match e with
@@ -655,7 +671,12 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
   if touches pend i then stop else
   if fast_upcall i then
     match pend with
-    | nil => (flush env (KAseq (goto n) (set_status st_upcall)), nil, key)
+    | nil => (flush env
+                (match xstore i with
+                 | Some (_, _, _, _, _, ea) =>
+                     KAseq (goto n) (KAseq (KAwrite KRret (subst env ea)) (set_status st_idle))
+                 | None => KAseq (goto n) (set_status st_upcall)
+                 end), nil, key)
     | _ => stop
     end
   else
@@ -839,7 +860,16 @@ Definition upcall_succs (opts: options) (f: function) (pcw: nat) : list node :=
              f.(fn_code) nil.
 
 Definition fast_upcall_nodes (opts: options) (f: function) (pcw: nat) : list node :=
-  PTree.fold (fun l n i => if fast_upcall opts i then n :: l else l) f.(fn_code) nil.
+  PTree.fold (fun l n i => if fast_upcall opts i && match xstore opts i with None => true | _ => false end
+                           then n :: l else l) f.(fn_code) nil.
+
+(** The nodes that the adapter services. *)
+Definition fast_store_nodes (opts: options) (f: function)
+  : list (positive * (memory_chunk * positive * positive)) :=
+  PTree.fold (fun l n i => match xstore opts i with
+                           | Some (ch, _, _, src, s, _) => (n, (ch, src, s)) :: l
+                           | None => l
+                           end) f.(fn_code) nil.
 
 (** * Dispatch on the state *)
 
@@ -961,7 +991,8 @@ Definition transl_function (opts: options) (id: ident) (f0: function) : kdesign 
                                ++ part_regs (fast_part opts f0);
      kd_entry := fast_entry f0;
      kd_rule := fast_rule pcw (fast_entry f0) (fast_states opts f0);
-     kd_upcalls := fast_upcall_nodes opts (fast_fn f0) pcw |}.
+     kd_upcalls := fast_upcall_nodes opts (fast_fn f0) pcw;
+     kd_stores := fast_store_nodes opts (fast_fn f0) |}.
 
 (** * Validation
 

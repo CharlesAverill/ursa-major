@@ -82,3 +82,6 @@ if [ -f UrsaFastEnd.v ]; then
 fi
 
 echo "CompCertOC proofs checked; ursa_correct axioms: $(wc -l <"$work/AxiomCheck.ursa_correct") allowed$fast (log: $log)" >"$stamp"
+# The rules that use the checked theories depend on this stamp: it changes
+# with the sources.
+echo "sources: $(cat ./*.v | sha256sum | cut -d' ' -f1)" >>"$stamp"

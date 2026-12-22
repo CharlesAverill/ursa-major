@@ -55,7 +55,12 @@ Fixpoint chain0 (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (sme
   | Some i =>
   if fast_upcall0 i then
     (* hand [n] to the CPU, in this very cycle *)
-    (flush0 env (KAseq (goto pcw n) (set_status st_upcall)), nil)
+    (flush0 env
+       (match xstore opts i with
+        | Some (_, _, _, _, _, ea) =>
+            KAseq (goto pcw n) (KAseq (KAwrite KRret (subst env ea)) (set_status st_idle))
+        | None => KAseq (goto pcw n) (set_status st_upcall)
+        end), nil)
   else
   match i with
   | Inop s => chain0 fuel' false env cd nb smem s

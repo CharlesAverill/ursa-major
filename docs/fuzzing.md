@@ -238,3 +238,11 @@ The timeout is fixed since: the stub keeps the registers that only the
 CPU defines instead of reading them back at every upcall. The stub of
 `ammunition_arithm_test` went from 96,186 to 56,133 RTL nodes, and it
 builds in 160 s.
+
+**Loads, stores and floating point in verified units (2026-12-22).**
+
+| run | what | result |
+|---|---|---|
+| f13 | proved configuration, with the stubs that keep registers | **1743/1743 PASS** |
+| f14 | every flag, including the unproved ports | **1743/1743 PASS** (the f9 and f12 timeout is gone) |
+| f16 | `-fhw-fast -fhw-load-ports=4 -fhw-inline -fhw-inline-loops -fhw-unroll -fhw-sched -fhw-narrow`: verified loads and floating point | **1743/1743 PASS** |

@@ -341,4 +341,5 @@ Definition transl_function (id: ident) (f: function) : kdesign :=
      kd_regs := used_regs f;
      kd_entry := f.(fn_entrypoint);
      kd_rule := unit_rule pcw f.(fn_entrypoint) f.(fn_code);
-     kd_upcalls := upcall_nodes f |}.
+     kd_upcalls := upcall_nodes f;
+     kd_stores := nil |}.

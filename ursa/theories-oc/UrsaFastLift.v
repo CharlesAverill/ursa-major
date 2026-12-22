@@ -20,6 +20,7 @@ Require Import ValueAnalysis Invariant.
 Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice UrsaCircuit UrsaUnit.
 Require Import UrsaSplitproof UrsaLayer2 UrsaLayer3 UrsaVRel UrsaKAsm UrsaKAsmProof.
 Require Import HWFast HWFast0 HWFast0proof HWFastproof HWNarrowproof UrsaAdapter UrsaXtick.
+Require Import UrsaKAsmStore.
 Require KoikaUnit.
 Require Asm.
 From Stdlib Require Import Classical.
@@ -48,10 +49,54 @@ Inductive vtick_qf (se: Genv.symtbl) : vdev -> c_query -> vdev -> Prop :=
       vfast_of opts f m (d u) x' ->
       vtick_qf se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) (vupd d u x').
 
+(** The store that a unit has posted: it stopped with status 0 at a store
+    ([HWFast.xstore]), with the address in [ret]. *)
+Definition xinfo (o: options) (i: instruction) : option (memory_chunk * positive * positive) :=
+  match xstore o i with
+  | Some (ch, _, _, src, s, _) => Some (ch, src, s)
+  | None => None
+  end.
+
+Definition xposted (f: function) (x: vunit) : option (memory_chunk * reg * node) :=
+  if zeq (vu_status x) st_idle then
+    match f.(fn_code)!(vu_pc x) with
+    | Some i => xinfo opts i
+    | None => None
+    end
+  else None.
+
+(** The status read while a store is posted: the adapter performs the
+    store, so the reply has the memory after it, and resumes the unit.
+    [ty]: reads return a value of the read function's result type. *)
+Inductive vanswer_f (ty: bool) (se: Genv.symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
+  | vanswer_f_read d k b sg u i m f:
+      Genv.find_symbol se (mmio_read_ident k) = Some b ->
+      H u = Some f ->
+      (Int.unsigned i = kreg_index KRstatus -> vready (d u) /\ xposted f (d u) = None) ->
+      (ty = true -> Val.has_type (vread (d u) (Int.unsigned i)) (xtype_of_kind k)) ->
+      vanswer_f ty se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
+                     (cr (vread (d u) (Int.unsigned i)) m) d
+  | vanswer_f_store d k b sg u i m f ch src s m':
+      Genv.find_symbol se (mmio_read_ident k) = Some b ->
+      H u = Some f ->
+      Int.unsigned i = kreg_index KRstatus -> vready (d u) ->
+      (ty = true -> Val.has_type (vread (d u) (Int.unsigned i)) (xtype_of_kind k)) ->
+      xposted f (d u) = Some (ch, src, s) ->
+      Mem.storev ch m (vu_ret (d u)) (vu_regs (d u))#src = Some m' ->
+      vanswer_f ty se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
+                     (cr (vread (d u) (Int.unsigned i)) m')
+                     (vupd d u (mkvunit st_idle cmd_resume s (vu_ret (d u)) (vu_regs (d u))))
+  | vanswer_f_write d k b sg u i v m f x':
+      Genv.find_symbol se (mmio_write_ident k) = Some b ->
+      H u = Some f ->
+      vwrite f (d u) (Int.unsigned i) v = Some x' ->
+      vanswer_f ty se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: v :: nil) m)
+                     (cr Vundef m) (vupd d u x').
+
 (** Bus accesses are those of the one-step units: [vwrite] only depends
     on the function's code and parameters, which [fast_fn] keeps. *)
 Definition vproduct_f {liB} (L: semantics li_c liB) : semantics (li_dev li_c vdev) (li_dev liB vdev) :=
-  product vdev vtick_qf (vanswer_t H) L.
+  product vdev vtick_qf (vanswer_f true) L.
 
 End VFDEVICE.
 
@@ -114,6 +159,10 @@ Qed.
 
 End INJECT.
 
+Lemma xposted_inject j opts f x1 x2:
+  vunit_inject j x1 x2 -> xposted opts f x1 = xposted opts f x2.
+Proof. intros [XS XC XP XR XG]. unfold xposted. rewrite XS, XP. auto. Qed.
+
 (** * Ranges *)
 
 Lemma fast_bounds opts f0:
@@ -154,6 +203,15 @@ Qed.
 
 Lemma unit_enc_fast base f0 x st: unit_enc base f0 x st <-> unit_enc base (fast_fn f0) x st.
 Proof. split; intros E; destruct E; constructor; auto. Qed.
+
+Lemma vread_ret' x: vread x (kreg_index KRret) = vu_ret x.
+Proof. reflexivity. Qed.
+
+Lemma vread_pseudo' x r: vread x (kreg_index (KRpseudo r)) = (vu_regs x)#r.
+Proof.
+  unfold vread, kreg_index. repeat (destruct (zeq _ _); [lia|]). destruct (zlt _ _); [|lia].
+  replace (16 + Zpos r - 16) with (Zpos r) by lia. reflexivity.
+Qed.
 
 Section KFAST.
 
@@ -217,18 +275,162 @@ Proof.
   - eapply kdev_rel_upd; eauto.
 Qed.
 
-Lemma answer_sim_f se d q r d' k:
-  vanswer (units_of designs) se d q r d' -> kdev_rel base designs d k ->
+(** The table of stores of the design is the function's. *)
+Lemma fast_stores_find f pc i:
+  f.(fn_code)!pc = Some i ->
+  match List.find (fun p => Z.eqb (Zpos (fst p)) (Zpos pc)) (fast_store_nodes opts f) with
+  | Some (_, st) => Some st
+  | None => None
+  end = xinfo opts i.
+Proof.
+  intros C.
+  set (g := fun l (p: positive * instruction) =>
+              match xstore opts (snd p) with
+              | Some (ch, _, _, src, s, _) => (fst p, (ch, src, s)) :: l
+              | None => l
+              end).
+  assert (F: fast_store_nodes opts f = fold_left g (PTree.elements f.(fn_code)) nil).
+  { unfold fast_store_nodes. rewrite PTree.fold_spec. reflexivity. }
+  assert (G: forall l acc n st, In (n, st) (fold_left g l acc) ->
+             In (n, st) acc \/ exists i, In (n, i) l /\
+               xinfo opts i = Some st).
+  { induction l as [|[n0 i0] l IH]; intros acc n st IN; cbn [fold_left] in IN; auto.
+    destruct (IH _ _ _ IN) as [IN'|(j & J & X)]; [|right; exists j; split; auto; right; auto].
+    unfold g in IN'. cbn [fst snd] in IN'.
+    destruct (xstore opts i0) as [[[[[[ch a] args] src] s] ea]|] eqn:X; auto.
+    destruct IN' as [E|IN']; auto. inv E. right. exists i0. unfold xinfo. rewrite X. split; [left; auto|auto]. }
+  assert (KEEP: forall l acc p, In p acc -> In p (fold_left g l acc)).
+  { induction l as [|p0 l IH]; intros acc p IN; cbn [fold_left]; auto.
+    apply IH. unfold g. destruct (xstore opts (snd p0)) as [[[[[[? ?] ?] ?] ?] ?]|]; auto. right; auto. }
+  assert (G2: forall l acc st, In (pc, i) l ->
+             xinfo opts i = Some st ->
+             In (pc, st) (fold_left g l acc)).
+  { induction l as [|p0 l IH]; intros acc st IN X; [contradiction|]. cbn [fold_left].
+    destruct IN as [->|IN]; [|apply IH; auto]. apply KEEP. unfold g. cbn [fst snd]. unfold xinfo in X.
+    destruct (xstore opts i) as [[[[[[? ?] ?] ?] ?] ?]|]; [|discriminate]. inv X. left; auto. }
+  rewrite F.
+  destruct (List.find _ _) as [[n st]|] eqn:FD.
+  - apply find_some in FD. destruct FD as [IN EQ]. cbn [fst] in EQ. apply Z.eqb_eq in EQ. inv EQ.
+    destruct (G _ _ _ _ IN) as [XX|(j & J & X)]; [contradiction|]. apply PTree.elements_complete in J.
+    assert (j = i) by congruence. subst j. symmetry. exact X.
+  - destruct (xinfo opts i) as [st|] eqn:X; auto.
+    exfalso.
+    assert (I0: In (pc, st) (fold_left g (PTree.elements f.(fn_code)) nil))
+      by (apply G2; [apply PTree.elements_correct; exact C | reflexivity]).
+    pose proof (find_none _ _ FD _ I0) as N.
+    cbn [fst] in N. rewrite Z.eqb_refl in N. discriminate.
+Qed.
+
+Lemma fast_stores_miss f pc:
+  f.(fn_code)!pc = None ->
+  List.find (fun p => Z.eqb (Zpos (fst p)) (Zpos pc)) (fast_store_nodes opts f) = None.
+Proof.
+  intros C. destruct (List.find _ _) as [[n st]|] eqn:FD; auto. exfalso.
+  apply find_some in FD. destruct FD as [IN EQ]. cbn [fst] in EQ. apply Z.eqb_eq in EQ. inv EQ.
+  unfold fast_store_nodes in IN. rewrite PTree.fold_spec in IN.
+  assert (G: forall l acc, In (pc, st) (fold_left (fun l (p: positive * instruction) =>
+              match xstore opts (snd p) with
+              | Some (ch, _, _, src, s, _) => (fst p, (ch, src, s)) :: l
+              | None => l
+              end) l acc) -> In (pc, st) acc \/ exists i, In (pc, i) l).
+  { induction l as [|[n0 i0] l IH]; intros acc I; cbn [fold_left fst snd] in I; auto.
+    destruct (IH _ I) as [I'|(j & J)]; [|right; exists j; right; auto].
+    destruct (xstore opts i0) as [[[[[[? ?] ?] ?] ?] ?]|]; auto.
+    destruct I' as [E|I']; auto. inv E. right. exists i0. left; auto. }
+  destruct (G _ _ IN) as [XX|(j & J)]; [contradiction|]. apply PTree.elements_complete in J. congruence.
+Qed.
+
+Lemma kposted_iff kd f x st e:
+  kd = HWFast.transl_function opts (kd_name kd) f ->
+  unit_enc base f x st -> KoikaUnit.krel kd st e ->
+  kposted (existT _ kd e) = xposted opts f x.
+Proof.
+  intros KD E REL. unfold kposted, xposted, kgetu. cbn [projT1 projT2].
+  rewrite (KoikaUnit.kget_ctl kd st e KRstatus REL eq_refl eq_refl).
+  rewrite (KoikaUnit.kget_ctl kd st e KRpc REL eq_refl eq_refl).
+  rewrite (ue_status _ _ _ _ E), (ue_pc _ _ _ _ E).
+  replace (kd_stores kd) with (fast_store_nodes opts (fast_fn f)) by (rewrite KD; reflexivity).
+  destruct (zeq (vu_status x) st_idle) as [->|N]; [|rewrite (proj2 (Z.eqb_neq _ _) N); auto].
+  cbn [Z.eqb st_idle]. change (Z.eqb st_idle st_idle) with true. cbv iota.
+  destruct (f.(fn_code)!(vu_pc x)) as [i|] eqn:C.
+  - exact (fast_stores_find (fast_fn f) (vu_pc x) i C).
+  - exact (f_equal (fun o: option (positive * (memory_chunk * positive * positive)) =>
+                      match o with Some (_, st) => Some st | None => None end)
+                   (fast_stores_miss (fast_fn f) (vu_pc x) C)).
+Qed.
+
+(** Resuming the unit after its store, on both sides. *)
+Lemma resume_store kd f x st e s:
+  kd = HWFast.transl_function opts (kd_name kd) f -> stub_bounds_ok f = true ->
+  unit_enc base f x st -> KoikaUnit.krel kd st e -> Ple s (max_pc_function f) ->
+  exists st',
+    unit_enc base f (mkvunit (vu_status x) cmd_resume s (vu_ret x) (vu_regs x)) st' /\
+    KoikaUnit.krel kd st' (KoikaUnit.kput kd (KoikaUnit.kput kd e (kreg_index KRpc) (Zpos s))
+                                          (kreg_index KRcmd) cmd_resume).
+Proof.
+  intros KD B E REL SM.
+  assert (PCB: Zpos s < two_p 62).
+  { generalize (bounds_max f B). unfold Ple in SM. lia. }
+  assert (US: Int64.unsigned (Int64.repr (Zpos s)) = Zpos s).
+  { apply Int64.unsigned_repr. change Int64.max_unsigned with 18446744073709551615.
+    change (two_p 62) with 4611686018427387904 in PCB. lia. }
+  assert (W1: vwrite f x (kreg_index KRpc) (Vlong (Int64.repr (Zpos s))) =
+              Some (mkvunit (vu_status x) (vu_cmd x) s (vu_ret x) (vu_regs x))).
+  { pose proof (vwrite_pc f x (Int64.repr (Zpos s))) as V. rewrite US in V. cbn [Z.to_pos] in V.
+    apply V. unfold Ple in SM. lia. }
+  assert (W2: vwrite f (mkvunit (vu_status x) (vu_cmd x) s (vu_ret x) (vu_regs x)) (kreg_index KRcmd)
+                     (Vlong (Int64.repr cmd_resume)) =
+              Some (mkvunit (vu_status x) cmd_resume s (vu_ret x) (vu_regs x))).
+  { pose proof (vwrite_cmd f (mkvunit (vu_status x) (vu_cmd x) s (vu_ret x) (vu_regs x)) (Int64.repr cmd_resume)) as V.
+    change (Int64.unsigned (Int64.repr cmd_resume)) with cmd_resume in V. apply V. unfold cmd_resume. lia. }
+  eexists. split.
+  - eapply (kwrite_correct base (kd_name kd) f); [exact B | | exact W2 | reflexivity].
+    eapply (kwrite_correct base (kd_name kd) f); [exact B | exact E | exact W1 |].
+    cbn. symmetry. exact US.
+  - rewrite <- !(kwrite_fast (kd_name kd) f). rewrite <- KD.
+    apply KoikaUnit.krel_put. apply KoikaUnit.krel_put. exact REL.
+Qed.
+
+Lemma answer_sim_f ty se d q r d' k:
+  vanswer_f opts (units_of designs) ty se d q r d' -> kdev_rel base designs d k ->
   exists k', kanswer base designs se k q r k' /\ kdev_rel base designs d' k'.
 Proof.
   intros A R. inv A.
   - destruct (units_of_dunit _ _ _ H0) as (kd & D).
     destruct (OKF kd f (dunit_of_in _ _ _ _ D)) as (KD & B & _).
     destruct (R u kd f D) as (e & st & KU & E & REL).
-    exists k. split; auto. econstructor; eauto.
-    + intros I. rewrite KU, <- (kready_iff _ _ _ _ _ _ E REL). auto.
+    exists k. split; auto. eapply kanswer_read; eauto.
+    + intros I. match goal with R0: _ = _ -> vready _ /\ _ |- _ => destruct (R0 I) as (RD & XP) end.
+      rewrite KU. split; [rewrite <- (kready_iff _ _ _ _ _ _ E REL); auto|].
+      etransitivity; [exact (kposted_iff kd f _ st e KD E REL)|]. auto.
     + intros z G. rewrite KU in G. unfold kgetu in G. cbn [projT1 projT2] in G.
       rewrite (KoikaUnit.krel_get kd st e _ z REL G). eapply kread_correct; eauto.
+  - (* the adapter performs the unit's store *)
+    destruct (units_of_dunit _ _ _ H0) as (kd & D).
+    destruct (OKF kd f (dunit_of_in _ _ _ _ D)) as (KD & B & _).
+    destruct (R u kd f D) as (e & st & KU & E & REL).
+    match goal with X: xposted _ _ _ = Some _ |- _ => rename X into XP end.
+    assert (SX: vu_status (d u) = st_idle /\ Ple s (max_pc_function f)).
+    { revert XP. unfold xposted. destruct (zeq (vu_status (d u)) st_idle) as [Z0|]; [|discriminate].
+      destruct (f.(fn_code)!(vu_pc (d u))) as [i0|] eqn:C; [|discriminate].
+      unfold xinfo. destruct (xstore opts i0) as [[[[[[ch0 a] args] src0] s0] ea]|] eqn:X; [|discriminate].
+      intros E1; inv E1. split; auto. destruct (xstore_inv _ _ _ _ _ _ _ _ X) as (-> & _).
+      eapply bounds_succ; eauto. cbn; auto. }
+    destruct SX as [SX SM].
+    destruct (resume_store kd f (d u) st e s KD B E REL SM) as (st' & E' & REL').
+    assert (RDX: forall idx z, kgetu (k u) idx = Some z -> encodes (penc base) (vread (d u) idx) z).
+    { intros idx z G. rewrite KU in G. unfold kgetu in G. cbn [projT1 projT2] in G.
+      rewrite (KoikaUnit.krel_get kd st e _ z REL G). eapply kread_correct; eauto. }
+    eexists. split.
+    + eapply kanswer_store with (ch := ch) (src := src) (s := s) (va := vu_ret (d u)) (vd := (vu_regs (d u))#src);
+        [eassumption | eassumption | eassumption | | | | | | eassumption].
+      * rewrite KU, <- (kready_iff _ _ _ _ _ _ E REL). auto.
+      * rewrite KU. etransitivity; [exact (kposted_iff kd f _ st e KD E REL)|]. auto.
+      * intros z G. match goal with I: Int.unsigned _ = _ |- _ => rewrite I end. apply RDX. exact G.
+      * intros z G. apply RDX in G. rewrite vread_ret' in G. exact G.
+      * intros z G. apply RDX in G. rewrite vread_pseudo' in G. exact G.
+    + rewrite KU. unfold kputu. cbn [projT1 projT2]. rewrite SX in E'.
+      eapply kdev_rel_upd; eauto.
   - destruct (units_of_dunit _ _ _ H0) as (kd & D).
     destruct (OKF kd f (dunit_of_in _ _ _ _ D)) as (KD & B & _).
     destruct (R u kd f D) as (e & st & KU & E & REL).
@@ -293,27 +495,60 @@ Lemma dev_answer_f wa se1 se2 q1 q2 r1 d d' k:
   (forall kk b, cq_vf q1 = Vptr b Ptrofs.zero ->
      (Genv.find_symbol se1 (mmio_read_ident kk) = Some b -> cq_sg q1 = mmio_read_sig kk) /\
      (Genv.find_symbol se1 (mmio_write_ident kk) = Some b -> cq_sg q1 = mmio_write_sig kk)) ->
-  vanswer_t Hu se1 d q1 r1 d' -> drel (wj wa) d k ->
-  exists r2 k', kanswer_asm base designs se2 k q2 r2 k' /\ drel (wj wa) d' k' /\
-           GS.match_reply cc_compcert wa r1 r2.
+  vanswer_f opts Hu true se1 d q1 r1 d' -> drel (wj wa) d k ->
+  exists r2 k' gw', kanswer_asm base designs se2 k q2 r2 k' /\ get wa o-> gw' /\ get wa *-> gw' /\
+           drel (gw_j gw') d' k' /\ GS.match_reply cc_compcert (set wa gw') r1 r2.
 Proof.
-  intros SE Q SIG A (d2 & DI & KR). inv A.
+  intros SE Q SIG A (d2 & DI & KR).
+  inv A.
   - match goal with S: Genv.find_symbol se1 (mmio_read_ident ?kk) = Some ?b |- _ =>
       rename S into S1; rename kk into k0 end.
     edestruct cc_compcert_call as (b2 & rs2 & m2 & -> & PC2 & S2 & ARGS & MI & REP); eauto; [reflexivity|].
     cbn [cq_args cq_sg cq_mem] in ARGS, MI, REP.
     assert (ESG: sg = mmio_read_sig k0) by (exact (proj1 (SIG k0 _ eq_refl) S1)). subst sg.
     apply inject_list_ints2 in ARGS.
-    edestruct (answer_sim_f se2 d2
+    edestruct (answer_sim_f false se2 d2
                  (cq (Vptr b2 Ptrofs.zero) (mmio_read_sig k0) (Vint u :: Vint i :: nil) m2)
                  (cr (vread (d2 u) (Int.unsigned i)) m2) d2 k) as (k' & KA & KR').
-    { econstructor; eauto. intros I. rewrite <- (vready_inject _ _ _ (DI u)). auto. }
+    { eapply vanswer_f_read; eauto; [|discriminate].
+      intros I. match goal with R0: _ = _ -> vready _ /\ _ |- _ => destruct (R0 I) as (RD & XP) end.
+      split; [rewrite <- (vready_inject _ _ _ (DI u)); auto|].
+      rewrite <- (xposted_inject _ _ _ _ _ (DI u)). auto. }
     { exact KR. }
-    exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2), k'.
-    assert (k' = k) by (inv KA; auto). subst k'.
-    split; [|split].
+    exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2), k', (get wa).
+    split; [|split; [|split; [|split]]].
     + eapply kanswer_asm_read; eauto. unfold cview. rewrite ARGS. exact KA.
+    + apply gw_acce_refl.
+    + reflexivity.
     + exists d2; auto.
+    + rewrite set_get. apply REP; auto. exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)).
+  - (* a store by the adapter *)
+    match goal with S: Genv.find_symbol se1 (mmio_read_ident ?kk) = Some ?b |- _ =>
+      rename S into S1; rename kk into k0 end.
+    match goal with X: Mem.storev _ _ _ _ = Some _ |- _ => rename X into ST end.
+    match goal with X: xposted _ _ _ = Some _ |- _ => rename X into XP end.
+    pose proof Q as Q'.
+    edestruct cc_compcert_call as (b2 & rs2 & m2 & EQ2 & PC2 & S2 & ARGS & MI & _); eauto; [reflexivity|]. rewrite EQ2 in Q' |- *.
+    edestruct (cc_compcert_store wa se1 se2 _ rs2 m2 _ _ ch (vu_ret (d u)) (vu_ret (d2 u))
+                 (vu_regs (d u))#src (vu_regs (d2 u))#src m' SE Q' eq_refl S1 ST
+                 (vi_ret _ _ _ (DI u)) (vi_regs _ _ _ (DI u) src))
+      as (m2' & gw' & ST2 & AE & AI & WJ & REP).
+    cbn [cq_args cq_sg cq_mem] in ARGS, MI, REP.
+    assert (ESG: sg = mmio_read_sig k0) by (exact (proj1 (SIG k0 _ eq_refl) S1)). subst sg.
+    apply inject_list_ints2 in ARGS.
+    edestruct (answer_sim_f false se2 d2
+                 (cq (Vptr b2 Ptrofs.zero) (mmio_read_sig k0) (Vint u :: Vint i :: nil) m2)
+                 (cr (vread (d2 u) (Int.unsigned i)) m2')
+                 (vupd d2 u (mkvunit st_idle cmd_resume s (vu_ret (d2 u)) (vu_regs (d2 u)))) k) as (k' & KA & KR').
+    { eapply vanswer_f_store with (ch := ch) (src := src); eauto; [|discriminate|].
+      - rewrite <- (vready_inject _ _ _ (DI u)). auto.
+      - rewrite <- (xposted_inject _ _ _ _ _ (DI u)). auto. }
+    { exact KR. }
+    exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2'), k', gw'.
+    split; [|split; [|split; [|split]]]; auto.
+    + eapply kanswer_asm_read; eauto. unfold cview. rewrite ARGS. exact KA.
+    + rewrite WJ. eexists; split; [|exact KR']. apply vunit_inject_upd; auto.
+      destruct (DI u). constructor; cbn; auto.
     + apply REP; auto. exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)).
   - match goal with S: Genv.find_symbol se1 (mmio_write_ident ?kk) = Some ?b |- _ =>
       rename S into S1; rename kk into k0 end.
@@ -323,16 +558,18 @@ Proof.
     apply inject_list_ints3 in ARGS. destruct ARGS as (v2 & ARGS & V).
     edestruct (vwrite_inject injp (injpw (wj wa) _ _ MI) f) as (x2' & VW2 & X');
       [exact (DI u) | exact V | eassumption |].
-    edestruct (answer_sim_f se2 d2
+    edestruct (answer_sim_f false se2 d2
                  (cq (Vptr b2 Ptrofs.zero) (mmio_write_sig k0) (Vint u :: Vint i :: v2 :: nil) m2)
                  (cr Vundef m2) (vupd d2 u x2') k) as (k' & KA & KR').
-    { econstructor; eauto. }
+    { eapply vanswer_f_write; eauto. }
     { exact KR. }
-    exists (asm_ret (mmio_write_sig k0) Vundef rs2, m2), k'.
-    split; [|split].
+    exists (asm_ret (mmio_write_sig k0) Vundef rs2, m2), k', (get wa).
+    split; [|split; [|split; [|split]]].
     + eapply kanswer_asm_write; eauto. unfold cview. rewrite ARGS. exact KA.
+    + apply gw_acce_refl.
+    + reflexivity.
     + exists (vupd d2 u x2'). split; auto. apply vunit_inject_upd; auto.
-    + apply REP; constructor.
+    + rewrite set_get. apply REP; constructor.
 Qed.
 
 End DEVICE.
@@ -377,21 +614,23 @@ Proof.
     \/ (exists wa q1 q2, gw *-> get wa /\ at_external (L1 se1) s1 q1 /\ mmio_query se1 q1 /\
           at_external (L2 se2) s2 q2 /\ GS.match_query cc_compcert wa q1 q2 /\
           GS.match_senv cc_compcert wa se1 se2 /\ drel base designs (wj wa) d k /\
-          forall r1 r2 s1', GS.match_reply cc_compcert wa r1 r2 -> after_external (L1 se1) s1 r1 s1' ->
-          exists i' s2', after_external (L2 se2) s2 r2 s2' /\ ms se1 se2 wb (get wa) i' s1' s2')).
+          forall gw2 r1 r2 s1', get wa o-> gw2 -> GS.match_reply cc_compcert (set wa gw2) r1 r2 ->
+          after_external (L1 se1) s1 r1 s1' ->
+          exists i' s2', after_external (L2 se2) s2 r2 s2' /\ ms se1 se2 wb gw2 i' s1' s2')).
   apply GS.Forward_simulation with (fsim_order := ord) (fsim_match_states := PM); auto.
   intros se1 se2 wb Hse VF. specialize (LTS se1 se2 wb Hse VF) as FP.
   (* the external calls of the source, as seen through the back end *)
   assert (EXT: forall gw i s1 s2 q1, ms se1 se2 wb gw i s1 s2 -> at_external (L1 se1) s1 q1 ->
             exists wa q2, at_external (L2 se2) s2 q2 /\ gw *-> get wa /\
             GS.match_query cc_compcert wa q1 q2 /\ GS.match_senv cc_compcert wa se1 se2 /\
-            forall r1 r2 s1', GS.match_reply cc_compcert wa r1 r2 -> after_external (L1 se1) s1 r1 s1' ->
-            exists i' s2', after_external (L2 se2) s2 r2 s2' /\ ms se1 se2 wb (get wa) i' s1' s2').
+            forall gw2 r1 r2 s1', get wa o-> gw2 -> GS.match_reply cc_compcert (set wa gw2) r1 r2 ->
+            after_external (L1 se1) s1 r1 s1' ->
+            exists i' s2', after_external (L2 se2) s2 r2 s2' /\ ms se1 se2 wb gw2 i' s1' s2').
   { intros gw i s1 s2 q1 M AT.
     destruct (GS.fsim_match_external FP gw i s1 s2 q1 M AT)
       as (wa & q2 & AT2 & ACC & MQ & MS & CONT).
     exists wa, q2. repeat (split; auto).
-    intros r1 r2 s1' MR AFT. eapply CONT; eauto. apply gw_acce_refl. rewrite set_get. exact MR. }
+    intros gw2 r1 r2 s1' ACE MR AFT. eapply CONT; eauto. }
   constructor.
   - (* valid queries *)
     intros [q1 d] [q2 k] [Hq _]. cbn. eapply GS.fsim_match_valid_query; eauto.
@@ -459,7 +698,7 @@ Proof.
         { left. apply plus_one. cbn. eapply kstep_tick; eauto. }
         right. exists wa, q, q2. auto 10.
     + (* an access to a unit's registers *)
-      match goal with A: at_external _ s1 ?q, T: vanswer_t _ _ _ ?q ?r _,
+      match goal with A: at_external _ s1 ?q, T: vanswer_f _ _ _ _ _ ?q ?r _,
                       F: after_external _ s1 ?r s1' |- _ =>
         rename A into AT; rename T into AN; rename F into AFT; rename q into q; rename r into r1 end.
       assert (SIG: forall kk b, cq_vf q = Vptr b Ptrofs.zero ->
@@ -469,18 +708,18 @@ Proof.
         exact (ext_mmio_sig se1 s1 q kk b NN VF AT E). }
       destruct M as [(gw' & ACC & M & R) | (wa & q1 & q2 & ACC & AT1 & MM & AT2 & MQ & MS & R & CONT)].
       * destruct (EXT gw' i s1 s2 q M AT) as (wa & q2 & AT2 & ACC2 & MQ & MS & CONT).
-        edestruct (dev_answer_f wa se1 se2 q q2 r1 d d' k) as (r2 & k' & KA & R' & MR); eauto.
+        edestruct (dev_answer_f wa se1 se2 q q2 r1 d d' k) as (r2 & k' & gw2 & KA & AE2 & AI2 & R' & MR); eauto.
         { eapply drel_incr; [eapply gw_acci_incr; eauto | exact R]. }
         edestruct CONT as (i' & s2' & AFT2 & M'); eauto.
         exists i', (s2', k'). split.
         { left. apply plus_one. cbn. eapply kstep_mmio; eauto. }
-        left. exists (get wa). split; [etransitivity; eauto|]. split; auto.
+        left. exists gw2. split; [etransitivity; [exact ACC|]; etransitivity; [exact ACC2|exact AI2]|]. split; auto.
       * assert (q1 = q) by eauto. subst q1.
-        edestruct (dev_answer_f wa se1 se2 q q2 r1 d d' k) as (r2 & k' & KA & R' & MR); eauto.
+        edestruct (dev_answer_f wa se1 se2 q q2 r1 d d' k) as (r2 & k' & gw2 & KA & AE2 & AI2 & R' & MR); eauto.
         edestruct CONT as (i' & s2' & AFT2 & M'); eauto.
         exists i', (s2', k'). split.
         { left. apply plus_one. cbn. eapply kstep_mmio; eauto. }
-        left. exists (get wa). split; auto.
+        left. exists gw2. split; [etransitivity; [exact ACC|exact AI2]|]. auto.
 Qed.
 
 End LIFT.

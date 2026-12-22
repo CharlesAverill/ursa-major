@@ -317,7 +317,6 @@ Proof.
     { econstructor; eauto. intros I. rewrite <- (vready_inject _ _ _ (DI u)). auto. }
     { exact KR. }
     exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2), k'.
-    assert (k' = k) by (inv KA; auto). subst k'.
     split; [|split].
     + eapply kanswer_asm_read; eauto. unfold cview. rewrite ARGS. exact KA.
     + exists d2; auto.

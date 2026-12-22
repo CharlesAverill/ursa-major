@@ -31,7 +31,14 @@ Inductive xtick (opts: options) (f: function) (m: mem) : vunit -> vunit -> Prop 
       xtick opts f m x (mkvunit st_busy cmd_none x.(vu_pc) x.(vu_ret) x.(vu_regs))
   | xtick_upcall x i:
       x.(vu_status) = st_busy -> f.(fn_code)!(x.(vu_pc)) = Some i -> xneeds opts i = true ->
+      xstore opts i = None ->
       xtick opts f m x (mkvunit st_upcall x.(vu_cmd) x.(vu_pc) x.(vu_ret) x.(vu_regs))
+  | xtick_store x i ch a args src s ea va:
+      (* stop with the address in [ret]: the adapter stores ([UrsaFastLift]) *)
+      x.(vu_status) = st_busy -> f.(fn_code)!(x.(vu_pc)) = Some i ->
+      xstore opts i = Some (ch, a, args, src, s, ea) ->
+      eval_addressing native_ge Vundef a x.(vu_regs)##args = Some va ->
+      xtick opts f m x (mkvunit st_idle x.(vu_cmd) x.(vu_pc) va x.(vu_regs))
   | xtick_nop x s:
       x.(vu_status) = st_busy -> f.(fn_code)!(x.(vu_pc)) = Some (Inop s) ->
       xtick opts f m x (mkvunit st_busy x.(vu_cmd) s x.(vu_ret) x.(vu_regs))
@@ -64,7 +71,7 @@ Lemma xtick_ranges opts f m x x':
 Proof.
   intros B T (RS & RC & RP).
   inversion T; subst; unfold vranges; cbn [vu_status vu_cmd vu_pc];
-    unfold st_busy, st_upcall, st_done, cmd_none; (split; [lia|]); (split; [lia|]); auto.
+    unfold st_busy, st_upcall, st_done, st_idle, cmd_none; (split; [lia|]); (split; [lia|]); auto.
   - apply bounds_entry; auto.
   - eapply bounds_succ; eauto. cbn; auto.
   - eapply bounds_succ; eauto. cbn; auto.
@@ -88,7 +95,12 @@ Proof.
     constructor; cbn; auto.
   - eexists; split. apply xtick_resume; congruence.
     constructor; cbn; auto.
-  - eexists; split. eapply xtick_upcall; try congruence. rewrite <- XP; eauto. eauto.
+  - eexists; split. eapply xtick_upcall with (i := i); try congruence; auto.
+    constructor; cbn; auto.
+  - pose proof (eval_addressing_rel R w native_ge native_ge (native_match _) Vundef Vundef
+                  (Val.val_inject_undef _ _) a _ _ (regs_inject_list _ _ _ args XG)) as E.
+    rewrite H2 in E. inv E.
+    eexists; split. eapply xtick_store; try congruence. rewrite <- XP; eauto. eauto. eauto.
     constructor; cbn; auto.
   - eexists; split. eapply xtick_nop; try congruence. rewrite <- XP; eauto.
     constructor; cbn; auto.
@@ -117,6 +129,14 @@ Proof.
 Qed.
 
 End INJECT.
+
+Lemma xstore_inv opts i ch a args src s ea:
+  xstore opts i = Some (ch, a, args, src, s, ea) ->
+  i = Istore ch a args src s /\ tr_addressing64 a args = Some ea /\ xneeds opts i = true.
+Proof.
+  destruct i; cbn; try discriminate. destruct (o_ext opts); [|discriminate].
+  destruct (tr_addressing64 _ _) eqn:T; [|discriminate]. intros E; inv E. auto.
+Qed.
 
 (** ** The requests compute the operations *)
 
@@ -156,6 +176,15 @@ Proof.
   destruct a; cbn [tr_addressing64]; try discriminate;
   destruct args as [|a1 [|a2 [|]]]; try discriminate; intros E; inv E;
   unfold bin, rd, z64c; cbn [eval_kexpr eval_binop snd]; rewrite !W64; apply mask_mask.
+Qed.
+
+Lemma tr_addressing64_correct a args ea (rs: regset) va:
+  tr_addressing64 a args = Some ea ->
+  (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
+  eval_addressing empty_ge Vundef a rs##args = Some va ->
+  enc va (mask 64 (snd (eval_kexpr W st ea))).
+Proof.
+  intros TA ENC EV. eapply (tr_operation_correct base W W64 st) with (op := Oleal a) (rs := rs); eauto.
 Qed.
 
 Lemma tr_loadx_correct opts ch a args e (rs: regset) va v:

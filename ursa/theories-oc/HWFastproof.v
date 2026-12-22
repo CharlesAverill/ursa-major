@@ -361,7 +361,13 @@ Qed.
 (** * One RTL step of the value-level unit, by instruction *)
 
 Definition vstep_instr (opts: options) (f: function) (m: mem) (x: vunit) (i: instruction) (x': vunit) : Prop :=
-  if xneeds opts i then x' = mkvunit st_upcall x.(vu_cmd) x.(vu_pc) x.(vu_ret) x.(vu_regs) else
+  if xneeds opts i then
+    match xstore opts i with
+    | Some (ch, a, args, src, s, ea) =>
+        exists va, eval_addressing native_ge Vundef a x.(vu_regs)##args = Some va /\
+          x' = mkvunit st_idle x.(vu_cmd) x.(vu_pc) va x.(vu_regs)
+    | None => x' = mkvunit st_upcall x.(vu_cmd) x.(vu_pc) x.(vu_ret) x.(vu_regs)
+    end else
   match i with
   | Inop s => x' = mkvunit st_busy x.(vu_cmd) s x.(vu_ret) x.(vu_regs)
   | Iop op args res s =>
@@ -389,7 +395,8 @@ Lemma xtick_busy opts f m x x':
   exists i, f.(fn_code)!(vu_pc x) = Some i /\ vstep_instr opts f m x i x'.
 Proof.
   intros B T. inversion T; subst; try congruence; eexists; split; eauto; unfold vstep_instr.
-  - rewrite H1. auto.
+  - rewrite H1, H2. auto.
+  - destruct (xstore_inv _ _ _ _ _ _ _ _ H1) as (_ & _ & U). rewrite U, H1. eauto.
   - reflexivity.
   - cbn. rewrite H1. eauto.
   - cbn. rewrite H1. eauto 10.
@@ -404,7 +411,9 @@ Lemma xtick_busy_det opts f m x x1 x2:
 Proof.
   intros B T1 T2. destruct (xtick_busy opts f m x x1 B T1) as (i & C & S1).
   destruct (xtick_busy opts f m x x2 B T2) as (i' & C' & S2). rewrite C in C'. inv C'.
-  unfold vstep_instr in *. destruct (xneeds opts i'); [congruence|].
+  unfold vstep_instr in *. destruct (xneeds opts i').
+  { destruct (xstore opts i') as [[[[[[ch a] args] src] s] ea]|]; [|congruence].
+    destruct S1 as (va & E1 & ->). destruct S2 as (va' & E2 & ->). rewrite E1 in E2. inv E2. auto. }
   destruct i'; try contradiction; try congruence.
   - destruct S1 as (e & v & E & V & ->). destruct S2 as (e' & v' & E' & V' & ->).
     rewrite V in V'. inv V'. reflexivity.
@@ -614,7 +623,28 @@ Proof.
   destruct (xneeds opts i) eqn:U.
   { (* upcall *)
     intros m x' REAL AD T. specialize (STEP m x' T). unfold vstep_instr in STEP.
-    rewrite U in STEP. subst x'. unfold res_ok. cbn [fst snd].
+    rewrite U in STEP.
+    destruct (xstore opts i) as [[[[[[ch a] args] src] s] ea]|] eqn:XS.
+    { (* a store for the adapter: the address goes to [ret] *)
+      destruct STEP as (va & EA & ->). destruct (xstore_inv _ _ _ _ _ _ _ _ XS) as (_ & TA & _).
+      unfold res_ok. cbn [fst snd].
+      rewrite exec_flush by apply nil_disj. unfold set_status, goto, set_pc, pc_const.
+      rewrite exec_seq, exec_write by notin. rewrite exec_seq, exec_write by notin.
+      rewrite exec_write by notin.
+      do 2 eexists; split; [reflexivity|]. split.
+      + eapply (ue_build _ _ _ _ _ P); [ | | reflexivity | | | | | reflexivity | ]; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs eval_kexpr snd].
+        * rewrite kset_same. reflexivity.
+        * unfold st_idle; lia.
+        * rewrite !kset_other, flushed_other by discriminate. auto.
+        * rewrite !kset_other, kset_same by discriminate. rewrite (pi_pc _ _ _ P).
+          apply mask_pc. apply (pi_pc_rng _ _ _ P).
+        * rewrite (pi_pc _ _ _ P). apply (pi_pc_rng _ _ _ P).
+        * rewrite kset_other, kset_same by discriminate.
+          rewrite subst_eval by apply (pi_env _ _ _ P).
+          eapply tr_addressing64_correct; eauto. apply W64f. eapply ENCargs; eauto.
+        * intros r. rewrite !kset_other by discriminate. auto.
+      + cbn. unfold st_idle, st_busy. congruence. }
+    subst x'. unfold res_ok. cbn [fst snd].
     rewrite exec_flush by apply nil_disj. unfold goto, set_pc, pc_const, set_status.
     rewrite exec_seq, exec_write by notin. rewrite exec_write by notin.
     do 2 eexists; split; [reflexivity|]. split.
@@ -902,7 +932,7 @@ Proof.
   unfold kcycle, fast_rule, cmd_is. rewrite !exec_if_eq. rewrite (ue_status _ _ _ _ E), (ue_cmd _ _ _ _ E).
   change (mask ctl_width st_busy) with 1. change (mask ctl_width cmd_start) with 1.
   change (mask ctl_width cmd_resume) with 2.
-  inversion T as [y S C | y S C | y i0 S C U | y s S C | y op args res s e v S C TR EV | y ch a args dst s e va v S C TR EV LD
+  inversion T as [y S C | y S C | y i0 S C U XN | y i0 ch a args src s ea va S C XS EA | y s S C | y op args res s e v S C TR EV | y ch a args dst s e va v S C TR EV LD
                  | y c args s1 s2 e b S C TR EV | y r tbl n s S C R N | y o S C]; subst y x';
     try (exfalso; apply NB; auto; fail).
   - unfold st_busy in S. rewrite (proj2 (Z.eqb_neq _ _) S). unfold cmd_start in C. rewrite C. cbn [Z.eqb Pos.eqb].

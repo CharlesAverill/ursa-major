@@ -287,7 +287,7 @@ removes 45% of the upcalls.
 everything that `-fhw-fast` does, with any of `-fhw-inline`,
 `-fhw-unroll`, `-fhw-sched`, `-fhw-load-ports` and `-fhw-narrow`. The
 unit loads from memory and computes in floating point itself, within the
-cycle; stores are upcalls. `-fhw-memport` (memory and FPU ports, on-chip
+cycle, and an adapter performs its stores. `-fhw-memport` (memory and FPU ports, on-chip
 memories), described below, is not proved (correctness.md §3c). Three departures from
 one-instruction-per-cycle:
 

@@ -90,8 +90,10 @@ Definition ksim : @sim_package_t Z :=
   {| sp_ext_fn_specs := fun f => {| efs_name := ext_name f; efs_method := false |};
      sp_prelude := None |}.
 
+(** In Verilog, every call is an instance of the module [ext_f]: calls
+    of the same function in one rule would share the ports otherwise. *)
 Definition kverilog : @verilog_package_t Z :=
-  {| vp_ext_fn_specs := fun f => {| efr_name := ext_name f; efr_internal := false |} |}.
+  {| vp_ext_fn_specs := fun f => {| efr_name := ext_name f; efr_internal := true |} |}.
 
 (** [None] only if [kd_wf d] fails (KoikaUnit: a well-sized design
     converts); ccomp refuses such designs. *)

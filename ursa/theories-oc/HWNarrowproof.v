@@ -379,7 +379,7 @@ Qed.
 
 Lemma xtick_opts f m x x': xtick opts f m x x' -> xtick opts0 f m x x'.
 Proof.
-  destruct 1; [ eapply xtick_start | eapply xtick_resume | eapply xtick_upcall | eapply xtick_nop
+  destruct 1; [ eapply xtick_start | eapply xtick_resume | eapply xtick_upcall | eapply xtick_store | eapply xtick_nop
               | eapply xtick_op | eapply xtick_load | eapply xtick_cond | eapply xtick_jump
               | eapply xtick_return ]; eassumption.
 Qed.

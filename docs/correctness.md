@@ -612,8 +612,8 @@ Each optimization is a ccomp flag. The default compiler is the one
 | loop unrolling | `-fhw-unroll` | matrix1 2112 → 1202 cycles (with ports) | **proved** (validated: `HWUnrollproof`, in `ursa_fast_correct`) |
 | 32-bit registers | `-fhw-narrow` | area | **proved** (`HWNarrowproof`, in `ursa_fast_correct`) |
 | if-conversion | `-fhw-branches=N` | 5–10% | as chaining (same proof) |
-| loads and floating point in the unit | `-fhw-fast` | sha256 6611 → 652 cycles, matrix1 17352 → 1902 | **proved** (`UrsaAdapter`, `UrsaXtick`, in `ursa_fast_correct`) |
-| memory and FPU ports (loads in flight, stores, on-chip memories) | `-fhw-memport` | sha256 652 → 363 | not proved |
+| loads, stores and floating point in the unit | `-fhw-fast` | sha256 6611 → 724 cycles and 474 → 0 upcalls, matrix1 17352 → 2002 | **proved** (`UrsaAdapter`, `UrsaXtick`, `UrsaKAsmStore`, in `ursa_fast_correct`) |
+| memory and FPU ports (loads in flight across cycles, on-chip memories) | `-fhw-memport` | sha256 724 → 363 | not proved |
 
 **The proved configuration.** `HWFast` has since gained load and store
 ports, wait states, FPU ports, narrowing and frame partitioning. The
@@ -871,8 +871,25 @@ not change.
     device and split proofs are the same proofs over `xtick`. All the
     steps of a block see the memory of one cycle, as before.
   - `HWAddr` with `mem = true` puts the base addresses in registers.
-  - Stores stay on the CPU: they would have to change the memory of the
-    CPU's program while it polls.
+
+  *Stores.* At a store the unit stops with status 0 and the address in
+  `ret` (`HWFast.xstore`, `xtick_store`). The adapter knows the design's
+  stores (`kd_stores`: the chunk, the register with the value, the next
+  node). It performs the store and resumes the unit.
+  - In the model this happens at the CPU's next read of the status
+    register: the reply carries the memory after the store
+    (`vanswer_f_store`, `kanswer_store`), the status reads 0, and the
+    stub polls again. The CPU accesses no memory while it polls.
+  - A reply with a changed memory must satisfy CompCertOC's convention.
+    `UrsaKAsmStore.cc_compcert_store` proves it: a store at related
+    addresses is a step of the world (`injp_acc_tl_storev`,
+    `ext_acci_storev`, `ro_acc_store`). `kasm_fsim_fast` carries the new
+    world along.
+  - In the split, the store of the source is the store of the reply
+    (`exec_store`), so both memories stay equal.
+  - `kanswer_store` relates the address and the value to the bits in the
+    registers (`penc`), as it does for every register that the CPU
+    reads. So addresses are not decoded, and `base` need not be a layout.
 
   So everything that `-fhw-fast` does is proved, with any of:
   chaining (`-fhw-chain`), if-conversion (`-fhw-branches`), inlining
@@ -881,25 +898,20 @@ not change.
   (`-fhw-load-ports`) and narrowing (`-fhw-narrow`). `-fhw-memport`, and
   the options that imply it, are outside the theorem.
 
+**Trusted for loads, stores and floating point.** The adapter: that it
+answers as `adapter_ok` says, stops the unit's clock until it has, and
+performs a posted store before the status reads as anything else. In the
+simulator this is `ursa/hwgen/hwgen.ml` (`ext_*`, `service_store`). For
+the Verilog it does not exist yet: the `ext_*` functions are external
+modules, one instance per request in the code, and a board needs them
+to share the memory port, and a wrapper with a clock enable.
+
 **Remaining** (each stays opt-in, outside the proved configuration):
 
-4. **Stores in the unit.** The loads and floating-point operations of
-   the old ports are done (above). A store changes the memory that the
-   CPU's program sees, so:
-   - the device must hold the unit's stores in a buffer, through which
-     its loads read, and release them into the memory of the reply to the
-     status read that ends the run or reports an upcall (the CPU accesses
-     no memory while it polls);
-   - at the assembly level the released stores need addresses decoded to
-     pointers, so `base` must be a layout with disjoint blocks, and
-     `cc_compcert`'s relation between replies must be shown for a changed
-     memory;
-   - the split must relate the source's memory to the target's with the
-     buffer applied.
-5. **The old ports** (`-fhw-memport`): several loads in flight across
+4. **The old ports** (`-fhw-memport`), an unverified alternative: several loads in flight across
    cycles, on-chip memories, partitioned frames. They overlap memory
    accesses, which a stopped clock cannot.
-6. **Scheduling**: the frame is disjoint from globals and incoming
+5. **Scheduling**: the frame is disjoint from globals and incoming
    pointers (see above), to recover the cycles that the verified
    disambiguation costs.
 

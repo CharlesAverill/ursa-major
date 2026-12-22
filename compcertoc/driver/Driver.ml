@@ -278,14 +278,14 @@ Ursa Major (heterogeneous compilation) options:
                  (except recursive and large ones, those with loops, and
                  those with instructions the unit cannot execute) [off]
   -fhw-inline-loops  Also inline callees with loops [off]
-  -fhw-fast      Fast hardware units: operations chained into one cycle, loads
-                 and floating point in the unit (verified:
+  -fhw-fast      Fast hardware units: operations chained into one cycle, loads,
+                 stores and floating point in the unit (verified:
                  ursa/theories-oc/UrsaFastEnd.v) [off]
   -fhw-chain=<n>  Like -fhw-fast, with combinational depth <n> per cycle [8]
                  (0: one instruction per cycle)
   -fhw-branches=<n>  Like -fhw-fast; a cycle goes through up to <n> nested
                  branches (both sides computed, if-conversion) [2]
-  -fno-hw-ext    Like -fhw-fast; loads and floating-point operations stay on
+  -fno-hw-ext    Like -fhw-fast; loads, stores and floating-point operations stay on
                  the CPU
   -fhw-memport   Like -fhw-fast; the unit has memory ports, for loads and
                  stores (NOT VERIFIED; the options about store ports, local

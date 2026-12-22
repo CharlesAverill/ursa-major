@@ -27,6 +27,7 @@ type design = {
   entry: int;
   regs: int list;
   upcalls: int list;
+  stores: (int * int * int * int) list;   (* stores for the adapter: node, size, register, next node *)
   descs: (int * string) list;
   kinds: (int * string) list;     (* upcall node -> kind (load, store, call, ...) *)
   memport: int list;              (* lreq laddr lsize rdata resp sreq saddr sdata ssize (HWFast.v), or [] *)
@@ -43,7 +44,7 @@ let int_of s = int_of_string (atom s)
 let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
-      let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; upcalls = [];
+      let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; upcalls = []; stores = [];
                     descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
@@ -52,6 +53,8 @@ let parse_design (s: S.t) : design =
           | S.List [S.Atom "entry"; n] -> d := { !d with entry = int_of n }
           | S.List (S.Atom "regs" :: rs) -> d := { !d with regs = List.map int_of rs }
           | S.List (S.Atom "upcalls" :: rs) -> d := { !d with upcalls = List.map int_of rs }
+          | S.List [S.Atom "store"; n; z; r; s] ->
+              d := { !d with stores = (int_of n, int_of z, int_of r, int_of s) :: !d.stores }
           | S.List [S.Atom "upcall-desc"; n; txt] ->
               d := { !d with descs = (int_of n, atom txt) :: !d.descs }
           | S.List [S.Atom "upcall-kind"; n; k] ->
@@ -174,7 +177,8 @@ let kdesign_of (d: design) : K.kdesign =
     fail "%s: the design read does not print back to the text ccomp wrote" d.name;
   { K.kd_name = pos_of_int (max 1 d.unit_id); kd_pc_width = d.pcw;
     kd_regs = List.map pos_of_int d.regs; kd_entry = pos_of_int d.entry; kd_rule = rule;
-    kd_upcalls = List.map pos_of_int d.upcalls }
+    kd_upcalls = List.map pos_of_int d.upcalls;
+    kd_stores = [] }   (* the adapter's, not part of the circuit *)
 
 (* ---------- KIR -> Kôika: the proved conversion ----------
 
@@ -362,6 +366,16 @@ let bus_unit buf d =
    | _ ->
        if codes = [] then p "  void step() { this->cycle(); cycles++; }\n"
        else p "  void step() {\n    ext_stall = 0; this->cycle(); cycles += 1 + ext_stall;\n    if (ext_st) ext_st->mem_stall_cycles += ext_stall;\n  }\n");
+  if d.stores <> [] then begin
+    (* the unit stopped with status 0 and an address in [ret] at a store
+       (HWFast.xstore): perform it, then resume the unit at the next node *)
+    p "  bool service_store() {\n    if (get(%d) != 0 || get(%d) != 0) return false;\n" idx_status idx_cmd;
+    p "    std::uint64_t a = get(%d), v;\n    switch (get(%d)) {\n" idx_ret idx_pc;
+    List.iter (fun (n, z, r, s) ->
+        p "    case %d: v = get(%d); std::memcpy((void*)(std::uintptr_t) a, &v, %d); set(%d, %d);\n" n (idx_pseudo r) z idx_pc s;
+        p "      if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: store %d byte(s) at 0x%%llx <- 0x%%llx\\n\", (unsigned long long) a, (unsigned long long) v);\n      break;\n" d.name z) d.stores;
+    p "    default: return false;\n    }\n    set(%d, 2); cycles++;\n    if (ext_st) ext_st->mem_stores++;\n    return true;\n  }\n" idx_cmd
+  end else p "  bool service_store() { return false; }\n";
   p "};\n}\n";
   p "static const char* %s_desc(std::uint64_t pc) {\n  switch (pc) {\n" m;
   List.iter (fun (n, txt) -> p "  case %d: return %S;\n" n txt) d.descs;
@@ -386,10 +400,10 @@ let bus_unit buf d =
   p "    auto t0 = std::chrono::steady_clock::now();\n";
   p "    // The CPU would spin here; the simulator just advances the clock.\n";
   p "    if (ursa_profile()) {\n";
-  p "      while ((u.get(%d) == 1 || u.get(%d) != 0) && u.cycles - c0 < URSA_MAX_CYCLES) {\n" idx_status idx_cmd;
+  p "      while ((u.get(%d) == 1 || u.get(%d) != 0 || u.service_store()) && u.cycles - c0 < URSA_MAX_CYCLES) {\n" idx_status idx_cmd;
   p "        if (u.get(%d) == 1) %s_stats.pc_cycles[u.get(%d)]++;\n        u.step();\n      }\n" idx_status m idx_pc;
   p "    } else\n";
-  p "    while ((u.get(%d) == 1 || u.get(%d) != 0) && u.cycles - c0 < URSA_MAX_CYCLES) u.step();\n" idx_status idx_cmd;
+  p "    while ((u.get(%d) == 1 || u.get(%d) != 0 || u.service_store()) && u.cycles - c0 < URSA_MAX_CYCLES) u.step();\n" idx_status idx_cmd;
   p "    %s_stats.sim_ns += (std::uint64_t) std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count();\n" m;
   p "    %s_stats.cycles += u.cycles - c0;\n" m;
   p "    std::uint64_t st = u.get(%d);\n" idx_status;

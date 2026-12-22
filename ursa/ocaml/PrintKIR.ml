@@ -248,6 +248,10 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
     List.iter (fun (r, _) -> fprintf oc " %ld" (P.to_int32 r)) (Maps.PTree.elements (HWFast.narrow_regs opts f));
     fprintf oc ")\n"
   end;
+  (* stores that the adapter performs: node, size, register, next node *)
+  List.iter (fun (n, ((ch, src), s)) ->
+      fprintf oc " (store %ld %d %ld %ld)\n" (P.to_int32 n) (Z.to_int (Memdata.size_chunk ch))
+        (P.to_int32 src) (P.to_int32 s)) d.kd_stores;
   fprintf oc " (upcalls";
   List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) d.kd_upcalls;
   fprintf oc ")\n";
