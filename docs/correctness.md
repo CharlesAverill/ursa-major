@@ -710,9 +710,23 @@ the target:
   CompCert's assembly semantics works on values: the bits of a pointer
   are also those of an integer. The system records, for each register,
   the value that its bits stand for, and a read returns that one. The
-  record never affects the circuits (`gstep_circuits`: each step is a
-  step of the program next to the circuits alone), and the bits always
-  encode it (`greach_rel`).
+  record never affects the circuits (`gstep_circuits`), and the bits
+  always encode it (`greach_rel`).
+* **The bus does not wait.** Everywhere above, a read of a unit's status
+  is answered when the unit is ready. Here it is answered at once, with
+  BUSY while the unit runs, and the stub's loop reads again. A sequence
+  of numbers (`timing`) says how many reads get BUSY before each clock
+  cycle, and the theorems hold for every sequence. How it is proved:
+  - `UrsaPoll.v`: the split's simulation also says that the program waits
+    for a unit only in the polling loop of a stub
+    (`ursa_split_correct_polling`);
+  - `UrsaBus.v`: such a program simulates the source on this bus too
+    (`nb_fsim`). A turn of the loop changes only registers that the
+    pending read overwrites;
+  - `UrsaBusAsm.v`: the back end carries that to assembly
+    (`nbasm_fsim`), and the system is deterministic for each timing;
+  - `UrsaBusWhole.v`: whole programs next to the value-level units
+    (`ursa_bus_whole`, `ursa_fast_bus_whole`).
 
 So what stays informal is the assembly side: that a CPU, whose registers
 hold bits, behaves as CompCert's assembly semantics, whose registers hold
@@ -1168,10 +1182,13 @@ Remaining obligations on this side:
   includes that the CPU observes a unit only through MMIO, so running
   the unit concurrently with the polling stub is equivalent to ticking
   it during the polls.
-  In the model a read of the status register is answered when the unit
-  is ready. On a real bus it is answered at once, possibly with BUSY, and
-  the stub reads again. That the two agree is not proved, and it is where
-  the Verilog runs found a bug (below).
+  The whole-program theorems next to the circuits have a bus that answers
+  BUSY and a stub that polls. What they leave out: a unit's clock ticks
+  only while a read of its status is pending, and the cycles between two
+  reads count at the next one. On hardware they are spread over the
+  instructions of the loop. That is the same unless the unit loads memory
+  that the loop writes, which is only stack space of the stub (the return
+  address, spilled registers).
 * For `-fhw-fast`, the memory and the floating-point unit that answer the
   circuits (`adapter_ok`). The proof covers how a circuit uses the
   answers, not the answers. In particular, a unit's loads must see the
@@ -1239,6 +1256,7 @@ files above have copies there):
 | `HWSchedCheck.v`, `HWSched.v`, `HWMemComm.v`, `HWSchedproof1.v`, `HWSchedproof.v` | scheduling and dead-store removal, validated from a certificate | ✅ no admits |
 | `UrsaValues.v`, `UrsaValuesDev.v`, `UrsaBackward.v` | the assembly program next to the value-level units: determinism, and the backward theorems | ✅ no admits |
 | `ClosedSmallstep.v`, `ClosedBehaviors.v`, `UrsaClose.v`, `UrsaCloseCC.v`, `UrsaCloseInit.v`, `UrsaClosed.v` | whole programs: **`ursa_correct_whole`**, **`ursa_fast_correct_whole`** | ✅ no admits, axioms checked by the build |
+| `UrsaPoll.v`, `UrsaBus.v`, `UrsaBusAsm.v`, `UrsaBusWhole.v` | a bus that answers BUSY instead of waiting: **`ursa_bus_whole`**, **`ursa_fast_bus_whole`** | ✅ no admits, axioms checked by the build |
 | `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole_placed`**, **`ursa_fast_circuits_whole_placed`** | ✅ no admits, axioms checked by the build |
 | `UrsaAdapterRef.v` | an adapter that satisfies `adapter_ok`: `adapter_ref_ok` | ✅ no admits |
 | `UrsaLayout.v` | the memories of a run are realized: `whole_run_realizes`, `enough_addresses` | ✅ no admits, axioms checked by the build |

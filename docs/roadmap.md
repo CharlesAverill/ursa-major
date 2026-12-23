@@ -40,8 +40,9 @@ From an outside review of the design (2026-12-22):
 - [x] the datapath of AArch64 and RV64 (`ursa/arch/*/HWArchproof.v`)
 - [x] an adapter that satisfies `adapter_ok`
   (`ursa/theories-oc/UrsaAdapterRef.v`)
-- [ ] a unit that runs freely on a bus that doesn't block refines the
-  model, where a status read waits
+- [x] a bus that answers BUSY and a stub that polls, for any timing,
+  instead of a status read that waits (`ursa/theories-oc/UrsaBus*.v`)
+- [ ] a workload that is faster than software
 
 What stays trusted is listed in correctness.md §6. Verification work
 that could still shrink it, not scheduled:

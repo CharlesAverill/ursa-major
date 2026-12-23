@@ -39,11 +39,16 @@
 Require Import Coqlib Maps Errors AST Integers Floats Values Memory Events Globalenvs.
 Require Import Op Registers RTL RTLtyping Liveness.
 Require Import KIR RTLtoKIR HWStub UrsaStubspec UrsaStubspecPro UrsaCompiler.
-Require Import LanguageInterface Smallstep UrsaGenv UrsaDevice Invariant UrsaTyping.
+Require Import LanguageInterface Smallstep UrsaGenv UrsaDevice UrsaPoll Invariant UrsaTyping.
 Require Import UrsaSplitproof.
 Require Import HWFast HWFast0 HWFast0proof HWFastproof HWNarrowproof UrsaAdapter UrsaXtick UrsaFastLift.
 
 (** ** The operations of the unit do not depend on the program *)
+
+(** The fast units next to a program that waits in polling loops. *)
+Definition vproduct_fp (opts: options) (H: int -> option function) (tp: RTL.program) :=
+  gproduct vdev (vtick_qf opts H) (vanswer_f opts H true) (RTL.semantics tp)
+           (fun se s => polling (Genv.globalenv se tp) s).
 
 Lemma opx_indep opts op args e:
   tr_opx opts op args = Some e ->
@@ -378,12 +383,12 @@ Qed.
 
 (** ** Target execution *)
 
-Let tsem := vproduct_f opts units (RTL.semantics tp).
+Let tsem := vproduct_fp opts units tp.
 Notation TL := (tsem se).
 
 Lemma tstep_rtl s t s' d:
   RTL.step tge s t s' -> Step TL (s, d) t (s', d).
-Proof. intros. apply pstep_internal. auto. Qed.
+Proof. intros. apply gpstep_internal. auto. Qed.
 
 Ltac tstep := eapply tstep_rtl.
 
@@ -544,7 +549,7 @@ Proof.
   intros U R TY.
   destruct (mmio_read_fn k mmio_ok) as (b & FS & TFS & FF).
   eapply plus_left.
-  - eapply pstep_mmio.
+  - eapply gpstep_mmio.
     + cbn. econstructor. exact FF.
     + rewrite TFS. eapply mmio_query_read; eauto.
     + rewrite TFS. eapply vanswer_f_read; eauto.
@@ -584,7 +589,7 @@ Proof.
     eapply star_step. tstep. eapply exec_Icall_args. exact C2.
     exact FF. reflexivity. reflexivity. reflexivity.
     eapply star_step.
-    + eapply pstep_mmio.
+    + eapply gpstep_mmio.
       * cbn. econstructor. exact FF.
       * rewrite TFS. eapply mmio_query_write; eauto.
       * cbn. rewrite TFS. rewrite Regmap.gso, Regmap.gss, Regmap.gss, Regmap.gso, Regmap.gso by auto.
@@ -715,7 +720,7 @@ Qed.
 Let SH := hd_shape _ _ _ _ _ _ _ HW.
 
 Definition pending (stk: list stackframe) (sp: val) (rs: regset) (m: mem) : RTL.state :=
-  Callstate (Stackframe (sr4 f) tf sp (sn_isdone sn) rs :: stk)
+  Callstate (Stackframe (sr4 f) tf sp (sn_isdone sn) ((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRstatus)))) :: stk)
             (rd_vf MK_i64)
             (Vint u :: Vint (Int.repr (kreg_index KRstatus)) :: nil) m.
 
@@ -724,10 +729,10 @@ Lemma exec_loop stk sp rs m d:
   Plus TL (State stk tf sp (sn_loop sn) rs m, d) E0 (pending stk sp rs' m, d) /\ below rs rs'.
 Proof.
   destruct SH as [_ _ L PO _ _ _ _ _].
-  eexists. split.
+  exists rs. split.
   - eapply plus_left. tstep. eapply exec_Inop. exact L.
     apply plus_star. eapply exec_read_call. exact PO. reflexivity.
-  - eapply below_trans; apply below_set; apply sr_plt.
+  - apply below_refl.
 Qed.
 
 Lemma exec_tick stk sp rs m d x':
@@ -735,18 +740,23 @@ Lemma exec_tick stk sp rs m d x':
   Step TL (pending stk sp rs m, d) E0 (pending stk sp rs m, vupd d u x').
 Proof.
   intros NR T. destruct (mmio_read_fn MK_i64 mmio_ok) as (b & FS & TFS & FF).
-  eapply pstep_tick.
+  eapply gpstep_tick.
   - cbn. econstructor. exact FF.
   - rewrite TFS. eapply mmio_query_read; eauto.
   - rewrite TFS. eapply vtick_qf_intro; eauto. eapply hd_unit; eauto.
+  - destruct SH as [_ _ L PO _ _ _ _ _]. destruct PO as (n1 & n2 & C0 & C1 & C2).
+    destruct SH as [_ _ _ _ ISD ISU _ _ _]. destruct sr_neq as (N12 & _).
+    refine (polling_intro _ stk tf sp rs (sr4 f) (sr1 f) (sr2 f) _ _ (sn_poll sn) n1 n2 (sn_isdone sn) (sn_isup sn)
+              (sn_loop sn) _ _ m _ ISD ISU L C0 C1 C2 N12 _ _ FF eq_refl).
+    all: intro E; apply (f_equal Zpos) in E; rewrite ?Pos2Z.inj_succ in E; lia.
 Qed.
 
 Lemma exec_poll stk sp rs m d:
   vready (d u) -> vu_status (d u) <> st_idle ->
   Plus TL (pending stk sp rs m, d) E0
-       (State stk tf sp (sn_isdone sn) (rs # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))) m, d).
+       (State stk tf sp (sn_isdone sn) (((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRstatus)))) # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))) m, d).
 Proof.
-  intros R R'. generalize (exec_read_answer stk sp MK_i64 (kreg_index KRstatus) (sr4 f) (sn_isdone sn) rs m d f
+  intros R R'. generalize (exec_read_answer stk sp MK_i64 (kreg_index KRstatus) (sr4 f) (sn_isdone sn) ((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRstatus)))) m d f
                           (hd_unit _ _ _ _ _ _ _ HW) (fun _ => conj R R') ltac:(rewrite vread_status; exact I)).
   rewrite vread_status. auto.
 Qed.
@@ -813,7 +823,7 @@ Proof.
   destruct SH as [_ _ _ _ ISD ISU UP DISP _].
   assert (R: vready (d u)).
   { split. rewrite ST. unfold st_upcall, st_busy. lia. auto. }
-  set (rs1 := rs # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))).
+  set (rs1 := ((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRstatus)))) # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))).
   generalize (exec_read stk sp (sn_upcall sn) MK_i64 (kreg_index KRpc) (sr5 f) (sn_disp sn) rs1 m d UP).
   intros RD. specialize (RD (fun E => ltac:(discriminate E)) ltac:(rewrite vread_pc; exact I)).
   set (rs2 := ((rs1 # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRpc))))
@@ -823,6 +833,8 @@ Proof.
   unfold rs2. rewrite Regmap.gss, vread_pc, PC. reflexivity.
   exists site, rs2. split; [|split; auto].
   2: { unfold rs2, rs1. eapply below_trans; [|apply below_set; apply sr_plt].
+       eapply below_trans; [|apply below_set; apply sr_plt].
+       eapply below_trans; [|apply below_set; apply sr_plt].
        eapply below_trans; [|apply below_set; apply sr_plt].
        eapply below_trans; [|apply below_set; apply sr_plt]. apply below_set; apply sr_plt. }
   eapply plus_trans. apply exec_poll; [exact R | rewrite ST; discriminate].
@@ -850,13 +862,14 @@ Proof.
   assert (R: vready (d u)).
   { split. rewrite ST. unfold st_idle, st_busy. lia. auto. }
   set (d1 := vupd d u (mkvunit st_idle cmd_resume s (vu_ret (d u)) (vu_regs (d u)))).
-  set (rs1 := rs # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))).
+  set (rs1 := ((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRstatus)))) # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))).
   destruct (exec_loop stk sp rs1 m' d1) as (rs2 & S2 & B2).
   exists rs2. split.
-  2: { eapply below_trans; [|exact B2]. unfold rs1. apply below_set; apply sr_plt. }
+  2: { eapply below_trans; [|exact B2]. unfold rs1. eapply below_trans; [|apply below_set; apply sr_plt].
+       eapply below_trans; [|apply below_set; apply sr_plt]. apply below_set; apply sr_plt. }
   destruct (mmio_read_fn MK_i64 mmio_ok) as (b & FS & TFS & FF).
   eapply plus_left.
-  { eapply pstep_mmio.
+  { eapply gpstep_mmio.
     - cbn. econstructor. exact FF.
     - rewrite TFS. eapply mmio_query_read; eauto.
     - rewrite TFS. eapply vanswer_f_store with (ch := ch) (src := src); eauto.
@@ -885,7 +898,7 @@ Proof.
   destruct SH as [_ _ _ _ ISD _ _ _ DONE].
   assert (R: vready (d u)).
   { split. rewrite ST. unfold st_done, st_busy. lia. auto. }
-  set (rs1 := rs # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))).
+  set (rs1 := ((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRstatus)))) # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))).
   eapply plus_trans. apply exec_poll; [exact R | rewrite ST; discriminate].
   eapply plus_left. tstep. eapply exec_Icond. exact ISD.
   change (sp_status P) with (sr4 f). cbn [List.map]. unfold rs1. rewrite Regmap.gss, ST. apply eval_ccompluimm_eq. reflexivity.
@@ -1901,7 +1914,7 @@ Hypothesis SKEL: erase_program p = erase_program tp.
 Theorem split_fast_fsim:
   forward_simulation cc_ready cc_ready
     (restrict (reserve_mmio (RTL.semantics p)) wt_c wt_c (pt_inv p))
-    (vproduct_f opts units (RTL.semantics tp)).
+    (vproduct_fp opts units tp).
 Proof.
   constructor.
   eapply Forward_simulation with (fsim_order := lt)
@@ -2055,7 +2068,7 @@ Theorem ursa_split_fast_correct_typed p tp designs:
   ursa_split_fast opts p = OK (tp, designs) ->
   forward_simulation cc_ready cc_ready
     (restrict (reserve_mmio (RTL.semantics p)) wt_c wt_c (pt_inv p))
-    (vproduct_f opts (units_of designs) (RTL.semantics tp)).
+    (vproduct_fp opts (units_of designs) tp).
 Proof.
   unfold ursa_split_fast. intros H.
   destruct (mmap (split_def_fast opts) (prog_defs p)) as [l|] eqn:M; cbn [bind] in H; [|discriminate].
@@ -2123,17 +2136,25 @@ Qed.
 
 (** For a well-typed source program, the typing invariant is discharged
     by [source_invariant_fsim]. *)
-Theorem ursa_split_fast_correct p tp designs:
+Theorem ursa_split_fast_correct_polling p tp designs:
   ursa_split_fast opts p = OK (tp, designs) ->
   wt_program p ->
   forward_simulation (wt_c @ cc_ready) (wt_c @ cc_ready)
     (reserve_mmio (RTL.semantics p))
-    (vproduct_f opts (units_of designs) (RTL.semantics tp)).
+    (vproduct_fp opts (units_of designs) tp).
 Proof.
   intros S WT.
   apply source_invariant_fsim with (IS := pt_inv p).
   - apply pt_reserve_preserves; auto.
   - eapply ursa_split_fast_correct_typed; eauto.
 Qed.
+
+Theorem ursa_split_fast_correct p tp designs:
+  ursa_split_fast opts p = OK (tp, designs) ->
+  wt_program p ->
+  forward_simulation (wt_c @ cc_ready) (wt_c @ cc_ready)
+    (reserve_mmio (RTL.semantics p))
+    (vproduct_f opts (units_of designs) (RTL.semantics tp)).
+Proof. intros S WT. eapply gproduct_weaken. eapply ursa_split_fast_correct_polling; eauto. Qed.
 
 End SPLIT_FAST.

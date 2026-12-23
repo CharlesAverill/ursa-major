@@ -96,6 +96,8 @@ if [ -f UrsaClosed.v ]; then
 fi
 # The same, next to the circuits.
 if [ -f UrsaCircuitsWhole.v ]; then
+  check_axioms ursa_bus_whole UrsaBusWhole "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ursa_fast_bus_whole UrsaBusWhole "$work/allowed-fast.txt"
   check_axioms ursa_circuits_whole_placed UrsaCircuitsWhole "$src/ursa/build/allowed-axioms.txt"
   check_axioms ursa_fast_circuits_whole_placed UrsaCircuitsWhole "$work/allowed-fast.txt"
   check_axioms ursa_fast_circuits_whole_ref UrsaCircuitsWhole "$work/allowed-fast.txt"

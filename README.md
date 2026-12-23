@@ -6,6 +6,7 @@ The two sides communicate over MMIO.
 
 [UrsaEnd.v](ursa/theories-oc/UrsaEnd.v) contains the end-to-end correctness theorem, built atop CompCertOC, on CompCert 3.18.
 [UrsaCircuitsWhole.v](ursa/theories-oc/UrsaCircuitsWhole.v) contains the converse for whole programs: next to its circuits, the compiled program has no behaviors that a well-defined source doesn't.
+It holds for any timing of the hardware.
 It assumes that memory blocks don't overlap, and with `-fhw-fast`, that the memory and FPU answer the circuits correctly.
 [correctness.md](docs/correctness.md) describes the proof and its trusted base.
 
