@@ -154,6 +154,27 @@ so going from 16 to 24 operations deep (32 cycles per hash, a round per
 cycle) needs 2.5× the LUTs. Its routing was not finished after half an
 hour, so its clock is not known.
 
+### The same C with an unverified compiler (2026-12-23)
+
+`comparison/sha3.py` compiles the same function with Bambu 2026.11 for the
+same FPGA:
+
+| | cycles per hash | clock | time per hash | LUTs |
+|---|---|---|---|---|
+| Ursa Major | 48.3 | 59.1 MHz | 0.82 µs | 11,429 |
+| Bambu | 26.0 | 71.5 MHz | **0.36 µs** | 4,597 |
+
+So Bambu's circuit is 2.3× faster than ours with 40% of the LUTs. It does a
+round per cycle. Its scheduler (`-O2` or `-O3`, 10 or 20 ns) makes no
+difference. Ours includes the bus port and the memory adapter, and Bambu's
+does not. A core written by hand does a round per cycle too, which is 24
+cycles per hash.
+
+This is the price of what is verified here: ours is faster than the CPU next
+to the FPGA, and far from what a hash circuit can be. We have not taken the
+two circuits apart to see where the difference comes from. One suspect is
+that our chaining copies expressions instead of sharing them.
+
 ### With calls to the CPU: checkpoints (2026-12-23)
 
 `ursa/tests/unit/sha3checkpoints.c` is the same chain, and the unit calls
