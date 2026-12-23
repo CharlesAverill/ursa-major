@@ -48,8 +48,6 @@ From an outside review of the design (2026-12-22):
 What stays trusted is listed in correctness.md §6. Verification work
 that could still shrink it, not scheduled:
 
-* compose with Kôika's own circuit-compiler theorem
-  (`Koika.CompilerCorrectness`), to trust only the Verilog printer;
 * a proved printer/reader pair for the `.kir` file, or `ccomp` calling
   Kôika's backends itself (one process, no text interface);
 * a model of the bus fabric of a real SoC (evaluation.md).

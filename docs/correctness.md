@@ -688,8 +688,14 @@ the target:
 > program, or improves on one that goes wrong, or is a part of one that
 > stops because there is no room for a new memory block.
 
-* **The circuits run unconditionally.** In a clock cycle a circuit's new
-  state is the one that its Kôika rule computes (`ktick_x`). In
+* **The circuits are netlists of gates.** Kôika compiles a unit's rule to
+  a netlist, and proves that compiler correct
+  (`Koika.CompilerCorrectness`). `UrsaNetlist.v` composes that theorem
+  with ours: a clock cycle is what the gates of the netlist compute from
+  the registers (`kcyc_ncyc`), with any of Kôika's optimizers
+  (`ncyc_any`).
+* **They run unconditionally.** In a clock cycle a circuit's new state is
+  the one that its gates compute (`ktick_x`). In
   `kproduct_asm` this holds only if the memory is realized and the
   adapter is right, and the state is arbitrary otherwise.
 * **Addresses.** The circuits compute on addresses, so the blocks of a run
@@ -708,8 +714,11 @@ the target:
   realizes. `UrsaAdapterRef.adapter_ref` does (`adapter_ref_ok`): it
   answers a load with the bytes at the address, whatever their type, and
   a floating-point request with CompCert's operation on the bits. If the
-  hardware answers like it, nothing is left to assume
-  (`ursa_fast_circuits_whole_ref`). The default units don't use the
+  hardware answers like it, the theorem needs no other hypothesis
+  (`ursa_fast_circuits_whole_ref`). That is still an assumption about the
+  hardware: the unit reads the same memory as the CPU's assembly
+  semantics, and gets CompCert's floating-point results to the bit, the
+  payloads of NaNs included (§6). The default units don't use the
   adapter.
 * **Which value a read returns.** A circuit's register holds bits, and
   CompCert's assembly semantics works on values: the bits of a pointer
@@ -1143,11 +1152,23 @@ Remaining obligations on this side:
   never fails.
 * **Kôika circuits → Verilog:** `ursa-hwgen` compiles the package with
   Kôika's extracted compiler to circuits (`Compiler.compile_scheduler`,
-  verified by Kôika's `CompilerCorrectness`); its Verilog printer and the
-  Cuttlesim C++ backend are *not* verified — they are in the trusted
-  base, like CompCert's assembler and linker. Composing `ursa_correct`
-  with Kôika's circuit theorem would move the trusted base down to the
-  Verilog printer; this is not done.
+  verified by Kôika's `CompilerCorrectness`). The whole-program theorems
+  are about this netlist (`UrsaNetlist.v`, §3b). Its Verilog printer and
+  the Cuttlesim C++ backend are *not* verified: they are in the trusted
+  base, like CompCert's assembler and linker.
+
+## 5b. What the theorem does not say
+
+* **Nothing about speed or usefulness.** A unit may hand any instruction
+  back to the CPU. A compiler whose units hand back all of them would
+  satisfy the same theorem. How much runs in hardware is measured
+  (performance.md, fuzzing.md).
+* **Nothing about overlap.** The CPU waits while a unit runs. The timing
+  in `ursa_bus_whole` is that of the units' answers.
+* **The forward theorems alone** (`ursa_correct`, `ursa_fast_correct`)
+  have a nondeterministic target: it can do what the source does. That
+  it can do nothing else is what the backward and whole-program theorems
+  say.
 
 ## 6. Trusted computing base
 
@@ -1171,7 +1192,11 @@ Remaining obligations on this side:
   checked.
 * Kôika's Verilog/Cuttlesim backends; the MMIO bus (`ursa_sim.cpp`) in
   simulation, or the board wrapper (`board.ml`) and the bus fabric on a
-  real SoC. *Tested*: `ursa/tests/verilog.sh` runs programs with the
+  real SoC. `board.ml` is not only wiring: it rewrites the text of the
+  Verilog that Kôika prints (a clock enable and the bus's writes on every
+  register), stops the unit's clock while a request is answered, and
+  performs posted stores. This is the protocol that the proofs assume.
+  *Tested*: `ursa/tests/verilog.sh` runs programs with the
   generated Verilog and the board wrapper in Verilator, and compares them
   with the software build. It found two errors that neither the proofs
   nor the C++ model could show: Kôika's printer let Verilog compute the
@@ -1196,13 +1221,24 @@ Remaining obligations on this side:
   instructions of the loop. That is the same unless the unit loads memory
   that the loop writes, which is only stack space of the stub (the return
   address, spilled registers).
+* **One thread.** A unit is shared by all the calls of its function, and a
+  call is a sequence of bus accesses. The theorems are about sequential
+  programs, as CompCert's are: calls of a hardware function from two
+  threads, or from a signal or interrupt handler that stops another such
+  call, are not covered and would break the protocol. A lock around the
+  calls is the programmer's job. Re-entrancy within a thread (a callback,
+  recursion) is covered (§3.3).
 * For `-fhw-fast`, the memory and the floating-point unit that answer the
   circuits (`adapter_ok`). The proof covers how a circuit uses the
   answers, not the answers. In particular, a unit's loads must see the
   CPU's earlier stores: caches and the ordering of memory accesses on a
-  board are not modeled. Nor is the
-  translation of the CPU's virtual addresses, which the unit gets, to
-  the addresses of the memory's bus.
+  board are not modeled. Nor is the translation of the CPU's virtual
+  addresses, which the unit gets, to the addresses of the memory's bus:
+  a board under Linux needs an IOMMU with the process's page tables, or
+  memory whose physical address the program knows. The floating-point
+  unit does not exist as hardware yet (`ursa/board/ursa_fpu_sim.v` calls
+  the simulating computer), and off-the-shelf operators differ from
+  CompCert's x86 semantics on the payloads of NaNs.
 * The extraction of `ccomp` to OCaml, and the unverified OCaml parts of
   the driver (as for CompCert). The theorem is about the
   default `dist` compiler, not about `dist-3.18` (§3.5).
@@ -1267,6 +1303,7 @@ files above have copies there):
 | `ClosedSmallstep.v`, `ClosedBehaviors.v`, `UrsaClose.v`, `UrsaCloseCC.v`, `UrsaCloseInit.v`, `UrsaClosed.v` | whole programs: **`ursa_correct_whole`**, **`ursa_fast_correct_whole`** | ✅ no admits, axioms checked by the build |
 | `UrsaPoll.v`, `UrsaBus.v`, `UrsaBusAsm.v`, `UrsaBusWhole.v` | a bus that answers BUSY instead of waiting: **`ursa_bus_whole`**, **`ursa_fast_bus_whole`** | ✅ no admits, axioms checked by the build |
 | `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole`**, **`ursa_fast_circuits_whole`**, `circuits_have_room` | ✅ no admits, axioms checked by the build |
+| `UrsaNetlist.v` | a clock cycle is what the gates of Kôika's netlist compute: `kcyc_ncyc`, `ncyc_any` | ✅ no admits |
 | `UrsaAdapterRef.v` | an adapter that satisfies `adapter_ok`: `adapter_ref_ok` | ✅ no admits |
 | `UrsaLayout.v` | the memories of a run are realized: `whole_run_realizes`, `enough_addresses` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapter.v`, `UrsaXtick.v`, `UrsaKAsmStore.v` | the adapter; the unit's step with loads, stores and floating point; replies with a changed memory | ✅ no admits |

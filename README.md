@@ -4,11 +4,11 @@ A formally-verified heterogeneous C compiler.
 Functions marked with `__attribute((hardware))` are compiled to circuits in [Kôika](https://github.com/mit-plv/koika), and everything else is compiled to x86-64 by [CompCert](https://github.com/AbsInt/CompCert).
 The two sides communicate over MMIO.
 
-[UrsaEnd.v](ursa/theories-oc/UrsaEnd.v) contains the end-to-end correctness theorem, built atop CompCertOC, on CompCert 3.18.
-[UrsaCircuitsWhole.v](ursa/theories-oc/UrsaCircuitsWhole.v) contains the converse for whole programs: next to its circuits, the compiled program has no behaviors that a well-defined source doesn't.
-It holds for any timing of the hardware.
-The model of a run includes the address of each memory block and the value that each hardware register stands for, and with `-fhw-fast`, the memory and FPU are assumed to answer the circuits correctly.
-[correctness.md](docs/correctness.md) describes the proof and its trusted base.
+[UrsaCircuitsWhole.v](ursa/theories-oc/UrsaCircuitsWhole.v) contains the main theorem: next to its circuits, the compiled program has no behaviors that a well-defined source doesn't.
+It is for sequential programs on x86-64, built atop CompCertOC, on CompCert 3.18, and holds for any delay of the hardware's answers.
+With `-fhw-fast`, the memory and FPU that answer the circuits are trusted.
+[UrsaEnd.v](ursa/theories-oc/UrsaEnd.v) contains the forward simulation that it is built on, for open programs.
+[correctness.md](docs/correctness.md) describes the proof, its trusted base, and what it doesn't say.
 
 ## Example
 

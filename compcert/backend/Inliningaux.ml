@@ -73,8 +73,8 @@ let fun_inline_analysis id io fn =
    than [hw_inline_max ()] (-fhw-inline-size, 400) RTL instructions or 8 times that with their callees inlined, functions with loops (a loop
    runs faster on the CPU than in a unit), and functions with an
    instruction the unit would hand back to the CPU (an operation without
-   hardware, a builtin, a call to a function not inlined; a load or store
-   unless the unit has a memory port, -fhw-fast): one call upcall is
+   hardware, a builtin, a call to a function not inlined; a load, a store
+   or a floating-point operation unless the unit does them, -fhw-fast): one call upcall is
    cheaper than several.  A heuristic: the inlining proof holds for any
    choice.  -fno-hw-inline turns it off. *)
 let hw_inline_max () = !Ursaaux.option_hw_inline_size
@@ -92,7 +92,10 @@ let hw_inline_analysis (p: program) =
           | Icall (_, Coq_inr c, _, _, _) | Itailcall (_, Coq_inr c, _) -> c :: l
           | _ -> l) f.fn_code [] in
     let size f = PTree.fold (fun n _ _ -> n + 1) f.fn_code 0 in
-    let memport = !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport in
+    (* fast units do loads, stores and floating point themselves, through
+       the adapter (option_hw_ext) or through ports *)
+    let mem = !Ursaaux.option_hw_fast && (!Ursaaux.option_hw_memport || !Ursaaux.option_hw_ext) in
+    let fpu = !Ursaaux.option_hw_fast && !Ursaaux.option_hw_ext && not !Ursaaux.option_hw_memport in
     (* the instructions the unit executes itself (calls are checked apart) *)
     let native i =
       match i with
@@ -100,9 +103,9 @@ let hw_inline_analysis (p: program) =
       | Itailcall (_, Coq_inr _, _) -> true
       (* addresses of globals and of the frame: hoisted by HWAddr *)
       | Iop (op, [], _, _) when Ursaarch.is_base op -> true
-      | Iop (op, args, _, _) -> HWArch.tr_operation op args <> None
+      | Iop (op, args, _, _) -> HWArch.tr_operation op args <> None || (fpu && HWArch.fpu_op op args <> None)
       | Icond (c, args, _, _) -> HWArch.tr_condition c args <> None
-      | Iload _ | Istore _ -> memport
+      | Iload _ | Istore _ -> mem
       | _ -> false in
     (* does the CFG of [f] have a cycle? *)
     let has_loop f =

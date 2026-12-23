@@ -214,8 +214,9 @@ Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/ver
   Verilog).
 * **Reuse:** The whole hardware back end. Ursa Major's RTL→Kôika pass
   produces Kôika `uaction`s (untyped syntax), which go through Kôika's
-  type checker and verified circuit compiler. The correctness of the last
-  mile (Kôika semantics ⇒ circuit semantics) is Kôika's theorem.
+  type checker and verified circuit compiler. That last step (Kôika
+  semantics ⇒ circuit semantics) is Kôika's own theorem, which we
+  compose with ours (`UrsaNetlist.v`, correctness.md §3b).
 
 ### Cuttlesim — Pit-Claudel, Bourgeat, Lau, Arvind, Chlipala (ASPLOS 2021)
 <https://adam.chlipala.net/papers/CuttlesimASPLOS21/>

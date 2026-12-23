@@ -141,6 +141,11 @@ Where the numbers come from:
   chains. It does for the short ones of Winternitz signatures: with 15
   hashes, the lead drops to about 1.3×.
 
+The program was written to suit a unit: Keccak's state is in 25 scalar
+variables, and the round constants are computed instead of read from a
+table. The software figures don't depend on that, except the i7's (`gcc`'s
+best over both ways to get the constants).
+
 What it does not say: nothing here ran on a board, and power is not
 measured. Software can compute independent chains on the A53's four cores.
 

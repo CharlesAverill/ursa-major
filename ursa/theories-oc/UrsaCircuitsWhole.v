@@ -9,8 +9,9 @@
     [o] of the units.
 
     The system ([gproduct_asm]):
-    - In a clock cycle, the circuit's new state is the one that its Koika
-      rule computes, whatever the memory ([ktick_x]).
+    - In a clock cycle, the circuit's new state is the one that the gates
+      of its netlist compute, whatever the memory ([ktick_x]).  The netlist
+      is the output of Koika's verified compiler ([UrsaNetlist]).
     - A circuit's registers hold bits, and the assembly semantics works on
       values: an integer, or an offset in a block.  The system records the
       value that each register's bits stand for.  It never affects the
@@ -48,7 +49,7 @@ Require Import Linking.
 Require Import UrsaBackward ClosedSmallstep ClosedBehaviors UrsaClose UrsaCloseCC UrsaCloseInit.
 Require Import UrsaClosed.
 Require Import UrsaLayout UrsaAdapterRef UrsaPoll UrsaBus UrsaBusAsm UrsaBusWhole.
-Require KoikaUnit.
+Require KoikaUnit UrsaNetlist.
 From Stdlib Require Import Classical.
 
 Local Open Scope Z_scope.
@@ -62,6 +63,14 @@ Section SYSTEM.
 Variable base: Values.block -> Z.
 Variable designs: list (kdesign * RTL.function).
 
+(** The registers after a clock cycle: what the gates of the unit's
+    netlist compute ([UrsaNetlist.ncyc]). *)
+Definition ncycu (xt: Z -> Z -> Z -> Z) (ku: kunit) : kunit :=
+  existT _ (projT1 ku) (UrsaNetlist.ncyc (projT1 ku) xt (projT2 ku)).
+
+Lemma ncycu_kcycu xt ku: ncycu xt ku = kcycu xt ku.
+Proof. unfold ncycu, kcycu. rewrite UrsaNetlist.kcyc_ncyc. reflexivity. Qed.
+
 Inductive ktick_x (se: Genv.symtbl) : kdev -> c_query -> kdev -> Prop :=
   | ktick_x_intro k kk b sg u i m kd f:
       Genv.find_symbol se (mmio_read_ident kk) = Some b ->
@@ -69,10 +78,16 @@ Inductive ktick_x (se: Genv.symtbl) : kdev -> c_query -> kdev -> Prop :=
       Int.unsigned i = kreg_index KRstatus ->
       ~ kready (k u) ->
       ktick_x se k (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
-              (kupd k u (kcycu (adapter base m) (k u))).
+              (kupd k u (ncycu (adapter base m) (k u))).
 
 Lemma ktick_x_ktick se k q k': ktick_x se k q k' -> ktick base designs se k q k'.
-Proof. intros T. inv T. econstructor; eauto. Qed.
+Proof. intros T. inv T. rewrite ncycu_kcycu. econstructor; eauto. Qed.
+
+Lemma ktick_x_koika se k kk b sg u i m kd f:
+  Genv.find_symbol se (mmio_read_ident kk) = Some b -> dunit_of designs u = Some (kd, f) ->
+  Int.unsigned i = kreg_index KRstatus -> ~ kready (k u) ->
+  ktick_x se k (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) (kupd k u (kcycu (adapter base m) (k u))).
+Proof. intros. rewrite <- ncycu_kcycu. econstructor; eauto. Qed.
 
 Lemma ktick_x_det se k q k1 k2: ktick_x se k q k1 -> ktick_x se k q k2 -> k1 = k2.
 Proof. intros A B. inv A. inv B. reflexivity. Qed.
@@ -539,7 +554,7 @@ Proof.
   match goal with V: vtick _ _ _ _, N: ~ vready _ |- _ =>
     destruct (unit_tick base (kd_name kd) f B m (d u) x' _ REAL V (unit_enc_ext base f (adapter base m) (d u) st E)) as (s & K & E2);
     exists (kupd k u (kcycu (adapter base m) (k u))); split;
-      [ econstructor; eauto; rewrite KU, <- (kready_iff _ _ _ _ _ _ E KR); exact N |] end.
+      [ eapply ktick_x_koika; eauto; rewrite KU, <- (kready_iff _ _ _ _ _ _ E KR); exact N |] end.
   rewrite KU. unfold kcycu. cbn [projT1 projT2]. eapply kdev_rel_upd; eauto.
   eapply KoikaUnit.krel_cycle; [exact W | rewrite KD; exact K | reflexivity | apply krel_ext; exact KR].
 Qed.
@@ -592,7 +607,7 @@ Lemma tick_ok_f se d q d' k:
 Proof.
   intros T REL [REAL AOK]. destruct (tick_sim_f base opts NOMEM NOFPU designs OKF WF _ _ _ _ _ T REL) as (k' & K & R').
   exists k'. split; auto. inv K. cbn [cq_mem] in *.
-  match goal with E: realizes _ _ -> _ |- _ => rewrite (E REAL AOK) end. econstructor; eauto.
+  match goal with E: realizes _ _ -> _ |- _ => rewrite (E REAL AOK) end. eapply ktick_x_koika; eauto.
 Qed.
 
 Lemma ans_keeps_f se d q r d' k k':
