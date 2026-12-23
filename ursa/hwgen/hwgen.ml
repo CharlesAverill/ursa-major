@@ -198,8 +198,15 @@ let modname d =
 
 let coq_string s = List.init (String.length s) (String.get s)
 
-let package d : (unit, char list, unit, unit, int, K.z) Cuttlebone.Extr.koika_package_t =
+let rec int_of_pos : K.positive -> int = function
+  | K.XH -> 1 | K.XO p -> 2 * int_of_pos p | K.XI p -> 2 * int_of_pos p + 1
+
+(* The unit; with [~port], with its bus port (UrsaBusPort.bus_design), for
+   the Verilog.  The C++ model's registers are read and written directly. *)
+let package ?(port=false) d : (unit, char list, unit, unit, int, K.z) Cuttlebone.Extr.koika_package_t =
   let kd = kdesign_of d in
+  if port && not (K.bus_ok kd) then fail "%s: the design cannot have a bus port (UrsaBusNet.bus_ok)" d.name;
+  let kd = if port then K.bus_design kd else kd in
   if not (K.kd_wf kd) then fail "%s: the design is not well-sized (KIRwf.kd_wf)" d.name;
   match K.kpackage (coq_string (modname d)) kd with
   | Some kp -> Obj.magic kp
@@ -254,9 +261,9 @@ let bus_unit_verilated buf dir d =
     t->CLK = 1; t->eval(); cx.timeInc(1);
     if (rdone) t->m_rvalid = 0;
     if (bdone) { t->m_bvalid = 0; aw = w = false; }
-    if (ar) { rd = true; raddr = ra; rwait = ursa_mem_latency(); }
+    if (ar) { rd = true; raddr = ra; rwait = ursa_mem_latency() + ursa_jitter(); }
     else if (rd) { if (rwait) rwait--; else { std::uint64_t x; std::memcpy(&x, (const void*)(std::uintptr_t) raddr, 8); t->m_rdata = x; t->m_rvalid = 1; rd = false; } }
-    if (awh) { aw = true; waddr = wa; wwait = ursa_mem_latency(); }
+    if (awh) { aw = true; waddr = wa; wwait = ursa_mem_latency() + ursa_jitter(); }
     if (wh) { w = true; wdata = wd; wstrb = ws; }
     if (aw && w && !t->m_bvalid && !bdone && !awh && !wh) { if (wwait) wwait--; else {
       for (int i = 0; i < 8; i++) if (wstrb >> i & 1) ((unsigned char*)(std::uintptr_t) waddr)[i] = (unsigned char)(wdata >> (8 * i));
@@ -265,15 +272,17 @@ let bus_unit_verilated buf dir d =
   }
 |};
   p "  unit_t() { t = new %s(&cx); t->CLK = 0; t->RST_N = 0; t->s_awvalid = t->s_wvalid = t->s_arvalid = 0; t->s_bready = t->s_rready = 1; t->s_wstrb = 255; t->m_rvalid = t->m_bvalid = 0; t->eval(); tick(); tick(); t->RST_N = 1; }\n" v;
-  p {|  std::uint64_t read(int idx) {
-    t->s_araddr = idx * 8; t->s_arvalid = 1; t->eval();
+  p {|  // URSA_JITTER: the unit runs on while the CPU does something else
+  void pause() { for (unsigned n = ursa_jitter(); n; n--) tick(); }
+  std::uint64_t read(int idx) {
+    pause(); t->s_araddr = idx * 8; t->s_arvalid = 1; t->eval();
     while (!t->s_arready) tick();
     tick(); t->s_arvalid = 0; t->eval();
     while (!t->s_rvalid) tick();
     std::uint64_t v = t->s_rdata; tick(); return v;
   }
   void write(int idx, std::uint64_t v) {
-    t->s_awaddr = idx * 8; t->s_wdata = v; t->s_awvalid = t->s_wvalid = 1; t->eval();
+    pause(); t->s_awaddr = idx * 8; t->s_wdata = v; t->s_awvalid = t->s_wvalid = 1; t->eval();
     while (!t->s_awready) tick();
     tick(); t->s_awvalid = t->s_wvalid = 0; t->eval();
     while (t->s_bvalid) tick();
@@ -609,6 +618,13 @@ static int ursa_trace() {
 static const std::uint64_t URSA_MAX_CYCLES = 1ull << 40;
 // Latency of a load through a unit's memory port, in cycles beyond the
 // first (URSA_MEM_LATENCY; 0: a single-cycle on-chip memory).
+// URSA_JITTER=SEED (Verilog only): random delays, up to 7 cycles
+static unsigned ursa_jitter() {
+  static const char* e = std::getenv("URSA_JITTER");
+  static std::uint64_t x = e ? std::strtoull(e, nullptr, 10) * 2654435761u + 1 : 0;
+  if (!e) return 0;
+  x ^= x << 13; x ^= x >> 7; x ^= x << 17; return (unsigned) (x >> 20) & 7;
+}
 static std::uint64_t ursa_mem_latency() {
   static long long l = -1;
   if (l < 0) { const char* e = std::getenv("URSA_MEM_LATENCY"); l = (e && *e) ? std::atoll(e) : 0; if (l < 0) l = 0; }
@@ -728,15 +744,16 @@ let () =
   List.iter (fun d ->
       let kp = package d in
       Backends.Cpp.main !outdir `Hpp (Backends.Cpp.input_of_sim_package kp sim_package);
+      let port = d.memport = [] in   (* not for the old memory ports *)
       if !verilog then
         Backends.Rtl.main !outdir (modname d)
-          (Cuttlebone.Graphs.graph_of_verilog_package kp verilog_package);
+          (Cuttlebone.Graphs.graph_of_verilog_package (package ~port d) verilog_package);
       (* the unit with its board wrapper (not for the old memory ports) *)
       if !verilog && d.memport = [] then begin
         let m = modname d in
         let text = In_channel.with_open_text (Filename.concat !outdir (m ^ ".v")) In_channel.input_all in
         Out_channel.with_open_text (Filename.concat !outdir (m ^ "_top.v")) (fun oc ->
-            output_string oc (Board.top ~name:m ~pcw:d.pcw ~stores:d.stores text))
+            output_string oc (Board.top ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg (kdesign_of d))) ~stores:d.stores text))
       end)
     designs;
   let verilated =

@@ -18,6 +18,10 @@ export CCOMP=${CCOMP:-$dist/bin/ccomp} STDLIB=${STDLIB:-$dist/lib/compcert} URSA
 export URSA_CORPORA=${URSA_CORPORA:-$here/fuzz/corpora}
 export CPATH=$vr/include:$vr/include/vltstd URSA_VERILATOR=$root/ursa/board/ursa_fpu_sim.v
 export URSA_MEM_LATENCY=${URSA_MEM_LATENCY:-2}
+# Random timing: the memory's delays, and clock cycles between the CPU's
+# accesses, so that a unit also runs while the CPU does not look.  The proofs
+# say that this changes nothing, for the CPU of the model (correctness.md 6).
+export URSA_JITTER=${URSA_JITTER:-1}
 fast="-fhw-fast -fhw-load-ports=4 -fhw-inline -fhw-inline-loops -fhw-unroll -fhw-sched -fhw-narrow"
 st=0
 for flags in "" "-fhw-fast" "$fast"; do

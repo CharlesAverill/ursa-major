@@ -510,8 +510,42 @@ They compose by CompCertOC's vertical composition `st_fsim_vcomp`.
 
 ### 3.2 The circuits at the assembly level
 
+The step from a verified CPU compiler to a verified compiler for a CPU
+with a device is one theorem, `device_lift` (`UrsaDeviceLift.v`), and it
+is not about Ursa Major's units:
+
+* **Setting.** `L1` and `L2` are components (a program before and after
+  the compiler), and each runs next to a device of its own. Some calls of
+  the component are answered by its device, which also takes clock cycles
+  while a call waits. The device's state is in every query and reply that
+  crosses the component's interface. The language interfaces, the calling
+  convention `cc`, the compiler and the devices are all variables.
+* **Conclusion.** A big-step simulation `cc` from `L1` to `L2` lifts to
+  one between the two systems.
+* **What it asks of the devices**: a relation between their states,
+  indexed by the convention's worlds, that is monotone along `*->`; that
+  related devices can take related clock cycles; and that they give
+  related answers, in a world that the caller accepts (`o->`).
+* **What it asks of the convention**: a call that is the device's in the
+  target is the device's in the source.
+* **What it asks of `L1`**: a state that waits for a call does nothing
+  else.
+
+Monotonicity is the condition that matters. A device keeps pointers while
+the program runs on, calls the environment and is called back, so what
+relates its state before and after compilation has to survive all that. An
+injection of memories does, since worlds only extend it. A relation that
+mentions the contents of memory would not: that is why the clock cycles
+and answers get the memory from the pending call. What is not covered is
+a device that acts while no call waits for it: its cycles would have to
+commute with the program's steps.
+
+Ursa Major uses it twice, with value-level units before and Kôika
+circuits after: `kasm_fsim` and `kasm_fsim_fast`. The rest of this section
+is about them.
+
 `kproduct_asm` (`UrsaKAsm.v`) puts the circuits next to the assembly
-program. `kasm_fsim` (`UrsaKAsmProof.v`) is generic. Any big-step
+program. In `kasm_fsim` (`UrsaKAsmProof.v`), any big-step
 simulation `cc_compcert` from a C-level `L1` to an assembly `L2` lifts to
 one from `L1` next to the value-level units to `L2` next to the circuits,
 provided `L1` makes MMIO calls with the MMIO signatures and does nothing
@@ -752,6 +786,24 @@ the target:
     (`nbasm_fsim`), and the system is deterministic for each timing;
   - `UrsaBusWhole.v`: whole programs next to the value-level units
     (`ursa_bus_whole`, `ursa_fast_bus_whole`).
+
+* **The bus port is hardware too.** In the system above the CPU acts on
+  the circuits' register files (`kget`, `kput`), and a circuit's clock
+  ticks when the system says so. The unit that `ursa-hwgen` prints has
+  ports for that, and a clock enable, and they are part of the Kôika
+  design (`UrsaBusPort.bus_design`): two words from outside, in each
+  cycle, say what to do. `UrsaBusNet.v`: a cycle of that design's netlist
+  is a clock cycle of the unit (`port_tick`), a write of the CPU
+  (`port_write`) or nothing (`port_idle`), and in each case latches the
+  register that the CPU wants to read, with BUSY for the status until the
+  unit is ready. `UrsaPorts.v`: in every state that a run of the theorem's
+  system goes through, the registers of each circuit are those that this
+  netlist has after some sequence of such cycles (`ursa_ports`,
+  `ursa_fast_ports`), and what it latches is what the system answers
+  (`ports_read`, `ports_read_busy`). A design must pass a check
+  (`bus_ok`: the registers' indices fit the bus words), which
+  `ursa-hwgen` runs. What gives the netlist these words is not proved
+  (§6).
 
 So what stays informal is the assembly side: that a CPU, whose registers
 hold bits, behaves as CompCert's assembly semantics, whose registers hold
@@ -1236,10 +1288,12 @@ about programs of one file.
   checked.
 * Kôika's Verilog/Cuttlesim backends; the MMIO bus (`ursa_sim.cpp`) in
   simulation, or the board wrapper (`board.ml`) and the bus fabric on a
-  real SoC. `board.ml` is not only wiring: it rewrites the text of the
-  Verilog that Kôika prints (a clock enable and the bus's writes on every
-  register), stops the unit's clock while a request is answered, and
-  performs posted stores. This is the protocol that the proofs assume.
+  real SoC. The circuit in the wrapper is the proved one, with its ports
+  and clock enable (§3b). `board.ml` connects its inputs, and adds a state
+  machine for AXI4-Lite: it turns the CPU's transactions into the words of
+  the port, holds the clock enable off while a request to the memory or
+  the FPU is answered, and performs posted stores and then resumes the
+  unit through the port. This is the protocol that the proofs assume.
   *Tested*: `ursa/tests/verilog.sh` runs programs with the
   generated Verilog and the board wrapper in Verilator, and compares them
   with the software build. It found two errors that neither the proofs
@@ -1344,11 +1398,13 @@ files above have copies there):
 | `HWRename.v`, `HWRenameproof.v` | node-by-node register renaming, validated | ✅ no admits |
 | `HWSchedCheck.v`, `HWSched.v`, `HWMemComm.v`, `HWSchedproof1.v`, `HWSchedproof.v` | scheduling and dead-store removal, validated from a certificate | ✅ no admits |
 | `UrsaValues.v`, `UrsaValuesDev.v`, `UrsaBackward.v` | the assembly program next to the value-level units: determinism, and the backward theorems | ✅ no admits |
-| `ClosedSmallstep.v`, `ClosedBehaviors.v`, `UrsaClose.v`, `UrsaCloseCC.v`, `UrsaCloseInit.v`, `UrsaClosed.v` | whole programs: **`ursa_correct_whole`**, **`ursa_fast_correct_whole`** | ✅ no admits, axioms checked by the build |
+| `ClosedSmallstep.v`, `ClosedBehaviors.v`, `UrsaClose.v`, `UrsaCloseCC.v`, `UrsaCloseInit.v`, `UrsaClosed.v`, `UrsaFromC.v` | whole programs: **`ursa_correct_whole`**, **`ursa_fast_correct_whole`** | ✅ no admits, axioms checked by the build |
 | `UrsaPoll.v`, `UrsaBus.v`, `UrsaBusAsm.v`, `UrsaBusWhole.v` | a bus that answers BUSY instead of waiting: **`ursa_bus_whole`**, **`ursa_fast_bus_whole`** | ✅ no admits, axioms checked by the build |
 | `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole`**, **`ursa_fast_circuits_whole`**, `circuits_have_room` | ✅ no admits, axioms checked by the build |
 | `UrsaNetlist.v` | a clock cycle is what the gates of Kôika's netlist compute: `kcyc_ncyc`, `ncyc_any` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
+| `UrsaDeviceLift.v` | lifting any simulation to programs next to devices: **`device_lift`**; `kasm_fsim` and `kasm_fsim_fast` are instances | ✅ no admits |
+| `UrsaBusPort.v`, `UrsaBusNet.v`, `UrsaPorts.v` | the bus port as part of the design, and its netlist: `port_tick`, `port_write`, **`ursa_ports`**, **`ursa_fast_ports`** | ✅ no admits |
 | `UrsaUnits.v`, `UrsaLink.v` | separately compiled modules with hardware: `ursa_correct_linked`, `ursa_fast_correct_linked` | ✅ no admits |
 | `UrsaNative.v` | what a unit asks the CPU for: `unit_upcall`, `fast_unit_upcall` | ✅ no admits |
 | `UrsaAdapterRef.v` | an adapter that satisfies `adapter_ok`: `adapter_ref_ok` | ✅ no admits |

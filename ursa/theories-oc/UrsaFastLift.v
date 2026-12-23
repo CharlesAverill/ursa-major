@@ -19,6 +19,7 @@ Require Import CallconvBig Injp Ext CAnew Composition CA.
 Require Import ValueAnalysis Invariant.
 Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice UrsaCircuit UrsaUnit.
 Require Import UrsaSplitproof UrsaLayer2 UrsaLayer3 UrsaVRel UrsaKAsm UrsaKAsmProof.
+Require Import UrsaDeviceLift.
 Require Import HWFast HWFast0 HWFast0proof HWFastproof HWNarrowproof UrsaAdapter UrsaXtick.
 Require Import UrsaKAsmStore.
 Require KoikaUnit.
@@ -608,124 +609,25 @@ Hypothesis ext_mmio_sig: forall se s q kk b,
 Let dev_tick_f := dev_tick_f base opts NOMEM NOFPU designs OKF WF.
 Let dev_answer_f := dev_answer_f base opts NOMEM NOFPU designs OKF.
 
+(** An instance of [device_lift]. *)
 Theorem kasm_fsim_fast:
   GS.forward_simulation cc_compcert L1 L2 ->
   GS.forward_simulation (cc_compcert_k base designs)
     (vproduct_f opts (units_of designs) L1) (kproduct_asm base designs L2).
 Proof.
-  intros [FS]. destruct FS as [ind ord ms SK LTS WFo]. constructor.
-  set (PM := fun se1 se2 wb gw (i: ind) (p1: pstate vdev L1) (p2: kstate L2) =>
-    let (s1, d) := p1 in let (s2, k) := p2 in
-    (exists gw', gw *-> gw' /\ ms se1 se2 wb gw' i s1 s2 /\ drel base designs (gw_j gw') d k)
-    \/ (exists wa q1 q2, gw *-> get wa /\ at_external (L1 se1) s1 q1 /\ mmio_query se1 q1 /\
-          at_external (L2 se2) s2 q2 /\ GS.match_query cc_compcert wa q1 q2 /\
-          GS.match_senv cc_compcert wa se1 se2 /\ drel base designs (wj wa) d k /\
-          forall gw2 r1 r2 s1', get wa o-> gw2 -> GS.match_reply cc_compcert (set wa gw2) r1 r2 ->
-          after_external (L1 se1) s1 r1 s1' ->
-          exists i' s2', after_external (L2 se2) s2 r2 s2' /\ ms se1 se2 wb gw2 i' s1' s2')).
-  apply GS.Forward_simulation with (fsim_order := ord) (fsim_match_states := PM); auto.
-  intros se1 se2 wb Hse VF. specialize (LTS se1 se2 wb Hse VF) as FP.
-  (* the external calls of the source, as seen through the back end *)
-  assert (EXT: forall gw i s1 s2 q1, ms se1 se2 wb gw i s1 s2 -> at_external (L1 se1) s1 q1 ->
-            exists wa q2, at_external (L2 se2) s2 q2 /\ gw *-> get wa /\
-            GS.match_query cc_compcert wa q1 q2 /\ GS.match_senv cc_compcert wa se1 se2 /\
-            forall gw2 r1 r2 s1', get wa o-> gw2 -> GS.match_reply cc_compcert (set wa gw2) r1 r2 ->
-            after_external (L1 se1) s1 r1 s1' ->
-            exists i' s2', after_external (L2 se2) s2 r2 s2' /\ ms se1 se2 wb gw2 i' s1' s2').
-  { intros gw i s1 s2 q1 M AT.
-    destruct (GS.fsim_match_external FP gw i s1 s2 q1 M AT)
-      as (wa & q2 & AT2 & ACC & MQ & MS & CONT).
-    exists wa, q2. repeat (split; auto).
-    intros gw2 r1 r2 s1' ACE MR AFT. eapply CONT; eauto. }
-  constructor.
-  - (* valid queries *)
-    intros [q1 d] [q2 k] [Hq _]. cbn. eapply GS.fsim_match_valid_query; eauto.
-  - (* initial states *)
-    intros [q1 d] [q2 k] [s1 d'] [Hq R] INIT Hse'. inv INIT.
-    edestruct (GS.fsim_match_initial_states FP) as (i & s2 & INIT2 & M); eauto.
-    exists i, (s2, k). split.
-    + constructor; auto.
-    + left. exists (get wb). split; [reflexivity|]. split; auto.
-  - (* final states *)
-    intros gw i [s1 d] [s2 k] r1 M F. inv F.
-    destruct M as [(gw' & ACC & M & R) | (wa & q1 & q2 & _ & AT & _)].
-    + edestruct (GS.fsim_match_final_states FP) as (r2 & gw'' & F2 & A1 & A2 & MR); eauto.
-      exists (r2, k), gw''. split; [constructor; auto|]. split; auto. split; [etransitivity; eauto|].
-      split; [exact MR|]. cbn [snd]. rewrite wj_set.
-      eapply drel_incr; [eapply gw_acci_incr; eauto | exact R].
-    + exfalso. eauto.
-  - (* external calls *)
-    intros gw i [s1 d] [s2 k] qd M X. inv X.
-    destruct M as [(gw' & ACC & M & R) | (wa & q1' & q2 & _ & AT & MM & _)].
-    + match goal with A: at_external _ _ ?q, N: ~ mmio_query _ ?q |- _ =>
-        rename A into AT; rename N into NM; rename q into q1 end.
-      destruct (GS.fsim_match_external FP gw' i s1 s2 q1 M AT) as (wa & q2 & AT2 & ACC2 & MQ & MS & CONT).
-      exists wa, (q2, k). split.
-      { constructor; auto. intros MM2. apply NM. eapply cc_compcert_mmio_reflect; eauto. }
-      split; [etransitivity; eauto|]. split.
-      { split; [exact MQ|]. eapply drel_incr; [eapply gw_acci_incr; eauto | exact R]. }
-      split; auto.
-      intros [r1 d'] [r2 k'] [s1' d''] gw'' ACC' [MR R'] AFT. inv AFT.
-      match goal with A: after_external _ s1 r1 s1' |- _ => rename A into AFT end.
-      edestruct CONT as (i' & s2' & AFT2 & M'); eauto.
-      exists i', (s2', k'). split; [constructor; auto|].
-      left. exists gw''. split; [reflexivity|]. split; auto.
-      cbn [snd] in R'. rewrite wj_set in R'. exact R'.
-    + exfalso. match goal with A: at_external _ _ ?q, N: ~ mmio_query _ ?q |- _ =>
-        assert (q = q1') by eauto; subst; auto end.
-  - (* steps *)
-    intros [s1 d] t [s1' d'] STEP gw i [s2 k] M. inv STEP.
-    + (* a step of the program *)
-      match goal with A: Step _ s1 t s1' |- _ => rename A into ST end.
-      destruct M as [(gw' & ACC & M & R) | (wa & q1 & q2 & _ & AT & _)].
-      * edestruct (GS.fsim_simulation FP) as (i' & s2' & STEPS & M'); eauto.
-        exists i', (s2', k). split.
-        { destruct STEPS as [P | [S O]].
-          - left. apply kproduct_plus; auto.
-          - right. split; auto. apply kproduct_star; auto. }
-        left. exists gw'. auto.
-      * exfalso. eauto.
-    + (* a clock cycle of a unit *)
-      match goal with A: at_external _ s1' ?q, T: vtick_qf _ _ _ _ ?q _ |- _ =>
-        rename A into AT; rename T into TK; rename q into q end.
-      assert (SIG: forall kk b, cq_vf q = Vptr b Ptrofs.zero ->
-                Genv.find_symbol se1 (mmio_read_ident kk) = Some b -> cq_sg q = mmio_read_sig kk).
-      { intros kk b E S. inv TK. exact (proj1 (ext_mmio_sig se1 s1' _ kk b (units_of_nonnil designs _ _ ltac:(eassumption)) VF AT E) S). }
-      destruct M as [(gw' & ACC & M & R) | (wa & q1 & q2 & ACC & AT1 & MM & AT2 & MQ & MS & R & CONT)].
-      * destruct (EXT gw' i s1' s2 q M AT) as (wa & q2 & AT2 & ACC2 & MQ & MS & CONT).
-        edestruct (dev_tick_f wa se1 se2 q q2 d d' k) as (k' & KT & R'); eauto.
-        { eapply drel_incr; [eapply gw_acci_incr; eauto | exact R]. }
-        exists i, (s2, k'). split.
-        { left. apply plus_one. cbn. eapply kstep_tick; eauto. }
-        right. exists wa, q, q2. split; [etransitivity; eauto|]. auto 10.
-      * assert (q1 = q) by eauto. subst q1.
-        edestruct (dev_tick_f wa se1 se2 q q2 d d' k) as (k' & KT & R'); eauto.
-        exists i, (s2, k'). split.
-        { left. apply plus_one. cbn. eapply kstep_tick; eauto. }
-        right. exists wa, q, q2. auto 10.
-    + (* an access to a unit's registers *)
-      match goal with A: at_external _ s1 ?q, T: vanswer_f _ _ _ _ _ ?q ?r _,
-                      F: after_external _ s1 ?r s1' |- _ =>
-        rename A into AT; rename T into AN; rename F into AFT; rename q into q; rename r into r1 end.
-      assert (SIG: forall kk b, cq_vf q = Vptr b Ptrofs.zero ->
-                (Genv.find_symbol se1 (mmio_read_ident kk) = Some b -> cq_sg q = mmio_read_sig kk) /\
-                (Genv.find_symbol se1 (mmio_write_ident kk) = Some b -> cq_sg q = mmio_write_sig kk)).
-      { intros kk b E. assert (NN: designs <> nil) by (inv AN; eapply units_of_nonnil; eauto).
-        exact (ext_mmio_sig se1 s1 q kk b NN VF AT E). }
-      destruct M as [(gw' & ACC & M & R) | (wa & q1 & q2 & ACC & AT1 & MM & AT2 & MQ & MS & R & CONT)].
-      * destruct (EXT gw' i s1 s2 q M AT) as (wa & q2 & AT2 & ACC2 & MQ & MS & CONT).
-        edestruct (dev_answer_f wa se1 se2 q q2 r1 d d' k) as (r2 & k' & gw2 & KA & AE2 & AI2 & R' & MR); eauto.
-        { eapply drel_incr; [eapply gw_acci_incr; eauto | exact R]. }
-        edestruct CONT as (i' & s2' & AFT2 & M'); eauto.
-        exists i', (s2', k'). split.
-        { left. apply plus_one. cbn. eapply kstep_mmio; eauto. }
-        left. exists gw2. split; [etransitivity; [exact ACC|]; etransitivity; [exact ACC2|exact AI2]|]. split; auto.
-      * assert (q1 = q) by eauto. subst q1.
-        edestruct (dev_answer_f wa se1 se2 q q2 r1 d d' k) as (r2 & k' & gw2 & KA & AE2 & AI2 & R' & MR); eauto.
-        edestruct CONT as (i' & s2' & AFT2 & M'); eauto.
-        exists i', (s2', k'). split.
-        { left. apply plus_one. cbn. eapply kstep_mmio; eauto. }
-        left. exists gw2. split; [etransitivity; [exact ACC|exact AI2]|]. auto.
+  intros FS.
+  refine (device_lift cc_compcert L1 L2 _ _ _ _ (product_is _ _ L1) _ _ _ _ (kproduct_is base designs L2)
+            ext_nostep ext_det ext_nofinal _ (fun gw => drel base designs (gw_j gw)) (drel_acc base designs) _ _ FS).
+  - intros. eapply cc_compcert_mmio_reflect; eauto.
+  - intros w se1 se2 q1 q2 d1 d1' d2 MS MQ [VF [s AT]] MM TK R.
+    edestruct (dev_tick_f w se1 se2 q1 q2 d1 d1' d2) as (k' & KT & R'); eauto.
+    { intros kk b E S. inv TK. exact (proj1 (ext_mmio_sig se1 s _ kk b (units_of_nonnil designs _ _ ltac:(eassumption)) VF AT E) S). }
+    exists k'. split; [inv KT; eapply mmio_asm_read; eauto | auto].
+  - intros w se1 se2 q1 q2 r1 d1 d1' d2 MS MQ [VF [s AT]] MM AN R.
+    edestruct (dev_answer_f w se1 se2 q1 q2 r1 d1 d1' d2) as (r2 & k' & gw2 & KA & AE & AI & R' & MR); eauto.
+    { intros kk b E. assert (NN: designs <> nil) by (inv AN; eapply units_of_nonnil; eauto).
+      exact (ext_mmio_sig se1 s q1 kk b NN VF AT E). }
+    exists r2, k', gw2. split; [inv KA; [eapply mmio_asm_read; eauto | eapply mmio_asm_write; eauto]|]. auto 6.
 Qed.
 
 End LIFT.

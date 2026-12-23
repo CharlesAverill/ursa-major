@@ -114,6 +114,12 @@ if [ -f UrsaLink.v ]; then
   check_axioms ursa_fast_correct_linked UrsaLink "$work/allowed-fast.txt"
   fast="$fast; linking theorems checked"
 fi
+# The circuits with their bus port.
+if [ -f UrsaPorts.v ]; then
+  check_axioms ursa_ports UrsaPorts "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ursa_fast_ports UrsaPorts "$work/allowed-fast.txt"
+  fast="$fast; bus port checked"
+fi
 # What the units ask the CPU for.
 if [ -f UrsaNative.v ]; then
   check_axioms unit_upcall UrsaNative "$src/ursa/build/allowed-axioms.txt"
