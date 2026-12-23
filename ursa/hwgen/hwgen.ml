@@ -209,6 +209,8 @@ let rec int_of_pos : K.positive -> int = function
 let package ?(port=false) d : (unit, char list, unit, unit, int, K.z) Cuttlebone.Extr.koika_package_t =
   let kd = kdesign_of d in
   if port && not (K.bus_ok kd) then fail "%s: the design cannot have a bus port (UrsaBusNet.bus_ok)" d.name;
+  if port && not (K.port_ok kd) then fail "%s: a register of the bus port has an index of more than 16 bits (UrsaReqs.port_ok)" d.name;
+  if port && not (K.reqs_ok kd) then fail "%s: a load that the adapter cannot make (UrsaReqs.reqs_ok)" d.name;
   let kd = if port then K.bus_design kd else kd in
   if not (K.kd_wf kd) then fail "%s: the design is not well-sized (KIRwf.kd_wf)" d.name;
   match K.kpackage (coq_string (modname d)) kd with
@@ -730,10 +732,12 @@ static const char* ursa_status_name(std::uint64_t s) {
 (* ---------- main ---------- *)
 
 let () =
-  let input = ref "" and outdir = ref "" and verilog = ref true in
+  let input = ref "" and outdir = ref "" and verilog = ref true
+  and reread = ref (Sys.getenv_opt "URSA_REREAD" = Some "1") in
   Arg.parse
     [ "-o", Arg.Set_string outdir, "DIR output directory";
-      "-no-verilog", Arg.Clear verilog, " do not generate Verilog" ]
+      "-no-verilog", Arg.Clear verilog, " do not generate Verilog";
+      "-reread", Arg.Set reread, " the board wrapper answers the CPU after each store of a unit (board.ml; also URSA_REREAD=1)" ]
     (fun s -> input := s) "ursa-hwgen prog.kir -o DIR";
   if !input = "" || !outdir = "" then fail "usage: ursa-hwgen prog.kir -o DIR";
   let text = In_channel.with_open_text !input In_channel.input_all in
@@ -756,7 +760,7 @@ let () =
         let m = modname d in
         let text = In_channel.with_open_text (Filename.concat !outdir (m ^ ".v")) In_channel.input_all in
         Out_channel.with_open_text (Filename.concat !outdir (m ^ "_top.v")) (fun oc ->
-            output_string oc (Board.top ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg (kdesign_of d))) ~stores:d.stores text))
+            output_string oc (Board.top ~reread:!reread ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg (kdesign_of d))) ~stores:d.stores text))
       end)
     designs;
   let verilated =
