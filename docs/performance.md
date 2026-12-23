@@ -143,7 +143,8 @@ measured. Software can compute independent chains on the A53's four cores.
 
 What limits the unit: chaining copies expressions instead of sharing them,
 so going from 16 to 24 operations deep (32 cycles per hash, a round per
-cycle) needs 2.5× the LUTs, and did not route.
+cycle) needs 2.5× the LUTs. Its routing was not finished after half an
+hour, so its clock is not known.
 
 ## First results (2026-12-20)
 
