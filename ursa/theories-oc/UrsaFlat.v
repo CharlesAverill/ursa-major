@@ -30,12 +30,13 @@ Variable base: Values.block -> Z.
 (** ** The bytes of a memory *)
 
 (** The byte [z] stands for [mv]: a byte is itself; the [n]th fragment of
-    a pointer (from the top) is a byte of its address. *)
+    a pointer (from the top) is a byte of its address.  An undefined value
+    can have any bytes. *)
 Definition byte_ok (mv: memval) (z: Z) : Prop :=
   match mv with
   | Undef => True
   | Byte b => z = Byte.unsigned b
-  | Fragment v q n => z = (bits_of base v / 256 ^ (Z.of_nat (size_quantity_nat q) - 1 - Z.of_nat n)) mod 256
+  | Fragment v q n => v = Vundef \/ z = (bits_of base v / 256 ^ (Z.of_nat (size_quantity_nat q) - 1 - Z.of_nat n)) mod 256
   end.
 
 Definition image (m: mem) (pm: Z -> Z) : Prop :=
@@ -78,18 +79,18 @@ Proof. intros. rewrite !Z.mod_eq by lia. rewrite <- Z.div_div by lia. ring. Qed.
 Lemma pow256_pos n: 0 <= n -> 0 < 256 ^ n.
 Proof. intros. apply Z.pow_pos_nonneg; lia. Qed.
 
-Lemma flat_fragments pm v q n: forall vl a,
+Lemma flat_fragments pm v q n: v <> Vundef -> forall vl a,
   (n <= size_quantity_nat q)%nat -> check_value n v q vl = true -> bytes_match vl pm a ->
   length vl = n /\
   flat pm a n = (bits_of base v / 256 ^ (Z.of_nat (size_quantity_nat q) - Z.of_nat n)) mod 256 ^ Z.of_nat n.
 Proof.
-  induction n as [|n IH]; intros vl a LE CK M.
+  intros NV. induction n as [|n IH]; intros vl a LE CK M.
   - destruct vl; [|discriminate]. split; [reflexivity|]. cbn. rewrite Z.mod_1_r. reflexivity.
   - cbn [check_value] in CK. destruct vl as [|mv vl]; [discriminate|]. destruct mv as [| |v' q' n']; try discriminate.
     apply andb_prop in CK. destruct CK as [CK C4]. apply andb_prop in CK. destruct CK as [CK C3].
     apply andb_prop in CK. destruct CK as [C1 C2].
     destruct (Val.eq v v'); [|discriminate]. destruct (quantity_eq q q'); [|discriminate].
-    apply Nat.eqb_eq in C3. subst v' q' n'. destruct M as [M1 M2]. cbn in M1.
+    apply Nat.eqb_eq in C3. subst v' q' n'. destruct M as [M1 M2]. cbn in M1. destruct M1 as [M1|M1]; [contradiction|].
     destruct (IH vl (a + 1) ltac:(lia) C4 M2) as [LN F]. split; [cbn; congruence|].
     cbn [flat]. rewrite M1, F.
     set (s := Z.of_nat (size_quantity_nat q)) in *. set (x := bits_of base v) in *.
@@ -118,7 +119,7 @@ Proof.
     { intros q SQ NU. unfold proj_value in *. destruct vl as [|mv vl']; [congruence|].
       destruct mv as [| |v q' n]; try congruence.
       destruct (check_value (size_quantity_nat q) v q (Fragment v q' n :: vl')) eqn:CK; [|congruence].
-      destruct (flat_fragments pm v q (size_quantity_nat q) _ a (Nat.le_refl _) CK M) as [LN F].
+      destruct (flat_fragments pm v q (size_quantity_nat q) NU _ a (Nat.le_refl _) CK M) as [LN F].
       rewrite LN, F, Z.sub_diag, SQ. change (256 ^ 0) with 1. rewrite Z.div_1_r. reflexivity. }
     destruct ch; try congruence; cbn [size_chunk] in *; try (exfalso; apply D; reflexivity).
     + (* Mint64 *)
@@ -241,7 +242,7 @@ Lemma match_inj_value pm v q n: forall a,
   bytes_match (inj_value_rec n v q) pm a.
 Proof.
   induction n as [|n IH]; intros a LE P; [exact Logic.I|]. cbn [inj_value_rec bytes_match byte_ok]. split.
-  - specialize (P 0 ltac:(lia)). rewrite Z.add_0_r in P. rewrite P. do 3 f_equal. lia.
+  - right. specialize (P 0 ltac:(lia)). rewrite Z.add_0_r in P. rewrite P. do 3 f_equal. lia.
   - apply IH; [lia|]. intros k K. replace (a + 1 + k) with (a + (k + 1)) by lia. rewrite P by lia. do 3 f_equal. lia.
 Qed.
 

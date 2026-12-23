@@ -51,7 +51,7 @@ Require Import UrsaLayout UrsaAdapterRef UrsaFlat UrsaPoll UrsaBus UrsaBusAsm Ur
 Require KoikaUnit UrsaNetlist.
 From Stdlib Require Import Classical.
 
-Require Import UrsaCircuitsWhole UrsaRuns.
+Require Import UrsaCircuitsWhole UrsaTheorem UrsaRuns.
 Require UrsaNoExt.
 From Stdlib Require Import FunctionalExtensionality.
 From Stdlib Require ClassicalEpsilon.
@@ -581,7 +581,12 @@ Proof.
     + destruct X as (_ & EG & EB & _). apply KEEP; [unfold gh; rewrite EG; reflexivity | rewrite EB; reflexivity | left; discriminate].
 Qed.
 
-Theorem free_endless: exists o b, state_behaves (P zeros) (fst (x O), o) b /\ endless b.
+(** The run is one of the waiting system.  Or the CPU gets BUSY for ever
+    from a unit that never stops: then at later and later moments the
+    waiting system can have clock cycles for ever. *)
+Theorem free_endless:
+  (exists o b, state_behaves (P zeros) (fst (x O), o) b /\ is_run tr b) \/
+  (forall n, exists j o, (n <= j)%nat /\ state_behaves (P zeros) (fst (x O), o) (Diverges (seg tr O j))).
 Proof.
   set (k := fun i => proj1_sig (ClassicalEpsilon.constructive_indefinite_description _ (kind_ex i))).
   assert (K: forall i, kind_of i (k i)) by (intros i; exact (proj2_sig (ClassicalEpsilon.constructive_indefinite_description _ (kind_ex i)))).
@@ -590,13 +595,14 @@ Proof.
     destruct (lb i) as [|u|u]; [destruct KI as (n & _ & KP & _); exact KP | destruct (NC u eq_refl) |]. rewrite KI. cbn [explained] in X. destruct X as [X _].
     destruct (x i) as [[s g] b], (x (Datatypes.S i)) as [[s' g'] b']. exact X. }
   destruct FAIR as [F1 F2]. destruct (classic (fair_kinds k)) as [FK|NF].
-  - apply (kinds_endless base designs tick2 ans2 asm lib p1 (fun i => fst (x i)) tr k FK).
+  - left. apply (kinds_endless base designs tick2 ans2 asm lib p1 (fun i => fst (x i)) tr k FK).
     + intros i. destruct (lb i) as [|u|u] eqn:LB; try (intros o2; apply plus_star; apply PLUS; intros; congruence).
       pose proof (K i) as KI. unfold kind_of in KI. rewrite LB in KI. rewrite KI. intros o2. rewrite before_0.
       destruct (cases i) as [(v & _ & _ & X & T)|X]; [rewrite X, T; apply star_refl|]. unfold explains in X. rewrite LB in X. cbn [explained] in X.
       destruct X as (E1 & E2 & T & _). rewrite T. destruct (x i) as [[s g] b], (x (Datatypes.S i)) as [[s' g'] b']. cbn [fst snd] in *. subst. apply star_refl.
     + intros i. destruct (F1 i) as (j & LE & NC). exists j. split; [exact LE | exact (PLUS j NC)].
   - (* the CPU gets BUSY for ever, from a unit that never stops *)
+    right. intros late.
     apply not_all_ex_not in NF. destruct NF as (i0 & NF). apply not_or_and in NF. destruct NF as [NT NW].
     assert (NT1: forall j n, (i0 <= j)%nat -> k j <> Ticks (Datatypes.S n)) by (intros j n LE E; apply NT; eauto).
     assert (NW1: forall n, exists j u, (n <= j)%nat /\ lb j = Busy u).
@@ -606,7 +612,7 @@ Proof.
               exists q, Smallstep.at_external L (fst (fst (x j))) q /\ mmio_asm se q /\ names_unit q u).
     { intros j u LB. destruct (cases j) as [(v & E & _)|X]; [congruence|]. unfold explains in X. rewrite LB in X. cbn [explained] in X. tauto. }
     destruct (busy_forever designs lb) as (u & BF); [intros j u LB; exact (proj1 (BU j u LB)) | exact NW1|].
-    destruct (BF i0) as (j0 & LE0 & LB0). destruct (BU _ _ LB0) as (([kd f] & DU) & NB0 & (q & AT & MM & NU)).
+    destruct (BF (max i0 late)) as (j0 & LE0 & LB0). destruct (BU _ _ LB0) as (([kd f] & DU) & NB0 & (q & AT & MM & NU)).
     destruct (upto j0) as (IJ & LJ & PJ). destruct (LJ _ _ _ DU) as (n0 & LN0). pose proof (lag_unready _ _ _ LN0 NB0) as NK.
     assert (CP: forall j, (j0 <= j)%nat -> lb j = Cpu -> kind_of j (Ticks O)).
     { intros j LE LB. pose proof (K j) as KJ. pose proof KJ as KJ2. unfold kind_of in KJ. rewrite LB in KJ. destruct KJ as (n & E & _).
@@ -637,17 +643,27 @@ Proof.
       - exfalso. destruct (BF N) as (j & LE2 & LB). exact (NOB j LE2 LB). }
     assert (NEVER: forall n, ~ kready (citer n (gh j0 u))).
     { intros n. destruct (GROW (Datatypes.S n)) as (d & m & LE & [_ A]). apply A. lia. }
-    destruct (PJ zeros) as (o1 & RUN). exists o1, (Diverges (seg tr O j0)). split; [|exact Logic.I].
+    destruct (PJ zeros) as (o1 & RUN). exists j0, o1. split; [lia|].
     eapply (state_diverges (P zeros)); [exact RUN|]. unfold gh in NEVER. pose proof (GO j0) as GJ. destruct (fst (x j0)) as [s g]. cbn [fst snd] in *.
     exact (never_ready s q u kd f AT MM NU DU g GJ IJ NEVER).
 Qed.
 
 End ENDLESSRUN.
 
+Lemma d_follows s t v': INV s ->
+  Closed.step (compiled_whole lib p1 (nbproduct_asm H tick2 ans2 (Asm.semantics asm) zeros)) tt (erase base designs tick2 ans2 asm lib p1 zeros s) t v' ->
+  exists s', Closed.step (G zeros) tt s t s'.
+Proof.
+  intros I ST. edestruct (step_follow base designs tick2 ans2 asm lib p1 zeros (realizes base)) as (s' & X & _); [| | | exact I | exact ST | eauto].
+  - auto.
+  - exact ftick_ok.
+  - intros. eapply answer_sim; eauto.
+Qed.
+
 Section SAFE.
 
 Variable src: Closed.semantics.
-Hypothesis SRC: forall o, only_source_unless (no_room base designs tick2 ans2 asm lib p1 o) src (P o).
+Hypothesis SRC: forall o, only_source_behaviors src (compiled_whole lib p1 (nbproduct_asm H tick2 ans2 (Asm.semantics asm) o)).
 Hypothesis SAFE: forall beh, program_behaves src beh -> not_wrong beh.
 
 (** A finite run of the units on their own clock. *)
@@ -659,14 +675,14 @@ Theorem free_run s0 t s:
   (forall r, Closed.final_state circuits_free s r -> program_behaves src (Terminates t r)) /\
   (* and if not, it goes on, or there is no room for a new block *)
   ((exists r, Closed.final_state circuits_free s r) \/ (exists t' s', Closed.step circuits_free tt s t' s') \/
-   (exists o, no_room base designs tick2 ans2 asm lib p1 o t)).
+   out_of_room base designs tick2 ans2 asm lib p1 (fst s)).
 Proof.
   intros (g0 & I0 & ->) ST.
   assert (INV0: INV (g0, zeros)) by (exact (ginv_init base designs tick2 ans2 asm lib p1 zeros (fun k => init_ok_d base designs OK k) _ I0)).
   assert (LAG0: lagged (snd (snd g0)) (snd (snd g0))).
   { intros u kd f D. exists O. split; [reflexivity | intros j J; lia]. }
   destruct (fstar_match _ _ _ ST INV0 LAG0) as (PR & I & LAG). destruct s as [[s g] b]. cbn [fst snd] in *.
-  destruct (safe_run base designs tick2 ans2 asm lib p1 src SRC SAFE g0 t (s, g) I0 PR) as (A & B & C).
+  destruct (safe_run base designs tick2 ans2 asm lib p1 src SRC SAFE inv_star d_follows g0 t (s, g) I0 PR I) as (A & B & C).
   split; [exact A|]. split.
   - intros r (rr & FI & F). apply B. exists (rr, g). split; [exact FI | split; [exact F | reflexivity]].
   - destruct C as [GO | NR]; [|auto]. destruct (fstep_progress s g b GO I LAG) as [F|X]; auto.
@@ -688,13 +704,13 @@ Theorem ursa_free_clock {ADP: Adapter} p asm designs:
         (exists beh, program_behaves src beh /\ behavior_prefix t beh) /\
         (forall r, Closed.final_state F s r -> program_behaves src (Terminates t r)) /\
         ((exists r, Closed.final_state F s r) \/ (exists t' s', Closed.step F (Closed.globalenv F) s t' s') \/
-         (exists o, no_room base designs (vtick_q (units_of designs)) (vanswer (units_of designs)) asm lib p1 o t)).
+         out_of_room base designs (vtick_q (units_of designs)) (vanswer (units_of designs)) asm lib p1 (fst s)).
 Proof.
-  intros T. destruct (ursa_circuits_whole p asm designs T) as (p1 & P1 & X).
+  intros T. destruct (ursa_timing_default p asm designs T) as (p1 & P1 & X).
   exists p1. split; [exact P1|]. intros base lib src F SAFE s0 t s I ST.
   destruct (transf_c_program_hw_inv _ _ _ T)
     as (? & p2 & p3 & p4 & p5 & p6 & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
   assert (S: ursa_split p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
   pose proof (ursa_split_designs_ok _ _ _ S) as OKD. pose proof (ursa_split_designs_wf _ _ _ S) as WF.
-  exact (free_run base designs OKD WF asm lib p1 src (fun o => X base lib o) SAFE s0 t s I ST).
+  exact (free_run base designs OKD WF asm lib p1 src (proj1 (proj2 (X lib))) SAFE s0 t s I ST).
 Qed.

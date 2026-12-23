@@ -20,6 +20,7 @@ but `-fhw-memport` and its FPU ports, which are off unless asked for
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
 | `ursa_circuits` | CompCert C, and the assembly next to the circuits, clocked while the CPU waits | whole programs, all behaviors |
 | `ursa_program` | the same, next to the units' specification | whole programs, all behaviors |
+| `ursa_timing` | the assembly next to the units' specification, for any two delays of the hardware | whole programs, all behaviors |
 | `ursa_open` | Clight, and the assembly next to the circuits | open programs, forward |
 | `ursa_linked` | the same, for two files that are linked | open programs, forward |
 | `ursa_backward` | the assembly next to the units' specification, and Clight | open programs, backward |
@@ -30,13 +31,14 @@ wrong, then after any finite run of the hardware
 - the events so far are the source's,
 - if the program has ended, the source ends so,
 - if not, it can go on, and a unit that the CPU waits for can have its clock
-  cycle; or there is no room for a new memory block.
+  cycle; or, without another event, it comes to where the program needs a
+  memory block and there is no room for it.
 
 `ursa_hardware_endless` is about the runs that don't end. If the CPU is not
 stopped for ever, and a unit whose status the CPU reads for ever gets clock
-cycles for ever, then the source runs for ever too: after any number of
-steps, it has a behavior that begins with the events so far and has no end.
-So a program that always ends in C does not hang in the hardware.
+cycles for ever, then what the hardware does is a behavior of the source
+(`is_run`): the same events for ever, or the same last event and then none,
+for ever. So a program that always ends in C does not hang in the hardware.
 
 The system has two clocks, as the printed wrapper does. Default units run on their
 own, at any moment. Those of `-fhw-fast` read memory in their cycles, and
@@ -789,7 +791,8 @@ the target:
   room for all of it (`circuits_have_room`).
   For runs that stop, these theorems use that every program has a
   behavior, which CompCert proves with the axiom of choice
-  (`constructive_indefinite_description`). No other theorem here needs it.
+  (`constructive_indefinite_description`). So do the theorems built on
+  them, and `ursa_timing`. The simulations and `ursa_program` don't need it.
 * **For `-fhw-fast`, the memory and the FPU.** The circuits get loads and
   floating-point results from an adapter, which the theorems leave open:
   they hold for any adapter that answers correctly (`adapter_ok`).
@@ -804,7 +807,11 @@ the target:
   That such an adapter is correct is proved (`flat_adapter_ok`), and also
   that a store of the CPU, which writes the bytes of its value, keeps the
   flat memory an image of the CPU's (`image_store`), as do allocation and
-  release (`image_alloc`, `image_free`). So the assumption about the
+  release (`image_alloc`, `image_free`).
+  The other direction is `UrsaCoherence.unit_store`: a store of a unit writes
+  the low bytes of the word in its register at the address in its register,
+  and the flat memory is then an image of the CPU's memory after
+  CompCert's store. So the CPU's later loads find it (`flat_load`). So the assumption about the
   memory system is that a load of the unit sees the bytes of the CPU's
   earlier stores, at the same addresses. The default units don't use the
   adapter.
@@ -903,7 +910,11 @@ the target:
   so an infinite run has a timing (`UrsaRuns.timing_exists`), and the
   waiting system runs for ever. There is one more case for default units:
   the CPU polls a unit for ever that never stops. Then the waiting system
-  has clock cycles for ever (`UrsaClock.never_ready`).
+  has clock cycles for ever (`UrsaClock.never_ready`), from later and later
+  moments of the run. That the hardware has no more events then follows from
+  determinism: a program does the same for every timing (`ursa_timing`), and
+  for one timing it can't both go silent for ever and have another event
+  (`UrsaRuns.two_silent`).
 
   Three things to know about it. A read or a write is a cycle in which the
   unit itself does not run; the wrapper can latch a read while the unit
@@ -1516,6 +1527,7 @@ files above have copies there):
 | `UrsaPoll.v`, `UrsaBus.v`, `UrsaBusAsm.v`, `UrsaBusWhole.v` | a bus that answers BUSY instead of waiting: **`ursa_bus_whole`**, **`ursa_fast_bus_whole`** | ✅ no admits, axioms checked by the build |
 | `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole`**, **`ursa_fast_circuits_whole`**, `circuits_have_room` | ✅ no admits, axioms checked by the build |
 | `UrsaNetlist.v` | a clock cycle is what the gates of Kôika's netlist compute: `kcyc_ncyc`, `ncyc_any` | ✅ no admits |
+| `UrsaCoherence.v` | a unit's store writes its registers' bits, and the flat memory still holds the CPU's: `unit_store`, `flat_load` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
 | `UrsaTheorem.v` | one theorem of each kind for every setting: **`ursa_open`**, `ursa_linked`, `ursa_backward`, `ursa_program`, **`ursa_circuits`**; `memory_assumption_holds` | ✅ no admits, axioms checked by the build |
 | `UrsaRuns.v`, `UrsaMain.v` | the netlists with their ports and clock, next to the CPU: **`ursa_hardware`** (every setting, finite runs), **`ursa_hardware_endless`** (infinite runs, fair clocks) | ✅ no admits, axioms checked by the build |

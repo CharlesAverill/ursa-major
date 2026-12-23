@@ -151,6 +151,26 @@ Proof.
   - subst. destruct (NW _ B1).
 Qed.
 
+(** The other way around: what [L] does is what every other system that
+    simulates the program does. *)
+Lemma c_every (L2: Smallstep.semantics (li_dev Asm.li_asm vdev) (li_dev Asm.li_asm vdev)) beh:
+  GS.forward_simulation (cc_front @ cc_unit_world (wt_c @ cc_ready)%cc @ cc_compcert_v) (reserve_mmio (Clight.semantics1 p1)) L2 ->
+  (forall b, program_behaves (source_c p) b -> not_wrong b) ->
+  program_behaves (compiled_whole lib p1 L) beh -> program_behaves (compiled_whole lib p1 L2) beh.
+Proof.
+  intros FS2 NW B. destruct (backward_simulation_behavior_improves c_backward B) as (b1 & B1 & I1).
+  apply (atomic_behaviors_inv (Closed.ssr_well_behaved (strat_receptive p))) in B1.
+  destruct (backward_simulation_behavior_improves (strat_backward p) B1) as (b0 & B0 & I0).
+  pose proof (NW _ B0) as N0.
+  assert (E0: b0 = b1) by (destruct I0 as [E | (t & E & _)]; [exact E | subst b0; destruct N0]). subst b0.
+  assert (E1: b1 = beh) by (destruct I1 as [E | (t & E & _)]; [exact E | subst b1; destruct N0]). subst b1.
+  assert (F: Closed.forward_simulation (strat_c p) (compiled_whole lib p1 L2)).
+  { eapply Closed.compose_forward_simulations; [apply clight_forward; exact TR|].
+    unfold source_whole, compiled_whole. eapply close_forward;
+      [exact FS2 | apply valid_self | apply ecompat_chain | apply icompat_chain]. }
+  destruct (forward_simulation_behavior_improves F B1) as (b2 & B2 & [E | (t & E & _)]); [subst; exact B2 | subst beh; destruct N0].
+Qed.
+
 End WHOLE.
 
 End CLOSE.

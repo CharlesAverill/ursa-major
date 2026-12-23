@@ -304,10 +304,10 @@ for Bambu, was not run):
   register could be read and written, though these programs use only a few
   of them that way. Since then the compiler puts only those on it (often 1
   instead of 20 or 30), and proves that it is enough. Trying the 12 again:
-  - 2mm (34 MHz), gesummv (38 MHz) and heat-3d (35 MHz) now route, the last
-    two with the first seed;
-  - 3mm, with three seeds, and adi, with two, still don't;
-  - the other seven are not done yet.
+  - six now route, all with the first seed: 2mm (34 MHz), gesummv (38),
+    heat-3d (35), mvt (35), seidel-2d (41) and symm (34);
+  - six don't: 3mm (three seeds), adi, fdtd-2d, gemver, jacobi-2d and ludcmp
+    (two seeds each, 12 minutes per seed).
 
   The table and the averages above are from before this change.
 

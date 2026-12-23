@@ -637,7 +637,8 @@ Qed.
 Theorem free_forever (y: nat -> hstate) (tr: nat -> trace) (lb: nat -> label):
   (forall i, hstep base designs true tick2 ans2 asm lib p1 (lb i) (y i) (tr i) (y (Datatypes.S i)) /\ placed base (h_mem asm (y i)) (h_mem asm (y (Datatypes.S i)))) ->
   fair_run lb -> (forall i, goes_on base designs tick2 ans2 asm lib p1 (fst (y i))) -> (exists b, hinv (y O) b) ->
-  exists o b, state_behaves (circuits_placed base designs tick2 ans2 asm lib p1 zeros) (fst (y O), o) b /\ endless b.
+  (exists o b, state_behaves (circuits_placed base designs tick2 ans2 asm lib p1 zeros) (fst (y O), o) b /\ is_run tr b) \/
+  (forall n, exists j o, (n <= j)%nat /\ state_behaves (circuits_placed base designs tick2 ans2 asm lib p1 zeros) (fst (y O), o) (Diverges (seg tr O j))).
 Proof.
   intros ST FAIR GO HI0.
   assert (NEXT: forall i b, hinv (y i) b -> exists b', hinv (y (Datatypes.S i)) b' /\ lstep base designs asm lib p1 (lb i) (fst (y i), b) (tr i) (fst (y (Datatypes.S i)), b')).
@@ -872,6 +873,16 @@ Proof.
   intros [[l ST] PL] I. destruct (wstep_kind _ _ _ _ ST PL I) as [(k & _ & K) I2]. split; [exact (kplus_prun _ _ _ _ _ _ _ _ _ _ _ K) | exact I2].
 Qed.
 
+Hypothesis ans_ok: forall d q r d' k,
+  ans2 se d q r d' -> R d k -> exists k', kanswer base designs se k q r k' /\ R d' k'.
+
+Lemma w_follows s t v': INV s ->
+  Closed.step (compiled_whole lib p1 (nbproduct_asm (units_of designs) tick2 ans2 (Asm.semantics asm) zeros)) tt (erase base designs tick2 ans2 asm lib p1 zeros s) t v' ->
+  exists s', Closed.step (circuits_whole base designs tick2 ans2 asm lib p1 zeros) tt s t s'.
+Proof.
+  intros I ST. edestruct (step_follow base designs tick2 ans2 asm lib p1 zeros (realizes base)) as (s' & X & _); [| | | exact I | exact ST | eauto]; auto.
+Qed.
+
 Lemma wrun s t s': star (Closed.step hardware) tt s t s' -> winv s -> prun (fst s) t (fst s') /\ winv s'.
 Proof.
   induction 1 as [s|s1 t1 s2 t2 s3 t ST _ IH E]; intros I; [split; [apply prun_refl | exact I]|].
@@ -887,7 +898,7 @@ Qed.
 Theorem wait_forever (y: nat -> hstate) (tr: nat -> trace) (lb: nat -> label):
   (forall i, hstep base designs false tick2 ans2 asm lib p1 (lb i) (y i) (tr i) (y (Datatypes.S i)) /\ placed base (h_mem asm (y i)) (h_mem asm (y (Datatypes.S i)))) ->
   fair_run lb -> winv (y O) ->
-  exists o b, state_behaves (P zeros) (fst (y O), o) b /\ endless b.
+  exists o b, state_behaves (P zeros) (fst (y O), o) b /\ is_run tr b.
 Proof.
   intros ST [_ F2] I0.
   assert (IA: forall i, winv (y i)).
@@ -990,14 +1001,15 @@ Definition runs_free (fast: setting) : bool := match fast with None => true | So
 (** What one can say of a program next to its hardware [HW], after a run
     from [s0] to [s] with events [t], if the source program [src] does not
     go wrong. *)
-Record faithful (src HW: Closed.semantics) (fair: Closed.state HW -> Prop) (full: trace -> Prop) (t: trace) (s: Closed.state HW) : Prop := {
+Record faithful (src HW: Closed.semantics) (fair full: Closed.state HW -> Prop) (t: trace) (s: Closed.state HW) : Prop := {
   (** the events so far are the source's *)
   fa_events: exists beh, program_behaves src beh /\ behavior_prefix t beh;
   (** if the program has ended, the source ends so *)
   fa_end: forall r, Closed.final_state HW s r -> program_behaves src (Terminates t r);
   (** if not, it can go on, and a unit that the CPU waits for can have its
-      clock cycle; or there is no room for a new block *)
-  fa_goes_on: (((exists r, Closed.final_state HW s r) \/ (exists t' s', Closed.step HW (Closed.globalenv HW) s t' s')) /\ fair s) \/ full t
+      clock cycle; or it comes, without another event, to where the program
+      needs a block and there is no room for it *)
+  fa_goes_on: (((exists r, Closed.final_state HW s r) \/ (exists t' s', Closed.step HW (Closed.globalenv HW) s t' s')) /\ fair s) \/ full s
 }.
 
 Theorem ursa_hardware {ADP: Adapter} fast p asm designs:
@@ -1013,12 +1025,12 @@ Theorem ursa_hardware {ADP: Adapter} fast p asm designs:
       (forall beh, program_behaves src beh -> not_wrong beh) ->
       forall s0 t s, Closed.initial_state HW s0 -> star (Closed.step HW) (Closed.globalenv HW) s0 t s ->
         faithful src HW (clocked base designs (runs_free fast) tick answer asm lib p1)
-                 (fun t => exists o, no_room base designs tick answer asm lib p1 o t) t s.
+                 (fun s => out_of_room base designs tick answer asm lib p1 (fst s)) t s.
 Proof.
   intros PV T BOK. destruct fast as [opts|]; unfold compile in T; unfold proved in PV.
   - (* -fhw-fast *)
     destruct PV as [NOMEM NOFPU].
-    destruct (ursa_circuits (Some opts) p asm designs (conj NOMEM NOFPU) T) as (p1 & P1 & X).
+    destruct (ursa_timing (Some opts) p asm designs (conj NOMEM NOFPU) T) as (p1 & P1 & X).
     exists p1. split; [exact P1|]. intros base lib src H tick answer HW MA SAFE s0 t s I ST.
     pose proof (memory_adapter base opts MA) as AOK.
     destruct (transf_c_program_hw_fast_inv opts NOMEM _ _ _ T)
@@ -1053,9 +1065,13 @@ Proof.
       dunit_of designs u = Some (kd, f) -> k u = existT _ kd e ->
       exists st, krel kd st e /\ kcycle (kreg_width kd) (kd_rule kd) (with_ext (adapter base m) st) <> None)
       by (intros; eapply fast_tick_runs; eauto).
+    assert (AOK2: forall d q r d' k, answer (Genv.symboltbl (erased p1)) d q r d' -> kdev_rel base designs d k ->
+                 exists k', kanswer base designs (Genv.symboltbl (erased p1)) k q r k' /\ kdev_rel base designs d' k') by (intros; eapply answer_sim_f; eauto).
     pose proof (winit base designs tick answer asm lib p1 PCW INI s0 I) as W0.
     destruct (wrun base designs tick answer asm lib p1 BOK NREP ANSW SHR TOK AKE RUNS s0 t s ST W0) as [PR W].
-    destruct (safe_run base designs tick answer asm lib p1 src (fun o => X base lib o MA) SAFE (fst s0) t (fst s) (proj1 I) PR) as (A & B & C).
+    destruct (safe_run base designs tick answer asm lib p1 src (proj1 (proj2 (X lib))) SAFE
+                (w_inv_star base designs tick answer asm lib p1 SHR TOK AKE) (w_follows base designs tick answer asm lib p1 TOK AOK2)
+                (fst s0) t (fst s) (proj1 I) PR (proj1 W)) as (A & B & C).
     split; [exact A | |].
     + intros r (rr & FI & F). apply B. exists (rr, snd (fst s)). split; [exact FI | split; [exact F | reflexivity]].
     + destruct C as [GO | NR]; [left | right; exact NR]. split.
@@ -1079,16 +1095,13 @@ Qed.
 
 (** ** Runs without end
 
-    [ursa_hardware] is about finite runs, so a program that hangs in the
-    hardware, and ends in C, would not contradict it.  Here is what
-    excludes that.
-
     If the clocks are fair ([UrsaRuns.fair_run]: the CPU is not stopped for
     ever, and a unit whose status the CPU reads for ever gets clock cycles
-    for ever), then an infinite run of the hardware is of a program that
-    runs for ever in C: whatever the hardware has done after [i] steps, the
-    source has a behavior that begins with these events and does not end.
-    So if the source always ends, the hardware ends too. *)
+    for ever), then what an infinite run of the hardware does is a behavior
+    of the source ([UrsaRuns.is_run]): if the hardware has events for ever,
+    these are the ones of a source that has them for ever; if there is a
+    last one, the source has the same events and then goes on without any,
+    for ever.  So if the source always ends, the hardware ends too. *)
 Theorem ursa_hardware_endless {ADP: Adapter} fast p asm designs:
   proved fast -> compile fast p = OK (asm, designs) ->
   (forall kd f, In (kd, f) designs -> bus_ok kd = true) ->
@@ -1104,25 +1117,19 @@ Theorem ursa_hardware_endless {ADP: Adapter} fast p asm designs:
         (forall i, hstep base designs (runs_free fast) tick answer asm lib p1 (lb i) (y i) (tr i) (y (Datatypes.S i)) /\
                    placed base (h_mem asm (y i)) (h_mem asm (y (Datatypes.S i)))) ->
         fair_run lb ->
-        (forall i, exists beh, program_behaves src beh /\ endless beh /\ behavior_prefix (seg tr O i) beh) \/
-        (exists i o, no_room base designs tick answer asm lib p1 o (seg tr O i)).
+        (exists beh, program_behaves src beh /\ is_run tr beh) \/
+        (exists i, out_of_room base designs tick answer asm lib p1 (fst (y i))).
 Proof.
-  intros PV T BOK. destruct (ursa_hardware fast p asm designs PV T BOK) as (p1 & P1 & FIN).
-  destruct (ursa_circuits fast p asm designs PV T) as (p1' & P1' & X). rewrite P1 in P1'. injection P1' as <-.
+  intros PV T BOK. destruct (ursa_timing fast p asm designs PV T) as (p1 & P1 & X).
   exists p1. split; [exact P1|]. intros base lib src H tick answer HW MA SAFE y tr lb I ST FAIR.
-  destruct (classic (exists i o, no_room base designs tick answer asm lib p1 o (seg tr O i))) as [NR|ROOM]; [right; exact NR | left].
-  assert (FAIRS: forall i, fair_run (fun n => lb (i + n)%nat)).
-  { intros i. destruct FAIR as [F1 F2]. split.
-    - intros n. destruct (F1 (i + n)%nat) as (j & LE & N). exists (j - i)%nat. split; [lia|]. replace (i + (j - i))%nat with j by lia. exact N.
-    - intros u n. destruct (F2 u (i + n)%nat) as [(j & LE & E)|(m & N)].
-      + left. exists (j - i)%nat. split; [lia|]. replace (i + (j - i))%nat with j by lia. exact E.
-      + right. exists m. intros j LE. apply N. lia. }
-  assert (STS: forall i n, hstep base designs (runs_free fast) tick answer asm lib p1 (lb (i + n)%nat) (y (i + n)%nat) (tr (i + n)%nat) (y (i + Datatypes.S n)%nat) /\
-                   placed base (h_mem asm (y (i + n)%nat)) (h_mem asm (y (i + Datatypes.S n)%nat))).
-  { intros i n. replace (i + Datatypes.S n)%nat with (Datatypes.S (i + n)) by lia. apply ST. }
+  destruct (classic (exists i, out_of_room base designs tick answer asm lib p1 (fst (y i)))) as [NR|ROOM]; [right; exact NR | left].
   assert (RUNS0: forall i, star (Closed.step HW) (Closed.globalenv HW) (y O) (seg tr O i) (y i)).
   { intros i. refine (run_seg HW y tr _ i O). intros n. apply star_one. destruct (ST n) as [A B]. split; [eexists; exact A | exact B]. }
-  intros i0. destruct fast as [opts|]; unfold compile in T; unfold proved in PV; cbn [runs_free] in ST, STS.
+  destruct (X lib) as (DET & SRC & EVERY).
+  pose proof (compiled_whole_determinate lib p1 _ (DET zeros)) as DETV.
+  assert (EV: forall o beh, program_behaves (compiled_whole lib p1 (nbproduct_asm H tick answer (Asm.semantics asm) o)) beh ->
+              program_behaves (compiled_whole lib p1 (nbproduct_asm H tick answer (Asm.semantics asm) zeros)) beh) by (intros o beh; exact (EVERY SAFE o zeros beh)).
+  destruct fast as [opts|]; unfold compile in T; unfold proved in PV; cbn [runs_free] in ST.
   - destruct PV as [NOMEM NOFPU].
     pose proof (memory_adapter base opts MA) as AOK.
     destruct (transf_c_program_hw_fast_inv opts NOMEM _ _ _ T)
@@ -1157,27 +1164,20 @@ Proof.
       dunit_of designs u = Some (kd, f) -> k u = existT _ kd e ->
       exists st, krel kd st e /\ kcycle (kreg_width kd) (kd_rule kd) (with_ext (adapter base m) st) <> None)
       by (intros; eapply fast_tick_runs; eauto).
+    assert (AOK2: forall d q r d' k, answer (Genv.symboltbl (erased p1)) d q r d' -> kdev_rel base designs d k ->
+                 exists k', kanswer base designs (Genv.symboltbl (erased p1)) k q r k' /\ kdev_rel base designs d' k') by (intros; eapply answer_sim_f; eauto).
     pose proof (winit base designs tick answer asm lib p1 PCW INI (y O) I) as W0.
-    destruct (wrun base designs tick answer asm lib p1 BOK NREP ANSW SHR TOK AKE RUNS _ _ _ (RUNS0 i0) W0) as [PR W].
-    destruct (wait_forever base designs tick answer asm lib p1 BOK NREP ANSW SHR TOK AKE RUNS (fun n => y (i0 + n)%nat) (fun n => tr (i0 + n)%nat) (fun n => lb (i0 + n)%nat)
-                (STS i0) (FAIRS i0)) as (o & b & SB & EB); [rewrite Nat.add_0_r; exact W|].
-    rewrite Nat.add_0_r in SB.
-    exact (safe_endless base designs tick answer asm lib p1 src (fun o => X base lib o MA) SAFE _ _ _ _ _ (proj1 I) PR SB EB).
+    apply (safe_endless base designs tick answer asm lib p1 src SRC SAFE DETV EV (fst (y O)) tr (proj1 I)). left.
+    exact (wait_forever base designs tick answer asm lib p1 BOK NREP ANSW SHR TOK AKE RUNS y tr lb ST FAIR W0).
   - destruct (transf_c_program_hw_inv _ _ _ T)
       as (? & p2 & p3 & p4 & p5 & p6 & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
     assert (S: ursa_split p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
     pose proof (ursa_split_designs_ok _ _ _ S) as OKD. pose proof (ursa_split_designs_wf _ _ _ S) as WF.
     destruct (hinit base designs OKD asm lib p1 (y O) I) as (b0 & I0 & HI0).
-    assert (AT: forall j, exists b, hinv base designs asm lib p1 (y j) b /\ prun base designs tick answer asm lib p1 (fst (y O)) (seg tr O j) (fst (y j))).
-    { intros j. destruct (hrun base designs OKD WF BOK asm lib p1 _ _ _ (RUNS0 j) _ HI0) as (b & ST2 & HI). exists b. split; [exact HI|].
-      destruct HI0 as (IV & LAG & _). exact (proj1 (fstar_match base designs OKD WF asm lib p1 _ _ _ ST2 IV LAG)). }
-    destruct (AT i0) as (b & HI & PR).
-    destruct (free_forever base designs OKD WF BOK asm lib p1 (fun n => y (i0 + n)%nat) (fun n => tr (i0 + n)%nat) (fun n => lb (i0 + n)%nat)
-                (STS i0) (FAIRS i0)) as (o & b1 & SB & EB).
-    + intros n. destruct (AT (i0 + n)%nat) as (_ & _ & PRN).
-      destruct (safe_run base designs tick answer asm lib p1 src (fun o => X base lib o MA) SAFE _ _ _ (proj1 I) PRN) as (_ & _ & [GO|(o & NR)]); [exact GO|].
-      exfalso. apply ROOM. eauto.
-    + exists b. rewrite Nat.add_0_r. exact HI.
-    + rewrite Nat.add_0_r in SB.
-      exact (safe_endless base designs tick answer asm lib p1 src (fun o => X base lib o MA) SAFE _ _ _ _ _ (proj1 I) PR SB EB).
+    apply (safe_endless base designs tick answer asm lib p1 src SRC SAFE DETV EV (fst (y O)) tr (proj1 I)).
+    apply (free_forever base designs OKD WF BOK asm lib p1 y tr lb ST FAIR); [|exists b0; exact HI0].
+    intros j. destruct (hrun base designs OKD WF BOK asm lib p1 _ _ _ (RUNS0 j) _ HI0) as (b & ST2 & HI).
+    destruct HI0 as (IV & LAG & _). destruct (fstar_match base designs OKD WF asm lib p1 _ _ _ ST2 IV LAG) as (PR & IJ & _).
+    destruct (safe_run base designs tick answer asm lib p1 src SRC SAFE (inv_star base designs OKD WF asm lib p1) (d_follows base designs OKD WF asm lib p1)
+                _ _ _ (proj1 I) PR IJ) as (_ & _ & [GO|NR]); [exact GO|]. exfalso. apply ROOM. eauto.
 Qed.

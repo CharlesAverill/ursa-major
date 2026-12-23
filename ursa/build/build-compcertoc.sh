@@ -132,6 +132,8 @@ if [ -f UrsaTheorem.v ]; then
     check_axioms "$t" UrsaTheorem "$work/allowed-fast.txt"
   done
   check_axioms ursa_circuits UrsaTheorem "$work/choice-allowed-fast.txt"
+  check_axioms ursa_timing UrsaTheorem "$work/choice-allowed-fast.txt"
+  check_axioms unit_store UrsaCoherence "$src/ursa/build/allowed-axioms.txt"
   check_axioms memory_assumption_holds UrsaTheorem "$work/choice-allowed-axioms.txt"
   fast="$fast; theorems for every setting checked"
 fi

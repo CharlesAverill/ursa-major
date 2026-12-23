@@ -43,7 +43,7 @@ a coherent memory and a CompCert-exact FPU):
 | | theorem |
 |---|---|
 | netlists with ports, on their own clock (default) or while the CPU waits (`-fhw-fast`), whole one-file programs, finite runs | **`ursa_hardware`** |
-| the same, infinite runs: with fair clocks, the source runs for ever too | **`ursa_hardware_endless`** |
+| the same, infinite runs with fair clocks: the events, all of them, are a behavior of the source | **`ursa_hardware_endless`** |
 | circuits clocked while the CPU waits, whole one-file programs, all behaviors | `ursa_circuits` |
 | open programs, forward | `ursa_open` |
 | two linked files, forward | `ursa_linked` |

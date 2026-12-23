@@ -63,8 +63,6 @@ Inductive label : Type := Cpu | Clock (u: int) | Busy (u: int).
 
 (** ** Runs without end *)
 
-Definition endless (b: program_behavior) : Prop := match b with Diverges _ | Reacts _ => True | _ => False end.
-
 (** A sequence of runs, of which infinitely many have a step, is a behavior
     without end. *)
 Section ENDLESS.
@@ -110,22 +108,48 @@ Proof.
     replace (Datatypes.S i + n)%nat with (i + Datatypes.S n)%nat by lia. exact N.
 Qed.
 
-Theorem run_endless: exists b, state_behaves L (st O) b /\ endless b.
+Lemma seg_app n: forall i m, seg i (n + m) = seg i n ** seg (i + n)%nat m.
+Proof.
+  induction n as [|n IH]; intros i m; [rewrite Nat.add_0_r; reflexivity|]. cbn [seg Nat.add]. rewrite IH, Eapp_assoc.
+  replace (Datatypes.S i + n)%nat with (i + Datatypes.S n)%nat by lia. reflexivity.
+Qed.
+
+Lemma seg_silent n: forall i, (forall j, (i <= j)%nat -> tr j = E0) -> seg i n = E0.
+Proof. induction n as [|n IH]; intros i Z; [reflexivity|]. cbn [seg]. rewrite (Z i) by lia. apply IH. intros j J. apply Z. lia. Qed.
+
+(** [b] is what this infinite run does: all of its events, and no end. *)
+Definition is_run (b: program_behavior) : Prop :=
+  match b with
+  | Diverges t => exists i, t = seg O i /\ forall j, (i <= j)%nat -> tr j = E0
+  | Reacts T => (forall i, exists j, (i <= j)%nat /\ tr j <> E0) /\ forall i, exists T', T = seg O i *** T'
+  | _ => False
+  end.
+
+Theorem run_endless: exists b, state_behaves L (st O) b /\ is_run b.
 Proof.
   destruct (classic (exists i0, forall j, (i0 <= j)%nat -> tr j = E0)) as [(i0 & Z)|N].
-  - exists (Diverges (seg O i0)). split; [|exact Logic.I]. eapply state_diverges; [exact (run_seg i0 O)|].
+  - exists (Diverges (seg O i0)). split; [|exists i0; auto]. eapply state_diverges; [exact (run_seg i0 O)|].
     apply (run_silent_forever i0 Z). exists i0. split; [lia | apply star_refl].
   - assert (X: forall i, exists n, tr (i + n)%nat <> E0).
     { intros i. apply NNPP. intros H. apply N. exists i. intros j J. apply NNPP. intros K. apply H. exists (j - i)%nat.
       replace (i + (j - i))%nat with j by lia. exact K. }
-    assert (Y: exists T, forever_reactive (Closed.step L) (Closed.globalenv L) (st O) T).
-    { set (nx := fun i => proj1_sig (ClassicalEpsilon.constructive_indefinite_description _ (X i))).
-      assert (NX: forall i, tr (i + nx i)%nat <> E0) by (intros i; exact (proj2_sig (ClassicalEpsilon.constructive_indefinite_description _ (X i)))).
-      set (T := cofix T (i: nat) : traceinf' := Econsinf' (seg i (Datatypes.S (nx i))) (T (i + Datatypes.S (nx i))%nat) (seg_nonempty (nx i) i (NX i))).
-      exists (traceinf_of_traceinf' (T O)). generalize O. cofix CIH. intros i.
+    set (nx := fun i => proj1_sig (ClassicalEpsilon.constructive_indefinite_description _ (X i))).
+    assert (NX: forall i, tr (i + nx i)%nat <> E0) by (intros i; exact (proj2_sig (ClassicalEpsilon.constructive_indefinite_description _ (X i)))).
+    set (T := cofix T (i: nat) : traceinf' := Econsinf' (seg i (Datatypes.S (nx i))) (T (i + Datatypes.S (nx i))%nat) (seg_nonempty (nx i) i (NX i))).
+    assert (U: forall i, traceinf_of_traceinf' (T i) = seg i (Datatypes.S (nx i)) *** traceinf_of_traceinf' (T (i + Datatypes.S (nx i))%nat)).
+    { intros i. rewrite (unroll_traceinf' (T i)) at 1. cbn [T]. apply traceinf_traceinf'_app. }
+    exists (Reacts (traceinf_of_traceinf' (T O))). split; [apply state_reacts; clear U|split].
+    + generalize O. cofix CIH. intros i.
       rewrite (unroll_traceinf' (T i)). cbn [T]. rewrite traceinf_traceinf'_app.
-      eapply forever_reactive_intro; [exact (run_seg _ i) | exact (seg_nonempty _ _ (NX i)) | exact (CIH _)]. }
-    destruct Y as (T & R). exists (Reacts T). split; [apply state_reacts; exact R | exact Logic.I].
+      eapply forever_reactive_intro; [exact (run_seg _ i) | exact (seg_nonempty _ _ (NX i)) | exact (CIH _)].
+    + intros i. destruct (X i) as (n & NE). exists (i + n)%nat. split; [lia | exact NE].
+    + assert (G: forall n i, exists T', traceinf_of_traceinf' (T i) = seg i n *** T').
+      { induction n as [n IH] using lt_wf_ind. intros i. rewrite U. destruct (Nat.le_gt_cases n (Datatypes.S (nx i))) as [LE|GT].
+        - exists (seg (i + n)%nat (Datatypes.S (nx i) - n) *** traceinf_of_traceinf' (T (i + Datatypes.S (nx i))%nat)).
+          rewrite <- Eappinf_assoc, <- seg_app. do 2 f_equal. lia.
+        - destruct (IH (n - Datatypes.S (nx i))%nat ltac:(lia) (i + Datatypes.S (nx i))%nat) as (T' & E). exists T'.
+          rewrite E, <- Eappinf_assoc, <- seg_app. do 2 f_equal. lia. }
+      intros i. apply G.
 Qed.
 
 End ENDLESS.
@@ -226,6 +250,51 @@ Proof.
 Qed.
 
 End TIMING.
+
+(** ** A deterministic program that goes silent for ever has no events
+    after that *)
+Section SILENT.
+
+Variable L: Closed.semantics.
+Hypothesis D: Closed.determinate L.
+
+Lemma silent_only s t s': star (Closed.step L) (Closed.globalenv L) s t s' -> forever_silent (Closed.step L) (Closed.globalenv L) s -> t = E0.
+Proof.
+  induction 1 as [|s1 t1 s2 t2 s3 t A B IH E]; intros F; [reflexivity|]. inversion F as [x y A2 F2]; subst.
+  destruct (Closed.sd_determ_3 D _ _ _ _ A A2) as [-> ->]. rewrite (IH F2). reflexivity.
+Qed.
+
+Lemma silent_back s s': star (Closed.step L) (Closed.globalenv L) s E0 s' -> forever_silent (Closed.step L) (Closed.globalenv L) s' -> forever_silent (Closed.step L) (Closed.globalenv L) s.
+Proof.
+  intros A F. remember E0 as t eqn:T. induction A as [|s1 t1 s2 t2 s3 t A B IH E]; [exact F|].
+  subst. symmetry in E. apply Eapp_E0_inv in E. destruct E as [-> ->]. econstructor; [exact A | exact (IH eq_refl F)].
+Qed.
+
+(** From one state: [t1] and then silence, and more than [t1]. *)
+Lemma silent_runs s ta s1: star (Closed.step L) (Closed.globalenv L) s ta s1 -> forever_silent (Closed.step L) (Closed.globalenv L) s1 -> forall t' s2, star (Closed.step L) (Closed.globalenv L) s (ta ** t') s2 -> t' = E0.
+Proof.
+  induction 1 as [s|s t1 x t2 s1 ta A B IH E]; intros F t' s2 R; [exact (silent_only _ _ _ R F)|]. subst ta.
+  inversion R as [y E1 E2|y u1 x' u2 z u A2 B2 EQ]; subst.
+  - symmetry in E2 || idtac. match goal with X: E0 = _ |- _ => rename X into X0 | X: _ = E0 |- _ => symmetry in X; rename X into X0 end.
+    symmetry in X0. apply Eapp_E0_inv in X0. tauto.
+  - pose proof (Closed.sd_determ_1 D _ _ _ _ _ A A2) as MT.
+    pose proof (Closed.sd_traces D _ _ _ A) as L1. pose proof (Closed.sd_traces D _ _ _ A2) as L2.
+    assert (EE: t1 = u1 /\ (t2 ** t') = u2).
+    { rewrite Eapp_assoc in EQ. destruct t1 as [|e1 t1].
+      - inv MT. auto.
+      - destruct t1; cbn in L1; try lia. destruct u1 as [|e2 u1]; [inv MT|]. destruct u1; cbn in L2; try lia.
+        cbn in EQ. injection EQ as E1 E2. subst. auto. }
+    destruct EE as [<- <-]. assert (x = x') by (eapply (Closed.sd_determ_2 D); eauto). subst x'. exact (IH F _ _ B2).
+Qed.
+
+Lemma two_silent t1 t': program_behaves L (Diverges t1) -> program_behaves L (Diverges (t1 ** t')) -> t' = E0.
+Proof.
+  intros A B. inversion A as [s1 b1 I1 B1|]; subst. inversion B as [s2 b2 I2 B2|]; subst.
+  rewrite (Closed.sd_initial_determ D _ _ I2 I1) in B2. inversion B1; subst. inversion B2; subst.
+  match goal with X: star _ _ _ t1 _, F: forever_silent _ _ _, Y: star _ _ _ (t1 ** t') _ |- _ => exact (silent_runs _ _ _ X F _ _ Y) end.
+Qed.
+
+End SILENT.
 
 Section RUNS.
 
@@ -370,7 +439,7 @@ Qed.
 Theorem kinds_endless (x: nat -> gst) (tr: nat -> trace) (k: nat -> kind):
   fair_kinds k -> (forall i, kstar (k i) (x i) (tr i) (x (Datatypes.S i))) ->
   (forall i, exists j, (i <= j)%nat /\ kplus (k j) (x j) (tr j) (x (Datatypes.S j))) ->
-  exists o b, state_behaves (P zeros) (x O, o) b /\ endless b.
+  exists o b, state_behaves (P zeros) (x O, o) b /\ is_run tr b.
 Proof.
   intros FK RUN MORE. destruct (timing_exists k FK) as (o & OE). exists (o O).
   apply (run_endless (P zeros) (fun i => (x i, o i)) tr).
@@ -433,66 +502,120 @@ Proof. cofix CIH. intros s F. inversion F as [x y A B]; subst. econstructor; [ex
 Lemma reactive_any o1 o2: forall s T, forever_reactive (Closed.step (P o1)) tt s T -> forever_reactive (Closed.step (P o2)) tt s T.
 Proof. cofix CIH. intros s T F. inversion F as [x y t T1 A N B]; subst. econstructor; [exact (star_any o1 o2 _ _ _ A) | exact N | exact (CIH _ _ B)]. Qed.
 
+(** *** The same next to the units' specification *)
+
+Notation V o := (compiled_whole lib p1 (nbproduct_asm (units_of designs) tick2 ans2 (Asm.semantics asm) o)).
+Notation erase := (erase base designs tick2 ans2 asm lib p1 zeros).
+
+Lemma vstep_any o1 o2 s t s': Closed.step (V o1) tt s t s' -> Closed.step (V o2) tt s t s'.
+Proof.
+  intros ST. inversion ST as [x y z ST1 | x q y r z AT EN AF]; subst.
+  - apply cstep_prog. exact ST1.
+  - eapply cstep_env; [exact AT | exact EN | exact AF].
+Qed.
+
+Lemma vstar_any o1 o2 s t s': star (Closed.step (V o1)) tt s t s' -> star (Closed.step (V o2)) tt s t s'.
+Proof. induction 1; [apply star_refl|]. eapply star_step; [eapply vstep_any; eassumption | eassumption | assumption]. Qed.
+
+Lemma vsilent_any o1 o2: forall s, forever_silent (Closed.step (V o1)) tt s -> forever_silent (Closed.step (V o2)) tt s.
+Proof. cofix CIH. intros s F. inversion F as [x y A B]; subst. econstructor; [exact (vstep_any o1 o2 _ _ _ A) | exact (CIH _ B)]. Qed.
+
+Lemma vreactive_any o1 o2: forall s T, forever_reactive (Closed.step (V o1)) tt s T -> forever_reactive (Closed.step (V o2)) tt s T.
+Proof. cofix CIH. intros s T F. inversion F as [x y t T1 A N B]; subst. econstructor; [exact (vstar_any o1 o2 _ _ _ A) | exact N | exact (CIH _ _ B)]. Qed.
+
+(** From [g], with no more events, the run comes to where the program needs
+    a block of memory and there is no room for it. *)
+Definition out_of_room (g: gst) : Prop :=
+  exists s', star (Closed.step (P zeros)) tt (g, zeros) E0 (s', zeros) /\
+    (exists t s2, Closed.step (G zeros) tt (s', zeros) t s2) /\
+    (forall t s2, Closed.step (G zeros) tt (s', zeros) t s2 -> ~ placed base (g_mem s') (g_mem (fst s2))).
+
 Section SAFE.
 
 Variable src: Closed.semantics.
-Hypothesis SRC: forall o, only_source_unless (no_room base designs tick2 ans2 asm lib p1 o) src (P o).
+Hypothesis SRC: forall o, only_source_behaviors src (V o).
 Hypothesis SAFE: forall beh, program_behaves src beh -> not_wrong beh.
+Notation INV := (ginv base designs tick2 ans2 asm lib p1 zeros).
+Hypothesis KEEPS: forall s t s', star (Closed.step (P zeros)) tt s t s' -> INV s -> INV s'.
+Hypothesis FOLLOWS: forall s t v', INV s -> Closed.step (V zeros) tt (erase s) t v' -> exists s', Closed.step (G zeros) tt s t s'.
 
 Lemma init_timing s o1 o2: Closed.initial_state (P o1) (s, o1) -> Closed.initial_state (P o2) (s, o2).
 Proof.
   intros [(q & Q & (I & E & _)) LAY]. split; [|exact LAY]. exists q. split; [exact Q|]. split; [exact I|]. split; [exact E | reflexivity].
 Qed.
 
-(** What the whole-program theorem says of a state that some run reaches. *)
-Theorem safe_run g0 t g:
-  Closed.initial_state (P zeros) (g0, zeros) -> prun g0 t g ->
-  (exists beh, program_behaves src beh /\ behavior_prefix t beh) /\
-  (forall r, Closed.final_state (P zeros) (g, zeros) r -> program_behaves src (Terminates t r)) /\
-  (goes_on g \/ (exists o, no_room base designs tick2 ans2 asm lib p1 o t)).
+Lemma in_source o1 g0 t g o b:
+  Closed.initial_state (P zeros) (g0, zeros) -> star (Closed.step (P zeros)) tt (g0, o1) t (g, o) ->
+  state_behaves (V zeros) (erase (g, o)) b -> program_behaves (V o1) (behavior_app t b).
 Proof.
-  intros I0 PR. destruct (PR zeros) as (o1 & RUN). apply (star_any zeros o1) in RUN. pose proof (init_timing _ _ o1 I0) as I1.
-  assert (BEH: forall b0, state_behaves (P o1) (g, zeros) b0 -> program_behaves (P o1) (behavior_app t b0)).
-  { intros b0 SB. eapply program_runs; [exact I1|]. eapply state_behaves_app; [exact RUN | exact SB]. }
-  split; [|split].
-  - destruct (state_behaves_exists (P o1) (g, zeros)) as (b0 & SB).
-    destruct (only_source_safe _ _ _ (SRC o1) SAFE _ (BEH _ SB)) as [B | (t1 & E & _ & b1 & B1 & PF)].
-    + eexists. split; [exact B | exists b0; reflexivity].
-    + exists b1. split; [exact B1|]. destruct PF as (b2 & ->).
-      destruct b0; cbn in E; inv E. exists (behavior_app t0 b2). rewrite <- behavior_app_assoc. reflexivity.
-  - intros r F.
-    assert (B: program_behaves (P o1) (Terminates t r)).
-    { eapply program_runs; [exact I1|]. eapply state_terminates; [exact RUN | exact F]. }
-    destruct (only_source_safe _ _ _ (SRC o1) SAFE _ B) as [B1 | (t1 & E & _)]; [exact B1 | discriminate E].
-  - destruct (classic (goes_on g)) as [GO|NG]; [left; exact GO | right].
-    exists o1. unfold goes_on in NG. apply not_all_ex_not in NG. destruct NG as (s' & N).
-    apply imply_to_and in N. destruct N as [RUN2 N]. apply not_or_and in N. destruct N as [NF NS].
-    assert (GW: program_behaves (P o1) (Goes_wrong t)).
-    { eapply program_runs; [exact I1|]. eapply state_goes_wrong.
-      - eapply star_trans; [exact RUN | exact (star_any zeros o1 _ _ _ RUN2) | symmetry; apply E0_right].
-      - intros t' s2 X. apply NS. exists t', s2. exact (step_any o1 zeros _ _ _ X).
-      - intros r X. apply NF. exists r. exact X. }
-    destruct (only_source_safe _ _ _ (SRC o1) SAFE _ GW) as [B | (t1 & E & NR & _)].
-    + destruct (SAFE _ B).
-    + inv E. exact NR.
+  intros I0 RUN SB. pose proof (init_timing _ _ o1 I0) as I1.
+  eapply program_runs; [exact (init_erase base designs tick2 ans2 asm lib p1 o1 _ (proj1 I1))|].
+  eapply state_behaves_app; [exact (vstar_any zeros o1 _ _ _ (star_erase base designs tick2 ans2 asm lib p1 zeros _ _ _ RUN))|].
+  inversion SB as [t0 s0 r0 A B|t0 s0 A B|T A|t0 s0 A B C]; subst.
+  - eapply (state_terminates (V o1)); [exact (vstar_any zeros o1 _ _ _ A) | exact B].
+  - eapply (state_diverges (V o1)); [exact (vstar_any zeros o1 _ _ _ A) | exact (vsilent_any zeros o1 _ B)].
+  - apply (state_reacts (V o1)). exact (vreactive_any zeros o1 _ _ A).
+  - eapply (state_goes_wrong (V o1)); [exact (vstar_any zeros o1 _ _ _ A) | intros t1 s1 X; exact (B t1 s1 (vstep_any o1 zeros _ _ _ X)) | exact C].
 Qed.
 
-(** What the whole-program theorem says of an infinite run. *)
-Theorem safe_endless g0 t g o b:
-  Closed.initial_state (P zeros) (g0, zeros) -> prun g0 t g -> state_behaves (P zeros) (g, o) b -> endless b ->
-  exists beh, program_behaves src beh /\ endless beh /\ behavior_prefix t beh.
+(** What the whole-program theorem says of a state that some run reaches. *)
+Theorem safe_run g0 t g:
+  Closed.initial_state (P zeros) (g0, zeros) -> prun g0 t g -> INV (g, zeros) ->
+  (exists beh, program_behaves src beh /\ behavior_prefix t beh) /\
+  (forall r, Closed.final_state (P zeros) (g, zeros) r -> program_behaves src (Terminates t r)) /\
+  (goes_on g \/ out_of_room g).
 Proof.
-  intros I0 PR SB EB. destruct (PR o) as (o1 & RUN). apply (star_any zeros o1) in RUN. pose proof (init_timing _ _ o1 I0) as I1.
-  assert (SB1: state_behaves (P o1) (g, o) b).
-  { inv SB; try contradiction.
-    - eapply (state_diverges (P o1)); [exact (star_any zeros o1 _ _ _ H) | exact (silent_any zeros o1 _ H0)].
-    - apply (state_reacts (P o1)). exact (reactive_any zeros o1 _ _ H). }
-  assert (B: program_behaves (P o1) (behavior_app t b)).
-  { eapply program_runs; [exact I1|]. eapply state_behaves_app; [exact RUN | exact SB1]. }
-  assert (E2: endless (behavior_app t b)) by (destruct b; try contradiction; exact Logic.I).
-  destruct (only_source_safe _ _ _ (SRC o1) SAFE _ B) as [B1 | (t1 & E & _)].
-  - exists (behavior_app t b). split; [exact B1|]. split; [exact E2 | exists b; reflexivity].
-  - rewrite E in E2. contradiction.
+  intros I0 PR IG. destruct (PR zeros) as (o1 & RUN).
+  assert (BEH: forall b0, state_behaves (V zeros) (erase (g, zeros)) b0 -> program_behaves src (behavior_app t b0)).
+  { intros b0 SB. apply (proj2 (SRC o1) SAFE). eapply in_source; eauto. }
+  split; [|split].
+  - destruct (state_behaves_exists (V zeros) (erase (g, zeros))) as (b0 & SB). eexists. split; [exact (BEH _ SB) | exists b0; reflexivity].
+  - intros r F. rewrite <- (E0_right t). apply (BEH (Terminates E0 r)).
+    eapply state_terminates; [apply star_refl | exact (proj1 (final_erase base designs tick2 ans2 asm lib p1 zeros _ _) F)].
+  - destruct (classic (goes_on g)) as [GO|NG]; [left; exact GO | right].
+    unfold goes_on in NG. apply not_all_ex_not in NG. destruct NG as (s' & N).
+    apply imply_to_and in N. destruct N as [RUN2 N]. apply not_or_and in N. destruct N as [NF NS].
+    exists s'. split; [exact RUN2|].
+    destruct (classic (exists t1 s2, Closed.step (G zeros) tt (s', zeros) t1 s2)) as [CAN|CANT].
+    + split; [exact CAN|]. intros t1 s2 X PL. apply NS. exists t1, s2. split; [exact X | exact PL].
+    + exfalso. apply (SAFE (behavior_app t (Goes_wrong E0))). apply BEH.
+      eapply state_goes_wrong; [exact (star_erase base designs tick2 ans2 asm lib p1 zeros _ _ _ RUN2) | |].
+      * intros t1 v X. apply CANT. destruct (FOLLOWS _ _ _ (KEEPS _ _ _ RUN2 IG) X) as (s2 & Y). eauto.
+      * intros r X. apply NF. exists r. exact (proj2 (final_erase base designs tick2 ans2 asm lib p1 zeros _ _) X).
+Qed.
+
+(** *** Infinite runs *)
+
+Hypothesis DET: Closed.determinate (V zeros).
+Hypothesis EVERY: forall o beh, program_behaves (V o) beh -> program_behaves (V zeros) beh.
+
+(** The events of an infinite run of the hardware, [tr], are all those of a
+    behavior of the source, which has no end either.  The run is one of
+    the waiting system, or for later and later parts of it the waiting
+    system can go silent there for ever. *)
+Theorem safe_endless g0 (tr: nat -> trace):
+  Closed.initial_state (P zeros) (g0, zeros) ->
+  (exists o b, state_behaves (P zeros) (g0, o) b /\ is_run tr b) \/
+  (forall n, exists j o, (n <= j)%nat /\ state_behaves (P zeros) (g0, o) (Diverges (seg tr O j))) ->
+  exists beh, program_behaves src beh /\ is_run tr beh.
+Proof.
+  intros I0 [(o & b & SB & IR)|DIV].
+  - exists b. split; [|exact IR]. apply (proj2 (SRC o) SAFE). replace b with (behavior_app E0 b) by apply behavior_app_E0.
+    eapply in_source; [exact I0 | apply star_refl|].
+    inversion SB as [t0 s0 r0 A B|t0 s0 A B|T A|t0 s0 A B C]; subst; try contradiction.
+    + eapply (state_diverges (V zeros)); [exact (star_erase base designs tick2 ans2 asm lib p1 zeros _ _ _ A) | exact (silent_erase base designs tick2 ans2 asm lib p1 zeros _ B)].
+    + apply (state_reacts (V zeros)). exact (reactive_erase base designs tick2 ans2 asm lib p1 zeros _ _ A).
+  - assert (DV: forall n, exists j, (n <= j)%nat /\ program_behaves (V zeros) (Diverges (seg tr O j))).
+    { intros n. destruct (DIV n) as (j & o & LE & SB). exists j. split; [exact LE|]. apply (EVERY o).
+      change (Diverges (seg tr O j)) with (behavior_app E0 (Diverges (seg tr O j))).
+      eapply in_source; [exact I0 | apply star_refl|]. inversion SB as [t0 s0 r0 A B|t0 s0 A B|T A|t0 s0 A B C]; subst.
+      eapply (state_diverges (V zeros)); [exact (star_erase base designs tick2 ans2 asm lib p1 zeros _ _ _ A) | exact (silent_erase base designs tick2 ans2 asm lib p1 zeros _ B)]. }
+    destruct (DV O) as (j0 & _ & B0). exists (Diverges (seg tr O j0)). split; [exact (proj2 (SRC zeros) SAFE _ B0)|].
+    exists j0. split; [reflexivity|]. intros i LE. destruct (DV (Datatypes.S i)) as (j & LJ & BJ).
+    replace j with (j0 + (j - j0))%nat in BJ by lia. rewrite seg_app in BJ. cbn [Nat.add] in BJ.
+    pose proof (two_silent _ DET _ _ B0 BJ) as Z. replace (j - j0)%nat with ((i - j0) + Datatypes.S (j - Datatypes.S i))%nat in Z by lia.
+    rewrite seg_app in Z. apply Eapp_E0_inv in Z. destruct Z as [_ Z]. cbn [seg] in Z. apply Eapp_E0_inv in Z. destruct Z as [Z _].
+    replace (j0 + (i - j0))%nat with i in Z by lia. exact Z.
 Qed.
 
 End SAFE.
