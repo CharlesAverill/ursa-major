@@ -300,13 +300,16 @@ for Bambu, was not run):
   hundreds of conflicts in a few rounds and stays there, so the wires are
   too dense in places.
 
-  A good part of the reason is the port to the CPU, through which every
-  register can be read and written, though these programs, without
-  upcalls, use only the status, the command and the return value. An
-  experiment on the Verilog, with only those on the port (one seed, 7
-  minutes): 2mm routes, at 34.5 MHz; gesummv routes, at 34.6 MHz, with
-  13,715 LUTs instead of 19,038; mvt and jacobi-2d still don't. The
-  compiler does not do this yet.
+  A part of the reason was the port to the CPU, through which every
+  register could be read and written, though these programs use only a few
+  of them that way. Since then the compiler puts only those on it (often 1
+  instead of 20 or 30), and proves that it is enough. Trying the 12 again:
+  - 2mm (34 MHz), gesummv (38 MHz) and heat-3d (35 MHz) now route, the last
+    two with the first seed;
+  - 3mm, with three seeds, and adi, with two, still don't;
+  - the other seven are not done yet.
+
+  The table and the averages above are from before this change.
 
 ## Synthesis
 
