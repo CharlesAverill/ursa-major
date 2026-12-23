@@ -8,10 +8,31 @@ Entries marked *(unread, from abstract)* are papers I have only seen the
 abstract/summary of; if you can send me the PDF, see `docs/papers-wanted.md`.
 
 Ursa Major = CompCert fork that compiles functions marked
-`__attribute__((hardware))` to Kôika rule-based hardware, replaces their
-bodies in the software image with MMIO driver stubs, and (eventually) proves
-that the composed CPU + accelerator system has the same observable behavior
-(CompCert event traces) as the original C program.
+`__attribute__((hardware))` to Kôika circuits, replaces their bodies in the
+software with MMIO driver stubs, and proves that the CPU next to the circuits
+has the observable behavior (CompCert event traces) of the C program
+([models.md](models.md), [correctness.md](correctness.md)).
+
+---
+
+## 0. The closest work, side by side
+
+What each has that we don't is in the third column.
+
+| work | what is proved | what it has that we don't | what we have that it doesn't |
+|---|---|---|---|
+| **Lightbulb** (PLDI 2021) | the I/O of a program on a processor meets a specification of the application | a verified processor, with a pipeline. One flat memory of bytes, code included. A proof that the program is right, not only its compilation. It ran on an FPGA | hardware made from the program. C with CompCert's semantics. A theorem about infinite runs: the Kami processor is not proved ever to execute an instruction, and the paper says so |
+| **CakeML on Silver** (PLDI 2019) | a verified compiler's output, as bytes, on a verified processor, down to Verilog's semantics | a verified processor. Machine code on a memory of bytes. A target with a semantics of Verilog, where ours is Kôika's netlist and its printer is trusted. It ran on an FPGA | hardware made from the program. (Neither has a pipeline: Silver has none) |
+| **Silver Oak** (PLARCH 2023, code) | a driver compiled by Bedrock2's compiler, on RISC-V's ISA next to a circuit, computes the right result | RISC-V machine code on bytes. A device whose clock is free, with any number of cycles in each CPU instruction. That the driver ends | the driver and circuit come from one C function. Events, infinite runs, calls from the circuit to the CPU |
+| **CertiKOS drivers** (PLDI 2016) | an interruptible kernel and its handwritten drivers | interrupts. Devices that act on their own and talk to each other | circuits: their devices are models. A compiler that makes device and driver |
+| **CompCertO, CompCertOC** (PLDI 2021, 2025) | a compiler of open C components | CompCertOC: several threads. We leave its thread linking out | devices, and hardware at the bottom |
+| **Compositional CompCert** (POPL 2015) | a separate compiler from Clight to x86, for modules in different languages that share memory | modules that all take part in one memory, with any language that has interaction semantics | hardware, and the time of its clock |
+| **Vericert** (OOPSLA 2021, PLDI 2024) | whole C programs to Verilog | memory on the chip, inside the theorem. Verilog's semantics as the target. Hyperblocks, checked with a verified SAT-based validator. Smaller circuits that all route | calls to software, I/O, globals, a CPU. Behavior beyond the final value |
+
+So Lightbulb, Silver and Silver Oak give up generated hardware and get a
+machine that is concrete to the bytes. We give up the concrete machine (the
+CPU is CompCert's assembly semantics) and get hardware that the compiler
+makes for each program. None of the works here has both.
 
 ---
 
@@ -37,10 +58,7 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
   semantics: it is *called* with arguments, it *suspends at external calls*
   (e.g. `printf`, loads/stores to shared memory) which the software side
   services, and it *returns*. Our "upcall" protocol (see `docs/design.md`) is
-  a hardware realization of `at_external`/`after_external`. The proof plan
-  (`docs/correctness.md`) states the hardware-side obligation as a structured
-  simulation between the RTL function's interaction semantics and the Kôika
-  device's interaction semantics as observed through MMIO.
+  a hardware realization of `at_external`/`after_external`.
 * **Difference:** CompComp links modules that all run on the *same* machine
   and share one memory; we link a CPU-side Asm module with a device whose
   "memory" is a set of Kôika registers and which reaches CPU memory only via
@@ -51,10 +69,6 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
   CompCert's Coq development is not reused: it targets CompCert 2.x and
   Coq 8.4 and is unmaintained. Instead, its maintained successor
   **CompCertO** (below) is ported and built upon.
-* *Note:* the goal statement mentions Gordon Stewart's work on composing
-  CompCert compilations — this is that line of work. If there is a more
-  recent Stewart paper you had in mind (e.g. from Ohio University) please
-  point me at it; I could not find one specifically about hardware.
 
 ### Beringer, Stewart, Dockins, Appel — Verified Compilation for Shared-Memory C (ESOP 2014)
 <https://www.cs.princeton.edu/~appel/papers/shmemc.pdf>
@@ -64,28 +78,40 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
   hardware unit is an uncompiled (from the CPU's point of view) environment
   that touches CPU memory only via well-defined external interactions.
 
-### CertiKOS device drivers — Chen, Wu, Shao, Lockerman, Gu (PLDI 2016)
+### CertiKOS device drivers — Chen, Wu, Shao, Lockerman, Gu (PLDI 2016; JAR 2018)
+"Toward Compositional Verification of Interruptible OS Kernels and Device Drivers".
+<https://www.cs.columbia.edu/~rgu/publications/pldi16-chen.pdf>
 
-* Verifies interruptible kernels and device drivers. Devices are state
-  machines next to the CPU, with their state in the abstract state that
-  the layers thread through the code, and they act on their own.
-* **Closest prior use of the same idea**: passing a device's state along
-  with the program's. There it serves to verify handwritten drivers for
-  given devices. Here the device is generated from the program by the
-  compiler, calls back into it, and is related to a circuit; and the state
-  is in CompCertO's queries and replies, so that a compiler's simulation
-  lifts as it is. Their devices are more general in one way: they raise
-  interrupts and act while the program does something else, which
-  `device_lift` excludes.
+* **What:** an interruptible kernel with drivers for a serial port and the
+  interrupt controllers, in Coq. Devices are state machines next to the CPU,
+  and the drivers are handwritten and verified against abstract devices.
+* **The same idea as ours about time:** a device runs concurrently, but its
+  model makes one large step when the CPU reads or writes it, since the CPU
+  can't see the states in between. The paper argues this when it sets up the
+  model. We prove it, for default units: `ursa_free_clock` goes from a unit
+  that has cycles at any moment to one that catches up when the CPU looks.
+* **They have:** interrupts, devices that act while the program does
+  something else, and devices that interact with each other. `device_lift`
+  excludes a device that acts while no call waits for it.
+* **We have:** a device that the compiler makes, down to its netlist, and
+  that calls back into the program. Their hardware is assumed to be as its
+  model.
 
 ### CakeML on Silver — Lööw, Kumar, Tan, Myreen, Norrish, Abrahamsson, Fox (PLDI 2019)
+"Verified Compilation on a Verified Processor".
+<https://trustworthy.systems/publications/full_text/Loow_KTMNAF_19.pdf>
 
-* A verified compiler on a verified processor, down to Verilog: one
-  theorem from the source program to the hardware that runs it.
-* The hardware is one fixed processor. Here it is generated per program,
-  next to a processor that is not verified. Their machine code runs on a
-  memory of bytes that the hardware has; ours stops at CompCert's assembly
-  semantics, with blocks.
+* **What:** a verified compiler on a verified processor, down to Verilog, in
+  HOL4: one theorem from the source program to the hardware that runs it.
+  It ran on a PYNQ board.
+* **They have:** machine code on a memory of bytes. Ours stops at CompCert's
+  assembly semantics, with blocks. Running out of memory is an outcome in
+  both theorems.
+* **We have:** hardware generated per program, next to a processor that is
+  not verified. Silver is one fixed processor. It has no pipeline.
+* **Trusted there:** the memory module, the glue to the board's buses, and a
+  script on the board's ARM core that does the I/O. Like our bus, the
+  connection to the board is outside the theorem.
 
 ### CompCertX / Stack-Aware CompCert — Wang, Wilke, Shao (POPL 2019); CertiKOS
 <https://flint.cs.yale.edu/shao/papers/sacc.pdf>
@@ -124,20 +150,20 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
   + memory, `Asm` = register file + memory), and the correctness theorem is a
   **simulation convention** between source and target interfaces. Based on
   game semantics.
-* **Reuse: Ursa Major builds on CompCertO.** Its framework (language
-  interfaces, open semantics, forward simulations with conventions,
-  vertical and horizontal composition) is ported from the maintained fork
-  (SJTU-PLV/CompCert, branch `Direct-CompCertv3.13`, CompCert 3.13 / Coq
-  ≤ 8.16) to CompCert master and Rocq 9.3, in `ursa/theories/
-  {LanguageInterface,OpenSmallstep,OpenLinking}.v`.
-  - The program with stubs, together with its hardware units, is an open
-    component at the C interface `li_c`. Ursa Major adds a *device
-    product* operator that encapsulates the units' private state and
-    answers MMIO calls. It is proved to preserve open simulations, so the
-    split, verified once at RTL, composes with any CompCertO-style
-    verified back end.
-  - The main simulation is stated (admitted, with a plan).
-  - Details are in `docs/correctness.md` §1b.
+* **Reuse: Ursa Major builds on CompCertO**, through CompCertOC (below). An
+  earlier port of its framework to plain CompCert is in `ursa/theories`, for
+  the split on AArch64 and RV64.
+* **It already has the picture of a device as a component.** Its Example 1.1
+  is a driver for a network card, and Example 3.10 composes the compiled
+  driver with models of the I/O primitives and of the card,
+  `Asm(p') ∘ σ_io' ∘ σ_NIC`. The authors add that it is unclear whether
+  their model captures the complexity or the concurrency of hardware.
+* **What `device_lift` adds:** the device's state is in the queries and
+  replies (`li_dev`) instead of hidden in a component below. So a call that
+  comes back into the program from outside finds the device as it was left.
+  The relation of the two devices has to survive every call (`dr_acc`).
+  This is CompCertO's treatment of memory, applied to a device; the proof is
+  short.
 
 ### Fully Composable and Adequate Verified Compilation with Direct Refinements between Open Modules — Zhang, Wang, Wu, Koenig, Shao (POPL 2024)
 <https://arxiv.org/pdf/2302.12990>
@@ -146,8 +172,9 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
   that our end-to-end theorem can be stated with a single, simple
   convention at the HW/SW boundary rather than CompCertO's full stack.
 
-### CompCertOC — Zhang, Wang, Liang, Shao (PLDI 2025): "Compositional Compiler Correctness for Concurrent Open Modules"
-<https://flint.cs.yale.edu/flint/publications/compcertoc-tr.pdf> ·
+### CompCertOC — Zhang, Wang, Liang, Shao (PLDI 2025)
+"CompCertOC: Verified Compositional Compilation of Multi-threaded Programs with Shared Stacks",
+doi:10.1145/3729276. Technical report: <https://flint.cs.yale.edu/flint/publications/compcertoc-tr.pdf> ·
 artifact: SJTU-PLV/compcertoc-pldi25-artifact
 * CompCertO extended with *big-step* simulations (`GS.forward_simulation`)
   whose worlds are accessible from one external call to the next. This
@@ -161,7 +188,8 @@ artifact: SJTU-PLV/compcertoc-pldi25-artifact
   (`cc_compcert = ro @ wt_c @ cc_c_asm_injp_new @ asm_ext`) is used
   unchanged.
 * Concurrency between the CPU and the units is still modelled
-  sequentially: the CPU thread is blocked in the stub while a unit runs.
+  sequentially: there is one CPU thread, which only polls while a unit runs.
+  The units' clock is free for default units (`ursa_free_clock`).
 
 ### Patterson & Ahmed — The Next 700 Compiler Correctness Theorems (ICFP 2019); Linking types (SNAPL 2017)
 * Taxonomy of compositional compiler correctness theorems. Used to
@@ -174,9 +202,8 @@ artifact: SJTU-PLV/compcertoc-pldi25-artifact
   systems with *events at their boundaries*, combined by *wrappers* that
   translate between languages' events. **Reuse:** our "MMIO wrapper" that
   translates C call/return events into MMIO register writes/reads is
-  precisely a DimSum-style wrapper; DimSum's design is the cleanest model
-  for stating the HW/SW interop semantics. We may borrow its definitions
-  (they are in Coq/Iris) for the formal "MMIO linking" operator.
+  close to a DimSum-style wrapper. Its definitions (in Coq/Iris) are not
+  used: the operator here is CompCertO-style (`UrsaDevice.product`).
 
 ### Wang, Cuellar, Chlipala — Compiler Verification Meets Cross-Language Linking via Data Abstraction (OOPSLA 2014)
 <https://people.csail.mit.edu/wangpeng/bedrock-comp.pdf>
@@ -187,10 +214,10 @@ artifact: SJTU-PLV/compcertoc-pldi25-artifact
 ### Kang, Hur, Mansky, Garbuzov, Zdancewic, Vafeiadis — A Formal C Memory Model Supporting Integer-Pointer Casts (PLDI 2015)
 * The *quasi-concrete* memory model: blocks are logical until their
   address is taken (cast to an integer), then they become concrete.
-  This is the most promising answer to our pointer question
-  (correctness.md §4): a hardware unit receives pointers as 64-bit
-  integers, which in this model is a cast that *realizes* the block;
-  the stub's upcall converts them back. Option 2 of correctness.md §4.
+  A hardware unit receives pointers as 64-bit integers, which in this model
+  is a cast that *realizes* the block; the stub's upcall converts them back.
+  Not used: the theorems give every block an address (`base`) and keep
+  CompCert's memory model (correctness.md §4).
 
 ### CompCertS — Besson, Blazy, Wilke (ITP 2015, JAR 2019)
 * CompCert with *symbolic values* and a memory model where pointer bits
@@ -207,23 +234,36 @@ Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/ver
 * **What:** Verified C → Verilog HLS **built on CompCert**: CompCert front
   end down to RTL, then RTL → HTL (a finite-state-machine-with-datapath IR,
   one FSM state per RTL CFG node, a register per RTL pseudo-register, the
-  stack frame as a RAM) → Verilog. Forward simulation proven in Coq.
-  Follow-ups add scheduling (translation-validated) and resource sharing.
-* **Reuse:** We take Vericert's **compilation scheme** almost verbatim:
+  stack frame as a RAM) → Verilog. Proved in Coq, with a semantics of
+  Verilog ported from Lööw and Myreen's. Function calls are inlined;
+  recursion, function pointers, globals, floats and 64-bit integers are not
+  supported.
+* **Follow-ups:** hyperblock scheduling (Herklotz & Wickerson, PLDI 2024,
+  doi:10.1145/3656455), checked by a verified validator that uses a SAT
+  solver: 2.1× faster circuits. Sharing of whole functions (Vericert-Fun:
+  Pardalos, Herklotz & Wickerson, FCCM 2022,
+  doi:10.1109/FCCM53951.2022.9786208), where the paper says that the
+  extension of the proof is work in progress.
+* **Reuse:** We take Vericert's **compilation scheme** almost verbatim for default units:
   `RTL → FSMD`. Our IR "HTL-like" layer is expressed directly as a Kôika
   rule (one `state` register + one register per RTL pseudo-register, a
   single rule that does a `match state` and executes one RTL instruction per
-  cycle). We also reuse Vericert's proof structure (match_states relating
-  RTL `State`/`Callstate`/`Returnstate` with FSM state register + register
-  file) for the RTL→Kôika simulation (`docs/correctness.md` §4).
+  cycle). The invariant is like Vericert's too: the FSM's state register is at
+  the RTL node, and the registers agree (`docs/correctness.md` §2.3).
+* **What it has that we don't:** the memory is on the chip and in the
+  theorem; ours is assumed. The target is a semantics of Verilog. Its
+  circuits for PolyBench are smaller (ours have 4.1× the LUTs, with the bus
+  wrapper) and all route; 6 of our 27 don't
+  ([comparison](../comparison/README.md)).
 * **Difference:** (1) Vericert compiles *whole programs* (main must be
-  hardware; no calls to external functions, no printf). We compile
+  hardware; no calls to external functions, no printf), so its theorem is
+  about the final value, not about events. We compile
   *individual functions* and need the HW/SW boundary, MMIO and event
   forwarding. (2) We target Kôika rather than Verilog so that we can reuse
   Kôika's *verified* compiler from rules to circuits, and Kôika's
   cycle-accurate simulator (Cuttlesim). (3) Vericert's memory = on-chip
-  RAM for the stack only; we additionally model *shared CPU memory*
-  accessed by upcalls.
+  RAM for the stack only. Our units use the *CPU's memory*: by upcalls
+  (default), or through an adapter (`-fhw-fast`).
 * License note: Vericert is GPL-3.0; Kôika is LGPL-2.1; CompCert is
   INRIA non-commercial, with some files also under LGPL-2.1. We reuse
   Vericert's *design* only, not its code.
@@ -255,14 +295,24 @@ Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/ver
   CompCert's event traces and informs how we expose upcalls of the device
   as labels.
 
+### Graphiti — Herklotz, Elakhras, Camaioni et al. (ASPLOS 2026)
+"Graphiti: Formally Verified Out-of-Order Execution in Dataflow Circuits".
+<https://vca.epfl.ch/papers/asplos26_fvo.pdf>
+* Rewrites of dataflow circuits, proved in Lean 4, for dynamically scheduled
+  HLS. It verifies an optimization of circuits, not a compiler from C, and
+  compares with Vericert. Out-of-order execution is far beyond what our
+  units do. *(from the abstract)*
+
 ### Other HLS verification
 * LegUp (Canis et al., FPGA 2011 / TECS 2013): *hybrid flow* — user picks C
   functions to accelerate, rest runs on a soft processor; accelerators and
   CPU share memory over a bus. **This is the unverified ancestor of exactly
   our user model** (function-granularity partitioning, attribute/config
   marking). Nymble (TU Darmstadt) does sub-function partitioning.
-* Translation validation of HLS (e.g. Kundu, Lerner, Gupta 2008; Melchert
-  et al. FMCAD 2025 for CGRA compilers). *(from abstracts)*
+* Translation validation of HLS (e.g. Kundu, Lerner, Gupta 2008).
+  Melchert, Terrill, Perez-Lopez, Barrett, Raina (FMCAD 2025) validate a
+  compiler for a CGRA across its software and hardware, for each program,
+  with a solver. *(from abstracts)*
 * 3LA / D2A (Huang et al., TODAES 2024): instruction-level abstractions
   (ILA) as a *formal SW/HW interface* for accelerators. Our MMIO protocol
   plays the role of their ILA; we could export an ILA-style spec of each
@@ -275,17 +325,88 @@ Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/ver
 ### Lightbulb — Erbsen, Gruetter, Choi, Wood, Chlipala (PLDI 2021)
 "Integration Verification across Software and Hardware for a Simple Embedded System".
 <https://adam.chlipala.net/papers/LightbulbPLDI21/>
-* **What:** Bedrock2 program + verified compiler + Kami RISC-V processor,
-  one Coq theorem. **MMIO is modeled as a trace of I/O events** (load/store
-  to device addresses with values) — the *interface* both the software
-  proof and the hardware proof agree on.
-* **Reuse:** The idea of making MMIO *trace events* the meeting point
-  between the SW and HW proofs. In CompCert, `volatile` loads/stores to
-  global symbols already produce `Event_vload`/`Event_vstore` trace events —
-  so our stubs perform MMIO with volatile accesses, and the MMIO trace is
-  part of the CompCert trace of the *compiled* program. The proof then
-  shows the "MMIO-projection" of the trace is accepted by the device model
-  and the remaining (I/O) events coincide with the source program's.
+* **What:** a Bedrock2 program, its verified compiler and a RISC-V processor
+  in Kami, in one Coq theorem: every I/O trace of the processor is a prefix
+  of one that the application's specification allows. MMIO to the network
+  card is a trace of I/O events, which the proofs of software and hardware
+  share. The card itself is not verified.
+* **They have:** a verified processor with a four-stage pipeline and an
+  instruction cache. A flat, finite memory of bytes that holds code and data;
+  our CPU is CompCert's assembly semantics, with blocks. A specification of
+  what the application does. It ran on an FPGA.
+* **We have:** hardware made from the program, and progress. Kami's
+  specification has no liveness, so by the proofs alone their processor may
+  never execute an instruction, which the paper says. `ursa_hardware_endless`
+  is about infinite runs, with fair clocks as an assumption.
+* **Neither has** interrupts, several cores or DMA. Their interface for
+  external calls could model DMA, by the paper; it is not done.
+* **Difference in MMIO:** theirs is external, so it is in the trace. Ours is
+  inside the system: the units answer it, and it is no event.
+
+### Silver Oak — Google Research (PLARCH 2023 talk; <https://github.com/project-oak/silveroak>)
+* **What:** drivers in Bedrock2 and circuits in Cava, a structural HDL in
+  Coq, for parts of OpenTitan (AES, HMAC). Driver and circuit replaced the
+  originals in OpenTitan.
+* **The closest theorem to ours about time.**
+  `bedrock2_and_cava_system_correct`
+  (`firmware/RiscvMachineWithCavaDevice/Bedrock2ToCava.v`): a compiled
+  driver on RISC-V's ISA next to a circuit ends, with the result that was
+  proved of its source. In each CPU instruction the circuit has any number
+  of cycles (`sched: nat -> nat`, universally quantified), and the CPU polls
+  a status that can say busy. So it has a device on its own clock next to
+  compiled software, which is what `ursa_free_clock` has.
+* **They have:** RISC-V machine code on bytes, the bus protocol (TileLink)
+  in the model, and termination.
+* **We have:** the circuit and the driver from one C function; circuits that
+  call the CPU, re-entrantly; programs with events, that need not end. Their
+  proof is per device: someone writes the driver, the circuit, and the
+  state machine between them.
+* The parts are at different stages: `Bedrock2StateMachineToCavaHmac.v` has
+  axioms and an `Admitted` instance (seen 2026-12-23). The CPU is the ISA's
+  semantics, not a processor.
+
+### Verified emulation of a missing instruction — Gruetter, Bourgeat, Chlipala (ITP 2024)
+"Verifying Software Emulation of an Unsupported Hardware Instruction",
+doi:10.4230/LIPIcs.ITP.2024.17.
+* A RISC-V machine without a multiplier traps, and a handler computes the
+  product. Programs behave as on a machine that has it. In Coq, down to
+  machine code.
+* **The closest prior work to our upcalls:** hardware that hands an
+  instruction to software and goes on, proved transparent. There, one
+  instruction of a fixed CPU, whose handler is handwritten and runs on that
+  same CPU. Here, any RTL instruction of a generated circuit, calls
+  included, so the handler can re-enter the circuit.
+
+### Knox and Parfait — Athalye et al. (OSDI 2022, SOSP 2024)
+"Verifying Hardware Security Modules with Information-Preserving Refinement"
+(Athalye, Kaashoek, Zeldovich); "Modular Verification of Secure and
+Leakage-Free Systems" (Athalye, Corrigan-Gibbs, Kaashoek, Tassarotti,
+Zeldovich, doi:10.1145/3694715.3695956).
+* Security modules whose software and processor (Ibex, PicoRV32) are verified
+  together, down to the wires in each cycle: nothing leaks, not by timing
+  either. Parfait compiles the C with CompCert. We say nothing about timing
+  or leaks. Their hardware is fixed and given; there is no generated circuit.
+
+### Correct hardware/software partitioning by algebra
+* Silva, Sampaio & Barros, "A Constructive Approach to Hardware/Software
+  Partitioning", Formal Methods in System Design 24(1), 2004,
+  doi:10.1023/B:FORM.0000004787.52329.98: a program in occam is split
+  automatically, by laws that preserve its meaning.
+* Qin, He, Qiu & Zhang, "An Algebraic Hardware/Software Partitioning
+  Algorithm", J. Computer Science and Technology 17(3), 2002,
+  doi:10.1007/BF02947306: the same aim, with a program algebra.
+* **The oldest work with our goal**: split one program between hardware and
+  software, and prove the split correct. So "the first verified partitioning"
+  is not a claim to make. As far as their abstracts say, the proofs are
+  algebraic laws at the level of source languages. We have not found a
+  mechanized one, or one that reaches netlists and assembly.
+  *(from abstracts)*
+
+### Cache coherence — Hemiola: Choi, Chlipala, Arvind (CAV 2022)
+<https://adam.chlipala.net/papers/HemiolaCAV22/>
+* Hierarchical MSI and MESI protocols, proved in Coq and synthesized. This is
+  the kind of proof that would discharge what we assume of a board's memory
+  for `-fhw-fast`: that a unit's load sees the CPU's stores.
 
 ### Interaction Tree Semantics for RISC-V: Bridging Compiler and Hardware Verification — Kan & Ertel (arXiv 2605.04933, 2026)
 <https://arxiv.org/abs/2605.04933>
@@ -302,9 +423,6 @@ Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/ver
   Kôika bridge (correctness.md §5): run Kôika's interpreter on the
   converted rule and relate it bitwise to `kcycle`; their per-operation
   lemmas mirror our `RTLtoKIRproof` datapath lemmas. (2) Their
-  event-relation (`REv`/`RAns`) view is a candidate replacement for our
-  trace-level device consistency if we move to an ITree presentation of
-  the device (each MMIO op an event; the device a handler). (3) Their
   separation of "specifying effects" from "implementing them" matches our
   upcall design: a non-native instruction *is* an event the CPU handles.
 
@@ -333,14 +451,3 @@ Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/ver
     simulation + determinism of the target.
 * CompCert's RTL (CFG of 3-address instructions over unbounded pseudo-
   registers) is our hardware entry IR, as in Vericert.
-
----
-
-## 5. Open questions to resolve by reading
-
-1. Does CompCertO's `li_c` refinement *with outgoing calls* already give us
-   the "suspend at external, resume" composition, so we can avoid porting
-   CompComp's structured simulations? (Likely yes.)
-2. How does the 2026 ITree-RISC-V paper connect Kôika's cycle semantics to a
-   small-step event semantics? Their bridge may be directly reusable for our
-   Kôika-side lemma (`docs/correctness.md` §5).
