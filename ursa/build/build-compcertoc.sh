@@ -98,6 +98,7 @@ fi
 if [ -f UrsaCircuitsWhole.v ]; then
   check_axioms ursa_circuits_whole_placed UrsaCircuitsWhole "$src/ursa/build/allowed-axioms.txt"
   check_axioms ursa_fast_circuits_whole_placed UrsaCircuitsWhole "$work/allowed-fast.txt"
+  check_axioms ursa_fast_circuits_whole_ref UrsaCircuitsWhole "$work/allowed-fast.txt"
   fast="$fast; circuit-level theorems checked"
 fi
 

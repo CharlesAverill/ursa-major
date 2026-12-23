@@ -38,7 +38,8 @@ From an outside review of the design (2026-12-22):
 - [x] a whole-program theorem next to the circuits, not the value-level
   units (`ursa/theories-oc/UrsaCircuitsWhole.v`)
 - [x] the datapath of AArch64 and RV64 (`ursa/arch/*/HWArchproof.v`)
-- [ ] an adapter that satisfies `adapter_ok`
+- [x] an adapter that satisfies `adapter_ok`
+  (`ursa/theories-oc/UrsaAdapterRef.v`)
 - [ ] a unit that runs freely on a bus that doesn't block refines the
   model, where a status read waits
 

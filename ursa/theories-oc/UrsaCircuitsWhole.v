@@ -44,7 +44,7 @@ Require HWAddrproof.
 Require Import Linking.
 Require Import UrsaBackward ClosedSmallstep ClosedBehaviors UrsaClose UrsaCloseCC UrsaCloseInit.
 Require Import UrsaClosed.
-Require Import UrsaLayout.
+Require Import UrsaLayout UrsaAdapterRef.
 Require KoikaUnit.
 
 Local Open Scope Z_scope.
@@ -619,6 +619,28 @@ Proof.
   intros s g rs m RE AT MM. split; [|exact (AD s g rs m RE AT MM)].
   revert s g rs m RE AT MM. change (fits_run base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 (realizes base)).
   apply placed_fits; auto. intros. eapply vanswer_f_shrinks; eauto.
+Qed.
+
+(** With an adapter that answers as [UrsaAdapterRef.adapter_ref] does (the
+    bytes at the address; CompCert's floating-point operations), the
+    placement of the blocks is the only assumption. *)
+Theorem ursa_fast_circuits_whole_ref p asm designs:
+  transf_c_program_hw_fast opts p = OK (asm, designs) ->
+  exists p1,
+    SimplExpr.transl_program p = OK p1 /\
+    forall base lib,
+      let H := units_of designs in
+      placed_circuits base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 ->
+      (forall m, adapter base m = adapter_ref base m) ->
+      only_source_behaviors (source_whole lib p1)
+        (circuits_whole base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1).
+Proof.
+  intros T. destruct (ursa_fast_circuits_whole p asm designs T) as (p1 & P1 & X).
+  exists p1. split; [exact P1|]. intros base lib H PL AD. apply X.
+  assert (F: fits_run base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 (realizes base)).
+  { apply placed_fits; auto. intros. eapply vanswer_f_shrinks; eauto. }
+  intros s g rs m RE AT MM. pose proof (F s g rs m RE AT MM) as REAL.
+  split; [exact REAL|]. rewrite AD. apply adapter_ref_ok. exact REAL.
 Qed.
 
 End FAST.

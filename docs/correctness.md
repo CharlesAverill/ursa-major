@@ -699,7 +699,13 @@ the target:
   - for `-fhw-fast` only, `adapter_ok` at each access to a unit: the
     loads and the floating-point operations are answered correctly. The
     default units don't use the adapter, so their theorem doesn't
-    mention it. That some adapter satisfies `adapter_ok` is not proved.
+    mention it.
+* **An adapter that is always right** (`UrsaAdapterRef.v`). `adapter_ref`
+  answers a load with the bytes at the address, whatever their type, and
+  a floating-point request with CompCert's operation on the bits. It
+  satisfies `adapter_ok` in every realized memory (`adapter_ref_ok`). So
+  if the hardware answers as `adapter_ref` does, the placement of the
+  blocks is the only assumption left (`ursa_fast_circuits_whole_ref`).
 * **Which value a read returns.** A circuit's register holds bits, and
   CompCert's assembly semantics works on values: the bits of a pointer
   are also those of an integer. The system records, for each register,
@@ -1234,6 +1240,7 @@ files above have copies there):
 | `UrsaValues.v`, `UrsaValuesDev.v`, `UrsaBackward.v` | the assembly program next to the value-level units: determinism, and the backward theorems | ✅ no admits |
 | `ClosedSmallstep.v`, `ClosedBehaviors.v`, `UrsaClose.v`, `UrsaCloseCC.v`, `UrsaCloseInit.v`, `UrsaClosed.v` | whole programs: **`ursa_correct_whole`**, **`ursa_fast_correct_whole`** | ✅ no admits, axioms checked by the build |
 | `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole_placed`**, **`ursa_fast_circuits_whole_placed`** | ✅ no admits, axioms checked by the build |
+| `UrsaAdapterRef.v` | an adapter that satisfies `adapter_ok`: `adapter_ref_ok` | ✅ no admits |
 | `UrsaLayout.v` | the memories of a run are realized: `whole_run_realizes`, `enough_addresses` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapter.v`, `UrsaXtick.v`, `UrsaKAsmStore.v` | the adapter; the unit's step with loads, stores and floating point; replies with a changed memory | ✅ no admits |
 | `HWNarrowproof.v` | narrowing: the masked circuit against the unmasked one, `vfast_n` | ✅ no admits |
