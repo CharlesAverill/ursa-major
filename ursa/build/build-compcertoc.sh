@@ -138,6 +138,7 @@ fi
 # All of it in one system: netlists with their ports and their clock.
 if [ -f UrsaMain.v ]; then
   check_axioms ursa_hardware UrsaMain "$work/choice-allowed-fast.txt"
+  check_axioms ursa_hardware_endless UrsaMain "$work/choice-allowed-fast.txt"
   fast="$fast; ursa_hardware checked"
 fi
 # What the units ask the CPU for.

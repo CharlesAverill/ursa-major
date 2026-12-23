@@ -54,6 +54,7 @@ From Stdlib Require Import Classical.
 Require Import UrsaCircuitsWhole UrsaRuns.
 Require UrsaNoExt.
 From Stdlib Require Import FunctionalExtensionality.
+From Stdlib Require ClassicalEpsilon.
 
 Local Open Scope Z_scope.
 
@@ -79,6 +80,7 @@ Notation P o := (circuits_placed base designs tick2 ans2 asm lib p1 o).
 Notation G o := (circuits_whole base designs tick2 ans2 asm lib p1 o).
 Notation catch_up := (catch_up base designs tick2 p1).
 Notation prun := (prun base designs tick2 ans2 asm lib p1).
+Notation kplus := (kplus base designs tick2 ans2 asm lib p1).
 Notation goes_on := (goes_on base designs tick2 ans2 asm lib p1).
 
 (** ** The system *)
@@ -94,29 +96,29 @@ Inductive fbusy (b: kdev) : query Asm.li_asm -> reply Asm.li_asm -> Prop :=
       kbusy designs se b (cview b0 (mmio_read_sig MK_i64) rs m) (cr v m') ->
       fbusy b (rs, m) (asm_ret (mmio_read_sig MK_i64) v rs, m').
 
-Inductive fstep : fstate -> trace -> fstate -> Prop :=
+Inductive fstep : label -> fstate -> trace -> fstate -> Prop :=
   (* the CPU *)
   | f_prog s t s' g b:
-      Smallstep.step L (Smallstep.globalenv L) s t s' -> fstep (s, g, b) t (s', g, b)
+      Smallstep.step L (Smallstep.globalenv L) s t s' -> fstep Cpu (s, g, b) t (s', g, b)
   | f_lib s q t r s' g b:
       Smallstep.at_external L s q -> ~ mmio_asm se q -> env_asm lib se q t r -> Smallstep.after_external L s r s' ->
-      fstep (s, g, b) t (s', g, b)
+      fstep Cpu (s, g, b) t (s', g, b)
   (* a clock cycle of a unit, whatever the CPU does, and whatever the
      adapter would answer *)
   | f_clock s g b u kd f xt:
       dunit_of designs u = Some (kd, f) -> ~ kready (b u) ->
-      fstep (s, g, b) E0 (s, g, kupd b u (ncycu xt (b u)))
+      fstep (Clock u) (s, g, b) E0 (s, g, kupd b u (ncycu xt (b u)))
   (* a read of the status of a unit that runs *)
-  | f_busy s q r s' g b:
-      Smallstep.at_external L s q -> fbusy b q r -> Smallstep.after_external L s r s' ->
-      fstep (s, g, b) E0 (s', g, b)
+  | f_busy s q r s' g b u:
+      Smallstep.at_external L s q -> names_unit q u -> fbusy b q r -> Smallstep.after_external L s r s' ->
+      fstep (Busy u) (s, g, b) E0 (s', g, b)
   (* another access: the registers of the unit as it is, answered as
      before *)
   | f_access s q r s' g d k d' k' b u:
       Smallstep.at_external L s q -> names_unit q u ->
       catch_up q g (d, k) -> k u = b u ->
       gans_asm base designs ans2 se (d, k) q r (d', k') -> Smallstep.after_external L s r s' ->
-      fstep (s, g, b) E0 (s', (d', k'), kupd b u (k' u)).
+      fstep Cpu (s, g, b) E0 (s', (d', k'), kupd b u (k' u)).
 
 Definition f_mem (s: fstate) : mem := asm_mem (snd (fst (fst s))).
 
@@ -124,7 +126,7 @@ Definition f_mem (s: fstate) : mem := asm_mem (snd (fst (fst s))).
 Definition circuits_free : Closed.semantics :=
   {| Closed.state := fstate;
      Closed.genvtype := unit;
-     Closed.step _ s t s' := fstep s t s' /\ placed base (f_mem s) (f_mem s');
+     Closed.step _ s t s' := (exists l, fstep l s t s') /\ placed base (f_mem s) (f_mem s');
      Closed.initial_state s := exists s0, Closed.initial_state (P (fun _ => O)) (s0, (fun _ => O)) /\ s = (s0, snd (snd s0));
      Closed.final_state s i := exists r, finish_asm r i /\ Smallstep.final_state L (fst (fst s)) r;
      Closed.globalenv := tt;
@@ -250,43 +252,87 @@ Proof.
   inv K; try reflexivity; unfold kupd; destruct (Int.eq_dec v u); try contradiction; reflexivity.
 Qed.
 
-Theorem fstep_match s g b t s' g' b':
-  fstep (s, g, b) t (s', g', b') -> placed base (asm_mem (snd s)) (asm_mem (snd s')) ->
-  R (fst g) (snd g) -> lagged (snd g) b -> prun (s, g) t (s', g') /\ lagged (snd g') b'.
+(** An answer goes to a unit that is ready, and names it. *)
+Lemma gans_ready d k q r g': R d k -> gans_asm base designs ans2 se (d, k) q r g' ->
+  exists u kd f, names_unit q u /\ dunit_of designs u = Some (kd, f) /\ kready (k u).
 Proof.
-  intros ST PL REL LAG. inv ST.
-  - split; [|exact LAG]. apply prun_one; [|exact PL]. intros o2. exists o2. apply gstep_internal. assumption.
-  - split; [|exact LAG]. intros o2. exists o2. apply star_one. split; [|exact PL].
+  intros REL A.
+  assert (X: exists b sg rs m0 r0 d', q = (rs, m0) /\ (exists l, asm_args sg rs m0 = arg1 rs m0 :: l) /\ ans2 se d (cview b sg rs m0) r0 d').
+  { inv A.
+    - exists b, (mmio_read_sig kk), rs, m, (cr v m'), d'. split; [reflexivity|]. split; [apply read_args | assumption].
+    - exists b, (mmio_write_sig kk), rs, m, (cr v m'), d'. split; [reflexivity|]. split; [apply write_args | assumption]. }
+  destruct X as (b & sg & rs & m0 & r0 & d' & -> & (l & E) & AN). unfold cview in AN. rewrite E in AN. unfold names_unit. cbn [fst snd].
+  inv AN; match goal with U: units_of _ _ = Some _ |- _ => destruct (units_of_dunit _ _ _ U) as (kd & D) end;
+    eexists _, kd, _; (split; [first [reflexivity | eassumption | symmetry; eassumption]|]); (split; [exact D|]);
+    apply (rel_ready _ _ _ _ _ REL D); assumption.
+Qed.
+
+(** What a step is in the system that waits: a clock cycle of a unit is
+    none, until the CPU learns of it. *)
+Definition explained (l: label) (s: Smallstep.state (Asm.semantics asm)) (g: gdev) (b: kdev) (t: trace)
+                     (s': Smallstep.state (Asm.semantics asm)) (g': gdev) (b': kdev) : Prop :=
+  match l with
+  | Clock u => s' = s /\ g' = g /\ t = E0 /\ ~ kready (b u) /\ exists xt, b' = kupd b u (ncycu xt (b u))
+  | Busy u => kplus Waits (s, g) t (s', g') /\ g' = g /\ b' = b /\ (exists x, dunit_of designs u = Some x) /\ ~ kready (b u) /\
+      exists q, Smallstep.at_external L s q /\ mmio_asm se q /\ names_unit q u
+  | Cpu => exists n, kplus (Ticks n) (s, g) t (s', g') /\
+      (n = O -> forall v x, dunit_of designs v = Some x -> kready (snd g v) \/ (snd g' v = snd g v /\ b' v = b v))
+  end.
+
+Theorem fstep_kind l s g b t s' g' b':
+  fstep l (s, g, b) t (s', g', b') -> placed base (asm_mem (snd s)) (asm_mem (snd s')) ->
+  R (fst g) (snd g) -> lagged (snd g) b -> explained l s g b t s' g' b' /\ lagged (snd g') b'.
+Proof.
+  intros ST PL REL LAG. inv ST; cbn [explained].
+  - split; [|exact LAG]. exists O. split; [|auto]. apply kplus_one; [|exact PL]. intros o. apply gstep_internal. assumption.
+  - split; [|exact LAG]. exists O. split; [|auto]. intros o2. rewrite before_0. apply plus_one. split; [|exact PL].
     eapply (@cstep_env (li_dev Asm.li_asm gdev) _ _ _ _ _ (q, g') t (r, g')).
     + repeat split; auto.
     + constructor; auto.
     + repeat split; auto.
-  - split; [apply prun_refl|]. intros v kd' f' D'. unfold kupd. destruct (Int.eq_dec v u) as [->|NE]; [|eauto].
+  - split; [repeat split; eauto|]. intros v kd' f' D'. unfold kupd. destruct (Int.eq_dec v u) as [->|NE]; [|eauto].
     destruct (LAG _ _ _ D') as (n & E & A). exists (Datatypes.S n). split.
     + rewrite citer_S, <- E. eapply cyc_any; eauto. rewrite E, citer_design. eapply rel_design; eauto.
     + intros j J. destruct (Nat.eq_dec j n) as [->|]; [rewrite <- E; assumption | apply A; lia].
-  - split; [|exact LAG]. apply prun_one; [|exact PL]. intros o2. exists (omore o2).
+  - split; [|exact LAG].
     match goal with X: fbusy _ _ _ |- _ => inv X end. destruct g' as [d k]. cbn [fst snd] in *.
     match goal with X: kbusy _ _ _ _ _ |- _ => inv X end.
+    match goal with E: _ = asm_args _ _ _ |- _ => rename E into EA end.
+    assert (UU: u0 = u).
+    { destruct (read_args MK_i64 rs m') as (l & E). rewrite <- EA in E. injection E as E1 _.
+      match goal with N: names_unit _ u |- _ => unfold names_unit in N; cbn [fst snd] in N end. congruence. }
+    subst u0.
     match goal with D: dunit_of _ _ = Some _, NR: ~ kready _ |- _ =>
       destruct (LAG _ _ _ D) as (n & LN); pose proof (lag_unready _ _ _ LN NR) as NK end.
-    match goal with A: Smallstep.at_external _ _ ?q0, F: Smallstep.after_external _ _ ?r0 _ |- _ =>
-      assert (GB: gbusy_asm designs se (d, k) q0 r0) end.
-    2: { match goal with A: Smallstep.at_external _ _ ?q0, F: Smallstep.after_external _ _ ?r0 _ |- _ =>
-           pose proof (gstep_busy base designs tick2 ans2 (Asm.semantics asm) se _ _ _ _ (d, k) (omore o2) (o2 O) A eq_refl GB F) as X end.
-         rewrite tless_more in X. exact X. }
-    eapply gbusy_asm_intro; [eassumption | assumption | |]; unfold cview in *;
-      match goal with E: _ = asm_args _ _ _ |- _ => rewrite <- E end.
+    split; [|split; [reflexivity|]; split; [reflexivity|]; split; [eauto|]; split; [assumption|]; eexists; split; [eassumption|]; split; [eapply mmio_asm_read; eauto | assumption]].
+    eapply kplus_busy; [eassumption | | eassumption | exact PL].
+    eapply gbusy_asm_intro; [eassumption | assumption | |]; unfold cview in *; rewrite <- EA.
     + econstructor; eauto.
     + econstructor; eauto; [eapply dunit_units; eauto|]. rewrite (rel_ready _ _ _ _ _ REL ltac:(eassumption)). exact NK.
-  - destruct g as [d0 k0]. cbn [fst snd] in *. split.
-    + rewrite <- (E0_left E0). eapply prun_trans; [eapply catch_prun; eauto|]. apply prun_one; [|exact PL].
-      intros o2. exists o2. eapply gstep_mmio; eauto.
+  - destruct g as [d0 k0]. cbn [fst snd] in *.
+    match goal with C: catch_up _ _ _ |- _ => destruct (catch_count _ _ _ _ _ _ _ C) as (n & CN) end. split.
+    + exists n. split.
+      * eapply kplus_catch; eauto. apply kplus_one; [|exact PL]. intros o. eapply gstep_mmio; eauto.
+      * intros -> v x D'. inv CN. unfold kupd. destruct (Int.eq_dec v u) as [->|NE].
+        -- left. destruct (gans_ready _ _ _ _ _ REL ltac:(eassumption)) as (u1 & kd1 & f1 & N1 & _ & RD).
+           unfold names_unit in *. assert (u1 = u) by congruence. subst u1. exact RD.
+        -- right. split; [eapply ans_other; eauto | reflexivity].
     + intros v kd' f' D'. unfold kupd. destruct (Int.eq_dec v u) as [->|NE].
       * exists O. split; [reflexivity | intros j J; lia].
-      * destruct (LAG _ _ _ D') as (n & LN). exists n.
+      * destruct (LAG _ _ _ D') as (m & LN). exists m.
         rewrite (ans_other _ _ _ _ _ _ u v ltac:(eassumption) ltac:(eassumption) NE).
         pose proof (catch_other _ u v _ _ ltac:(eassumption) ltac:(eassumption) NE) as X. cbn [snd] in X. rewrite X. exact LN.
+Qed.
+
+Theorem fstep_match s g b t s' g' b':
+  (exists l, fstep l (s, g, b) t (s', g', b')) -> placed base (asm_mem (snd s)) (asm_mem (snd s')) ->
+  R (fst g) (snd g) -> lagged (snd g) b -> prun (s, g) t (s', g') /\ lagged (snd g') b'.
+Proof.
+  intros [l ST] PL REL LAG. destruct (fstep_kind _ _ _ _ _ _ _ _ ST PL REL LAG) as [X L2]. split; [|exact L2].
+  destruct l; cbn [explained] in X.
+  - destruct X as (n & K & _). eapply kplus_prun; eauto.
+  - destruct X as (-> & -> & -> & _). apply prun_refl.
+  - destruct X as (K & _). eapply kplus_prun; eauto.
 Qed.
 
 (** ** It does not get stuck *)
@@ -312,21 +358,6 @@ Proof. intros A. inv A; [eapply mmio_asm_read; eauto | eapply mmio_asm_write; ea
 
 Lemma gtick_mmio g q g': gtick_asm base designs tick2 se g q g' -> mmio_asm se q.
 Proof. intros A. inv A. eapply mmio_asm_read; eauto. Qed.
-
-(** An answer goes to a unit that is ready, and names it. *)
-Lemma gans_ready d k q r g': R d k -> gans_asm base designs ans2 se (d, k) q r g' ->
-  exists u kd f, names_unit q u /\ dunit_of designs u = Some (kd, f) /\ kready (k u).
-Proof.
-  intros REL A.
-  assert (X: exists b sg rs m0 r0 d', q = (rs, m0) /\ (exists l, asm_args sg rs m0 = arg1 rs m0 :: l) /\ ans2 se d (cview b sg rs m0) r0 d').
-  { inv A.
-    - exists b, (mmio_read_sig kk), rs, m, (cr v m'), d'. split; [reflexivity|]. split; [apply read_args | assumption].
-    - exists b, (mmio_write_sig kk), rs, m, (cr v m'), d'. split; [reflexivity|]. split; [apply write_args | assumption]. }
-  destruct X as (b & sg & rs & m0 & r0 & d' & -> & (l & E) & AN). unfold cview in AN. rewrite E in AN. unfold names_unit. cbn [fst snd].
-  inv AN; match goal with U: units_of _ _ = Some _ |- _ => destruct (units_of_dunit _ _ _ U) as (kd & D) end;
-    eexists _, kd, _; (split; [first [reflexivity | eassumption | symmetry; eassumption]|]); (split; [exact D|]);
-    apply (rel_ready _ _ _ _ _ REL D); assumption.
-Qed.
 
 Lemma gtick_names d k q g': gtick_asm base designs tick2 se (d, k) q g' ->
   exists u kd f xt, names_unit q u /\ dunit_of designs u = Some (kd, f) /\ ~ kready (k u) /\ snd g' = kupd k u (ncycu xt (k u)).
@@ -386,21 +417,58 @@ Proof.
   { left. exists i, (fst r). split; [exact FI | exact (proj1 F)]. }
   right. inversion ST as [x y z ST1 | x q1 y r z AT1 EN AF]; subst.
   - cbn in ST1. inv ST1.
-    + exists t, (s2, (d, k), b). split; [apply f_prog; assumption | exact PL].
+    + exists t, (s2, (d, k), b). split; [eexists; apply f_prog; assumption | exact PL].
     + match goal with T: gtick_asm _ _ _ _ _ _ _ |- _ => pose proof (gtick_mmio _ _ _ T) as MM;
         destruct (gtick_names _ _ _ _ T) as (u & kd & f & xt & N1 & D1 & NR & _) end.
       destruct (classic (kready (b u))) as [RB|NB].
       * destruct (LAG _ _ _ D1) as (n & LN).
         destruct (catches n s2 d k b _ u kd f GO I ltac:(eassumption) MM N1 D1 LN RB) as (d1 & k1 & r & d3 & k3 & s4 & C & E & A & F & PL2).
-        eexists E0, (s4, (d3, k3), _). split; [eapply f_access; eauto | exact PL2].
-      * eexists E0, (s2, (d, k), _). split; [eapply (f_clock _ _ _ u kd f xt0); eauto | apply placed_refl].
+        eexists E0, (s4, (d3, k3), _). split; [eexists; eapply f_access; eauto | exact PL2].
+      * eexists E0, (s2, (d, k), _). split; [eexists; eapply (f_clock _ _ _ u kd f xt0); eauto | apply placed_refl].
     + match goal with O0: zeros O = Datatypes.S _ |- _ => discriminate O0 end.
     + match goal with T: gans_asm _ _ _ _ _ _ _ _ |- _ => destruct (gans_ready _ _ _ _ _ (proj2 I) T) as (u & kd & f & N1 & D1 & RD) end.
       destruct (LAG _ _ _ D1) as (n & LN). destruct (lag_ready _ _ _ LN RD) as [_ E]. destruct g2 as [d2 k2].
-      eexists E0, (s2, (d2, k2), _). split; [eapply f_access; eauto using catch_nil | exact PL].
+      eexists E0, (s2, (d2, k2), _). split; [eexists; eapply f_access; eauto using catch_nil | exact PL].
   - destruct AT1 as (A1 & N1 & Q1). destruct AF as (B1 & B2 & B3). destruct q1 as [q gq], r as [r gr].
     inversion EN as [q0 g0 t0 r0 E1]; subst. cbn [fst snd] in *.
-    exists t, (s2, (d, k), b). split; [eapply f_lib; eauto | exact PL].
+    exists t, (s2, (d, k), b). split; [eexists; eapply f_lib; eauto | exact PL].
+Qed.
+
+(** *** A unit that never stops *)
+
+(** The CPU waits for a unit that is not ready: the system that waits can
+    have a clock cycle. *)
+Lemma ticks_on s g q u kd f:
+  goes_on (s, g) -> INV ((s, g), zeros) -> Smallstep.at_external L s q -> mmio_asm se q -> names_unit q u ->
+  dunit_of designs u = Some (kd, f) -> ~ kready (snd g u) ->
+  exists g1, Closed.step (P zeros) tt ((s, g), zeros) E0 ((s, g1), zeros) /\ snd g1 u = ncycu xt0 (snd g u).
+Proof.
+  pose proof ldet as D. destruct g as [d k]. cbn [snd]. intros GO I AT MM NU DU NR.
+  destruct (GO _ (star_refl _ _ _)) as [(i & r & _ & F) | (t & [[s2 g2] o2] & [ST PL])].
+  { exfalso. destruct F as [F _]. exact (sd_final_noext D _ _ _ F AT). }
+  inversion ST as [x y z ST1 | x q1 y r z AT1 EN AF]; subst.
+  2: { exfalso. destruct AT1 as (A1 & N1 & _). rewrite (sd_at_external_determ D _ _ _ AT A1) in MM. exact (N1 MM). }
+  cbn in ST1. inv ST1; try (match goal with O0: zeros O = Datatypes.S _ |- _ => discriminate O0 end);
+    try (exfalso; eapply (sd_at_external_nostep D); eauto; fail);
+    match goal with A: Smallstep.at_external _ _ ?q0 |- _ => assert (q0 = q) by (eapply (sd_at_external_determ D); eauto); subst q0 end.
+  - match goal with T: gtick_asm _ _ _ _ _ _ _ |- _ => destruct (gtick_names _ _ _ _ T) as (u1 & kd1 & f1 & xt & N1 & D1 & _ & EK) end.
+    unfold names_unit in N1, NU. assert (u1 = u) by congruence. subst u1.
+    exists g2. split; [split; [exact ST | exact PL]|]. rewrite EK, kupd_same. apply (cyc_any u kd f _ _ DU).
+    eapply rel_design; [exact (proj2 I) | exact DU].
+  - exfalso. match goal with T: gans_asm _ _ _ _ _ _ _ _ |- _ => destruct (gans_ready _ _ _ _ _ (proj2 I) T) as (u1 & kd1 & f1 & N1 & D1 & RD) end.
+    unfold names_unit in *. assert (u1 = u) by congruence. subst u1. exact (NR RD).
+Qed.
+
+Theorem never_ready s q u kd f: Smallstep.at_external L s q -> mmio_asm se q -> names_unit q u -> dunit_of designs u = Some (kd, f) ->
+  forall g, goes_on (s, g) -> INV ((s, g), zeros) -> (forall n, ~ kready (citer n (snd g u))) ->
+  forever_silent (Closed.step (P zeros)) tt ((s, g), zeros).
+Proof.
+  intros AT MM NU DU. cofix CIH. intros g GO I NR.
+  destruct (ticks_on s g q u kd f GO I AT MM NU DU (NR O)) as (g1 & ST & E).
+  econstructor; [exact ST|]. apply CIH.
+  - intros s' SS. apply GO. eapply star_step; [exact ST | exact SS | reflexivity].
+  - eapply inv_star; [apply star_one; exact ST | exact I].
+  - intros n. rewrite E. exact (NR (Datatypes.S n)).
 Qed.
 
 (** ** Whole runs *)
@@ -422,6 +490,159 @@ Proof.
     pose proof (prun_inv _ _ _ PR I) as I2. destruct (IH I2 LAG2) as (PR3 & I3 & LAG3).
     split; [subst t; eapply prun_trans; eauto | auto].
 Qed.
+
+(** ** Infinite runs *)
+
+(** A clock cycle of a ready unit, which is not a step above, or a step. *)
+Definition lstep (l: label) (x: fstate) (t: trace) (x': fstate) : Prop :=
+  (exists u, l = Clock u /\ kready (snd x u) /\ x' = x /\ t = E0) \/
+  (fstep l x t x' /\ placed base (f_mem x) (f_mem x')).
+
+Section ENDLESSRUN.
+
+Variables (x: nat -> fstate) (tr: nat -> trace) (lb: nat -> label).
+Hypothesis STEP: forall i, lstep (lb i) (x i) (tr i) (x (Datatypes.S i)).
+Hypothesis FAIR: fair_run lb.
+Hypothesis I0: INV (fst (x O), zeros).
+Hypothesis L0: lagged (snd (snd (fst (x O)))) (snd (x O)).
+Hypothesis GO: forall i, goes_on (fst (x i)).
+
+Definition gh (i: nat) : kdev := snd (snd (fst (x i))).
+Definition bd (i: nat) : kdev := snd (x i).
+
+Definition clocked_ready (i: nat) : Prop := exists u, lb i = Clock u /\ kready (bd i u) /\ x (Datatypes.S i) = x i /\ tr i = E0.
+Definition explains (i: nat) : Prop :=
+  explained (lb i) (fst (fst (x i))) (snd (fst (x i))) (bd i) (tr i) (fst (fst (x (Datatypes.S i)))) (snd (fst (x (Datatypes.S i)))) (bd (Datatypes.S i)).
+
+Lemma one i: INV (fst (x i), zeros) -> lagged (gh i) (bd i) ->
+  (clocked_ready i \/ explains i) /\ prun (fst (x i)) (tr i) (fst (x (Datatypes.S i))) /\ lagged (gh (Datatypes.S i)) (bd (Datatypes.S i)).
+Proof.
+  intros I LAG. unfold gh, bd, clocked_ready, explains, bd in *. destruct (STEP i) as [(u & A & B & C & D)|[ST PL]].
+  - rewrite C, D. split; [left; exists u; auto|]. split; [apply prun_refl | exact LAG].
+  - destruct (x i) as [[s g] b], (x (Datatypes.S i)) as [[s' g'] b']. cbn [fst snd] in *.
+    destruct (fstep_kind _ _ _ _ _ _ _ _ ST PL (proj2 I) LAG) as [X L2]. split; [right; exact X|]. split; [|exact L2].
+    exact (proj1 (fstep_match _ _ _ _ _ _ _ (ex_intro _ _ ST) PL (proj2 I) LAG)).
+Qed.
+
+Lemma upto i: INV (fst (x i), zeros) /\ lagged (gh i) (bd i) /\ prun (fst (x O)) (seg tr O i) (fst (x i)).
+Proof.
+  assert (SEG: forall n i, seg tr i (Datatypes.S n) = seg tr i n ** tr (i + n)%nat).
+  { induction n as [|n IH]; intros j; [cbn; rewrite E0_right, Nat.add_0_r; reflexivity|].
+    change (seg tr j (Datatypes.S (Datatypes.S n))) with (tr j ** seg tr (Datatypes.S j) (Datatypes.S n)). rewrite IH.
+    cbn [seg]. rewrite Eapp_assoc. replace (Datatypes.S j + n)%nat with (j + Datatypes.S n)%nat by lia. reflexivity. }
+  induction i as [|i (I & LG & PR)]; [split; [exact I0 | split; [exact L0 | apply prun_refl]]|].
+  destruct (one i I LG) as (_ & P1 & L2). split; [exact (prun_inv _ _ _ P1 I)|]. split; [exact L2|].
+  rewrite SEG. eapply prun_trans; [exact PR | exact P1].
+Qed.
+
+Lemma cases i: clocked_ready i \/ explains i.
+Proof. destruct (upto i) as (I & LG & _). exact (proj1 (one i I LG)). Qed.
+
+Definition kind_of (i: nat) (k: kind) : Prop :=
+  match lb i with
+  | Clock _ => k = Ticks O
+  | Busy _ => k = Waits
+  | Cpu => exists n, k = Ticks n /\ kplus k (fst (x i)) (tr i) (fst (x (Datatypes.S i))) /\
+      (n = O -> forall v y, dunit_of designs v = Some y -> kready (gh i v) \/ (gh (Datatypes.S i) v = gh i v /\ bd (Datatypes.S i) v = bd i v))
+  end.
+
+Lemma kind_ex i: exists k, kind_of i k.
+Proof.
+  unfold kind_of. destruct (cases i) as [(u & E & _)|X]; [rewrite E; eauto|]. unfold explains in X. destruct (lb i); cbn [explained] in X; eauto.
+  destruct X as (n & K & Z). exists (Ticks n), n. split; [reflexivity|].
+  unfold gh. destruct (x i) as [[s g] b], (x (Datatypes.S i)) as [[s' g'] b']. auto.
+Qed.
+
+(** A unit's registers from one step to the next, if the CPU learns of no
+    cycle. *)
+Lemma quiet i u y: dunit_of designs u = Some y -> (lb i = Cpu -> kind_of i (Ticks O)) -> ~ kready (gh i u) ->
+  gh (Datatypes.S i) u = gh i u /\
+  (kready (bd i u) -> bd (Datatypes.S i) u = bd i u) /\
+  (forall n, lag n (gh i u) (bd i u) -> exists m, (n <= m)%nat /\ (lb i = Clock u -> ~ kready (bd i u) -> (n < m)%nat) /\ lag m (gh i u) (bd (Datatypes.S i) u)).
+Proof.
+  intros DU K NR.
+  assert (KEEP: gh (Datatypes.S i) u = gh i u -> bd (Datatypes.S i) u = bd i u -> lb i <> Clock u \/ kready (bd i u) ->
+    gh (Datatypes.S i) u = gh i u /\ (kready (bd i u) -> bd (Datatypes.S i) u = bd i u) /\
+    (forall n, lag n (gh i u) (bd i u) -> exists m, (n <= m)%nat /\ (lb i = Clock u -> ~ kready (bd i u) -> (n < m)%nat) /\ lag m (gh i u) (bd (Datatypes.S i) u))).
+  { intros E1 E2 N. split; [exact E1|]. split; [auto|]. intros n LN. exists n. split; [lia|]. split; [intros A B; exfalso; tauto | rewrite E2; exact LN]. }
+  destruct (cases i) as [(v & E & RV & X & _)|X].
+  - apply KEEP; [unfold gh; rewrite X; reflexivity | unfold bd; rewrite X; reflexivity|].
+    destruct (Int.eq_dec v u) as [->|NE]; [right; exact RV | left; congruence].
+  - unfold explains in X. destruct (lb i) as [|v|v] eqn:LB; cbn [explained] in X.
+    + specialize (K eq_refl). unfold kind_of in K. rewrite LB in K. destruct K as (n & E & _ & Z). injection E as <-.
+      destruct (Z eq_refl _ _ DU) as [RD | [E1 E2]]; [contradiction|]. apply KEEP; [exact E1 | exact E2 | left; discriminate].
+    + destruct X as (_ & EG & _ & NV & xt & EB). assert (E1: gh (Datatypes.S i) u = gh i u) by (unfold gh; rewrite EG; reflexivity).
+      destruct (Int.eq_dec v u) as [->|NE].
+      * split; [exact E1|]. split; [contradiction|]. intros n [E A]. exists (Datatypes.S n). split; [lia|]. split; [lia|]. split.
+        -- rewrite EB, kupd_same, citer_S, <- E. destruct y as [kd f]. eapply cyc_any; eauto. rewrite E, citer_design.
+           destruct (upto i) as (I & _). eapply rel_design; [exact (proj2 I) | exact DU].
+        -- intros j J. destruct (Nat.eq_dec j n) as [->|]; [rewrite <- E; exact NV | apply A; lia].
+      * apply KEEP; [exact E1 | | left; congruence]. rewrite EB. unfold kupd. destruct (Int.eq_dec u v); congruence.
+    + destruct X as (_ & EG & EB & _). apply KEEP; [unfold gh; rewrite EG; reflexivity | rewrite EB; reflexivity | left; discriminate].
+Qed.
+
+Theorem free_endless: exists o b, state_behaves (P zeros) (fst (x O), o) b /\ endless b.
+Proof.
+  set (k := fun i => proj1_sig (ClassicalEpsilon.constructive_indefinite_description _ (kind_ex i))).
+  assert (K: forall i, kind_of i (k i)) by (intros i; exact (proj2_sig (ClassicalEpsilon.constructive_indefinite_description _ (kind_ex i)))).
+  assert (PLUS: forall i, (forall u, lb i <> Clock u) -> kplus (k i) (fst (x i)) (tr i) (fst (x (Datatypes.S i)))).
+  { intros i NC. pose proof (K i) as KI. unfold kind_of in KI. destruct (cases i) as [(u & E & _)|X]; [destruct (NC u E)|]. unfold explains in X.
+    destruct (lb i) as [|u|u]; [destruct KI as (n & _ & KP & _); exact KP | destruct (NC u eq_refl) |]. rewrite KI. cbn [explained] in X. destruct X as [X _].
+    destruct (x i) as [[s g] b], (x (Datatypes.S i)) as [[s' g'] b']. exact X. }
+  destruct FAIR as [F1 F2]. destruct (classic (fair_kinds k)) as [FK|NF].
+  - apply (kinds_endless base designs tick2 ans2 asm lib p1 (fun i => fst (x i)) tr k FK).
+    + intros i. destruct (lb i) as [|u|u] eqn:LB; try (intros o2; apply plus_star; apply PLUS; intros; congruence).
+      pose proof (K i) as KI. unfold kind_of in KI. rewrite LB in KI. rewrite KI. intros o2. rewrite before_0.
+      destruct (cases i) as [(v & _ & _ & X & T)|X]; [rewrite X, T; apply star_refl|]. unfold explains in X. rewrite LB in X. cbn [explained] in X.
+      destruct X as (E1 & E2 & T & _). rewrite T. destruct (x i) as [[s g] b], (x (Datatypes.S i)) as [[s' g'] b']. cbn [fst snd] in *. subst. apply star_refl.
+    + intros i. destruct (F1 i) as (j & LE & NC). exists j. split; [exact LE | exact (PLUS j NC)].
+  - (* the CPU gets BUSY for ever, from a unit that never stops *)
+    apply not_all_ex_not in NF. destruct NF as (i0 & NF). apply not_or_and in NF. destruct NF as [NT NW].
+    assert (NT1: forall j n, (i0 <= j)%nat -> k j <> Ticks (Datatypes.S n)) by (intros j n LE E; apply NT; eauto).
+    assert (NW1: forall n, exists j u, (n <= j)%nat /\ lb j = Busy u).
+    { intros n. apply NNPP. intros X. apply NW. exists n. intros j LE E. apply X. pose proof (K j) as KJ. unfold kind_of in KJ.
+      destruct (lb j) as [|u|u] eqn:LB; [destruct KJ as (m & A & _); congruence | congruence | eauto]. }
+    assert (BU: forall j u, lb j = Busy u -> (exists y, dunit_of designs u = Some y) /\ ~ kready (bd j u) /\
+              exists q, Smallstep.at_external L (fst (fst (x j))) q /\ mmio_asm se q /\ names_unit q u).
+    { intros j u LB. destruct (cases j) as [(v & E & _)|X]; [congruence|]. unfold explains in X. rewrite LB in X. cbn [explained] in X. tauto. }
+    destruct (busy_forever designs lb) as (u & BF); [intros j u LB; exact (proj1 (BU j u LB)) | exact NW1|].
+    destruct (BF i0) as (j0 & LE0 & LB0). destruct (BU _ _ LB0) as (([kd f] & DU) & NB0 & (q & AT & MM & NU)).
+    destruct (upto j0) as (IJ & LJ & PJ). destruct (LJ _ _ _ DU) as (n0 & LN0). pose proof (lag_unready _ _ _ LN0 NB0) as NK.
+    assert (CP: forall j, (j0 <= j)%nat -> lb j = Cpu -> kind_of j (Ticks O)).
+    { intros j LE LB. pose proof (K j) as KJ. pose proof KJ as KJ2. unfold kind_of in KJ. rewrite LB in KJ. destruct KJ as (n & E & _).
+      rewrite E in KJ2. destruct n; [exact KJ2|]. exfalso. apply (NT1 j n); [lia | exact E]. }
+    assert (GH: forall d, gh (j0 + d)%nat u = gh j0 u).
+    { induction d as [|d IH]; [rewrite Nat.add_0_r; reflexivity|]. rewrite <- IH. replace (j0 + Datatypes.S d)%nat with (Datatypes.S (j0 + d)) by lia.
+      refine (proj1 (quiet (j0 + d)%nat u _ DU (CP (j0 + d)%nat ltac:(lia)) _)). rewrite IH. exact NK. }
+    assert (NB: forall d, ~ kready (bd (j0 + d)%nat u)).
+    { intros d RD. assert (ST: forall e, bd (j0 + d + e)%nat u = bd (j0 + d)%nat u).
+      { induction e as [|e IH]; [rewrite Nat.add_0_r; reflexivity|]. rewrite <- IH. replace (j0 + d + Datatypes.S e)%nat with (Datatypes.S (j0 + (d + e))) by lia.
+        replace (j0 + d + e)%nat with (j0 + (d + e))%nat in * by lia.
+        refine (proj1 (proj2 (quiet (j0 + (d + e))%nat u _ DU (CP (j0 + (d + e))%nat ltac:(lia)) _)) _); [rewrite GH; exact NK | rewrite IH; exact RD]. }
+      destruct (BF (j0 + d)%nat) as (j & LE & LB). apply (proj1 (proj2 (BU _ _ LB))).
+      replace j with (j0 + d + (j - (j0 + d)))%nat by lia. rewrite ST. exact RD. }
+    assert (GROW: forall c, exists d n, (c <= n)%nat /\ lag n (gh j0 u) (bd (j0 + d)%nat u)).
+    { induction c as [|c (d & n & LE & LN)]; [exists O, n0; rewrite Nat.add_0_r; split; [lia | exact LN0]|].
+      assert (MONO: forall e, exists m, (n <= m)%nat /\ lag m (gh j0 u) (bd (j0 + d + e)%nat u)).
+      { induction e as [|e (m & LM & LG)]; [exists n; rewrite Nat.add_0_r; auto|].
+        replace (j0 + d + Datatypes.S e)%nat with (Datatypes.S (j0 + (d + e))) by lia. replace (j0 + d + e)%nat with (j0 + (d + e))%nat in * by lia.
+        destruct (quiet (j0 + (d + e))%nat u _ DU (CP (j0 + (d + e))%nat ltac:(lia))) as (_ & _ & Q); [rewrite GH; exact NK|]. rewrite GH in Q.
+        destruct (Q m LG) as (m2 & A & _ & B). exists m2. split; [lia | exact B]. }
+      destruct (F2 u (j0 + d)%nat) as [(j & LJ2 & LB) | (N & NOB)].
+      - destruct (MONO (j - (j0 + d))%nat) as (m & LM & LG). replace (j0 + d + (j - (j0 + d)))%nat with (j0 + (j - j0))%nat in LG by lia.
+        destruct (quiet (j0 + (j - j0))%nat u _ DU (CP (j0 + (j - j0))%nat ltac:(lia))) as (_ & _ & Q); [rewrite GH; exact NK|]. rewrite GH in Q.
+        destruct (Q m LG) as (m2 & _ & A & B). exists (Datatypes.S (j - j0)), m2. split.
+        + assert (m < m2)%nat; [|lia]. apply A; [|apply NB]. replace (j0 + (j - j0))%nat with j by lia. exact LB.
+        + replace (j0 + Datatypes.S (j - j0))%nat with (Datatypes.S (j0 + (j - j0))) by lia. exact B.
+      - exfalso. destruct (BF N) as (j & LE2 & LB). exact (NOB j LE2 LB). }
+    assert (NEVER: forall n, ~ kready (citer n (gh j0 u))).
+    { intros n. destruct (GROW (Datatypes.S n)) as (d & m & LE & [_ A]). apply A. lia. }
+    destruct (PJ zeros) as (o1 & RUN). exists o1, (Diverges (seg tr O j0)). split; [|exact Logic.I].
+    eapply (state_diverges (P zeros)); [exact RUN|]. unfold gh in NEVER. pose proof (GO j0) as GJ. destruct (fst (x j0)) as [s g]. cbn [fst snd] in *.
+    exact (never_ready s q u kd f AT MM NU DU g GJ IJ NEVER).
+Qed.
+
+End ENDLESSRUN.
 
 Section SAFE.
 

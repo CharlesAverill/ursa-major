@@ -17,6 +17,7 @@ but `-fhw-memport` and its FPU ports, which are off unless asked for
 | theorem | what it relates | about |
 |---|---|---|
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
+| **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
 | `ursa_circuits` | CompCert C, and the assembly next to the circuits, clocked while the CPU waits | whole programs, all behaviors |
 | `ursa_program` | the same, next to the units' specification | whole programs, all behaviors |
 | `ursa_open` | Clight, and the assembly next to the circuits | open programs, forward |
@@ -31,7 +32,13 @@ wrong, then after any finite run of the hardware
 - if not, it can go on, and a unit that the CPU waits for can have its clock
   cycle; or there is no room for a new memory block.
 
-It has two clocks, as the printed wrapper does. Default units run on their
+`ursa_hardware_endless` is about the runs that don't end. If the CPU is not
+stopped for ever, and a unit whose status the CPU reads for ever gets clock
+cycles for ever, then the source runs for ever too: after any number of
+steps, it has a behavior that begins with the events so far and has no end.
+So a program that always ends in C does not hang in the hardware.
+
+The system has two clocks, as the printed wrapper does. Default units run on their
 own, at any moment. Those of `-fhw-fast` read memory in their cycles, and
 have them only while the CPU waits for their status.
 
@@ -846,7 +853,8 @@ the target:
   and the CPU always gets there (`fstep_progress`).
 
   What it leaves out: infinite runs are covered only through their finite
-  parts, so nothing is said about a unit whose clock stops for good.
+  parts, so nothing is said about a unit whose clock stops for good (see
+  `ursa_hardware_endless` below).
   `-fhw-fast` units read memory in their cycles, so they don't run on their
   own clock, here or on the board. And the CPU still only polls: the
   compiler makes no code that uses the time.
@@ -888,6 +896,14 @@ the target:
   That the run "can go on" could be true only because the CPU reads BUSY
   for ever. So the theorem also says that the clock of a unit that the CPU
   waits for is never held up by the model (`clocked`).
+
+  *Infinite runs* (`ursa_hardware_endless`). A run of the hardware is one of
+  the waiting system for some timing, and a timing says how many reads get
+  BUSY before each clock cycle. With fair clocks these numbers are finite,
+  so an infinite run has a timing (`UrsaRuns.timing_exists`), and the
+  waiting system runs for ever. There is one more case for default units:
+  the CPU polls a unit for ever that never stops. Then the waiting system
+  has clock cycles for ever (`UrsaClock.never_ready`).
 
   Three things to know about it. A read or a write is a cycle in which the
   unit itself does not run; the wrapper can latch a read while the unit
@@ -1502,7 +1518,7 @@ files above have copies there):
 | `UrsaNetlist.v` | a clock cycle is what the gates of Kôika's netlist compute: `kcyc_ncyc`, `ncyc_any` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
 | `UrsaTheorem.v` | one theorem of each kind for every setting: **`ursa_open`**, `ursa_linked`, `ursa_backward`, `ursa_program`, **`ursa_circuits`**; `memory_assumption_holds` | ✅ no admits, axioms checked by the build |
-| `UrsaRuns.v`, `UrsaMain.v` | the netlists with their ports and clock, next to the CPU: **`ursa_hardware`** (every setting, finite runs) | ✅ no admits, axioms checked by the build |
+| `UrsaRuns.v`, `UrsaMain.v` | the netlists with their ports and clock, next to the CPU: **`ursa_hardware`** (every setting, finite runs), **`ursa_hardware_endless`** (infinite runs, fair clocks) | ✅ no admits, axioms checked by the build |
 | `UrsaNoExt.v`, `UrsaClock.v` | units that run on their own clock while the CPU executes: **`ursa_free_clock`** (default compiler, finite runs) | ✅ no admits, axioms checked by the build |
 | `UrsaDeviceLift.v` | lifting any simulation to programs next to devices: **`device_lift`**; `kasm_fsim` and `kasm_fsim_fast` are instances | ✅ no admits |
 | `UrsaBusPort.v`, `UrsaBusNet.v`, `UrsaPorts.v` | the bus port as part of the design, and its netlist: `port_tick`, `port_write`, **`ursa_ports`**, **`ursa_fast_ports`** | ✅ no admits |

@@ -34,10 +34,6 @@ What it should not claim:
 * hardware that works at the same time as the program, on-chip memory, or
   pipelines: none of these is verified;
 * that a board's memory is coherent.
-* that the program ends if the source does, for `ursa_hardware`: it is about
-  what happens in finite runs, and a unit that hangs does not contradict it.
-  (`ursa_circuits` does say it, for units that are clocked while the
-  CPU waits.)
 
 `ursa_hardware` has the most in one statement, for every setting of the
 compiler: from CompCert C to the netlists with their ports and their clock.
@@ -47,6 +43,7 @@ a coherent memory and a CompCert-exact FPU):
 | | theorem |
 |---|---|
 | netlists with ports, on their own clock (default) or while the CPU waits (`-fhw-fast`), whole one-file programs, finite runs | **`ursa_hardware`** |
+| the same, infinite runs: with fair clocks, the source runs for ever too | **`ursa_hardware_endless`** |
 | circuits clocked while the CPU waits, whole one-file programs, all behaviors | `ursa_circuits` |
 | open programs, forward | `ursa_open` |
 | two linked files, forward | `ursa_linked` |
