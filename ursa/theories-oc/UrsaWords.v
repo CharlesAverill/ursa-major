@@ -30,6 +30,7 @@ Require Import CKLR Inject Extends Ext Eventsrel.
 Require Import Op Registers RTL.
 Require Import KIR KIRwf HWStub UrsaCompiler UrsaDevice UrsaSplitproof UrsaLayer2 UrsaLayer3.
 Require Import RTLtoKIR RTLtoKIRproof UrsaCircuit UrsaUnit UrsaAdapter UrsaAdapterRef.
+Require UrsaXtick.
 Require Import UrsaKAsm UrsaKAsmProof UrsaBus UrsaBusAsm UrsaBusWhole UrsaLayout.
 Require Import ClosedSmallstep ClosedBehaviors UrsaClose UrsaCloseCC UrsaCloseInit UrsaClosed UrsaFromC.
 Require Import UrsaCircuitsWhole UrsaBusPort UrsaBusNet UrsaPorts UrsaRuns UrsaClock UrsaTheorem UrsaMain UrsaDecode.
@@ -1399,6 +1400,23 @@ End MOVES.
 
 (** ** Both systems *)
 
+(** What a clock cycle does to the status and the command.  A unit that
+    works has no command, and if it stops with status 0, that is at a store.
+    One that has a command takes it. *)
+Definition cycle_ok (k k': kunit) : Prop :=
+  (kgetu k (kreg_index KRstatus) = Some st_busy -> kgetu k (kreg_index KRcmd) = Some cmd_none ->
+     kgetu k' (kreg_index KRcmd) = Some cmd_none /\ (kgetu k' (kreg_index KRstatus) = Some st_idle -> kposted k' <> None)) /\
+  (kgetu k (kreg_index KRstatus) <> Some st_busy ->
+     kgetu k' (kreg_index KRcmd) = Some cmd_none /\ kgetu k' (kreg_index KRstatus) = Some st_busy).
+
+(** The rule of a unit that works, and that the CPU waits for, does not
+    abort, whatever right answers it gets. *)
+Definition unit_runs base designs asm p1 (h: hstate asm) : Prop :=
+  forall q u i kd f e xt, Smallstep.at_external (Asm.semantics asm (Genv.symboltbl (erased p1))) (fst (fst h)) q -> access p1 q u i None ->
+    dunit_of designs u = Some (kd, f) -> snd (snd (fst h)) u = existT _ kd e -> ~ kready (existT _ kd e) -> adapter_ok base (snd q) xt ->
+    (exists st, krel kd st e /\ kcycle (kreg_width kd) (kd_rule kd) (with_ext xt st) <> None) /\
+    cycle_ok (existT _ kd e) (existT _ kd (UrsaNetlist.ncyc kd xt e)).
+
 (** What [FOLLOW] needs of the units [designs] and their device. *)
 Record hosted base designs free tick2 ans2 asm lib p1 : Prop := {
   ho_nrep: forall kd f, In (kd, f) designs -> list_norepet (kd_regs kd);
@@ -1421,10 +1439,75 @@ Record hosted base designs free tick2 ans2 asm lib p1 : Prop := {
     (forall h, Closed.initial_state (hardware base designs free tick2 ans2 asm lib p1) h -> HINV h) /\
     (forall l h t h', HINV h -> hstep base designs free tick2 ans2 asm lib p1 l h t h' -> placed base (h_mem asm h) (h_mem asm h') -> HINV h') /\
     (forall h, HINV h -> exists b, prel designs (snd h) b) /\
-    (forall h, HINV h -> moves base designs free tick2 ans2 asm lib p1 (fst (fst h)) (snd (fst h)) (snd h))
+    (forall h, HINV h -> moves base designs free tick2 ans2 asm lib p1 (fst (fst h)) (snd (fst h)) (snd h)) /\
+    (free = false -> forall h, HINV h -> unit_runs base designs asm p1 h)
 }.
 
 (** *** Units that run while the CPU waits *)
+
+(** The fast units do what [cycle_ok] says. *)
+Section CYCLEOK.
+
+Variable opts: HWFast.options.
+
+Lemma xtick_cycle f m x x': UrsaXtick.xtick opts f m x x' ->
+  (vu_status x = st_busy -> vu_cmd x' = vu_cmd x /\ (vu_status x' = st_idle -> UrsaFastLift.xposted opts f x' <> None)) /\
+  (vu_status x <> st_busy -> vu_cmd x <> cmd_none /\ vu_cmd x' = cmd_none /\ vu_status x' = st_busy).
+Proof.
+  intros T. inv T; cbn [vu_status vu_cmd]; split; intros B; try contradiction; try congruence;
+    try (split; [reflexivity | intros X; discriminate X]);
+    try (split; [match goal with C: vu_cmd x = _ |- _ => rewrite C; discriminate end | auto]).
+  split; [reflexivity|]. intros _. unfold UrsaFastLift.xposted, UrsaFastLift.xinfo. cbn [vu_status vu_pc].
+  match goal with C: (fn_code f) ! _ = Some _, X: HWFast.xstore _ _ = Some _ |- _ => rewrite C, X end. discriminate.
+Qed.
+
+Definition stops_well f (x: vunit) : Prop := vu_cmd x = cmd_none /\ (vu_status x = st_idle -> UrsaFastLift.xposted opts f x <> None).
+
+Lemma vchain_cycle_ok f m fuel first env cd nb x x': HWFastproof.vchain opts f m fuel first env cd nb x x' -> stops_well f x -> stops_well f x'.
+Proof.
+  assert (ST: forall y y', UrsaXtick.xtick opts f m y y' -> stops_well f y -> stops_well f y').
+  { intros y y' T [C P]. destruct (xtick_cycle _ _ _ _ T) as [A B]. destruct (Z.eq_dec (vu_status y) st_busy) as [E|N].
+    - destruct (A E) as [C' P']. split; [congruence | exact P'].
+    - destruct (B N) as (X & _). contradiction. }
+  induction 1; intros S; eauto.
+Qed.
+
+Lemma vfast_cycle f m x x': UrsaFastLift.vfast_of opts f m x x' ->
+  (vu_status x = st_busy -> vu_cmd x = cmd_none -> vu_cmd x' = cmd_none /\ (vu_status x' = st_idle -> UrsaFastLift.xposted opts f x' <> None)) /\
+  (vu_status x <> st_busy -> vu_cmd x' = cmd_none /\ vu_status x' = st_busy).
+Proof.
+  intros V. unfold UrsaFastLift.vfast_of in V. inv V; match goal with F: HWFastproof.vfast _ _ _ _ _ _ _ |- _ => inv F end; split; intros B; try contradiction; try congruence.
+  - match goal with T: UrsaXtick.xtick _ _ _ _ _ |- _ => destruct (xtick_cycle _ _ _ _ T) as [_ X]; destruct (X B) as (_ & X1 & X2) end. auto.
+  - intros C. cbn. split; [exact C|]. intros E. match goal with E1: vu_status _ = st_busy |- _ => rewrite E1 in E end. discriminate.
+  - intros C. match goal with VC: HWFastproof.vchain _ _ _ _ _ _ _ _ _ _ |- _ => destruct (vchain_cycle_ok _ _ _ _ _ _ _ _ _ VC) as [X1 X2] end.
+    { split; [exact C | intros E; rewrite B in E; discriminate]. }
+    split; [exact X1 | exact X2].
+Qed.
+
+Variable base: Values.block -> Z.
+Variable designs: list (kdesign * RTL.function).
+Hypothesis OKF: UrsaFastLift.designs_ok_fast opts designs.
+Notation R := (kdev_rel base designs).
+
+Lemma fast_cycle_ok se0 d d' k k' b sg u i m kd f:
+  UrsaFastLift.vtick_qf opts (units_of designs) se0 d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) d' ->
+  R d k -> R d' k' -> dunit_of designs u = Some (kd, f) -> cycle_ok (k u) (k' u).
+Proof.
+  intros T R1 R2 D. inv T. match goal with U: units_of _ _ = Some _ |- _ => rewrite (dunit_units _ _ _ _ D) in U; injection U as <- end.
+  destruct (OKF _ _ (dunit_of_in _ _ _ _ D)) as (KD & _).
+  destruct (R1 _ _ _ D) as (e1 & st1 & K1 & E1 & KR1). destruct (R2 _ _ _ D) as (e2 & st2 & K2 & E2 & KR2).
+  unfold vupd in E2. destruct (Int.eq_dec u u) as [_|]; [|congruence].
+  match goal with V: UrsaFastLift.vfast_of _ _ _ _ ?y |- _ => destruct (vfast_cycle _ _ _ _ V) as [A B]; rename y into x2 end.
+  rewrite K1, K2. unfold cycle_ok. erewrite (UrsaFastLift.kposted_iff) by eassumption. unfold kgetu. cbn [projT1 projT2].
+  rewrite (kget_ctl kd st1 e1 KRstatus KR1 eq_refl eq_refl), (kget_ctl kd st1 e1 KRcmd KR1 eq_refl eq_refl),
+          (kget_ctl kd st2 e2 KRstatus KR2 eq_refl eq_refl), (kget_ctl kd st2 e2 KRcmd KR2 eq_refl eq_refl).
+  rewrite (ue_status _ _ _ _ E1), (ue_cmd _ _ _ _ E1), (ue_status _ _ _ _ E2), (ue_cmd _ _ _ _ E2).
+  split.
+  - intros S C. injection S as S. injection C as C. destruct (A S C) as [X Y]. split; [congruence|]. intros Z. injection Z as Z. auto.
+  - intros S. destruct (B ltac:(congruence)) as [X Y]. split; congruence.
+Qed.
+
+End CYCLEOK.
 
 Section WAIT.
 
@@ -1463,6 +1546,9 @@ Hypothesis tick_runs: forall d d' k b sg u i m kd f e xt, adapter_ok base m xt -
   exists st, krel kd st e /\ kcycle (kreg_width kd) (kd_rule kd) (with_ext xt st) <> None.
 Hypothesis ans_ok: forall d q r d' k,
   ans2 se d q r d' -> R d k -> exists k', kanswer base designs se k q r k' /\ R d' k'.
+Hypothesis tick_cycle: forall d d' k k' b sg u i m kd f,
+  tick2 se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) d' -> R d k -> R d' k' -> dunit_of designs u = Some (kd, f) -> cycle_ok (k u) (k' u).
+
 Variable src: Closed.semantics.
 Hypothesis SRC: forall o, only_source_behaviors src (compiled_whole lib p1 (nbproduct_asm (units_of designs) tick2 ans2 (Asm.semantics asm) o)).
 Hypothesis SAFE: forall beh, program_behaves src beh -> not_wrong beh.
@@ -1473,10 +1559,42 @@ Theorem wait_inv: exists HINV: hstate asm -> Prop,
   (forall h, Closed.initial_state (hardware base designs false tick2 ans2 asm lib p1) h -> HINV h) /\
   (forall l h t h', HINV h -> hstep l h t h' -> placed base (h_mem asm h) (h_mem asm h') -> HINV h') /\
   (forall h, HINV h -> exists b, prel designs (snd h) b) /\
-  (forall h, HINV h -> moves base designs false tick2 ans2 asm lib p1 (fst (fst h)) (snd (fst h)) (snd h)).
+  (forall h, HINV h -> moves base designs false tick2 ans2 asm lib p1 (fst (fst h)) (snd (fst h)) (snd h)) /\
+  (false = false -> forall h, HINV h -> unit_runs base designs asm p1 h).
 Proof.
   pose proof (Asm.semantics_determinate asm se) as D.
-  exists (fun h => winv h /\ reached h). split; [|split; [|split]].
+  enough (X: exists HINV: hstate asm -> Prop, (forall h, HINV h -> winv h) /\
+    (forall h, Closed.initial_state (hardware base designs false tick2 ans2 asm lib p1) h -> HINV h) /\
+    (forall l h t h', HINV h -> hstep l h t h' -> placed base (h_mem asm h) (h_mem asm h') -> HINV h') /\
+    (forall h, HINV h -> exists b, prel designs (snd h) b) /\
+    (forall h, HINV h -> moves base designs false tick2 ans2 asm lib p1 (fst (fst h)) (snd (fst h)) (snd h))).
+  { destruct X as (HINV & W & X1 & X2 & X3 & X4). exists HINV. split; [exact X1|]. split; [exact X2|]. split; [exact X3|]. split; [exact X4|].
+    intros _ [[s [d k]] p] HI q u i kd f e xt AT AC DU KU NR AO. cbn [fst snd] in *. destruct (W _ HI) as [I PR]. cbn [fst snd] in PR.
+    pose proof (access_arg p1 _ _ _ _ AC) as NU.
+    assert (MM: mmio_asm se q) by (inv AC; eapply mmio_asm_read; eauto).
+    destruct (X4 _ HI) as [r j F _|t s' ST|q1 t r s' A1 N1 _ _|rs m s' u1 j b kd1 f1 A1 FS PC AR IX D1 NR1 AF TK|q1 r s' u1 kd1 f1 d1 k1 d' k' A1 CU REL NU1 D1 HO RDY GA AF];
+      cbn [fst snd] in *.
+    - exfalso. exact (sd_final_noext D _ _ _ F AT).
+    - exfalso. eapply (sd_at_external_nostep D); eauto.
+    - exfalso. rewrite (sd_at_external_determ D _ _ _ AT A1) in MM. exact (N1 MM).
+    - destruct (TK eq_refl) as (_ & g' & T). pose proof (sd_at_external_determ D _ _ _ AT A1). subst q.
+      destruct (gtick_unit base designs tick2 p1 _ _ _ _ T) as (u2 & i2 & kd2 & f2 & b2 & sg & xt2 & _ & AC2 & _ & D2 & _ & _ & T2).
+      pose proof (names_same _ _ _ (access_arg p1 _ _ _ _ AC2) NU). subst u2.
+      destruct I as [LAY REL]. cbn [fst snd] in REL.
+      pose proof (layout_fits base designs tick2 ans2 asm lib p1 zeros (realizes base) (fun m X => X) _ _ _ _ _ LAY AT) as REAL.
+      split; [exact (tick_runs _ _ _ _ _ _ _ _ _ _ _ xt AO T2 REL REAL DU KU)|].
+      inv T. unfold cview in *. match goal with X: ktick_x _ _ _ _ _ _ |- _ => inversion X; subst end.
+      match goal with E: _ :: _ = asm_args _ _ _, K: tick2 _ _ _ _ |- _ => rewrite <- E in K; rename K into T3; rename E into EA end.
+      match goal with N: Genv.find_symbol _ (mmio_read_ident kk) = Some _ |- _ => rename N into FS3 end.
+      match goal with N: rs Asm.PC = _ |- _ => rename N into PC3 end.
+      match goal with N: ~ kready (k _) |- _ => rename N into NR3 end.
+      match type of EA with _ :: Vint ?i3 :: nil = _ => match goal with N: Int.unsigned i3 = _ |- _ => rename N into IX3 end end.
+      pose proof (names_same _ _ _ (access_arg p1 _ _ _ _ (access_read p1 kk _ _ _ _ _ FS3 PC3 (eq_sym EA))) NU) as EU. subst u0.
+      pose proof (proj2 (tick_ok _ _ _ _ T3 REL REAL) _ (ktick_x_intro base designs se k kk _ _ u _ m kd f xt FS3 DU IX3 NR3 AO)) as R2.
+      pose proof (tick_cycle _ _ _ _ _ _ _ _ _ _ _ T3 REL R2 DU) as CY. rewrite kupd_same, KU in CY. exact CY.
+    - exfalso. pose proof (sd_at_external_determ D _ _ _ AT A1). subst q1. pose proof (names_same _ _ _ NU1 NU). subst u1.
+      rewrite DU in D1. injection D1 as <- <-. rewrite (holds_eq designs NREP _ _ _ _ _ _ PR DU HO), KU in RDY. exact (NR RDY). }
+  exists (fun h => winv h /\ reached h). split; [intros h [W _]; exact W|]. split; [|split; [|split]].
   - intros h I. split; [exact (winit base designs tick2 ans2 asm lib p1 PCW init_ok h I)|].
     exists (fst h), E0. split; [exact (proj1 I) | apply prun_refl].
   - intros l h t h' [W (g0 & t0 & I0 & PR)] ST PL.
@@ -1529,9 +1647,10 @@ Theorem free_inv: exists HINV: hstate asm -> Prop,
   (forall h, Closed.initial_state (hardware base designs true tick2 ans2 asm lib p1) h -> HINV h) /\
   (forall l h t h', HINV h -> hstep l h t h' -> placed base (h_mem asm h) (h_mem asm h') -> HINV h') /\
   (forall h, HINV h -> exists b, prel designs (snd h) b) /\
-  (forall h, HINV h -> moves base designs true tick2 ans2 asm lib p1 (fst (fst h)) (snd (fst h)) (snd h)).
+  (forall h, HINV h -> moves base designs true tick2 ans2 asm lib p1 (fst (fst h)) (snd (fst h)) (snd h)) /\
+  (true = false -> forall h, HINV h -> unit_runs base designs asm p1 h).
 Proof.
-  exists (fun h => (exists b, hinv h b) /\ exists g0 t, Closed.initial_state (P zeros) (g0, zeros) /\ prun g0 t (fst h)). split; [|split; [|split]].
+  exists (fun h => (exists b, hinv h b) /\ exists g0 t, Closed.initial_state (P zeros) (g0, zeros) /\ prun g0 t (fst h)). split; [|split; [|split; [|split; [|discriminate]]]].
   - intros h I. destruct (hinit base designs OK asm lib p1 h I) as (b & _ & HI). split; [eauto|].
     exists (fst h), E0. split; [exact (proj1 I) | apply prun_refl].
   - intros l h t h' [(b & HI) (g0 & t0 & I0 & PR)] ST PL.
@@ -1598,6 +1717,7 @@ Proof.
       * intros. eapply init_ok_f; eauto.
       * intros. eapply fast_tick_runs; eauto.
       * intros. eapply UrsaFastLift.answer_sim_f; eauto.
+      * intros. eapply fast_cycle_ok; eauto.
   - destruct (transf_c_program_hw_inv _ _ _ T)
       as (? & p2 & p3 & p4 & p5 & p6 & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
     assert (S: ursa_split p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
@@ -1653,7 +1773,7 @@ Proof.
   destruct (ursa_hardware fast p asm designs PV T BOK) as (p1' & P1' & FIN). rewrite P1 in P1'. injection P1' as <-.
   destruct (ursa_hardware_endless fast p asm designs PV T BOK) as (p1' & P1' & INF). rewrite P1 in P1'. injection P1' as <-.
   exists p1. split; [exact P1|]. intros base lib src free SAFE.
-  destruct (HO base lib SAFE) as [NREP RINJ WINJ RW ANSW READS STORES (HINV & I1 & I2 & I3 & I4)].
+  destruct (HO base lib SAFE) as [NREP RINJ WINJ RW ANSW READS STORES (HINV & I1 & I2 & I3 & I4 & _)].
   specialize (FIN base lib SAFE). specialize (INF base lib SAFE). cbv zeta in FIN, INF. subst src free.
   set (tick2 := spec_tick fast (units_of designs)) in *. set (ans2 := spec_answer fast (units_of designs)) in *.
   exists (from_hardware base designs (runs_free fast) tick2 ans2 asm lib p1 HINV). intros W. split.

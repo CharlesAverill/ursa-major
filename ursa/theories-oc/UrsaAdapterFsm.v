@@ -77,9 +77,10 @@ Variable view: U -> uview.
 (** The stores of the design ([kd_stores]). *)
 Variable stores: list (positive * (memory_chunk * positive * positive)).
 Variable hold: Z.
-(** Whether the answers are cleared with [done].  In board.ml they are not
-    ([false]). *)
-Variable clr: bool.
+(** Whether the status that the CPU waits for is answered after each store
+    of the unit ([UrsaMain.h_store]; board.ml, [~reread]), or the unit goes
+    on under the same read. *)
+Variable reread: bool.
 
 Record sys : Type := mksys { s_u: U; s_r: regs; s_c: cregs; s_b: slave; s_m: Z -> Z }.
 
@@ -114,15 +115,18 @@ Definition wr : bool := i_wr i && isst (r_fsm r) IDLE.
 Definition posted : bool := r_busy r && Z.eqb (v_status v) 0.
 Definition needed : option (nat * Z * Z) := first_need (r_done r) 0 (v_reqs v).
 Definition stopped : bool := Z.eqb (v_cmd v) 0 && negb (Z.eqb (v_status v) 1) && negb posted && isst (r_fsm r) IDLE.
+(** Some loads of this cycle are answered. *)
+Definition partial : bool := existsb (r_done r) (seq 0 (length (v_reqs v))).
 Definition latch : bool :=
-  c_waiting c && (negb (Z.eqb (c_idx c) 1) || stopped || Z.eqb (c_held c) 0 && isst (r_fsm r) IDLE).
+  c_waiting c && (negb (Z.eqb (c_idx c) 1) || stopped || isst (r_fsm r) IDLE && (Z.eqb (c_held c) 0 && negb posted && negb partial)
+                  || reread && isst (r_fsm r) RESUME).
 Definition run : bool := c_waiting c && Z.eqb (c_idx c) 1 && negb latch.
 (** The clock enable. *)
 Definition ce : bool := isst (r_fsm r) IDLE && match needed with None => true | _ => false end && negb posted && run.
 
 (** The words of the port: [{15'b0, ridx, widx, we, ce && !we}]. *)
 Definition we : bool := wr || isst (r_fsm r) NEXT || isst (r_fsm r) RESUME.
-Definition widx : Z := match r_fsm r with NEXT => kreg_index KRpc | RESUME => kreg_index KRcmd | _ => i_widx i end.
+Definition widx : Z := match r_fsm r with NEXT => kreg_index KRpc | RESUME => 0 | _ => if wr then i_widx i else 0 end.   (* RESUME: cmd *)
 Definition w_ctl : Z := b2z (ce && negb we) + 2 * b2z we + 4 * widx + 2 ^ 33 * c_idx c.
 Definition w_dat : Z := match r_fsm r with NEXT => snd (st_case v) | RESUME => cmd_resume | _ => i_wdata i end.
 
@@ -159,7 +163,7 @@ Definition mem_next : Z -> Z :=
 (** *** The registers, at the end of the cycle *)
 
 Definition none : nat -> bool := fun _ => false.
-Definition cleared : nat -> Z := if clr then fun _ => 0 else r_lat r.
+Definition cleared : nat -> Z := fun _ => 0.
 Definition upd {A} (f: nat -> A) (k: nat) (x: A) : nat -> A := fun k' => if Nat.eqb k' k then x else f k'.
 Definition again : bool := w_two (r_addr r) (r_size r) && negb (r_second r).    (* twoword && !second *)
 
@@ -221,7 +225,7 @@ Record rest (s: sys) : Prop := {
   re_arv: r_arv (s_r s) = false; re_awv: r_awv (s_r s) = false; re_wv: r_wv (s_r s) = false;
   re_bus: s_b s = mkslave None None None;
   re_done: r_done (s_r s) = none;
-  re_lat: clr = true -> forall k, r_lat (s_r s) k = 0
+  re_lat: forall k, r_lat (s_r s) k = 0
 }.
 
 (** In a cycle where the unit is neither clocked nor written, nothing
@@ -255,7 +259,7 @@ Lemma b2z_01 b: b2z b = 0 \/ b2z b = 1.
 Proof. destruct b; auto. Qed.
 
 Lemma widx_ix i s: in_ok i -> ix (widx i s).
-Proof. intros [W _]. unfold widx. destruct (r_fsm (s_r s)); auto; unfold ix; cbn; lia. Qed.
+Proof. intros [W _]. unfold widx. destruct (r_fsm (s_r s)), (wr i s); auto; unfold ix; cbn; lia. Qed.
 
 Lemma w_ctl_fields i s: in_ok i -> ix (c_idx (s_c s)) ->
   c_ce (w_ctl i s) = b2z (ce s && negb (we i s)) /\ c_we (w_ctl i s) = b2z (we i s) /\
@@ -264,6 +268,18 @@ Proof. intros I X. apply ctl_fields; auto using b2z_01, widx_ix. Qed.
 
 Lemma idx_next i s: in_ok i -> ix (c_idx (s_c s)) -> ix (c_idx (s_c (step i s))).
 Proof. intros [_ A] X. cbn. destruct (accept _ _); auto. Qed.
+
+Lemma tick_word i s: ce s = true -> we i s = false -> w_ctl i s = w_tick (c_idx (s_c s)).
+Proof.
+  intros C W. unfold w_ctl, w_tick, widx. rewrite C, W. unfold we in W. apply orb_false_elim in W as [W W2]. apply orb_false_elim in W as [W W1].
+  rewrite W. destruct (r_fsm (s_r s)); try discriminate; cbn [negb andb b2z]; ring.
+Qed.
+
+Lemma idle_word i s: ce s = false -> we i s = false -> w_ctl i s = w_idle (c_idx (s_c s)).
+Proof.
+  intros C W. unfold w_ctl, w_idle, widx. rewrite C, W. unfold we in W. apply orb_false_elim in W as [W W2]. apply orb_false_elim in W as [W W1].
+  rewrite W. destruct (r_fsm (s_r s)); try discriminate; cbn [negb andb b2z]; ring.
+Qed.
 
 (** The unit in such a cycle. *)
 Lemma idle_step i s u0: in_ok i -> ix (c_idx (s_c s)) -> ce s = false -> we i s = false ->
@@ -297,26 +313,34 @@ Qed.
 
 (** *** At rest *)
 
-(** A write of the CPU: the unit's port gets it, in one cycle. *)
-Theorem rest_write i s: rest s -> in_ok i -> i_wr i = true -> ix (c_idx (s_c s)) ->
+(** A write of the CPU: the unit's port gets it, in one cycle.  If some loads
+    were already answered (a CPU that waits does not write, so this does not
+    happen: [linv], [li_wait]), they are made again. *)
+Theorem idle_write i s: r_fsm (s_r s) = IDLE ->
+  r_arv (s_r s) = false -> r_awv (s_r s) = false -> r_wv (s_r s) = false -> s_b s = mkslave None None None ->
+  i_wr i = true ->
   rest (step i s) /\ s_m (step i s) = s_m s /\
   s_u (step i s) = ucyc (w_write (i_widx i) (c_idx (s_c s))) (i_wdata i) (given s) (s_u s).
 Proof.
-  intros R I WR X. destruct R as [F A1 A2 A3 SB D L].
+  intros F A1 A2 A3 SB WR.
   assert (W: wr i s = true) by (unfold wr; rewrite WR, F; reflexivity).
   assert (WE: we i s = true) by (unfold we; rewrite W; reflexivity).
   assert (BD: bdone i s = false) by (unfold bdone; rewrite F, andb_false_r; reflexivity).
   assert (RD: rdone i s = false) by (unfold rdone; rewrite F, andb_false_r; reflexivity).
-  assert (RN: regs_next i s = mkregs IDLE none (cleared s) (r_busy (s_r s)) (r_cur (s_r s)) (r_addr (s_r s)) (r_wdat (s_r s)) (r_size (s_r s)) (r_second (s_r s)) (r_low (s_r s)) (r_arv (s_r s)) (r_awv (s_r s)) (r_wv (s_r s)))
+  assert (RN: regs_next i s = mkregs IDLE none cleared (r_busy (s_r s)) (r_cur (s_r s)) (r_addr (s_r s)) (r_wdat (s_r s)) (r_size (s_r s)) (r_second (s_r s)) (r_low (s_r s)) (r_arv (s_r s)) (r_awv (s_r s)) (r_wv (s_r s)))
     by (unfold regs_next; rewrite F, W; reflexivity).
   split; [|split].
   - constructor; cbn [step s_r]; try rewrite RN; auto.
     + cbn. unfold slave_next. rewrite A1, A2, A3, BD, RD, SB. reflexivity.
-    + intros CL k. cbn. unfold cleared. rewrite CL. reflexivity.
   - cbn. unfold mem_next. rewrite BD. reflexivity.
   - cbn [step s_u]. f_equal; [|unfold w_dat; rewrite F; reflexivity].
-    unfold w_ctl, w_write. rewrite WE, andb_false_r. unfold widx. rewrite F. cbn [b2z]. ring.
+    unfold w_ctl, w_write. rewrite WE, andb_false_r. unfold widx. rewrite F, W. cbn [b2z]. ring.
 Qed.
+
+Theorem rest_write i s: rest s -> i_wr i = true ->
+  rest (step i s) /\ s_m (step i s) = s_m s /\
+  s_u (step i s) = ucyc (w_write (i_widx i) (c_idx (s_c s))) (i_wdata i) (given s) (s_u s).
+Proof. intros [F A1 A2 A3 SB _ _]. apply idle_write; auto. Qed.
 
 (** A cycle in which the unit may not run and has no store: a register is
     read, or the CPU does something else. *)
@@ -360,6 +384,25 @@ Proof.
       intros j B. destruct (Nat.eq_dec j t) as [->|]; [auto | apply C2; lia].
 Qed.
 
+(** A read that waits and is not answered goes on waiting. *)
+Lemma waits_on i s: c_waiting (s_c s) = true -> latch s = false ->
+  c_waiting (s_c (step i s)) = true /\ c_reading (s_c (step i s)) = false /\ c_idx (s_c (step i s)) = c_idx (s_c s).
+Proof.
+  intros W LA. cbn [step s_c cregs_next c_waiting c_reading c_idx]. unfold accept. rewrite W, andb_false_r, LA. auto.
+Qed.
+
+Lemma run_waits s: run s = true -> c_waiting (s_c s) = true /\ c_idx (s_c s) = 1 /\ latch s = false.
+Proof. unfold run. rewrite !andb_true_iff, Z.eqb_eq, negb_true_iff. tauto. Qed.
+
+(** The unit has nothing to do: no command, and it is not busy. *)
+Definition at_rest (v: uview) : bool := Z.eqb (v_cmd v) 0 && negb (Z.eqb (v_status v) 1).
+
+Lemma works s: c_waiting (s_c s) = true -> latch s = false -> posted s = false -> r_fsm (s_r s) = IDLE -> at_rest (view (s_u s)) = false.
+Proof.
+  intros W LA P F. unfold latch, stopped in LA. rewrite W, P, F in LA. cbn in LA. rewrite !andb_true_r in LA.
+  apply orb_false_elim in LA as [LA _]. apply orb_false_elim in LA as [LA _]. apply orb_false_elim in LA as [_ LA]. exact LA.
+Qed.
+
 (** ** Loads *)
 
 (** The requests: loads of 1, 2, 4 or 8 bytes at 64-bit addresses. *)
@@ -376,6 +419,9 @@ Hypothesis NOSTORE: posted s0 = false.
 Hypothesis BYTES: bytes m0.
 Hypothesis LOADS: loads_ok v0.
 
+(** Some loads are answered, or one is on the bus. *)
+Definition loading (s: sys) : Prop := r_fsm (s_r s) = READ \/ exists k, r_done (s_r s) k = true.
+
 Record linv (s: sys) : Prop := {
   li_u: idles (s_u s0) (s_u s);
   li_busy: r_busy (s_r s) = r_busy (s_r s0);
@@ -384,7 +430,9 @@ Record linv (s: sys) : Prop := {
   li_w: r_awv (s_r s) = false /\ r_wv (s_r s) = false /\ sl_aw (s_b s) = None /\ sl_w (s_b s) = None;
   li_done: forall k, r_done (s_r s) k = true ->
     exists c a, nth_error (v_reqs v0) k = Some (c, a) /\ a <> 0 /\ r_lat (s_r s) k = flat (wrap m0) a (Z.to_nat (c - 256));
-  li_clr: clr = true -> forall k, r_done (s_r s) k = false -> r_lat (s_r s) k = 0;
+  li_clr: forall k, r_done (s_r s) k = false -> r_lat (s_r s) k = 0;
+  (** the CPU then waits for the status, all the time *)
+  li_wait: loading s -> c_waiting (s_c s) = true /\ c_idx (s_c s) = 1 /\ at_rest v0 = false;
   li_fsm:
     match r_fsm (s_r s) with
     | IDLE => r_arv (s_r s) = false /\ sl_rd (s_b s) = None
@@ -404,6 +452,7 @@ Proof.
   intros X. destruct REST. constructor; auto; try (rewrite re_bus0; auto).
   - apply idles_0.
   - rewrite re_done0. discriminate.
+  - intros [E|[k E]]; [congruence | rewrite re_done0 in E; discriminate].
   - rewrite re_fsm0. auto.
 Qed.
 
@@ -413,12 +462,41 @@ Proof. intros L. apply idles_view. apply li_u. exact L. Qed.
 Lemma linv_posted s: linv s -> posted s = false.
 Proof. intros L. unfold posted. rewrite (linv_view s L), (li_busy s L). exact NOSTORE. Qed.
 
+(** When the CPU does not wait, the machine is at rest. *)
+Lemma linv_rest s: linv s -> c_waiting (s_c s) = false -> rest s.
+Proof.
+  intros L W. assert (NL: ~ loading s) by (intros LO; destruct (li_wait s L LO) as [W' _]; congruence).
+  destruct (li_w s L) as (W1 & W2 & W3 & W4). pose proof (li_fsm s L) as LF.
+  destruct (r_fsm (s_r s)) eqn:F; try contradiction; [|destruct NL; left; exact F]. destruct LF as [A R].
+  assert (D: forall k, r_done (s_r s) k = false).
+  { intros k. destruct (r_done (s_r s) k) eqn:E; [|reflexivity]. destruct NL. right. eauto. }
+  constructor; auto.
+  - destruct (s_b s) as [x y z]. cbn in *. congruence.
+  - apply functional_extensionality. exact D.
+  - intros k. exact (li_clr s L k (D k)).
+Qed.
+
+(** So all the loads of a cycle are within one read of the CPU. *)
+Lemma loading_latch s: linv s -> loading s -> latch s = false.
+Proof.
+  intros L LO. destruct (li_wait s L LO) as (W & X & NS). unfold latch, stopped. rewrite (linv_view s L), W, X.
+  change (Z.eqb (v_cmd v0) 0 && negb (Z.eqb (v_status v0) 1)) with (at_rest v0). rewrite NS.
+  pose proof (li_fsm s L) as LF. destruct (r_fsm (s_r s)) eqn:F; try contradiction; cbn; rewrite ?andb_false_r; [|reflexivity].
+  destruct LO as [E|[k E]]; [congruence|]. destruct (li_done s L k E) as (c & a & N & _).
+  assert (P: partial s = true).
+  { unfold partial. apply existsb_exists. exists k. split; [|exact E]. apply in_seq. rewrite (linv_view s L).
+    split; [lia|]. apply nth_error_Some. congruence. }
+  rewrite P, !andb_false_r. reflexivity.
+Qed.
+
 Lemma linv_step i s: linv s -> in_ok i -> i_wr i = false -> ce s = false -> linv (step i s).
 Proof.
-  intros L I NW C. pose proof (linv_view s L) as V. pose proof (linv_posted s L) as P. destruct L as [LU LB LM LX (W1 & W2 & W3 & W4) LD LC LF].
+  intros L I NW C. pose proof (linv_view s L) as V. pose proof (linv_posted s L) as P. pose proof (loading_latch s L) as LL. destruct L as [LU LB LM LX (W1 & W2 & W3 & W4) LD LC LW LF].
   assert (WE: we i s = false).
   { unfold we, wr. rewrite NW. destruct (r_fsm (s_r s)); try contradiction; reflexivity. }
   pose proof (idle_step i s _ I LX C WE LU) as U'. pose proof (idx_next i s I LX) as X'.
+  assert (GO: loading s -> c_waiting (s_c (step i s)) = true /\ c_idx (s_c (step i s)) = 1 /\ at_rest v0 = false).
+  { intros LO. destruct (LW LO) as (Y1 & Y2 & Y3). destruct (waits_on i s Y1 (LL LO)) as (Z1 & _ & Z2). rewrite Z1, Z2. auto. }
   assert (BV: bvalid i s = false) by (unfold bvalid; rewrite W3, andb_false_r; reflexivity).
   assert (BD: bdone i s = false) by (unfold bdone; rewrite BV; reflexivity).
   assert (M': s_m (step i s) = m0) by (cbn; unfold mem_next; rewrite BD; exact LM).
@@ -435,12 +513,20 @@ Proof.
     { unfold regs_next, wr. rewrite F, NW, P. cbn [andb]. unfold ce in C. rewrite F, P in C. destruct (run s); [|auto].
       destruct (needed s) as [[[k n] a]|]; [right; eauto 6 | discriminate]. }
     destruct RN as [RN|(k & n & a & ND & RN)].
-    + constructor; auto; cbn [step s_r]; rewrite RN; auto. rewrite F. auto.
-    + unfold needed in ND. apply first_need_some in ND. destruct ND as (j & c & K & N & -> & NZ & D). cbn in K. subst j.
+    + assert (LO: loading (step i s) -> loading s) by (unfold loading; cbn [step s_r]; rewrite RN; auto).
+      constructor; auto; cbn [step s_r]; rewrite RN; auto. rewrite F. auto.
+    + assert (RU: run s = true) by (destruct (run s) eqn:RU; [reflexivity|]; unfold regs_next, wr in RN; rewrite F, NW, P, RU in RN; cbn [andb] in RN; rewrite RN in F; discriminate).
+      destruct (run_waits s RU) as (Y1 & Y2 & Y3). destruct (waits_on i s Y1 Y3) as (Z1 & _ & Z2).
+      assert (NS: at_rest v0 = false).
+      { unfold latch, stopped in Y3. rewrite Y1, Y2, V, P, F in Y3. cbn in Y3. rewrite !andb_true_r in Y3.
+        apply orb_false_elim in Y3 as [Y3 _]. apply orb_false_elim in Y3 as [Y3 _]. exact Y3. }
+      unfold needed in ND. apply first_need_some in ND. destruct ND as (j & c & K & N & -> & NZ & D). cbn in K. subst j.
       rewrite V in N.
-      constructor; auto; cbn [step s_r]; rewrite RN; cbn; auto.
+      assert (GO': c_waiting (s_c (step i s)) = true /\ c_idx (s_c (step i s)) = 1 /\ at_rest v0 = false) by (rewrite Z1, Z2; auto).
+      constructor; auto; try exact (fun _ => GO'); cbn [step s_r]; rewrite RN; cbn; auto.
       split; [rewrite N; do 2 f_equal; lia|]. split; [exact NZ|]. split; [left; auto | discriminate].
   - (* READ *)
+    pose proof (GO (or_introl F)) as GO'.
     destruct LF as (N & NZ & AR & SE). destruct (LOADS _ _ _ N) as [SZ AO]. replace (r_size (s_r s) + 256 - 256) with (r_size (s_r s)) in SZ by lia.
     destruct (rvalid i s) eqn:RV.
     + (* an answer *)
@@ -454,7 +540,7 @@ Proof.
       * assert (RN: regs_next i s = mkregs READ (r_done (s_r s)) (r_lat (s_r s)) (r_busy (s_r s)) (r_cur (s_r s)) (r_addr (s_r s)) (r_wdat (s_r s)) (r_size (s_r s)) true (rdata s) true (r_awv (s_r s)) (r_wv (s_r s))).
         { unfold regs_next. rewrite F, RV, G. reflexivity. }
         apply andb_prop in G. destruct G as [G1 G2]. apply negb_true_iff in G2. rewrite G2 in DT.
-        constructor; auto; cbn [step s_r]; rewrite RN; cbn [r_fsm r_done r_lat r_busy r_cur r_addr r_wdat r_size r_second r_low r_arv r_awv r_wv]; auto 10.
+        constructor; auto; try exact (fun _ => GO'); cbn [step s_r]; rewrite RN; cbn [r_fsm r_done r_lat r_busy r_cur r_addr r_wdat r_size r_second r_low r_arv r_awv r_wv]; auto 10.
       * assert (RN: regs_next i s = mkregs IDLE (upd (r_done (s_r s)) (r_cur (s_r s)) true)
                       (upd (r_lat (s_r s)) (r_cur (s_r s)) (w_loaded (r_addr (s_r s)) (r_size (s_r s)) (rdata s) (r_low (s_r s)) (r_second (s_r s))))
                       (r_busy (s_r s)) (r_cur (s_r s)) (r_addr (s_r s)) (r_wdat (s_r s)) (r_size (s_r s)) (r_second (s_r s)) (r_low (s_r s))
@@ -463,17 +549,17 @@ Proof.
         assert (VAL: w_loaded (r_addr (s_r s)) (r_size (s_r s)) (rdata s) (r_low (s_r s)) (r_second (s_r s)) =
                      flat (wrap m0) (r_addr (s_r s)) (Z.to_nat (r_size (s_r s)))).
         { rewrite DT. destruct (r_second (s_r s)) eqn:SD.
-          - destruct (SE eq_refl) as [T LW]. rewrite LW. apply loaded_second; auto.
+          - destruct (SE eq_refl) as [T LO]. rewrite LO. apply loaded_second; auto.
           - unfold again in G. rewrite SD, andb_true_r in G. apply loaded_first; auto. }
-        constructor; auto; cbn [step s_r]; rewrite RN; cbn [r_fsm r_done r_lat r_busy r_cur r_addr r_wdat r_size r_second r_low r_arv r_awv r_wv]; auto 10.
+        constructor; auto; try exact (fun _ => GO'); cbn [step s_r]; rewrite RN; cbn [r_fsm r_done r_lat r_busy r_cur r_addr r_wdat r_size r_second r_low r_arv r_awv r_wv]; auto 10.
         -- intros k. unfold upd. destruct (Nat.eqb_spec k (r_cur (s_r s))) as [->|]; [|apply LD].
            intros _. exists (r_size (s_r s) + 256), (r_addr (s_r s)). split; [exact N|]. split; [exact NZ|]. rewrite VAL. do 2 f_equal. lia.
-        -- intros CL k. unfold upd. destruct (Nat.eqb k (r_cur (s_r s))); [discriminate | apply LC; exact CL].
+        -- intros k. unfold upd. destruct (Nat.eqb k (r_cur (s_r s))); [discriminate | apply LC].
         -- rewrite A. destruct (i_arready i); auto.
     + assert (RN: regs_next i s = mkregs READ (r_done (s_r s)) (r_lat (s_r s)) (r_busy (s_r s)) (r_cur (s_r s)) (r_addr (s_r s)) (r_wdat (s_r s)) (r_size (s_r s)) (r_second (s_r s)) (r_low (s_r s))
                     (if i_arready i then false else r_arv (s_r s)) (r_awv (s_r s)) (r_wv (s_r s))).
       { unfold regs_next. rewrite F, RV. reflexivity. }
-      constructor; auto; cbn [step s_r]; rewrite RN; cbn [r_fsm r_done r_lat r_busy r_cur r_addr r_wdat r_size r_second r_low r_arv r_awv r_wv]; auto 10.
+      constructor; auto; try exact (fun _ => GO'); cbn [step s_r]; rewrite RN; cbn [r_fsm r_done r_lat r_busy r_cur r_addr r_wdat r_size r_second r_low r_arv r_awv r_wv]; auto 10.
       split; [exact N|]. split; [exact NZ|]. split; [|exact SE]. cbn [step s_b slave_next sl_rd]. unfold rdone. rewrite RV. cbn [andb]. unfold word.
       destruct AR as [[A X]|[A X]]; rewrite A, X; destruct (i_arready i); cbn [andb]; auto.
 Qed.
@@ -483,7 +569,7 @@ Qed.
 Definition answered (s: sys) : Prop :=
   forall k c a, nth_error (v_reqs v0) k = Some (c, a) ->
     (a <> 0 -> r_lat (s_r s) k = flat (wrap m0) a (Z.to_nat (c - 256))) /\
-    (a = 0 -> clr = true -> r_lat (s_r s) k = 0).
+    (a = 0 -> r_lat (s_r s) k = 0).
 
 Lemma linv_answered s: linv s -> ce s = true -> answered s.
 Proof.
@@ -491,7 +577,7 @@ Proof.
   unfold needed in ND. rewrite (linv_view s L) in ND. destruct (first_need _ _ _) eqn:F; [discriminate|].
   pose proof (first_need_none _ _ _ F k c a N) as D. cbn in D. split.
   - intros NZ. destruct (li_done s L k (D NZ)) as (c' & a' & N' & _ & E). rewrite N in N'. inv N'. exact E.
-  - intros -> CL. destruct (r_done (s_r s) k) eqn:DK; [|exact (li_clr s L CL k DK)].
+  - intros ->. destruct (r_done (s_r s) k) eqn:DK; [|exact (li_clr s L k DK)].
     destruct (li_done s L k DK) as (c' & a' & N' & NZ & _). rewrite N in N'. inv N'. congruence.
 Qed.
 
@@ -507,7 +593,7 @@ Proof.
 Qed.
 
 Lemma answered_given s: linv s -> answered s -> forall c a b, In (c, a) (v_reqs v0) ->
-  (a <> 0 -> given s c a b = flat (wrap m0) a (Z.to_nat (c - 256))) /\ (a = 0 -> clr = true -> given s c a b = 0).
+  (a <> 0 -> given s c a b = flat (wrap m0) a (Z.to_nat (c - 256))) /\ (a = 0 -> given s c a b = 0).
 Proof.
   intros L A c a b IN. unfold given. rewrite (linv_view s L).
   destruct (given_at_nth (r_lat (s_r s)) (v_reqs v0) c a 0 IN) as (j & N & ->). exact (A j c a N).
@@ -526,13 +612,12 @@ Proof.
   destruct (w_ctl_fields i s I (li_ix s L)) as (F1 & F2 & _ & F4). rewrite C, WE in *. cbn in F1, F2.
   destruct (li_w s L) as (W1 & W2 & W3 & W4). pose proof (li_fsm s L) as LF. rewrite F' in LF. destruct LF as [A RD].
   assert (BD: bdone i s = false) by (unfold bdone; rewrite F', andb_false_r; reflexivity).
-  assert (RN: regs_next i s = mkregs IDLE none (cleared s) (Z.eqb (v_status v0) 1) (r_cur (s_r s)) (r_addr (s_r s)) (r_wdat (s_r s)) (r_size (s_r s)) (r_second (s_r s)) (r_low (s_r s)) (r_arv (s_r s)) (r_awv (s_r s)) (r_wv (s_r s))).
+  assert (RN: regs_next i s = mkregs IDLE none cleared (Z.eqb (v_status v0) 1) (r_cur (s_r s)) (r_addr (s_r s)) (r_wdat (s_r s)) (r_size (s_r s)) (r_second (s_r s)) (r_low (s_r s)) (r_arv (s_r s)) (r_awv (s_r s)) (r_wv (s_r s))).
   { unfold regs_next, wr. rewrite F', NW, NP, R, NE, (linv_view s L). reflexivity. }
   repeat (split; [solve [auto]|]). split; [cbn; unfold mem_next; rewrite BD; apply (li_m s L)|].
   split; [|cbn [step s_r]; rewrite RN; reflexivity].
   constructor; cbn [step s_r]; try rewrite RN; auto.
   - cbn. unfold slave_next. rewrite A, W1, W2, W3, W4, RD, BD. unfold rdone. rewrite F', andb_false_r. reflexivity.
-  - intros CL k. cbn. unfold cleared. rewrite CL. reflexivity.
 Qed.
 
 (** *** Every run up to the first clock cycle of the unit *)
@@ -651,7 +736,7 @@ Qed.
 
 Lemma runs_now s: linv s -> r_fsm (s_r s) = IDLE -> c_waiting (s_c s) = true -> c_idx (s_c s) = 1 -> c_held (s_c s) <> 0 -> run s = true.
 Proof.
-  intros L F W X H. unfold run, latch, stopped. rewrite (linv_view s L), RUNS, W, X. apply Z.eqb_neq in H. rewrite H. reflexivity.
+  intros L F W X H. unfold run, latch, stopped. rewrite (linv_view s L), RUNS, W, X, F. apply Z.eqb_neq in H. rewrite H. cbn. rewrite andb_false_r. reflexivity.
 Qed.
 
 Lemma not_run D i s: linv s -> in_ok i -> i_wr i = false -> idle_ D s -> run s = false -> linv (step i s) /\ idle_ D (step i s) /\ ce s = false.
@@ -744,13 +829,16 @@ Let x := v_x v0 src.
 Let n := size_chunk ch.
 Hypothesis ADDR: 0 <= a.
 Hypothesis ROOM: a + n <= 2 ^ 64.
+(** The CPU waits for the status. *)
+Hypothesis WAIT0: c_waiting (s_c s0) = true.
+Hypothesis IDX0: c_idx (s_c s0) = 1.
 
 (** The unit after the first write of its port, of the next node to [pc]. *)
 Definition pc_written (u: U) : Prop :=
-  exists u1 r xt, idles (s_u s0) u1 /\ ix r /\ u = ucyc (w_write (kreg_index KRpc) r) (Zpos next) xt u1.
+  exists u1 r xt, idles (s_u s0) u1 /\ r = 1 /\ u = ucyc (w_write (kreg_index KRpc) r) (Zpos next) xt u1.
 (** And after the second, of RESUME to [cmd]. *)
 Definition resumed (u: U) : Prop :=
-  exists u2 r xt, pc_written u2 /\ ix r /\ u = ucyc (w_write (kreg_index KRcmd) r) cmd_resume xt u2.
+  exists u2 r xt, pc_written u2 /\ r = 1 /\ u = ucyc (w_write (kreg_index KRcmd) r) cmd_resume xt u2.
 
 Definition first_half : Z -> Z := wr_word m0 (w_word a false) (w_wdata a x false) (w_wstrb a n false).
 
@@ -758,7 +846,8 @@ Record sinv (s: sys) : Prop := {
   si_u: r_fsm (s_r s) <> RESUME -> idles (s_u s0) (s_u s);
   si_busy: r_fsm (s_r s) <> RESUME -> r_busy (s_r s) = r_busy (s_r s0);
   si_ix: ix (c_idx (s_c s));
-  si_lat: clr = true -> forall k, r_lat (s_r s) k = 0;
+  si_lat: forall k, r_lat (s_r s) k = 0;
+  si_wait: c_waiting (s_c s) = true /\ c_idx (s_c s) = 1;
   si_r: r_arv (s_r s) = false /\ sl_rd (s_b s) = None;
   si_fsm:
     match r_fsm (s_r s) with
@@ -779,7 +868,8 @@ Record sinv (s: sys) : Prop := {
 
 (** The store has been made, and the unit resumed. *)
 Definition stored (s: sys) : Prop :=
-  rest s /\ posted s = false /\ s_m s = flat_write m0 a n x /\ resumed (s_u s).
+  rest s /\ posted s = false /\ s_m s = flat_write m0 a n x /\ resumed (s_u s) /\
+  c_waiting (s_c s) = negb reread /\ c_reading (s_c s) = reread /\ c_idx (s_c s) = 1.
 
 Lemma sinv_start: ix (c_idx (s_c s0)) -> sinv s0.
 Proof.
@@ -802,6 +892,16 @@ Proof.
   destruct (sinv_view s L) as [_ P]; [congruence|]. unfold ce. rewrite P, andb_false_r. reflexivity.
 Qed.
 
+(** Nor is the CPU answered. *)
+Lemma sinv_latch s: sinv s -> latch s = reread && isst (r_fsm (s_r s)) RESUME.
+Proof.
+  intros L. destruct (si_wait s L) as [W X]. unfold latch, stopped. rewrite W, X. cbn [Z.eqb Pos.eqb negb orb andb].
+  destruct (state_eq (r_fsm (s_r s)) IDLE) as [F|F].
+  - destruct (sinv_view s L) as [_ P]; [congruence|]. rewrite P, F. cbn. rewrite !andb_false_r. reflexivity.
+  - assert (E: isst (r_fsm (s_r s)) IDLE = false) by (unfold isst; destruct (state_eq _ _); congruence).
+    rewrite E, !andb_false_r. reflexivity.
+Qed.
+
 Lemma size_chunk_ok: size_ok n.
 Proof. unfold n, size_ok. destruct ch; cbn; auto. Qed.
 
@@ -811,8 +911,13 @@ Proof. intros X C W. unfold w_ctl, w_write. rewrite C, W. cbn [andb b2z]. ring. 
 Lemma sinv_step i s: sinv s -> in_ok i -> i_wr i = false -> r_fsm (s_r s) <> RESUME -> sinv (step i s).
 Proof.
   intros L I NW NR. destruct (sinv_view s L NR) as [V P]. pose proof (sinv_ce s L) as C.
-  destruct L as [LU LB LX LL [R1 R2] LF]. specialize (LU NR). specialize (LB NR).
+  pose proof (sinv_latch s L) as LA.
+  destruct L as [LU LB LX LL [Y1 Y2] [R1 R2] LF]. specialize (LU NR). specialize (LB NR).
   pose proof (idx_next i s I LX) as X'.
+  assert (LA': latch s = false).
+  { rewrite LA. destruct (isst (r_fsm (s_r s)) RESUME) eqn:E; [|apply andb_false_r]. unfold isst in E. destruct (state_eq _ _); [contradiction | discriminate]. }
+  assert (WT: c_waiting (s_c (step i s)) = true /\ c_idx (s_c (step i s)) = 1).
+  { destruct (waits_on i s Y1 LA') as (Z1 & _ & Z2). rewrite Z1, Z2. auto. }
   assert (RV: rvalid i s = false) by (unfold rvalid; rewrite R2, andb_false_r; reflexivity).
   assert (R': sl_rd (s_b (step i s)) = None) by (cbn; unfold rdone; rewrite R1, RV; exact R2).
   assert (SC: st_case (view (s_u s)) = (x, n, Zpos next)) by (unfold st_case; rewrite V, AT; reflexivity).
@@ -869,25 +974,25 @@ Proof.
     assert (BD: bdone i s = false) by (unfold bdone; rewrite F, andb_false_r; reflexivity).
     constructor; auto; cbn [step s_r]; unfold regs_next; rewrite F; cbn; auto; try congruence.
     rewrite W1, W2, W3, W4, BD. unfold mem_next. rewrite BD. repeat (split; [solve [auto]|]).
-    exists (s_u s), (c_idx (s_c s)), (given s). split; [exact LU|]. split; [exact LX|].
+    exists (s_u s), (c_idx (s_c s)), (given s). split; [exact LU|]. split; [exact Y2|].
     rewrite (port_word i s LX C WE). unfold widx, w_dat. rewrite F, SC. reflexivity.
 Qed.
 
 Lemma sinv_last i s: sinv s -> in_ok i -> i_wr i = false -> r_fsm (s_r s) = RESUME -> stored (step i s).
 Proof.
-  intros L I NW F. pose proof (sinv_ce s L) as C. destruct L as [_ _ LX LL [R1 R2] LF]. rewrite F in LF.
+  intros L I NW F. pose proof (sinv_ce s L) as C. pose proof (sinv_latch s L) as LA. destruct L as [_ _ LX LL [Y1 Y2] [R1 R2] LF]. rewrite F in LF, LA. cbn in LA. rewrite andb_true_r in LA.
   destruct LF as (W1 & W2 & W3 & W4 & M & PC).
   assert (WE: we i s = true) by (unfold we; rewrite F; cbn; rewrite !orb_true_r; reflexivity).
   assert (BD: bdone i s = false) by (unfold bdone; rewrite F, andb_false_r; reflexivity).
   assert (RD: rdone i s = false) by (unfold rdone; rewrite F, andb_false_r; reflexivity).
-  split; [|split; [|split]].
+  split; [|split; [|split; [|split]]].
   - constructor; cbn [step s_r]; unfold regs_next; try rewrite F; auto.
     + cbn. unfold slave_next. rewrite R1, R2, W1, W2, W3, W4, BD, RD. reflexivity.
-    + intros CL k. cbn. unfold cleared. rewrite CL. reflexivity.
   - unfold posted. cbn [step s_r]. unfold regs_next. rewrite F. reflexivity.
   - cbn. unfold mem_next. rewrite BD. exact M.
-  - exists (s_u s), (c_idx (s_c s)), (given s). split; [exact PC|]. split; [exact LX|]. cbn [step s_u].
+  - exists (s_u s), (c_idx (s_c s)), (given s). split; [exact PC|]. split; [exact Y2|]. cbn [step s_u].
     rewrite (port_word i s LX C WE). unfold widx, w_dat. rewrite F. reflexivity.
+  - cbn [step s_c cregs_next c_waiting c_reading c_idx]. unfold accept. rewrite Y1, LA, andb_false_r. destruct reread; auto.
 Qed.
 
 (** *** Every run up to the end of the store *)

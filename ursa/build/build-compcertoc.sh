@@ -147,6 +147,7 @@ if [ -f UrsaMain.v ]; then
   check_axioms ursa_hardware UrsaMain "$work/choice-allowed-fast.txt"
   check_axioms ursa_hardware_endless UrsaMain "$work/choice-allowed-fast.txt"
   [ ! -f UrsaWords.v ] || check_axioms ursa_words UrsaWords "$work/choice-allowed-fast.txt"
+  [ ! -f UrsaBoard.v ] || check_axioms ursa_board UrsaBoard "$work/choice-allowed-fast.txt"
   [ ! -f UrsaOneMemory.v ] || check_axioms ursa_one_memory UrsaOneMemory "$work/choice-allowed-fast.txt"
   fast="$fast; ursa_hardware checked"
 fi

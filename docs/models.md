@@ -116,6 +116,7 @@ others. In particular they don't use `device_lift` or `kproduct_asm`.
 | `circuits_placed` | [UrsaCircuitsWhole.v](../ursa/theories-oc/UrsaCircuitsWhole.v) | adds the netlists next to the units on values, which become the record. Adds addresses. It is `gproduct_asm`, as a whole program (`circuits_whole`), with room for new blocks | the same |
 | `circuits_free` | [UrsaClock.v](../ursa/theories-oc/UrsaClock.v) | default units only. Removes the timing; adds the units as they are now, which can be ahead of what the CPU has seen | a running unit, at any moment |
 | `hardware` | [UrsaMain.v](../ursa/theories-oc/UrsaMain.v) | adds the bus port | default: any unit, at any moment. `-fhw-fast`: while the CPU waits for the unit's status |
+| `board` | [UrsaBoard.v](../ursa/theories-oc/UrsaBoard.v) | `-fhw-fast` only. Adds the wrappers' state machines and one flat memory; a step is one clock cycle of one wrapper, or of the CPU. `ursa_board` | any wrapper, at any moment; the unit inside when its loads are answered |
 | `words` | [UrsaWords.v](../ursa/theories-oc/UrsaWords.v) | removes the record. The CPU's registers and memory may be more defined than in `hardware` | as in `hardware` |
 
 The timing does not matter: a program does the same for every one

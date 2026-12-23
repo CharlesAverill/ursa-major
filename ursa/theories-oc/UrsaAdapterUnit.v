@@ -14,7 +14,7 @@
 From Stdlib Require Import ZArith Lia List Bool FunctionalExtensionality.
 From Koika Require Import Vect Environments TypedSemantics.
 From compcert Require Import Coqlib AST Integers Values Memory.
-From compcert.ursa Require Import KIR KIRwf KIRopt RTLtoKIRproof UrsaCircuit UrsaUnit UrsaBits KIRtoKoika KoikaUnit UrsaNetlist UrsaBusPort UrsaBusNet.
+From compcert.ursa Require Import KIR KIRwf KIRopt RTLtoKIRproof UrsaCircuit UrsaUnit UrsaBits KIRtoKoika KoikaUnit UrsaNetlist UrsaBusPort UrsaBusNet UrsaReqs.
 From compcert.ursa Require Import UrsaAdapter UrsaAdapterRef UrsaFlat UrsaCoherence UrsaAdapterData UrsaAdapterFsm.
 From compcert.ursa Require HWFast UrsaClock UrsaLayer3.
 Import ListNotations.
@@ -23,9 +23,9 @@ Local Open Scope Z_scope.
 (** ** The answers are those of an adapter *)
 
 (** The adapter on the bus's memory.  A load at address 0 is no load
-    ([KIRopt.gact]): its answer [z0] can be anything. *)
-Definition bus_adapter (base: Values.block -> Z) (pm: Z -> Z) (z0: Z -> Z) (code za zb: Z) : Z :=
-  if Z.leb 256 code && Z.eqb za 0 then z0 code else flat_adapter base (wrap pm) code za zb.
+    ([KIRopt.gact]): its latch holds 0. *)
+Definition bus_adapter (base: Values.block -> Z) (pm: Z -> Z) (code za zb: Z) : Z :=
+  if Z.leb 256 code && Z.eqb za 0 then 0 else flat_adapter base (wrap pm) code za zb.
 
 Section ADAPTER.
 
@@ -43,7 +43,7 @@ Proof.
   pose proof (valid_range _ _ _ R V). lia.
 Qed.
 
-Theorem bus_adapter_ok m pm z0: realizes base m -> image base m pm -> adapter_ok base m (bus_adapter base pm z0).
+Theorem bus_adapter_ok m pm: realizes base m -> image base m pm -> adapter_ok base m (bus_adapter base pm).
 Proof.
   intros R IM. pose proof (flat_adapter_ok base m _ R (image_wrap _ _ R IM)) as [L F]. constructor.
   - intros ch b o v z LD P. unfold bus_adapter. destruct (Z.eqb_spec z 0) as [->|NZ]; [|rewrite andb_false_r; exact (L _ _ _ _ _ LD P)].
@@ -58,7 +58,7 @@ Qed.
 
 (** For an access that does not run over the last address, these are the
     bytes of [pm] itself. *)
-Lemma bus_adapter_flat pm z0 c a b: 256 < c -> 0 < a -> a + (c - 256) <= 2 ^ 64 -> bus_adapter base pm z0 c a b = flat_adapter base pm c a b.
+Lemma bus_adapter_flat pm c a b: 256 < c -> 0 < a -> a + (c - 256) <= 2 ^ 64 -> bus_adapter base pm c a b = flat_adapter base pm c a b.
 Proof.
   intros C A R. unfold bus_adapter, flat_adapter. destruct (Z.eqb_spec a 0); [lia|]. rewrite andb_false_r.
   destruct (zlt c 256); [lia|]. apply flat_wrap; lia.
@@ -67,26 +67,6 @@ Qed.
 End ADAPTER.
 
 (** ** The requests of a circuit *)
-
-(** The requests that a rule makes: code and operands.  In the netlist, all
-    of them are computed in every cycle; those of the actions that are not
-    taken have operand 0. *)
-Fixpoint exts_e (e: kexpr) : list (Z * kexpr * kexpr) :=
-  match e with
-  | KEconst _ _ | KEread _ => nil
-  | KEunop _ e1 => exts_e e1
-  | KEbinop _ e1 e2 => exts_e e1 ++ exts_e e2
-  | KEmux c e1 e2 => exts_e c ++ exts_e e1 ++ exts_e e2
-  | KEext f e1 e2 => (f, e1, e2) :: exts_e e1 ++ exts_e e2
-  end.
-
-Fixpoint exts_a (a: kaction) : list (Z * kexpr * kexpr) :=
-  match a with
-  | KAskip => nil
-  | KAwrite _ e => exts_e e
-  | KAseq a1 a2 => exts_a a1 ++ exts_a a2
-  | KAif c a1 a2 => exts_e c ++ exts_a a1 ++ exts_a a2
-  end.
 
 Section AGREE.
 
@@ -225,19 +205,12 @@ Qed.
 
 (** *** Its requests *)
 
-(** The gates compute these. *)
-Definition gates : list (Z * kexpr * kexpr) := exts_a (orule W (kd_rule B)).
+Notation gates := (gates d).
+(** The requests are loads, and the address of one does not depend on the
+    answer to another ([UrsaReqs]). *)
+Hypothesis ROK: reqs_ok d = true.
+Hypothesis NOFPU: no_fpu d = true.
 
-(** A request is a load of 1, 2, 4 or 8 bytes, and its address is computed
-    from registers of the unit, not from the answer to another request.  A
-    check for each design: [HWFast.fitx] makes requests like this. *)
-Definition req_ok (q: Z * kexpr * kexpr) : bool :=
-  let '(f, e1, _) := q in
-  negb (free_code f) ||
-  existsb (Z.eqb f) [257; 258; 260; 264] && wf_kexpr W (kd_mapped d) e1 && negb (hasext e1) && Nat.eqb (kwidth W e1) 64.
-Definition reqs_ok : bool := forallb req_ok gates.
-
-Hypothesis ROK: reqs_ok = true.
 
 Definition is_load (q: Z * kexpr * kexpr) : bool := free_code (fst (fst q)).
 
@@ -255,7 +228,8 @@ Lemma gate_ok f e1 e2: In (f, e1, e2) gates -> free_code f = true ->
   size_ok (f - 256) /\ wf_kexpr W (kd_mapped d) e1 = true /\ hasext e1 = false /\ kwidth W e1 = 64%nat.
 Proof.
   intros IN F. unfold reqs_ok in ROK. rewrite forallb_forall in ROK. specialize (ROK _ IN). unfold req_ok in ROK.
-  rewrite F in ROK. cbn [negb orb] in ROK. rewrite !andb_true_iff in ROK. destruct ROK as [[[C WF] H] K].
+  unfold no_fpu in NOFPU. rewrite forallb_forall in NOFPU. specialize (NOFPU _ IN). cbn in NOFPU. apply Z.leb_le in NOFPU.
+  rewrite F in ROK. cbn [negb orb] in ROK. destruct (Z.ltb_spec f 256) as [LT|_]; [lia|]. cbn [orb] in ROK. rewrite !andb_true_iff in ROK. destruct ROK as [[[C WF] H] K].
   apply negb_true_iff in H. apply Nat.eqb_eq in K. split; [|auto].
   cbn [existsb] in C. rewrite !orb_true_iff, !Z.eqb_eq in C. unfold size_ok. intuition (try discriminate); lia.
 Qed.
@@ -377,17 +351,23 @@ Proof.
   pose proof (kmap_is_mapped _ _ _ M) as MD. split; [exact MD|]. rewrite (stB_eq _ _ r RB (mapped_mono d r MD)). symmetry. exact (RD _ _ M).
 Qed.
 
+Lemma st_get e' e1: port_rel d e' e1 -> kget d e1 (kreg_index KRstatus) = Some (stB e' KRstatus).
+Proof. intros (st1 & R1 & R2). rewrite (kget_ctl d st1 e1 KRstatus R1 eq_refl eq_refl), (stB_eq st1 e' KRstatus R2 eq_refl). reflexivity. Qed.
+
+Lemma cmd_get e' e1: port_rel d e' e1 -> kget d e1 (kreg_index KRcmd) = Some (stB e' KRcmd).
+Proof. intros (st1 & R1 & R2). rewrite (kget_ctl d st1 e1 KRcmd R1 eq_refl eq_refl), (stB_eq st1 e' KRcmd R2 eq_refl). reflexivity. Qed.
+
 (** ** The machine next to the unit *)
 
 Variable hold: Z.
 Hypothesis HOLD: 0 < hold.
-Variable clr: bool.
+Variable reread: bool.
 Variable base: Values.block -> Z.
 
 Notation sys := (UrsaAdapterFsm.sys (kenv B)).
-Notation steps := (UrsaAdapterFsm.steps (kenv B) ucyc_of uview_of (kd_stores d) hold clr).
-Notation ce := (UrsaAdapterFsm.ce (kenv B) uview_of).
-Notation rest := (UrsaAdapterFsm.rest (kenv B) clr).
+Notation steps := (UrsaAdapterFsm.steps (kenv B) ucyc_of uview_of (kd_stores d) hold reread).
+Notation ce := (UrsaAdapterFsm.ce (kenv B) uview_of reread).
+Notation rest := (UrsaAdapterFsm.rest (kenv B)).
 
 (** What the surroundings do: words of the right width; no write of the
     CPU, which waits; and a bus that accepts and answers. *)
@@ -426,67 +406,79 @@ Hypothesis BYTES: bytes (s_m _ s0).
 
 Section LOADS.
 
-Hypothesis POLL: polled inp s0.
 Hypothesis NOSTORE: posted _ uview_of s0 = false.
+
+(** What the latches give: the bytes of the bus's memory. *)
+Let xt := bus_adapter base (s_m _ s0).
+
+(** The cycle in which the clock enable comes on. *)
+Theorem unit_tick i s: linv (kenv B) ucyc_of uview_of s0 s -> in_ok i -> i_wr i = false -> ce s = true ->
+  (exists st, krel d st e /\ kcycle W (kd_rule d) (with_ext xt st) <> None) ->
+  let s' := step (kenv B) ucyc_of uview_of (kd_stores d) hold reread i s in
+  (forall k f a b, nth_error (args (s_u _ s0)) k = Some (f, a) -> r_lat (s_r _ s) k = xt f a b) /\
+  (exists z, s_u _ s' = ncyc B (words (w_tick (c_idx (s_c _ s))) z xt) (s_u _ s)) /\
+  port_rel d (s_u _ s) e /\ port_rel d (s_u _ s') (ncyc d xt e) /\
+  s_m _ s = s_m _ s0 /\ s_m _ s' = s_m _ s0 /\ rest s' /\
+  (posted _ uview_of s' = true <-> kget d e (kreg_index KRstatus) = Some st_busy /\ kget d (ncyc d xt e) (kreg_index KRstatus) = Some st_idle).
+Proof.
+  intros L I NW C (st & RD & K) s'.
+  assert (IDL: forall w z x u, c_ce w = 0 -> c_we w = 0 -> uview_of (ucyc_of w z x u) = uview_of u) by exact (fun w z x u => idle_uview w z x u).
+  pose proof (linv_answered _ _ _ _ IDL s0 s L C) as A.
+  destruct (linv_tick _ _ _ (kd_stores d) hold reread IDL s0 i s L I NW C) as (U & F1 & F2 & F3 & M' & R' & BS).
+  pose proof (li_u _ _ _ _ _ L) as IDS. pose proof (idles_port _ _ e IDS PORT) as PS.
+  pose proof (idles_view _ _ _ IDL _ _ IDS) as V.
+  assert (EQ: s_u _ s' = ucyc_of (w_ctl _ uview_of reread i s) (w_dat _ uview_of (kd_stores d) i s) xt (s_u _ s)).
+  { transitivity (ucyc_of (w_ctl _ uview_of reread i s) (w_dat _ uview_of (kd_stores d) i s) (given _ uview_of s) (s_u _ s)); [exact U|].
+    apply answers_matter; [exact F2 | exact (runs_any xt st (s_u _ s) e RD K PS) |].
+    intros f a b IN. assert (IN0: In (f, a) (v_reqs (uview_of (s_u _ s0)))) by (rewrite <- V; exact IN).
+    destruct (answered_given _ _ _ IDL s0 s L A f a b IN0) as [G1 G2].
+    assert (F: 256 < f) by (apply In_nth_error in IN0; destruct IN0 as (k & N0); destruct (args_ok (s_u _ s0) k f a N0) as [S _]; unfold size_ok in S; lia).
+    unfold xt, bus_adapter. destruct (Z.leb_spec 256 f); [|lia]. destruct (Z.eqb_spec a 0) as [->|NZ]; cbn [andb].
+    - exact (G2 eq_refl).
+    - rewrite (G1 NZ). unfold flat_adapter. destruct (zlt f 256); [lia | reflexivity]. }
+  assert (WT: w_ctl _ uview_of reread i s = w_tick (c_idx (s_c _ s))).
+  { apply tick_word; [exact C|]. unfold UrsaAdapterFsm.ce in C. rewrite !andb_true_iff in C. destruct C as [[[C _] _] _].
+    unfold UrsaAdapterFsm.we, wr. rewrite NW. unfold isst in *. destruct (r_fsm _); try discriminate. reflexivity. }
+  assert (P': port_rel d (s_u _ s') (ncyc d xt e)) by (rewrite EQ; eapply port_tick_any; eauto).
+  split; [|split; [exists (w_dat _ uview_of (kd_stores d) i s); rewrite <- WT; exact EQ|]].
+  { intros k f a b N0. destruct (A k f a N0) as [A1 A2]. destruct (args_ok (s_u _ s0) k f a N0) as [S _].
+    assert (F: 256 < f) by (unfold size_ok in S; lia). unfold xt, bus_adapter. destruct (Z.leb_spec 256 f); [|lia].
+    destruct (Z.eqb_spec a 0) as [->|NZ]; cbn [andb].
+    - exact (A2 eq_refl).
+    - rewrite (A1 NZ). unfold flat_adapter. destruct (zlt f 256); [lia | reflexivity]. }
+  split; [exact PS|]. split; [exact P'|]. split; [exact (li_m _ _ _ _ _ L)|]. split; [exact M'|]. split; [exact R'|].
+  rewrite (st_get _ _ P'), (st_get _ _ PORT). unfold posted.
+  replace (r_busy (s_r _ s')) with (Z.eqb (stB (s_u _ s0) KRstatus) 1) by (symmetry; exact BS).
+  cbn [v_status uview_of]. rewrite andb_true_iff, !Z.eqb_eq. unfold st_busy, st_idle. split; intros [X Y]; split; congruence.
+Qed.
+
+Hypothesis POLL: polled inp s0.
 (** The unit has a command, or is busy. *)
 Hypothesis RUNS: kget d e (kreg_index KRcmd) <> Some 0 \/ kget d e (kreg_index KRstatus) = Some st_busy.
 Hypothesis RUN: forall xt, adapter_ok base m xt -> exists st, krel d st e /\ kcycle W (kd_rule d) (with_ext xt st) <> None.
 
-(** [xt] is what the latches give: the bytes of the bus's memory for a load.
-    The latch of a request that is not made (address 0) holds an old answer,
-    or 0 if [clr]. *)
-Theorem unit_loads: exists n xt, let s := steps inp s0 n in let s' := steps inp s0 (S n) in
+Theorem unit_loads: exists n, let s := steps inp s0 n in let s' := steps inp s0 (S n) in
   (forall j, (j < n)%nat -> ce (steps inp s0 j) = false) /\ ce s = true /\
   adapter_ok base m xt /\
-  (forall k f a b, nth_error (args (s_u _ s0)) k = Some (f, a) -> a <> 0 \/ clr = true -> r_lat (s_r _ s) k = xt f a b) /\
+  (forall k f a b, nth_error (args (s_u _ s0)) k = Some (f, a) -> r_lat (s_r _ s) k = xt f a b) /\
   (forall f a b, 256 < f -> 0 < a -> a + (f - 256) <= 2 ^ 64 -> xt f a b = flat_adapter base (s_m _ s0) f a b) /\
-  (exists c z, c_ce c = 1 /\ c_we c = 0 /\ c_ridx c = c_idx (s_c _ s) /\
-     s_u _ s' = ncyc B (words c z xt) (s_u _ s)) /\
+  (exists z, s_u _ s' = ncyc B (words (w_tick (c_idx (s_c _ s))) z xt) (s_u _ s)) /\
   port_rel d (s_u _ s) e /\ port_rel d (s_u _ s') (ncyc d xt e) /\
   s_m _ s = s_m _ s0 /\ s_m _ s' = s_m _ s0 /\ rest s' /\
   (posted _ uview_of s' = true <-> kget d e (kreg_index KRstatus) = Some st_busy /\ kget d (ncyc d xt e) (kreg_index KRstatus) = Some st_idle).
 Proof.
   destruct SU as [I NW AR RR _ _ _]. destruct POLL as (P1 & P2 & P3).
   assert (IDL: forall w z x u, c_ce w = 0 -> c_we w = 0 -> uview_of (ucyc_of w z x u) = uview_of u) by exact (fun w z x u => idle_uview w z x u).
-  assert (ST: forall e' e1, port_rel d e' e1 -> kget d e1 (kreg_index KRstatus) = Some (stB e' KRstatus)).
-  { intros e' e1 (st1 & R1 & R2). rewrite (kget_ctl d st1 e1 KRstatus R1 eq_refl eq_refl). rewrite (stB_eq st1 e' KRstatus R2 eq_refl). reflexivity. }
-  assert (CM: forall e' e1, port_rel d e' e1 -> kget d e1 (kreg_index KRcmd) = Some (stB e' KRcmd)).
-  { intros e' e1 (st1 & R1 & R2). rewrite (kget_ctl d st1 e1 KRcmd R1 eq_refl eq_refl). rewrite (stB_eq st1 e' KRcmd R2 eq_refl). reflexivity. }
   assert (GO: Z.eqb (v_cmd (uview_of (s_u _ s0))) 0 && negb (Z.eqb (v_status (uview_of (s_u _ s0))) 1) = false).
-  { cbn [v_cmd v_status uview_of]. rewrite (ST _ _ PORT), (CM _ _ PORT) in RUNS. destruct RUNS as [N|E].
+  { cbn [v_cmd v_status uview_of]. rewrite (st_get _ _ PORT), (cmd_get _ _ PORT) in RUNS. destruct RUNS as [N|E].
     - destruct (Z.eqb_spec (stB (s_u _ s0) KRcmd) 0) as [E|]; [rewrite E in N; congruence | reflexivity].
     - injection E as E. rewrite E. apply andb_false_r. }
-  destruct (load_done (kenv B) ucyc_of uview_of (kd_stores d) hold clr IDL s0 REST NOSTORE BYTES (args_ok (s_u _ s0)) inp I NW IX0 AR RR HOLD P1 P2 P3 GO)
+  destruct (load_done (kenv B) ucyc_of uview_of (kd_stores d) hold reread IDL s0 REST NOSTORE BYTES (args_ok (s_u _ s0)) inp I NW IX0 AR RR HOLD P1 P2 P3 GO)
     as (n & C & N & L).
-  set (s := steps inp s0 n) in *. set (xt := bus_adapter base (s_m _ s0) (fun f => given _ uview_of s f 0 0)).
-  pose proof (bus_adapter_ok base m (s_m _ s0) (fun f => given _ uview_of s f 0 0) REAL IMAGE) as AOK. fold xt in AOK.
-  destruct (RUN xt AOK) as (st & RD & K). exists n, xt. cbv zeta. fold s.
-  pose proof (linv_answered _ _ _ _ IDL s0 s L C) as A.
-  destruct (linv_tick _ _ _ (kd_stores d) hold clr IDL s0 (inp n) s L (I n) (NW n) C) as (U & F1 & F2 & F3 & M' & R' & BS).
-  pose proof (li_u _ _ _ _ _ _ L) as IDS. pose proof (idles_port _ _ e IDS PORT) as PS.
-  pose proof (idles_view _ _ _ IDL _ _ IDS) as V.
-  assert (EQ: s_u _ (steps inp s0 (S n)) = ucyc_of (w_ctl _ uview_of (inp n) s) (w_dat _ uview_of (kd_stores d) (inp n) s) xt (s_u _ s)).
-  { transitivity (ucyc_of (w_ctl _ uview_of (inp n) s) (w_dat _ uview_of (kd_stores d) (inp n) s) (given _ uview_of s) (s_u _ s)); [exact U|].
-    apply answers_matter; [exact F2 | exact (runs_any xt st (s_u _ s) e RD K PS) |].
-    intros f a b IN. assert (IN0: In (f, a) (v_reqs (uview_of (s_u _ s0)))) by (rewrite <- V; exact IN).
-    destruct (answered_given _ _ _ _ IDL s0 s L A f a b IN0) as [G1 _].
-    assert (F: 256 < f) by (apply In_nth_error in IN0; destruct IN0 as (k & N0); destruct (args_ok (s_u _ s0) k f a N0) as [S _]; unfold size_ok in S; lia).
-    unfold xt, bus_adapter. destruct (Z.leb_spec 256 f); [|lia]. destruct (Z.eqb_spec a 0) as [->|NZ]; cbn [andb].
-    - reflexivity.
-    - rewrite (G1 NZ). unfold flat_adapter. destruct (zlt f 256); [lia | reflexivity]. }
-  assert (P': port_rel d (s_u _ (steps inp s0 (S n))) (ncyc d xt e)) by (rewrite EQ; eapply port_tick_any; eauto).
-  split; [exact N|]. split; [exact C|]. split; [exact AOK|]. split; [|split; [|split; [eauto 8|]]].
-  { intros k f a b N0 Q. destruct (A k f a N0) as [A1 A2]. destruct (args_ok (s_u _ s0) k f a N0) as [S _].
-    assert (F: 256 < f) by (unfold size_ok in S; lia). unfold xt, bus_adapter. destruct (Z.leb_spec 256 f); [|lia].
-    destruct (Z.eqb_spec a 0) as [->|NZ]; cbn [andb].
-    - destruct Q as [Q|Q]; [congruence|]. rewrite (A2 eq_refl Q).
-      destruct (answered_given _ _ _ _ IDL s0 s L A f 0 0 (nth_error_In _ _ N0)) as [_ G2]. symmetry. exact (G2 eq_refl Q).
-    - rewrite (A1 NZ). unfold flat_adapter. destruct (zlt f 256); [lia | reflexivity]. }
-  { intros f a b F AP R. exact (bus_adapter_flat base (s_m _ s0) _ f a b F AP R). }
-  split; [exact PS|]. split; [exact P'|]. split; [exact (li_m _ _ _ _ _ _ L)|]. split; [exact M'|]. split; [exact R'|].
-  rewrite (ST _ _ P'), (ST _ _ PORT). unfold posted.
-  replace (r_busy (s_r _ (steps inp s0 (S n)))) with (Z.eqb (stB (s_u _ s0) KRstatus) 1) by (symmetry; exact BS).
-  cbn [v_status uview_of]. rewrite andb_true_iff, !Z.eqb_eq. unfold st_busy, st_idle. split; intros [X Y]; split; congruence.
+  pose proof (bus_adapter_ok base m (s_m _ s0) REAL IMAGE) as AOK.
+  destruct (unit_tick (inp n) _ L (I n) (NW n) C (RUN _ AOK)) as (Q1 & Q2 & Q3).
+  exists n. cbv zeta. split; [exact N|]. split; [exact C|]. split; [exact AOK|]. split; [exact Q1|].
+  split; [intros f a b F AP R; exact (bus_adapter_flat base (s_m _ s0) f a b F AP R)|]. split; [exact Q2 | exact Q3].
 Qed.
 
 End LOADS.
@@ -499,6 +491,9 @@ Variables (ch: memory_chunk) (src next: positive).
 Variables (va vd: val) (za zd: Z) (m': mem).
 (** The unit has just stopped ([was_busy]) at a store of [vd] at [va]. *)
 Hypothesis BUSY: r_busy (s_r _ s0) = true.
+(** The CPU waits for the status. *)
+Hypothesis WAIT0: c_waiting (s_c _ s0) = true.
+Hypothesis IDX0: c_idx (s_c _ s0) = 1.
 Hypothesis STOPPED: UrsaLayer3.kposted (existT _ d e) = Some (ch, src, next).
 Hypothesis ADDR: kget d e (kreg_index KRret) = Some za.
 Hypothesis DATA: kget d e (kreg_index (KRpseudo src)) = Some zd.
@@ -540,15 +535,16 @@ Proof.
     pose proof (valid_range _ _ _ _ REAL (V (size_chunk ch - 1) ltac:(lia))). lia. }
   assert (A1: 0 <= v_ret (uview_of (s_u _ s0))) by (cbn [v_ret uview_of]; rewrite V3; lia).
   assert (A2: v_ret (uview_of (s_u _ s0)) + size_chunk ch <= 2 ^ 64) by (cbn [v_ret uview_of]; rewrite V3; lia).
-  destruct (store_done (kenv B) ucyc_of uview_of (kd_stores d) hold clr IDL s0 REST P0 nd ch src next AT' A1 A2 inp I NW IX0 AW DW RB)
-    as (n & (R & P & M & U) & C).
+  destruct (store_done (kenv B) ucyc_of uview_of (kd_stores d) hold reread IDL s0 REST P0 nd ch src next AT' A1 A2 WAIT0 IDX0 inp I NW IX0 AW DW RB)
+    as (n & (R & P & M & U & _) & C).
   exists n. cbv zeta. split; [exact C|].
   assert (M2: s_m _ (steps inp s0 n) = flat_write (s_m _ s0) za (size_chunk ch) zd).
   { rewrite M. cbn [v_ret v_x uview_of]. rewrite MS, V3, V4. reflexivity. }
   split; [rewrite M2; eapply unit_store; eauto|]. split; [exact M2|].
   split. { rewrite M2. intros z. unfold flat_write. destruct (_ && _); [apply Z.mod_pos_bound; lia | apply BYTES]. }
-  destruct U as (u2 & r2 & xt2 & (u1 & r1 & xt1 & ID & X1 & U2) & X2 & U1). cbv beta in U2. split; [|split; [|auto]].
-  - exists u1, r1, xt1, r2, xt2. split; [exact ID|]. split; [exact X1|]. split; [exact X2|]. rewrite U1, U2. reflexivity.
+  destruct U as (u2 & r2 & xt2 & (u1 & r1 & xt1 & ID & X1 & U2) & X2 & U1). cbv beta in U2.
+  assert (ONE: ix 1) by (unfold ix; lia). subst r1 r2. rename ONE into X1. pose proof X1 as X2. split; [|split; [|auto]].
+  - exists u1, 1, xt1, 1, xt2. split; [exact ID|]. split; [exact X1|]. split; [exact X2|]. rewrite U1, U2. reflexivity.
   - pose proof (idles_port _ _ e ID PORT) as P1. rewrite U1. unfold ucyc_of.
     apply (port_write d OK); [unfold ix; cbn; lia | exact X2 | |].
     + intros r _ E. destruct r; try reflexivity; cbn [kreg_index] in E; lia.

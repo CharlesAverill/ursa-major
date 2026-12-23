@@ -7,8 +7,11 @@
    - the adapter (UrsaAdapter, KIR.KEext): in a cycle where the circuit
      makes requests, its clock enable is off until every answer is
      latched.  A load's address is 0 when the circuit does not make it
-     (KIRopt.gact).  When the unit stops at a store (status 0, HWFast.xstore)
-     the adapter stores and resumes it at the next node.
+     (KIRopt.gact), and its latch then holds 0.  When the unit stops at a
+     store (status 0, HWFast.xstore) the adapter stores and resumes it at
+     the next node.  The state machine that loads and stores is
+     UrsaAdapterFsm.step, and proved (UrsaBoard.ursa_board); this text is a
+     transcription of it, and tests/board.sh compares the two.
 
    The circuit is that of UrsaBusPort.bus_design: the ports that read and
    write its registers and the clock enable are part of the Kôika design,
@@ -17,10 +20,20 @@
 
    A unit that uses the memory (or an FPU) runs only while the CPU waits for
    its status: the wrapper holds that read until the unit stops, or for
-   [hold] clock cycles, and answers BUSY then.  This is the system of the
-   theorems about -fhw-fast (UrsaBus: a clock cycle takes a pending read),
-   so a unit never reads memory while the CPU executes instructions.  Other
-   units run all the time (UrsaMain).
+   [hold] clock cycles, and answers BUSY then.  It first finishes the loads
+   of the cycle it is in, and a store, so that these are within one read:
+   a unit never uses the memory while the CPU executes instructions.  This
+   is the system of the theorems about -fhw-fast (UrsaBus: a clock cycle
+   takes a pending read).  Other units run all the time (UrsaMain).
+
+   With [~reread], the default, the read is also answered after each store, as in the
+   theorems (UrsaBoard): the CPU then reads again.  It costs such a
+   read per store.  Without, the unit goes on under the same read.
+
+   If the memory answers with an error, the unit stops for good, and every
+   read of its registers is answered with an error (SLVERR), as a load of
+   the CPU from there would be.  This is not in the theorems, which have a
+   memory without errors.
 
    Trusted: correctness.md section 6.  Tested against the C++ model by
    running programs with it (URSA_VERILATOR, tests/verilog.sh).
@@ -42,7 +55,7 @@ let bus_ctl = 512 and bus_dat = 513
 
 (* [stores]: node, size, register, next node; [rd]: the register that
    latches what the CPU reads (UrsaBusPort.rdreg) *)
-let top ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : string =
+let top ?(reread=true) ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : string =
   let lines = String.split_on_char '\n' text in
   let reqs = ref [] in
   let body = Buffer.create 65536 in
@@ -83,6 +96,9 @@ let top ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : 
   (* the wrapper *)
   let nq1 = max nq 1 in
   let fpu = Array.exists (fun r -> r.code < 256) reqs in
+  let loads = List.filter (fun k -> reqs.(k).code >= 256) (List.init nq Fun.id) in
+  (* no answer is there any more: [done] and [lat] of the loads *)
+  let clear ind = List.iter (fun k -> p "%slat[%d] <= 64'b0;\n" ind k) loads in
   p "module %s_top(input wire CLK, input wire RST_N,\n" name;
   p "\t// AXI4-Lite slave: the unit's registers\n";
   p "\tinput wire[18:0] s_awaddr, input wire s_awvalid, output wire s_awready,\n\tinput wire[63:0] s_wdata, input wire[7:0] s_wstrb, input wire s_wvalid, output wire s_wready,\n\toutput wire[1:0] s_bresp, output reg s_bvalid, input wire s_bready,\n";
@@ -90,7 +106,7 @@ let top ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : 
   p "\t// AXI4-Lite master: the memory\n";
   p "\toutput wire[63:0] m_awaddr, output reg m_awvalid, input wire m_awready,\n\toutput wire[63:0] m_wdata, output wire[7:0] m_wstrb, output reg m_wvalid, input wire m_wready,\n\tinput wire[1:0] m_bresp, input wire m_bvalid, output wire m_bready,\n";
   p "\toutput wire[63:0] m_araddr, output reg m_arvalid, input wire m_arready,\n\tinput wire[63:0] m_rdata, input wire[1:0] m_rresp, input wire m_rvalid, output wire m_rready);\n\n";
-  p "\twire ce, latch;\n\twire[1:0] o_cmd;\n\twire[%d:0] pc;\n\treg[%d:0] st_next;\n\twire[1:0] status;\n\twire[63:0] ret;\n" (pcw - 1) (pcw - 1);
+  p "\twire ce, latch, run;\n\twire[1:0] o_cmd;\n\twire[%d:0] pc;\n\treg[%d:0] st_next;\n\twire[1:0] status;\n\twire[63:0] ret;\n" (pcw - 1) (pcw - 1);
   List.iter (fun r -> p "\twire[63:0] x%d;\n" r) srcs;
   for k = 0 to nq - 1 do p "\twire[127:0] q%d;\n" k done;
   p "\treg[63:0] lat[0:%d];      // the answers\n\treg[127:0] key[0:%d];     // operands of the last operation (floating point)\n\treg[%d:0] done;\n" (nq1 - 1) (nq1 - 1) (nq1 - 1);
@@ -98,12 +114,12 @@ let top ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : 
   p "\treg[2:0] fsm;\n\tlocalparam IDLE = 3'd0, READ = 3'd1, WRITE = 3'd2, FPU = 3'd3, NEXT = 3'd4, RESUME = 3'd5;\n";
   p "\twire wr = s_awvalid && s_wvalid && !s_bvalid && fsm == IDLE;\n\tassign s_awready = wr;\n\tassign s_wready = wr;\n\tassign s_bresp = 2'b00;\n";
   let waits = nq > 0 || stores <> [] in
-  p "\treg reading, waiting;\n\treg[15:0] ridx, held;\n\tassign s_arready = !s_rvalid && !reading && !waiting;\n\tassign s_rresp = 2'b00;\n\twire[63:0] rdata;\n";
+  p "\treg reading, waiting;\n\treg[15:0] ridx, held;\n\tassign s_arready = !s_rvalid && !reading && !waiting;\n\treg fault;   // the memory has answered with an error\n\tassign s_rresp = {fault, 1'b0};\n\twire[63:0] rdata;\n";
   p "\talways @(posedge CLK)\n\t\tif (!RST_N) begin\n\t\t\ts_bvalid <= 1'b0;\n\t\t\ts_rvalid <= 1'b0;\n\t\t\treading <= 1'b0;\n\t\t\twaiting <= 1'b0;\n\t\t\tridx <= 16'd0;\n\t\t\theld <= 16'd0;\n\t\tend else begin\n";
   p "\t\t\tif (wr) s_bvalid <= 1'b1; else if (s_bready) s_bvalid <= 1'b0;\n\t\t\tif (s_arvalid && s_arready) begin\n\t\t\t\tridx <= s_araddr[18:3];\n\t\t\t\twaiting <= 1'b1;\n\t\t\t\theld <= 16'd%d;\n\t\t\tend else if (latch) waiting <= 1'b0;\n\t\t\telse if (held != 16'd0) held <= held - 16'd1;\n\t\t\treading <= latch;\n\t\t\tif (reading) begin\n\t\t\t\ts_rvalid <= 1'b1;\n\t\t\t\ts_rdata <= rdata;\n\t\t\tend else if (s_rready) s_rvalid <= 1'b0;\n\t\tend\n\n" (if waits then hold else 0);
   p "\t// the words of the bus (UrsaBusNet.w_tick, w_write, w_idle): the CPU's\n\t// writes, and the adapter's when it resumes the unit after a store\n";
   p "\twire we = wr || fsm == NEXT || fsm == RESUME;\n";
-  p "\twire[30:0] widx = fsm == NEXT ? 31'd2 : fsm == RESUME ? 31'd0 : {15'b0, s_awaddr[18:3]};\n";
+  p "\twire[30:0] widx = fsm == NEXT ? 31'd2 : wr ? {15'b0, s_awaddr[18:3]} : 31'd0;   // RESUME: cmd\n";
   p "\twire[63:0] ctl = {15'b0, ridx, widx, we, ce && !we};\n";
   p "\twire[63:0] dat = fsm == NEXT ? {%d'b0, st_next} : fsm == RESUME ? 64'd2 : s_wdata;\n\n" (64 - pcw);
   p "\t%s core(.CLK(CLK), .RST_N(RST_N), .bus_ctl(ctl), .bus_dat(dat), .bus_rd(rdata),\n" core;
@@ -120,9 +136,9 @@ let top ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : 
   List.iter (fun (n, z, r, s) ->
       p "\t\t%d'd%d: begin st_data = x%d; st_size = 4'd%d; st_next = %d'd%d; end\n" pcw n r z pcw s) stores;
   p "\t\tdefault: ;\n\t\tendcase\n\tend\n\n";
-  p "\t// the request being served\n\treg[15:0] cur;\n\treg[63:0] addr, wdat, op_a, op_b;\n\treg[3:0] size;\n\treg[7:0] op;\n\treg second, isstore;\n\treg[63:0] low;\n";
+  p "\t// the request being served\n\treg[15:0] cur;\n\treg[63:0] addr, wdat, op_a, op_b;\n\treg[3:0] size;\n\treg[7:0] op;\n\treg second;\n\treg[63:0] low;\n";
   p "\tassign ce = fsm == IDLE && need == {%d{1'b0}} && !posted%s;\n" nq1
-    (if waits then " && waiting && ridx == 16'd1 && !latch" else "");
+    (if waits then " && run" else "");
   p "\twire[2:0] off = addr[2:0];\n\twire twoword = {1'b0, off} + size > 4'd8;   // two words\n";
   p "\twire[63:0] word = {addr[63:3], 3'b000} + (second ? 64'd8 : 64'd0);\n\tassign m_araddr = word;\n\tassign m_awaddr = word;\n";
   p "\twire[127:0] wshift = {64'b0, wdat} << {off, 3'b000};\n\twire[15:0] strb = ((16'd1 << size) - 16'd1) << off;\n";
@@ -130,15 +146,24 @@ let top ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : 
   p "\twire[127:0] both = second ? {m_rdata, low} : {64'b0, m_rdata};\n\twire[63:0] shifted = both >> {off, 3'b000};\n";
   p "\twire[63:0] loaded = size == 4'd8 ? shifted : shifted & ((64'd1 << {size, 3'b000}) - 64'd1);\n";
   (* the read is latched when the unit has stopped and has nothing posted,
-     or after [hold] cycles; a read of another register at once *)
+     or after [hold] cycles, but not between the loads of a cycle; a read of
+     another register at once *)
   p "\twire stopped = o_cmd == 2'd0 && status != 2'd1 && !posted && fsm == IDLE;\n";
-  p "\twire run = %s;   // the unit may use the memory\n" (if waits then "waiting && ridx == 16'd1 && !latch" else "1'b1");
-  p "\tassign latch = waiting && (ridx != 16'd1 || stopped || (held == 16'd0 && fsm == IDLE));\n";
+  p "\twire partial = %s;   // some loads of this cycle are answered\n"
+    (match loads with [] -> "1'b0" | _ -> String.concat " || " (List.map (Printf.sprintf "done[%d]") loads));
+  p "\tassign run = %s;   // the unit may use the memory\n" (if waits then "waiting && ridx == 16'd1 && !latch" else "1'b1");
+  p "\tassign latch = waiting && (ridx != 16'd1 || stopped || (fsm == IDLE && (fault || (held == 16'd0 && !posted && !partial)))%s);\n"
+    (if reread then " || fsm == RESUME" else "");
   p "\twire fpu_done;\n\twire[63:0] fpu_res;\n\treg fpu_start;\n";
   if fpu then p "\tursa_fpu fpu(.CLK(CLK), .RST_N(RST_N), .start(fpu_start), .op(op), .a(op_a), .b(op_b), .done(fpu_done), .res(fpu_res));\n"
   else p "\tassign fpu_done = 1'b0;\n\tassign fpu_res = 64'b0;\n";
-  p "\n\talways @(posedge CLK)\n\t\tif (!RST_N) begin\n\t\t\tfsm <= IDLE; done <= {%d{1'b0}}; was_busy <= 1'b0; second <= 1'b0; isstore <= 1'b0; fpu_start <= 1'b0;\n" nq1;
-  p "\t\t\tm_arvalid <= 1'b0; m_awvalid <= 1'b0; m_wvalid <= 1'b0;\n\t\tend else begin\n\t\t\tfpu_start <= 1'b0;\n\t\t\tcase (fsm)\n\t\t\tIDLE:\n\t\t\t\tif (wr) done <= {%d{1'b0}};   // other operands, perhaps\n\t\t\t\telse if (posted) begin\n" nq1;
+  p "\n\talways @(posedge CLK)\n\t\tif (!RST_N) begin\n\t\t\tfsm <= IDLE; done <= {%d{1'b0}}; was_busy <= 1'b0; second <= 1'b0; fpu_start <= 1'b0; fault <= 1'b0;\n" nq1;
+  clear "\t\t\t";
+  p "\t\t\tm_arvalid <= 1'b0; m_awvalid <= 1'b0; m_wvalid <= 1'b0;\n\t\tend else begin\n\t\t\tfpu_start <= 1'b0;\n";
+  p "\t\t\tif ((m_rvalid && m_rready && m_rresp[1]) || (m_bvalid && m_bready && m_bresp[1])) fault <= 1'b1;\n";
+  p "\t\t\tcase (fsm)\n\t\t\tIDLE:\n\t\t\t\tif (wr) begin\n\t\t\t\t\tdone <= {%d{1'b0}};   // other operands, perhaps\n" nq1;
+  clear "\t\t\t\t\t";
+  p "\t\t\t\tend else if (posted) begin\n";
   p "\t\t\t\t\tfsm <= WRITE; addr <= ret; wdat <= st_data; size <= st_size; second <= 1'b0;\n\t\t\t\t\tm_awvalid <= 1'b1; m_wvalid <= 1'b1;\n\t\t\t\tend\n";
   Array.iteri (fun k r ->
       if r.code >= 256 then
@@ -147,11 +172,14 @@ let top ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : 
         p "\t\t\t\telse if (run && need[%d]) begin\n\t\t\t\t\tfsm <= FPU; cur <= 16'd%d; op <= 8'd%d; op_a <= q%d[127:64]; op_b <= q%d[63:0]; key[%d] <= q%d; fpu_start <= 1'b1;\n\t\t\t\tend\n" k k r.code k k k k) reqs;
   (* a load is answered anew in every cycle; an operation is not *)
   p "\t\t\t\telse if (ce) begin   // a clock cycle of the unit\n\t\t\t\t\twas_busy <= status == 2'd1;\n";
-  Array.iteri (fun k r -> if r.code >= 256 then p "\t\t\t\t\tdone[%d] <= 1'b0;\n" k) reqs;
+  List.iter (fun k -> p "\t\t\t\t\tdone[%d] <= 1'b0;\n" k) loads;
+  clear "\t\t\t\t\t";
   p "\t\t\t\tend\n\t\t\tREAD: begin\n\t\t\t\tif (m_arready) m_arvalid <= 1'b0;\n\t\t\t\tif (m_rvalid) begin\n";
   p "\t\t\t\t\tif (twoword && !second) begin low <= m_rdata; second <= 1'b1; m_arvalid <= 1'b1; end\n\t\t\t\t\telse begin lat[cur] <= loaded; done[cur] <= 1'b1; fsm <= IDLE; end\n\t\t\t\tend\n\t\t\tend\n";
   p "\t\t\tWRITE: begin\n\t\t\t\tif (m_awready) m_awvalid <= 1'b0;\n\t\t\t\tif (m_wready) m_wvalid <= 1'b0;\n\t\t\t\tif (m_bvalid) begin\n";
   p "\t\t\t\t\tif (twoword && !second) begin second <= 1'b1; m_awvalid <= 1'b1; m_wvalid <= 1'b1; end\n\t\t\t\t\telse fsm <= NEXT;\n\t\t\t\tend\n\t\t\tend\n";
   p "\t\t\tFPU: if (fpu_done) begin lat[cur] <= fpu_res; done[cur] <= 1'b1; fsm <= IDLE; end\n";
-  p "\t\t\tNEXT: fsm <= RESUME;\n\t\t\tRESUME: begin was_busy <= 1'b0; done <= {%d{1'b0}}; fsm <= IDLE; end\n\t\t\tdefault: fsm <= IDLE;\n\t\t\tendcase\n\t\tend\nendmodule\n" nq1;
+  p "\t\t\tNEXT: fsm <= RESUME;\n\t\t\tRESUME: begin\n\t\t\t\twas_busy <= 1'b0; done <= {%d{1'b0}}; fsm <= IDLE;\n" nq1;
+  clear "\t\t\t\t";
+  p "\t\t\tend\n\t\t\tdefault: fsm <= IDLE;\n\t\t\tendcase\n\t\tend\nendmodule\n";
   Buffer.contents b

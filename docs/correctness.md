@@ -19,6 +19,7 @@ but `-fhw-memport` and its FPU ports, which are off unless asked for
 | **`ursa_words`** | CompCert C, and the assembly next to the printed netlists, with nothing else in the state: reads decode bits | whole programs, finite runs, and infinite ones with fair clocks |
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
+| **`ursa_board`** | CompCert C, and the assembly next to the netlists in their wrappers, with one flat memory behind a bus that takes any time (`-fhw-fast`, no floating point) | whole programs, finite runs |
 | `ursa_one_memory` | the hardware, and the hardware with one flat array of bytes for the CPU and the units | whole programs, finite runs |
 | `ursa_circuits` | CompCert C, and the assembly next to the circuits, clocked while the CPU waits | whole programs, all behaviors |
 | `ursa_program` | the same, next to the units' specification | whole programs, all behaviors |
@@ -1449,13 +1450,20 @@ about programs of one file.
   unit through the port. This is the protocol that the proofs assume.
   *Modelled and proved* for loads and stores: `UrsaAdapterFsm.v` is that
   state machine, next to a bus of 64-bit words that takes any number of
-  cycles per transfer. When it lets the unit have its cycle, what it has
-  latched is right about the memory (`unit_loads`), and after a store the
-  memory is what the theorems expect (`unit_stores`), for accesses that
-  cross a word too. The Verilog is still written by `board.ml`: that it is
-  this machine was checked by comparing them cycle by cycle on one unit,
-  1537 cycles with random bus timing. The model does not have the FPU, and it
-  is not yet joined to `ursa_hardware`.
+  cycles per transfer, and `ursa_board` (`UrsaBoard.v`) is the theorem
+  about the whole: the compiled `-fhw-fast` program, the netlists in their
+  wrappers, and one flat memory of bytes behind the wrappers. In every
+  finite run the events are the source's, and each wrapper can always have
+  its next clock cycle. It is about the wrapper that
+  `ursa-hwgen` prints, which answers the CPU's read after each store of a
+  unit. With `-no-reread` the unit goes on under the same read, which saves a
+  read per store: for that, the theorems end at the single store
+  (`unit_stores`). What is left to trust in `board.ml`: that the Verilog it prints is that
+  machine. This is tested: `ursa/tests/board.sh` compares all its registers
+  and outputs with the machine of the proofs, computed by Rocq, in every
+  clock cycle of a unit with loads and stores of all sizes. Not in the
+  model: floating point; errors from the memory (the unit stops for good,
+  and the CPU's reads get SLVERR); the slave side's response channels.
   *Tested*: `ursa/tests/verilog.sh` runs programs with the
   generated Verilog and the board wrapper in Verilator, and compares them
   with the software build. It found two errors that neither the proofs
@@ -1480,9 +1488,12 @@ about programs of one file.
   The board wrapper does the same: it holds that read while the unit runs,
   up to 4096 cycles, and answers BUSY then (`board.ml`). So these units
   never read memory while the CPU executes instructions, and the
-  theorems' bus is the one that is built. One step is not in the theorems:
-  after a store, they give the CPU the status 0, and it reads again. The
-  wrapper does the store and lets the unit go on under the same read.
+  theorems' bus is the one that is built. (It answers only when no load of
+  the unit's cycle and no store is under way, so the 4096 can be exceeded by
+  those.) After a store, the theorems give the CPU the status 0, and it
+  reads again. The
+  wrapper does that; with `-no-reread`, it lets the
+  unit go on under the same read.
   What a CPU does with a read that takes this long (at 60 MHz, up to 70
   microseconds, in which it takes no interrupt) is for a board to show.
 * **One thread.** A unit is shared by all the calls of its function, and a
@@ -1573,6 +1584,7 @@ files above have copies there):
 | `UrsaCoherence.v` | a unit's store writes its registers' bits, and the flat memory still holds the CPU's: `unit_store`, `flat_load` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
 | `UrsaTheorem.v` | one theorem of each kind for every setting: **`ursa_open`**, `ursa_linked`, `ursa_backward`, `ursa_program`, **`ursa_circuits`**; `flat_memory_answers` | ✅ no admits, axioms checked by the build |
+| `UrsaReqs.v`, `UrsaBoardFacts.v`, `UrsaBoard.v` | the CPU next to the wrappers around the netlists, and one flat memory: **`ursa_board`** | ✅ no admits, axioms checked by the build |
 | `UrsaDecode.v`, `UrsaWords.v` | the CPU and the netlists, without recorded values: **`ursa_words`** | ✅ no admits, axioms checked by the build |
 | `UrsaOneMemory.v` | the hardware with one flat memory for the CPU and the units: **`ursa_one_memory`** | ✅ no admits, axioms checked by the build |
 | `UrsaRuns.v`, `UrsaMain.v` | the netlists with their ports and clock, next to the CPU: **`ursa_hardware`** (every setting, finite runs), **`ursa_hardware_endless`** (infinite runs, fair clocks) | ✅ no admits, axioms checked by the build |
