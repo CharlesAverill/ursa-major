@@ -96,7 +96,8 @@ A reviewer will say these, so the paper should say them first.
 
 | what holds | theorem |
 |---|---|
-| netlists with ports and clock, whole one-file programs, finite runs | **`ursa_hardware`** |
+| the CPU and the netlists with ports and clock, reads decode bits, whole one-file programs | **`ursa_words`** |
+| the same with recorded values, finite runs | **`ursa_hardware`** |
 | the same, infinite runs with fair clocks | **`ursa_hardware_endless`** |
 | circuits clocked while the CPU waits, whole one-file programs, all behaviors | `ursa_circuits` |
 | open programs, forward | `ursa_open` |

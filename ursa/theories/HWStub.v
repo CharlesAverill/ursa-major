@@ -427,6 +427,21 @@ Fixpoint regs_exact (env: RTLtyping.regenv) (n: nat) : bool :=
 Definition types_exact (f: function) (env: RTLtyping.regenv) : bool :=
   regs_exact env (Pos.to_nat (max_reg_function f)) && typ_exact (proj_sig_res f.(fn_sig)).
 
+(** The registers that the unit has.  The compiler checks that those that
+    the stub reads are among them. *)
+Definition in_used (f: function) : reg -> bool :=
+  let t := List.fold_left (fun t r => PTree.set r tt t) (used_regs f) (PTree.empty unit) in
+  fun r => match t!r with Some _ => true | None => false end.
+
+Lemma in_used_ok f r: in_used f r = true -> In r (used_regs f).
+Proof.
+  unfold in_used. generalize (used_regs f). intros l.
+  assert (G: forall l t, (List.fold_left (fun t r => PTree.set r tt t) l t)!r <> None -> In r l \/ t!r <> None).
+  { induction l0 as [|x l0 IH]; cbn [fold_left]; intros t N; [auto|]. destruct (IH _ N) as [I|I]; [cbn; auto|].
+    rewrite PTree.gsspec in I. destruct (peq r x); [subst; cbn; auto | auto]. }
+  intros E. destruct (G l (PTree.empty unit)) as [I|I]; [intros N; rewrite N in E; discriminate | exact I | rewrite PTree.gempty in I; congruence].
+Qed.
+
 Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res function :=
   if negb (stub_bounds_ok f) then Error (msg "function too large for a hardware unit") else
   if negb (kd_wf (transl_function id f)) then Error (msg "ill-sized hardware design (internal error)") else
@@ -436,7 +451,8 @@ Definition transl_stub (id: ident) (f: function) (upcalls: list node) : res func
   | None => Error (msg "liveness analysis failed")
   | Some live =>
   let m := max_reg_function f in
-  if negb (List.forallb (fun r => Pos.leb r m)
+  let used := in_used f in
+  if negb (List.forallb (fun r => Pos.leb r m && used r)
              (live_at_entry f live ++ List.concat (List.map (live_after live) upcalls)))
   then Error (msg "liveness: register out of range") else
   let r1 := Pos.succ m in
@@ -467,7 +483,8 @@ Definition transl_stub_pro (id: ident) (f: function) (d: kdesign) (pro: list (re
   | None => Error (msg "liveness analysis failed")
   | Some live =>
   let m := max_reg_function f in
-  if negb (List.forallb (fun r => Pos.leb r m)
+  let used := in_used f in
+  if negb (List.forallb (fun r => Pos.leb r m && used r)
              (live_at_entry f live ++ map fst pro ++ List.concat (List.map (live_after live) d.(kd_upcalls))))
   then Error (msg "liveness: register out of range") else
   let r1 := Pos.succ m in

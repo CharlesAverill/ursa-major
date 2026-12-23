@@ -643,7 +643,7 @@ Qed.
 (** An infinite run. *)
 Theorem free_forever (y: nat -> hstate) (tr: nat -> trace) (lb: nat -> label):
   (forall i, hstep base designs true tick2 ans2 asm lib p1 (lb i) (y i) (tr i) (y (Datatypes.S i)) /\ placed base (h_mem asm (y i)) (h_mem asm (y (Datatypes.S i)))) ->
-  fair_run lb -> (forall i, goes_on base designs tick2 ans2 asm lib p1 (fst (y i))) -> (exists b, hinv (y O) b) ->
+  fair_run lb -> (forall i, never_stuck base designs tick2 ans2 asm lib p1 (fst (y i))) -> (exists b, hinv (y O) b) ->
   (exists o b, state_behaves (circuits_placed base designs tick2 ans2 asm lib p1 zeros) (fst (y O), o) b /\ is_run tr b) \/
   (forall n, exists j o, (n <= j)%nat /\ state_behaves (circuits_placed base designs tick2 ans2 asm lib p1 zeros) (fst (y O), o) (Diverges (seg tr O j))).
 Proof.
@@ -1152,12 +1152,10 @@ Theorem ursa_hardware_endless fast p asm designs:
         (forall i, hstep base designs (runs_free fast) tick answer asm lib p1 (lb i) (y i) (tr i) (y (Datatypes.S i)) /\
                    placed base (h_mem asm (y i)) (h_mem asm (y (Datatypes.S i)))) ->
         fair_run lb ->
-        (exists beh, program_behaves src beh /\ is_run tr beh) \/
-        (exists i, out_of_room base designs tick answer asm lib p1 (fst (y i))).
+        exists beh, program_behaves src beh /\ is_run tr beh.
 Proof.
   intros PV T BOK. destruct (ursa_timing fast p asm designs PV T) as (p1 & P1 & X).
   exists p1. split; [exact P1|]. intros base lib src H tick answer HW SAFE y tr lb I ST FAIR.
-  destruct (classic (exists i, out_of_room base designs tick answer asm lib p1 (fst (y i)))) as [NR|ROOM]; [right; exact NR | left].
   assert (RUNS0: forall i, star (Closed.step HW) (Closed.globalenv HW) (y O) (seg tr O i) (y i)).
   { intros i. refine (run_seg HW y tr _ i O). intros n. apply star_one. destruct (ST n) as [A B]. split; [eexists; exact A | exact B]. }
   destruct (X lib) as (DET & SRC & EVERY).
@@ -1213,6 +1211,6 @@ Proof.
     apply (free_forever base designs OKD WF BOK asm lib p1 y tr lb ST FAIR); [|exists b0; exact HI0].
     intros j. destruct (hrun base designs OKD WF BOK asm lib p1 _ _ _ (RUNS0 j) _ HI0) as (b & ST2 & HI).
     destruct HI0 as (IV & LAG & _). destruct (fstar_match base designs OKD WF asm lib p1 _ _ _ ST2 IV LAG) as (PR & IJ & _).
-    destruct (safe_run base designs tick answer asm lib p1 src SRC SAFE (inv_star base designs OKD WF asm lib p1) (d_follows base designs OKD WF asm lib p1)
-                _ _ _ (proj1 I) PR IJ) as (_ & _ & [GO|NR]); [exact GO|]. exfalso. apply ROOM. eauto.
+    exact (safe_never_stuck base designs tick answer asm lib p1 src SRC SAFE (inv_star base designs OKD WF asm lib p1) (d_follows base designs OKD WF asm lib p1)
+                _ _ _ (proj1 I) PR IJ).
 Qed.

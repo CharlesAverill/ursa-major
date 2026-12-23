@@ -17,12 +17,15 @@ It has one CPU, one thread, and one unit for each hardware function.
 |---|---|
 | CPU | a state of CompCert's x86-64 assembly semantics: registers that hold CompCert values, and memory made of blocks |
 | units | for each unit, the registers of its netlist, with those of its bus port (`pdev`) |
-| record | for each unit, its registers when the CPU last dealt with it: as bits, and as the CompCert values that the bits stand for (`gdev`) |
+| record | for the proofs only: each unit's registers when the CPU last dealt with it, as bits and as the values that they stand for (`gdev`) |
 
-The record is not hardware. It is there because the assembly semantics
-works on values and a circuit on bits, and the bits of a pointer are also
-those of an integer. When the CPU reads a register, the record says which
-value it gets. The bits that the port shows must encode that value.
+The record is not hardware. CompCert's assembly semantics works on values
+and a circuit on bits, and the bits of a pointer are also those of an
+integer. `words` ([UrsaWords.v](../ursa/theories-oc/UrsaWords.v)) is the same
+system without it: the CPU and the netlists, and nothing else. A read decodes
+the latched bits, and a strategy says of a 64-bit word whether it is a number
+or an address, and of which block. `ursa_words` says of it what
+`ursa_hardware` and `ursa_hardware_endless` say of `hardware`.
 
 **A step** (`hstep`) is one of these:
 
@@ -113,6 +116,7 @@ others. In particular they don't use `device_lift` or `kproduct_asm`.
 | `circuits_placed` | [UrsaCircuitsWhole.v](../ursa/theories-oc/UrsaCircuitsWhole.v) | adds the netlists next to the units on values, which become the record. Adds addresses. It is `gproduct_asm`, as a whole program (`circuits_whole`), with room for new blocks | the same |
 | `circuits_free` | [UrsaClock.v](../ursa/theories-oc/UrsaClock.v) | default units only. Removes the timing; adds the units as they are now, which can be ahead of what the CPU has seen | a running unit, at any moment |
 | `hardware` | [UrsaMain.v](../ursa/theories-oc/UrsaMain.v) | adds the bus port | default: any unit, at any moment. `-fhw-fast`: while the CPU waits for the unit's status |
+| `words` | [UrsaWords.v](../ursa/theories-oc/UrsaWords.v) | removes the record. The CPU's registers and memory may be more defined than in `hardware` | as in `hardware` |
 
 The timing does not matter: a program does the same for every one
 (`ursa_timing`). So it is a device of the proof, and `hardware` has none.

@@ -103,14 +103,15 @@ Proof.
     cbn [cq_args cq_sg cq_mem] in ARGS, MI, REP.
     assert (ESG: sg = mmio_read_sig k0) by (exact (proj1 (SIG k0 _ eq_refl) S1)). subst sg.
     apply inject_list_ints2 in ARGS.
-    exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2), d2, (get wa).
+    exists (asm_ret (mmio_read_sig k0) (typed_as (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i))) rs2, m2), d2, (get wa).
     split; [|split; [|split; [|split]]].
     + eapply vans_asm_read; eauto. unfold cview. rewrite ARGS.
       econstructor; eauto. rewrite <- (vready_inject _ _ _ (DI u)). auto.
     + apply gw_acce_refl.
     + reflexivity.
     + exact DI.
-    + rewrite set_get. apply REP; auto. exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)).
+    + rewrite set_get. apply REP; auto. apply typed_as_inject; [exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)) |].
+      first [assumption | match goal with X: true = true -> _ |- _ => exact (X eq_refl) end].
   - match goal with S: Genv.find_symbol se1 (mmio_write_ident ?kk) = Some ?b |- _ =>
       rename S into S1; rename kk into k0 end.
     edestruct cc_compcert_call as (b2 & rs2 & m2 & -> & PC2 & S2 & ARGS & MI & REP); eauto; [reflexivity|].
@@ -217,7 +218,7 @@ Proof.
     cbn [cq_args cq_sg cq_mem] in ARGS, MI, REP.
     assert (ESG: sg = mmio_read_sig k0) by (exact (proj1 (SIG k0 _ eq_refl) S1)). subst sg.
     apply inject_list_ints2 in ARGS.
-    exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2), d2, (get wa).
+    exists (asm_ret (mmio_read_sig k0) (typed_as (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i))) rs2, m2), d2, (get wa).
     split; [|split; [|split; [|split]]].
     + eapply vans_asm_read; eauto. unfold cview. rewrite ARGS.
       eapply vanswer_f_read; eauto; [|discriminate | rewrite <- (vready_inject _ _ _ (DI u)); assumption].
@@ -227,7 +228,8 @@ Proof.
     + apply gw_acce_refl.
     + reflexivity.
     + exact DI.
-    + rewrite set_get. apply REP; auto. exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)).
+    + rewrite set_get. apply REP; auto. apply typed_as_inject; [exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)) |].
+      first [assumption | match goal with X: true = true -> _ |- _ => exact (X eq_refl) end].
   - match goal with S: Genv.find_symbol se1 (mmio_read_ident ?kk) = Some ?b |- _ =>
       rename S into S1; rename kk into k0 end.
     match goal with X: Mem.storev _ _ _ _ = Some _ |- _ => rename X into ST end.
@@ -242,7 +244,7 @@ Proof.
     cbn [cq_args cq_sg cq_mem] in ARGS, MI, REP.
     assert (ESG: sg = mmio_read_sig k0) by (exact (proj1 (SIG k0 _ eq_refl) S1)). subst sg.
     apply inject_list_ints2 in ARGS.
-    exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2'),
+    exists (asm_ret (mmio_read_sig k0) (typed_as (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i))) rs2, m2'),
            (vupd d2 u (mkvunit st_idle cmd_resume s (vu_ret (d2 u)) (vu_regs (d2 u)))), gw'.
     split; [|split; [|split; [|split]]]; auto.
     + eapply vans_asm_read; eauto. unfold cview. rewrite ARGS.
@@ -250,7 +252,8 @@ Proof.
       * rewrite <- (vready_inject _ _ _ (DI u)). auto.
       * rewrite <- (xposted_inject _ _ _ _ _ (DI u)). auto.
     + rewrite WJ. intros uu; apply vunit_inject_upd; auto. destruct (DI u). constructor; cbn; auto.
-    + apply REP; auto. exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)).
+    + apply REP; auto. apply typed_as_inject; [exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)) |].
+      first [assumption | match goal with X: true = true -> _ |- _ => exact (X eq_refl) end].
   - match goal with S: Genv.find_symbol se1 (mmio_write_ident ?kk) = Some ?b |- _ =>
       rename S into S1; rename kk into k0 end.
     edestruct cc_compcert_call as (b2 & rs2 & m2 & -> & PC2 & S2 & ARGS & MI & REP); eauto; [reflexivity|].

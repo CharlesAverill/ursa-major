@@ -16,6 +16,7 @@ but `-fhw-memport` and its FPU ports, which are off unless asked for
 
 | theorem | what it relates | about |
 |---|---|---|
+| **`ursa_words`** | CompCert C, and the assembly next to the printed netlists, with nothing else in the state: reads decode bits | whole programs, finite runs, and infinite ones with fair clocks |
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
 | `ursa_one_memory` | the hardware, and the hardware with one flat array of bytes for the CPU and the units | whole programs, finite runs |
@@ -26,7 +27,9 @@ but `-fhw-memport` and its FPU ports, which are off unless asked for
 | `ursa_linked` | the same, for two files that are linked | open programs, forward |
 | `ursa_backward` | the assembly next to the units' specification, and Clight | open programs, backward |
 
-`ursa_hardware` is the one to read first. If the source program does not go
+`ursa_words` is the strongest and `ursa_hardware` the easier one to read; they
+say the same, but for the values that the CPU reads (§3b, "Which value a read
+returns"). If the source program does not go
 wrong, then after any finite run of the hardware
 
 - the events so far are the source's,
@@ -827,12 +830,28 @@ the target:
   there is that after a step of the CPU the array holds the CPU's memory.
 * **Which value a read returns.** A circuit's register holds bits, and
   CompCert's assembly semantics works on values: the bits of a pointer
-  are also those of an integer. The system records, for each register,
-  the value that its bits stand for, and a read returns that one. The
-  record never affects the circuits (`gstep_circuits`), and the bits
-  always encode it (`greach_rel`). But it comes from the value-level
-  units: that the CPU gets this value, and not another one with the same
-  bits, is part of the model, not a consequence of what the circuits do.
+  are also those of an integer. `circuits_placed` and `hardware` record
+  which value a register's bits stand for, and a read returns it. The record
+  never affects the circuits (`gstep_circuits`), and the bits always encode
+  it (`greach_rel`).
+
+  `ursa_words` (`UrsaWords.v`) is about the system without that record: its
+  state is the CPU and the netlists, and a read gives what a decoder makes of
+  the latched bits (`UrsaDecode.decode`). For a 32-bit integer, a float, the
+  status and `pc`, the bits and the type say it all. For a 64-bit word one
+  thing is open: whether it is a number or an address, and of which block. A
+  *strategy* says so, from what has happened so far in the run. The theorem:
+  there is a strategy such that every run has the source's events, is not
+  stuck but for lack of room, and ends, or runs for ever, only as the source
+  does.
+
+  A strategy can't change a bit (`same_bits`), so it can't make up for a
+  wrong circuit. In a given memory an address in use belongs to one block
+  (`points_unique`), and so does the address one past the end of a block
+  (`ends_unique`). Real hardware does not ask: it copies the bits. The
+  question comes from the assembly semantics. What stays trusted is that the
+  CPU does what that semantics defines, as for CompCert itself. Not proved:
+  that all strategies which don't get stuck do the same.
 * **The bus does not wait.** Everywhere above, a read of a unit's status
   is answered when the unit is ready. Here it is answered at once, with
   BUSY while the unit runs, and the stub's loop reads again. A sequence
@@ -931,7 +950,8 @@ the target:
   unit itself does not run; the wrapper can latch a read while the unit
   runs, which is here a read and then a clock cycle. A read gives the CPU
   the value that the register stands for, and the latched bits encode it:
-  which value that is still comes from the value-level unit, as above. And
+  which value that is comes from the record here, and from a decoder in
+  `ursa_words`. And
   how the CPU's bus transactions become words on the port is trusted (§6).
 
 So what stays informal is the assembly side: that a CPU, whose registers
@@ -1552,6 +1572,7 @@ files above have copies there):
 | `UrsaCoherence.v` | a unit's store writes its registers' bits, and the flat memory still holds the CPU's: `unit_store`, `flat_load` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
 | `UrsaTheorem.v` | one theorem of each kind for every setting: **`ursa_open`**, `ursa_linked`, `ursa_backward`, `ursa_program`, **`ursa_circuits`**; `flat_memory_answers` | ✅ no admits, axioms checked by the build |
+| `UrsaDecode.v`, `UrsaWords.v` | the CPU and the netlists, without recorded values: **`ursa_words`** | ✅ no admits, axioms checked by the build |
 | `UrsaOneMemory.v` | the hardware with one flat memory for the CPU and the units: **`ursa_one_memory`** | ✅ no admits, axioms checked by the build |
 | `UrsaRuns.v`, `UrsaMain.v` | the netlists with their ports and clock, next to the CPU: **`ursa_hardware`** (every setting, finite runs), **`ursa_hardware_endless`** (infinite runs, fair clocks) | ✅ no admits, axioms checked by the build |
 | `UrsaNoExt.v`, `UrsaClock.v` | units that run on their own clock while the CPU executes: **`ursa_free_clock`** (default compiler, finite runs) | ✅ no admits, axioms checked by the build |

@@ -490,6 +490,24 @@ Proof.
   exact (gstep_tick base designs tick2 ans2 (Asm.semantics asm) se s q g g' (ocons O o) AT eq_refl T).
 Qed.
 
+(** The same, but where the program needs a block of memory there may be no
+    room for it. *)
+Definition never_stuck (s: gst) : Prop :=
+  forall o s' o', star (Closed.step (P zeros)) tt (s, o) E0 (s', o') ->
+    (exists i, Closed.final_state (P zeros) (s', o') i) \/
+    (exists t s2, Closed.step (G zeros) tt (s', o') t s2).
+
+Lemma goes_never_stuck s: goes_on s -> never_stuck s.
+Proof. intros GO o s' o' ST. destruct (GO o s' o' ST) as [F|(t & s2 & X & _)]; [left; exact F | right; eauto]. Qed.
+
+Lemma never_stuck_tick s q g g': Smallstep.at_external L s q -> gtick_asm base designs tick2 se g q g' ->
+  never_stuck (s, g) -> never_stuck (s, g').
+Proof.
+  intros AT T GO o s' o' R. apply (GO (ocons O o)). change E0 with (E0 ** E0). eapply star_step; [|exact R | reflexivity].
+  split; [|apply placed_refl]. apply cstep_prog.
+  exact (gstep_tick base designs tick2 ans2 (Asm.semantics asm) se s q g g' (ocons O o) AT eq_refl T).
+Qed.
+
 (** The timing is part of the state: the steps are the same whichever the
     run starts with. *)
 Lemma step_any o1 o2 s t s': Closed.step (P o1) tt s t s' -> Closed.step (P o2) tt s t s'.
@@ -589,6 +607,19 @@ Proof.
       eapply state_goes_wrong; [exact (star_erase base designs tick2 ans2 asm lib p1 zeros _ _ _ RUN2) | |].
       * intros t1 v X. apply CANT. destruct (FOLLOWS _ _ _ (KEEPS _ _ _ RUN2 IG) X) as (s2 & Y). eauto.
       * intros r X. apply NF. exists r. exact (proj2 (final_erase base designs tick2 ans2 asm lib p1 zeros _ _) X).
+Qed.
+
+(** The program is never stuck, but for lack of room. *)
+Theorem safe_never_stuck g0 t g:
+  Closed.initial_state (P zeros) (g0, zeros) -> prun g0 t g -> INV (g, zeros) -> never_stuck g.
+Proof.
+  intros I0 PR IG o s' o' ST. destruct (PR o) as (o1 & RUN).
+  destruct (classic (exists i, Closed.final_state (P zeros) (s', o') i)) as [F|NF]; [left; exact F | right].
+  apply NNPP. intros CANT. apply (SAFE (behavior_app (t ** E0) (Goes_wrong E0))). apply (proj2 (SRC o1) SAFE).
+  eapply in_source; [exact I0 | eapply star_trans; [exact RUN | exact ST | reflexivity] |].
+  eapply state_goes_wrong; [apply star_refl | |].
+  - intros t1 v X. apply CANT. destruct (FOLLOWS _ _ _ (KEEPS _ _ _ ST IG) X) as (s2 & Y). eauto.
+  - intros r X. apply NF. exists r. exact (proj2 (final_erase base designs tick2 ans2 asm lib p1 zeros _ _) X).
 Qed.
 
 (** *** Infinite runs *)

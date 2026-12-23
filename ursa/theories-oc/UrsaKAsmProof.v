@@ -315,14 +315,15 @@ Proof.
     apply inject_list_ints2 in ARGS.
     edestruct (answer_sim base designs OK se2 d2
                  (cq (Vptr b2 Ptrofs.zero) (mmio_read_sig k0) (Vint u :: Vint i :: nil) m2)
-                 (cr (vread (d2 u) (Int.unsigned i)) m2) d2 k) as (k' & KA & KR').
+                 (cr (typed_as (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i))) m2) d2 k) as (k' & KA & KR').
     { econstructor; eauto. rewrite <- (vready_inject _ _ _ (DI u)). auto. }
     { exact KR. }
-    exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2), k'.
+    exists (asm_ret (mmio_read_sig k0) (typed_as (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i))) rs2, m2), k'.
     split; [|split].
     + eapply kanswer_asm_read; eauto. unfold cview. rewrite ARGS. exact KA.
     + exists d2; auto.
-    + apply REP; auto. exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)).
+    + apply REP; auto. apply typed_as_inject; [exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)) |].
+      first [assumption | match goal with X: true = true -> _ |- _ => exact (X eq_refl) end].
   - match goal with S: Genv.find_symbol se1 (mmio_write_ident ?kk) = Some ?b |- _ =>
       rename S into S1; rename kk into k0 end.
     edestruct cc_compcert_call as (b2 & rs2 & m2 & -> & PC2 & S2 & ARGS & MI & REP); eauto; [reflexivity|].

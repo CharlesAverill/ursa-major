@@ -279,6 +279,64 @@ Definition vreset : vunit := mkvunit st_idle cmd_none 1%positive Vundef (Regmap.
 
 Definition vinit (d: vdev) : Prop := forall u, d u = vreset.
 
+(** The pseudo-register with index [i], if any, is one of the unit's. *)
+Definition has_idx (f: function) (i: Z) : Prop := 16 < i -> In (Z.to_pos (i - 16)) (used_regs f).
+
+Definition typed_as (sg: signature) (v: val) : val := Val.ensure_type v (proj_sig_res sg).
+
+Lemma typed_as_id sg v: Val.has_type v (proj_sig_res sg) -> typed_as sg v = v.
+Proof. exact (Val.has_type_ensure v (proj_sig_res sg)). Qed.
+
+Lemma typed_as_or sg v: typed_as sg v = v \/ typed_as sg v = Vundef.
+Proof. unfold typed_as, Val.ensure_type. destruct v, (proj_sig_res sg); auto. Qed.
+
+Lemma typed_as_encodes penc sg v z: RTLtoKIRproof.encodes penc v z -> RTLtoKIRproof.encodes penc (typed_as sg v) z.
+Proof. intros E. destruct (typed_as_or sg v) as [T|T]; rewrite T; [exact E | exact I]. Qed.
+
+Lemma typed_as_inject j sg v1 v2:
+  Val.inject j v1 v2 -> Val.has_type v1 (proj_sig_res sg) -> Val.inject j v1 (typed_as sg v2).
+Proof.
+  intros I T. inv I; try constructor; rewrite typed_as_id; try exact T; econstructor; eauto.
+Qed.
+
+Lemma has_idx_ctl f z: 0 <= z <= 16 -> has_idx f (Int.unsigned (Int.repr z)).
+Proof.
+  intros B L. rewrite Int.unsigned_repr in L by (change Int.max_unsigned with 4294967295; lia). lia.
+Qed.
+
+(** The registers of the function's instructions are the unit's. *)
+Lemma add_regs_mono l: forall s r, s!r <> None -> (fold_left add_reg l s)!r <> None.
+Proof.
+  induction l as [|x l IH]; intros s r N; [exact N|]. cbn [fold_left]. apply IH. unfold add_reg.
+  rewrite PTree.gsspec. destruct (peq r x); [discriminate | exact N].
+Qed.
+
+Lemma add_regs_in l: forall s r, In r l -> (fold_left add_reg l s)!r <> None.
+Proof.
+  induction l as [|x l IH]; intros s r IN; [contradiction|]. cbn [fold_left]. destruct IN as [->|IN]; [|apply IH; exact IN].
+  apply add_regs_mono. unfold add_reg. rewrite PTree.gss. discriminate.
+Qed.
+
+Lemma regs_of_instr_mono s i r: s!r <> None -> (regs_of_instr s i)!r <> None.
+Proof.
+  intros N. unfold regs_of_instr. pose proof (add_regs_mono (instr_uses i) s r N) as X.
+  destruct (instr_defs i) as [d|]; [|exact X]. unfold add_reg at 1. rewrite PTree.gsspec. destruct (peq r d); [discriminate | exact X].
+Qed.
+
+Lemma used_uses f n i r: f.(fn_code)!n = Some i -> In r (instr_uses i) -> In r (used_regs f).
+Proof.
+  intros C IN. unfold used_regs. rewrite PTree.fold_spec. generalize (fold_left add_reg (fn_params f) (PTree.empty unit)). intros s0.
+  apply PTree.elements_correct in C. revert C. generalize (PTree.elements (fn_code f)). intros l C.
+  assert (M: forall l s, s!r <> None -> (fold_left (fun a (p: positive * instruction) => regs_of_instr a (snd p)) l s)!r <> None).
+  { induction l0 as [|x l0 IH]; intros s N; [exact N|]. cbn [fold_left]. apply IH. apply regs_of_instr_mono. exact N. }
+  assert (X: (fold_left (fun a (p: positive * instruction) => regs_of_instr a (snd p)) l s0)!r <> None).
+  { revert s0. induction l as [|x l IH]; intros s0; [contradiction|]. cbn [fold_left]. destruct C as [->|C]; [|apply IH; exact C].
+    apply M. cbn [snd]. unfold regs_of_instr. pose proof (add_regs_in (instr_uses i) s0 r IN) as X.
+    destruct (instr_defs i) as [d|]; [|exact X]. unfold add_reg at 1. rewrite PTree.gsspec. destruct (peq r d); [discriminate | exact X]. }
+  destruct ((fold_left (fun a (p: positive * instruction) => regs_of_instr a (snd p)) l s0)!r) as [[]|] eqn:E; [|congruence].
+  apply PTree.elements_correct in E. apply (in_map fst) in E. exact E.
+Qed.
+
 Inductive vtick_q (se: symtbl) : vdev -> c_query -> vdev -> Prop :=
   | vtick_q_intro d k b sg u i m f x':
       Genv.find_symbol se (mmio_read_ident k) = Some b ->
@@ -290,14 +348,19 @@ Inductive vtick_q (se: symtbl) : vdev -> c_query -> vdev -> Prop :=
 
 (** The CPU reads and writes a unit's registers only while the unit is
     ready: other accesses are refused, so that the system would be stuck.
-    That the stubs never make them is part of the proof. *)
+    That the stubs never make them is part of the proof.
+
+    It reads only registers that the unit has ([has_idx]), and what it
+    gets is of the type that the read function returns ([typed_as]): the
+    value of the register, or an undefined one if it is of another type. *)
 Inductive vanswer (se: symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
   | vanswer_read d k b sg u i m f:
       Genv.find_symbol se (mmio_read_ident k) = Some b ->
       H u = Some f ->
       vready (d u) ->
+      has_idx f (Int.unsigned i) ->
       vanswer se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
-                   (cr (vread (d u) (Int.unsigned i)) m) d
+                   (cr (typed_as sg (vread (d u) (Int.unsigned i))) m) d
   | vanswer_write d k b sg u i v m f x':
       Genv.find_symbol se (mmio_write_ident k) = Some b ->
       H u = Some f ->
@@ -315,6 +378,7 @@ Inductive vanswer_t (se: symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
       H u = Some f ->
       vready (d u) ->
       Val.has_type (vread (d u) (Int.unsigned i)) (proj_xtype (xtype_of_kind k)) ->
+      has_idx f (Int.unsigned i) ->
       vanswer_t se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
                      (cr (vread (d u) (Int.unsigned i)) m) d
   | vanswer_t_write d k b sg u i v m f x':
@@ -324,9 +388,6 @@ Inductive vanswer_t (se: symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
       vwrite f (d u) (Int.unsigned i) v = Some x' ->
       vanswer_t se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: v :: nil) m)
                      (cr Vundef m) (vupd d u x').
-
-Lemma vanswer_t_vanswer se d q r d': vanswer_t se d q r d' -> vanswer se d q r d'.
-Proof. intros A. inv A; econstructor; eauto. Qed.
 
 Definition vproduct_t {liB} (L: semantics li_c liB) : semantics (li_dev li_c vdev) (li_dev liB vdev) :=
   product vdev vtick_q vanswer_t L.

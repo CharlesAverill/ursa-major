@@ -4,7 +4,7 @@ A formally-verified heterogeneous C compiler.
 Functions marked with `__attribute((hardware))` are compiled to circuits in [Kôika](https://github.com/mit-plv/koika), and everything else is compiled to x86-64 by [CompCert](https://github.com/AbsInt/CompCert).
 The two sides communicate over MMIO.
 
-[UrsaMain.v](ursa/theories-oc/UrsaMain.v) contains the main theorem: next to its hardware, the compiled program does what a well-defined source does, unless it runs out of addresses.
+[UrsaWords.v](ursa/theories-oc/UrsaWords.v) contains the main theorem: next to its hardware, the compiled program does what a well-defined source does, unless it runs out of addresses.
 If the hardware's clocks are fair, it only runs forever if the source does.
 The hardware is the generated netlists with their bus ports.
 The source semantics is CompCert C's.
