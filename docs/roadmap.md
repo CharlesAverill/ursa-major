@@ -147,9 +147,10 @@ Vulcan), profile-guided accelerator selection.
 
 Of the 27 PolyBench programs, compiled as one unit each, 12 don't finish
 place and route on an ECP5, with a fifth of the FPGA in use
-([comparison](../comparison/README.md)). First: put only the registers
-that the stub uses on the port to the CPU (arguments, and at each upcall
-what it reads, writes and saves), which made two of four designs route.
-For the proof, the value-level device refuses the other accesses, as it
-refuses those to a running unit. Then: sharing operators (binding), or
-splitting a unit.
+([comparison](../comparison/README.md)). Done: with `-fhw-fast`, only the
+registers that the stub uses are on the port to the CPU (`stub_regs` in
+[HWFast.v](../ursa/theories-oc/HWFast.v): those it sends before the start,
+and what it reads and writes at each upcall), often 1 instead of 20. The
+value-level device refuses other accesses, so the proof of the split shows
+that the stub makes none. Next, for what still doesn't route: sharing
+operators (binding), or splitting a unit.

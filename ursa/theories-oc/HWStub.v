@@ -275,6 +275,16 @@ Definition service_reads (saved: list reg) (i: instruction) : list reg :=
               | _ => nil
               end).
 
+(** The registers that the service of [i] writes back. *)
+Definition service_defs (saved: list reg) (i: instruction) : list reg :=
+  match i with
+  | Iop _ _ res _ => res :: nil
+  | Iload _ _ _ dst _ => dst :: nil
+  | Icall _ _ _ res _ => res :: List.filter (fun r => negb (Pos.eqb r res)) saved
+  | Ibuiltin _ _ res _ => params_of_builtin_res res
+  | _ => nil
+  end.
+
 Definition service (sg: signature) (saved: list reg) (i: instruction) (loop: node) : bm node :=
   bdo exec <- service_exec sg saved i loop;
   bfold_right read_reg (service_reads saved i) exec.

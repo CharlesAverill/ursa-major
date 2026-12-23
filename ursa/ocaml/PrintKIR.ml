@@ -252,6 +252,10 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
   List.iter (fun (n, ((ch, src), s)) ->
       fprintf oc " (store %ld %d %ld %ld)\n" (P.to_int32 n) (Z.to_int (Memdata.size_chunk ch))
         (P.to_int32 src) (P.to_int32 s)) d.kd_stores;
+  (* the registers that the CPU reads or writes (KIR.kd_port) *)
+  fprintf oc " (port";
+  List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) d.kd_port;
+  fprintf oc ")\n";
   fprintf oc " (upcalls";
   List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) d.kd_upcalls;
   fprintf oc ")\n";

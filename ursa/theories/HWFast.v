@@ -39,7 +39,7 @@
 
 Require Import Coqlib Maps AST Integers Op Registers RTL Memdata.
 Require Import KIR KIRwf RTLtoKIR.
-Require Errors RTLtyping.
+Require Errors RTLtyping Liveness HWStub.
 
 Local Open Scope Z_scope.
 
@@ -911,19 +911,41 @@ Definition fast_part (opts: options) (f0: function) : option fpart :=
 Definition fast_todo (opts: options) (f0: function) : list node :=
   fast_entry f0 :: upcall_succs opts (fast_fn f0) (fast_pcw opts f0).
 
+(** The registers that the stub reads or writes: those it sends before
+    START, and those of the instructions that the unit leaves to the CPU.
+    Only they need wires to the bus. *)
+Definition stub_regs (opts: options) (f0: function) : list reg :=
+  match Liveness.analyze (HWStub.strict_function f0) with
+  | Some live =>
+      HWStub.nodup_regs
+        ((f0.(fn_params) ++ HWStub.live_at_entry f0 live ++ List.map fst (fst (prologue_of f0))) ++
+         List.flat_map (fun n =>
+           match f0.(fn_code)!n with
+           | Some i => HWStub.service_reads (HWStub.live_after live n) i ++ HWStub.service_defs (HWStub.live_after live n) i
+           | None => nil
+           end) (fast_upcall_nodes opts (fast_fn f0) O))
+  | None => nil
+  end.
+
+(** With the memory port, which is not proved, all of them. *)
+Definition on_bus (opts: options) (f0: function) (r: reg) : bool :=
+  o_memport opts || (if in_dec peq r (stub_regs opts f0) then true else false).
+
 Definition transl_function (opts: options) (id: ident) (f0: function) : kdesign :=
   let pcw := fast_pcw opts f0 in
-  {| kd_name := id;
-     kd_pc_width := pcw;
-     kd_regs := used_regs f0 ++ (if o_memport opts
+  let regs := used_regs f0 ++ (if o_memport opts
                                  then mport_regs (mport_of f0) ++ extra_lport_regs f0 (o_lports opts)
                                  else nil) ++ fport_all_regs f0 (o_fports opts)
                                ++ (if o_memport opts then extra_sport_regs f0 (o_sports opts) else nil)
-                               ++ part_regs (fast_part opts f0);
+                               ++ part_regs (fast_part opts f0) in
+  {| kd_name := id;
+     kd_pc_width := pcw;
+     kd_regs := regs;
      kd_entry := fast_entry f0;
      kd_rule := fast_rule pcw (fast_entry f0) (fast_states opts f0);
      kd_upcalls := fast_upcall_nodes opts (fast_fn f0) pcw;
-     kd_stores := fast_store_nodes opts (fast_fn f0) |}.
+     kd_stores := fast_store_nodes opts (fast_fn f0);
+     kd_port := if o_memport opts then regs else stub_regs opts f0 |}.
 
 (** * Validation
 

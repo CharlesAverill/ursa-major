@@ -56,19 +56,22 @@ Variables (e: kenv kd) (after: kenv (bus_design kd)).
 
 (** What the theorem's system answers to a read is what is latched. *)
 Theorem ports_read idx v:
-  reads_reg kd e idx after -> kget kd e idx = Some v ->
+  reads_reg kd e idx after -> idx_on kd idx -> kget kd e idx = Some v ->
   (idx = kreg_index KRstatus -> kready (existT _ kd e)) -> latched kd after = Some v.
 Proof.
-  intros L G RDY. rewrite (L v G). f_equal.
+  intros L ON G RDY. rewrite (L v ON G). f_equal.
   unfold seen. destruct (Z.eqb_spec idx (kreg_index KRstatus)) as [E|]; [|reflexivity].
   destruct (RDY E) as [_ C]. unfold kgetu in C. cbn [projT1 projT2] in C. rewrite C. reflexivity.
 Qed.
+
+Lemma low_on i: i <= 16 -> idx_on kd i.
+Proof. intros B r M ->. destruct r; try reflexivity. cbn [kreg_index] in B. lia. Qed.
 
 Theorem ports_read_busy e':
   port_rel kd e' e -> reads_reg kd e (kreg_index KRstatus) after -> ~ kready (existT _ kd e) -> latched kd after = Some st_busy.
 Proof.
   intros (st & RD & _) L NR. pose proof (kget_ctl kd st e KRstatus RD eq_refl eq_refl) as GS.
-  pose proof (kget_ctl kd st e KRcmd RD eq_refl eq_refl) as GC. rewrite (L _ GS). f_equal.
+  pose proof (kget_ctl kd st e KRcmd RD eq_refl eq_refl) as GC. rewrite (L _ (low_on (kreg_index KRstatus) ltac:(cbn; lia)) GS). f_equal.
   unfold seen. rewrite Z.eqb_refl, GC. destruct (Z.eqb_spec (st KRcmd) 0) as [C|]; [|reflexivity].
   destruct (Z.eq_dec (st KRstatus) st_busy) as [B|NB]; [exact B|]. exfalso. apply NR.
   unfold kready, kgetu. cbn [projT1 projT2]. rewrite GS, GC, C. split; [congruence | reflexivity].
@@ -111,6 +114,10 @@ Notation R := (kdev_rel base designs).
 Hypothesis BOK: forall kd f, In (kd, f) designs -> bus_ok kd = true.
 Hypothesis PCW: forall kd f, In (kd, f) designs -> (1 <= kd_pc_width kd)%nat.
 
+(** The CPU's accesses are to registers on the port. *)
+Hypothesis ACC: forall u kd f i b sg l m r d d', dunit_of designs u = Some (kd, f) ->
+  ans2 se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: l) m) r d' -> idx_on kd (Int.unsigned i).
+
 (** A unit's registers are those of its netlist with a port, after some
     clock cycles from reset. *)
 Definition punit (kd: kdesign) (ku: kunit) : Prop :=
@@ -131,21 +138,21 @@ Proof.
   rewrite D in D'. inv D'. exact PR.
 Qed.
 
-Lemma punit_put kd ku idx z: bus_ok kd = true -> punit kd ku -> 0 <= idx -> punit kd (kputu ku idx z).
+Lemma punit_put kd ku idx z: bus_ok kd = true -> idx_on kd idx -> punit kd ku -> 0 <= idx -> punit kd (kputu ku idx z).
 Proof.
-  intros OK (l & e & KU & PR) I0. subst ku. unfold kputu. cbn [projT1 projT2].
+  intros OK ON (l & e & KU & PR) I0. subst ku. unfold kputu. cbn [projT1 projT2].
   destruct (Z_lt_le_dec idx (2 ^ 31)) as [L|L].
   - exists (l ++ words (w_write idx 0) z (fun _ _ _ => 0) :: nil), (kput kd e idx z). split; [reflexivity|].
     rewrite prun_app. cbn [prun fold_left]. apply port_write; auto; unfold ix; lia.
   - exists l, e. rewrite (kput_far kd OK) by auto. auto.
 Qed.
 
-Lemma ported_answer se0 k q r k': kanswer base designs se0 k q r k' -> ported k -> ported k'.
+Lemma ported_answer k q r k' d d': kanswer base designs se k q r k' -> ans2 se d q r d' -> ported k -> ported k'.
 Proof.
-  intros A PK. inv A; auto;
+  intros A AN PK. inv A; auto;
     match goal with D: dunit_of _ _ = Some (?kd, _) |- _ => pose proof (BOK _ _ (dunit_of_in _ _ _ _ D)) as OK; eapply ported_upd; eauto end.
-  - apply punit_put; [exact OK| |cbn; lia]. apply punit_put; [exact OK | eauto | cbn; lia].
-  - apply punit_put; [exact OK | eauto | apply Int.unsigned_range].
+  - apply punit_put; [exact OK | apply low_on; cbn; lia | | cbn; lia]. apply punit_put; [exact OK | apply low_on; cbn; lia | eauto | cbn; lia].
+  - apply punit_put; [exact OK | eapply ACC; eauto | eauto | apply Int.unsigned_range].
 Qed.
 
 (** What the units' correctness needs of the memory in which they run. *)
@@ -205,6 +212,32 @@ End SYSTEM.
 
 (** ** The theorems *)
 
+(** All the registers of a default unit are on its port. *)
+Lemma default_on designs kd f i: designs_ok designs -> In (kd, f) designs -> idx_on kd i.
+Proof.
+  intros OK IN r M _. destruct r; try reflexivity. destruct (OK _ _ IN) as [KD _].
+  unfold reach, on_port. cbn [kd_mapped] in M. rewrite KD in M |- *. exact M.
+Qed.
+
+(** A fast unit has those that the CPU uses, as its device demands. *)
+Lemma fast_on opts designs ty kd f i u b sg l m r d d' se0:
+  o_memport opts = false -> o_fports opts = O ->
+  designs_ok_fast opts designs -> In (kd, f) designs -> dunit_of designs u = Some (kd, f) ->
+  vanswer_f opts (units_of designs) ty se0 d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: l) m) r d' -> idx_on kd (Int.unsigned i).
+Proof.
+  intros NOMEM NOFPU OK IN D AN. destruct (OK _ _ IN) as (KD & _).
+  assert (BI: bus_idx opts f (Int.unsigned i) \/ Int.unsigned i <= 16).
+  { inv AN; match goal with U: units_of _ _ = Some ?f1 |- _ =>
+      assert (f1 = f) by (unfold units_of, dunit_of in *; rewrite D in U; congruence); subst end;
+      [left; assumption | right; match goal with E: Int.unsigned i = _ |- _ => rewrite E; cbn; lia end | left; assumption]. }
+  intros r0 M E. destruct r0; try reflexivity. destruct BI as [BI|LO]; [|rewrite E in LO; cbn [kreg_index] in LO; lia].
+  assert (X: on_bus opts f r0 = true).
+  { rewrite <- (BI ltac:(rewrite E; cbn [kreg_index]; lia)). f_equal. rewrite E. cbn [kreg_index]. lia. }
+  unfold reach, on_port. unfold on_bus in X. cbn [kd_mapped] in M. rewrite KD in M |- *.
+  cbn [kd_port HWFast.transl_function]. rewrite NOMEM in X |- *. cbn [orb] in X.
+  destruct (in_dec peq r0 (stub_regs opts f)); [|discriminate]. apply existsb_exists. exists r0. split; [assumption | apply Pos.eqb_refl].
+Qed.
+
 (** The compiler's units, whenever they pass [bus_ok], which ursa-hwgen
     checks. *)
 Theorem ursa_ports {ADP: Adapter} p asm designs base lib p1 o s d k o':
@@ -218,8 +251,9 @@ Proof.
     as (? & p2 & p3 & p4 & p5 & p6 & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
   assert (S: ursa_split p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
   pose proof (ursa_split_designs_ok _ _ _ S) as OKD. pose proof (ursa_split_designs_wf _ _ _ S) as WF.
-  eapply ports_reach with (fits := realizes base); [exact BOK | | | | | | | | exact RE].
+  eapply ports_reach with (fits := realizes base); [exact BOK | | | | | | | | | exact RE].
   - intros kd f IN. destruct (OKD kd f IN) as [KD _]. rewrite KD. apply pc_width_pos.
+  - intros u kd f i b sg l m r d0 d' D _. eapply default_on; eauto. eapply dunit_of_in; eauto.
   - auto.
   - intros. eapply vanswer_shrinks; eauto.
   - intros. eapply tick_ok_d; eauto.
@@ -248,9 +282,10 @@ Proof.
     as (? & p2 & p3 & p4 & p5 & p6 & p6' & p6u & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
   assert (S: ursa_split_fast opts p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
   destruct (ursa_split_fast_designs opts p14 tp designs S) as [OKF WF].
-  eapply ports_reach with (fits := fun m => realizes base m /\ adapter_ok base m (adapter base m)); [exact BOK | | | | | | | | exact RE].
+  eapply ports_reach with (fits := fun m => realizes base m /\ adapter_ok base m (adapter base m)); [exact BOK | | | | | | | | | exact RE].
   - intros kd f IN. destruct (OKF kd f IN) as (KD & _). rewrite KD.
     change (1 <= fast_pcw opts f)%nat. unfold fast_pcw, memo2. pose proof (pc_width_pos f). lia.
+  - intros u kd f i b sg l m r d0 d' D AN. eapply fast_on; eauto. eapply dunit_of_in; eauto.
   - auto.
   - intros. eapply vanswer_f_shrinks; eauto.
   - intros. eapply tick_ok_f; eauto.

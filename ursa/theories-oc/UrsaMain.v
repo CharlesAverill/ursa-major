@@ -345,7 +345,7 @@ Proof.
       apply kmap_is_mapped in M. cbn in M. apply existsb_exists in M. destruct M as (q & IN & E). apply Pos.eqb_eq in E.
       pose proof (ok_small kd BK q IN) as SL. unfold small in SL. rewrite two_power_nat_equiv in SL. cbn [kreg_index] in SL.
       change (Z.of_nat 31) with 31 in SL. subst q. lia. }
-    rewrite SM in *. eapply ports_read; eauto.
+    rewrite SM in *. eapply ports_read; eauto. eapply default_on; eauto. eapply dunit_of_in; eauto.
   - intros NR ST. assert (SM: wire i = kreg_index KRstatus) by (rewrite wire_small; rewrite ST; [reflexivity | cbn; lia]).
     rewrite SM in *. eapply ports_read_busy; eauto.
 Qed.
@@ -356,7 +356,7 @@ Lemma write_ok p b u kd f i z xt:
   prel (pupd p u (pcyc (w_write (wire i) 0) z xt (p u))) (kupd b u (kputu (b u) (Int.unsigned i) z)).
 Proof.
   intros PR D SM. destruct (PR _ _ _ D) as (e & e' & P & B & X). rewrite P, B, (wire_small _ SM). unfold pcyc, kputu. cbn [projT1 projT2].
-  eapply prel_upd; eauto. apply (port_write kd (BOK _ _ (dunit_of_in _ _ _ _ D)) xt (Int.unsigned i) 0 z e' e); auto. unfold ix. lia.
+  eapply prel_upd; eauto. apply (port_write kd (BOK _ _ (dunit_of_in _ _ _ _ D)) xt (Int.unsigned i) 0 z e' e); auto; [unfold ix; lia | eapply default_on; eauto; eapply dunit_of_in; eauto].
 Qed.
 
 (** *** Steps *)

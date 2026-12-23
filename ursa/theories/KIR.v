@@ -105,9 +105,10 @@ Record kdesign : Type := mkkdesign {
   kd_entry: positive;           (**r RTL entry node *)
   kd_rule: kaction;             (**r the single rule, run every cycle *)
   kd_upcalls: list positive;    (**r RTL nodes serviced by the CPU *)
-  kd_stores: list (positive * (memory_chunk * positive * positive))
+  kd_stores: list (positive * (memory_chunk * positive * positive));
                                 (**r RTL nodes serviced by the adapter: stores of a
                                      chunk, from a register, and the next node *)
+  kd_port: list positive        (**r the pseudo-registers that the CPU reads or writes *)
 }.
 
 Definition kreg_width (d: kdesign) (r: kreg) : nat :=

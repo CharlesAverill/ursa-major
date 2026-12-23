@@ -223,7 +223,7 @@ Proof.
       * apply KoikaUnit.krel_put. auto.
 Qed.
 
-Definition kdummy : kdesign := mkkdesign xH 1%nat nil xH KAskip nil nil.
+Definition kdummy : kdesign := mkkdesign xH 1%nat nil xH KAskip nil nil nil.
 
 Theorem koika_fsim {liB} (L: semantics li_c liB):
   forward_simulation cc_id cc_id (vproduct (units_of designs) L) (kproduct L).

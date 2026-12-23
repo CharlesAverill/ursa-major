@@ -38,7 +38,14 @@ Definition widxE : kexpr := KEunop (KSlice 2 31) ctlE.  (* the register to write
 Definition ridxE : kexpr := KEunop (KSlice 33 31) ctlE. (* the register to read *)
 
 (** The registers that can be written, and read. *)
-Definition pregs (d: kdesign) : list kreg := map KRpseudo (nodup Pos.eq_dec (kd_regs d)).
+(** Which pseudo-registers are on the port.  Each costs a multiplexer and
+    wires from the port, so a design has only those that the CPU uses. *)
+Definition on_port (d: kdesign) (p: positive) : bool := existsb (Pos.eqb p) (kd_port d).
+
+(** The CPU can reach register [r]. *)
+Definition reach (d: kdesign) (r: kreg) : bool := match r with KRpseudo p => on_port d p | _ => true end.
+
+Definition pregs (d: kdesign) : list kreg := map KRpseudo (nodup Pos.eq_dec (filter (on_port d) (kd_regs d))).
 Definition wregs (d: kdesign) : list kreg := KRcmd :: KRpc :: pregs d.
 Definition rregs (d: kdesign) : list kreg := KRcmd :: KRstatus :: KRpc :: KRret :: pregs d.
 
@@ -86,7 +93,7 @@ Definition bus_rule (d: kdesign) : kaction :=
 
 Definition bus_design (d: kdesign) : kdesign :=
   {| kd_name := kd_name d; kd_pc_width := kd_pc_width d; kd_regs := kd_regs d ++ [rdreg d];
-     kd_entry := kd_entry d; kd_rule := bus_rule d; kd_upcalls := kd_upcalls d; kd_stores := kd_stores d |}.
+     kd_entry := kd_entry d; kd_rule := bus_rule d; kd_upcalls := kd_upcalls d; kd_stores := kd_stores d; kd_port := kd_port d |}.
 
 (** ** What it does *)
 
@@ -273,9 +280,9 @@ Qed.
 Hypothesis WF: kd_wf d = true.
 Hypothesis SMALL: forall p, In p (kd_regs d) -> small (KRpseudo p).
 
-Lemma pregs_in r: In r (pregs d) <-> exists p, r = KRpseudo p /\ In p (kd_regs d).
+Lemma pregs_in r: In r (pregs d) <-> exists p, r = KRpseudo p /\ In p (kd_regs d) /\ on_port d p = true.
 Proof.
-  unfold pregs. rewrite in_map_iff. split; intros (p & A & B); exists p; [apply nodup_In in B | rewrite nodup_In]; auto.
+  unfold pregs. rewrite in_map_iff. split; intros (p & A & B); exists p; [apply nodup_In, filter_In in B | rewrite nodup_In, filter_In]; auto.
 Qed.
 
 Lemma pregs_nodup: NoDup (pregs d).
@@ -293,7 +300,7 @@ Proof.
       intuition (try discriminate);
       match goal with H: exists _, _ /\ _ |- _ => destruct H as (p & E & _); discriminate end.
   - intros r [<-|[<-|IN]]; [exact (ctl_small KRcmd) | exact (ctl_small KRpc) |].
-    apply pregs_in in IN. destruct IN as (p & -> & IN). auto.
+    apply pregs_in in IN. destruct IN as (p & -> & IN & _). auto.
 Qed.
 
 Lemma rregs_ok: NoDup (rregs d) /\ (forall r, In r (rregs d) -> small r).
@@ -304,27 +311,33 @@ Proof.
       match goal with H: exists _, _ /\ _ |- _ => destruct H as (p & E & _); discriminate end.
   - intros r [<-|[<-|[<-|[<-|IN]]]];
       [exact (ctl_small KRcmd) | exact (ctl_small KRstatus) | exact (ctl_small KRpc) | exact (ctl_small KRret) |].
-    apply pregs_in in IN. destruct IN as (p & -> & IN). auto.
+    apply pregs_in in IN. destruct IN as (p & -> & IN & _). auto.
 Qed.
 
-Lemma mapped_rregs r: kd_mapped d r = true -> In r (rregs d).
+Lemma mapped_rregs r: kd_mapped d r = true -> reach d r = true -> In r (rregs d).
 Proof.
-  intros M. unfold rregs. destruct r; cbn; auto; [|discriminate].
+  intros M A. unfold rregs. destruct r; cbn; auto; [|discriminate].
   do 4 right. apply pregs_in. apply existsb_exists in M. destruct M as (p & IN & E). apply Pos.eqb_eq in E. subst. eauto.
 Qed.
 
 (** What a bus write does ([UrsaUnit.kwrite]) to the registers that the
     unit has. *)
-Lemma wregs_kwrite r idx z: kd_mapped d r = true ->
+Lemma mapped_small r: kd_mapped d r = true -> small r.
+Proof.
+  intros M. destruct r; try discriminate; try exact (ctl_small KRcmd); try exact (ctl_small KRstatus); try exact (ctl_small KRpc); try exact (ctl_small KRret).
+  apply SMALL. apply existsb_exists in M. destruct M as (p & IN & E). apply Pos.eqb_eq in E. subst. exact IN.
+Qed.
+
+Lemma wregs_kwrite r idx z: kd_mapped d r = true -> (idx = kreg_index r -> reach d r = true) ->
   (if in_dec kreg_eq r (wregs d) then if Z.eqb idx (kreg_index r) then mask (W r) z else st r else st r) =
   kwrite W st idx z r.
 Proof.
-  intros M. rewrite KoikaUnit.kwrite_idx.
-  assert (SM: small r) by (apply rregs_ok; apply mapped_rregs; auto).
+  intros M A. rewrite KoikaUnit.kwrite_idx.
+  assert (SM: small r) by (apply mapped_small; auto).
   destruct (in_dec kreg_eq r (wregs d)) as [IN|NI].
   - destruct (Z.eqb_spec idx (kreg_index r)) as [->|NE].
     + assert (X: KoikaUnit.kreg_of_widx (kreg_index r) = Some r).
-      { destruct IN as [<-|[<-|IN]]; [reflexivity | reflexivity |]. apply pregs_in in IN. destruct IN as (p & -> & _).
+      { destruct IN as [<-|[<-|IN]]; [reflexivity | reflexivity |]. apply pregs_in in IN. destruct IN as (p & -> & _ & _).
         unfold KoikaUnit.kreg_of_widx, KoikaUnit.kreg_of_idx. cbn [kreg_index].
         repeat match goal with |- context [Z.eq_dec ?a ?b] => destruct (Z.eq_dec a b); [lia|] end.
         destruct (Z_lt_dec 16 (16 + Zpos p)); [|lia]. do 2 f_equal. lia. }
@@ -335,7 +348,12 @@ Proof.
       repeat match type of X with context [Z.eq_dec ?a ?b] => destruct (Z.eq_dec a b) end;
         try destruct (Z_lt_dec 16 idx); inv X; cbn [kreg_index]; auto; lia.
   - destruct (KoikaUnit.kreg_of_widx idx) as [r'|] eqn:X; [|reflexivity]. unfold kset.
-    destruct (kreg_eq r r') as [<-|]; [|reflexivity]. exfalso. apply NI. unfold wregs.
+    destruct (kreg_eq r r') as [<-|]; [|reflexivity]. exfalso. apply NI.
+    assert (IX: idx = kreg_index r).
+    { unfold KoikaUnit.kreg_of_widx, KoikaUnit.kreg_of_idx in X.
+      repeat match type of X with context [Z.eq_dec ?a ?b] => destruct (Z.eq_dec a b) end;
+        try destruct (Z_lt_dec 16 idx); inv X; cbn [kreg_index]; auto; lia. }
+    specialize (A IX). unfold wregs.
     destruct r; cbn in M |- *; auto; try discriminate.
     + unfold KoikaUnit.kreg_of_widx, KoikaUnit.kreg_of_idx in X.
       repeat match type of X with context [Z.eq_dec ?a ?b] => destruct (Z.eq_dec a b) end; try destruct (Z_lt_dec 16 idx); inv X.
@@ -345,15 +363,17 @@ Proof.
 Qed.
 
 Theorem bus_cycle:
+  (* a write is to a register on the port, or to none *)
+  (we <> 0 -> forall r, kd_mapped d r = true -> widx = kreg_index r -> reach d r = true) ->
   (we = 0 -> ce <> 0 -> kcycle W (kd_rule d) st <> None) ->
   exists st', kcycle (kreg_width (bus_design d)) (kd_rule (bus_design d)) st = Some st' /\
     (forall r, kd_mapped d r = true ->
        st' r = if Z.eqb we 0 then if Z.eqb ce 0 then st r
                                   else match kcycle W (kd_rule d) st with Some s => s r | None => st r end
                else kwrite W st widx dat r) /\
-    (forall r, kd_mapped d r = true -> ridx = kreg_index r -> st' (KRpseudo (rdreg d)) = rval r).
+    (forall r, kd_mapped d r = true -> reach d r = true -> ridx = kreg_index r -> st' (KRpseudo (rdreg d)) = rval r).
 Proof.
-  intros OK. unfold kcycle in *. change (kreg_width (bus_design d)) with W. cbn [kd_rule bus_design].
+  intros WOK OK. unfold kcycle in *. change (kreg_width (bus_design d)) with W. cbn [kd_rule bus_design].
   assert (X: exists w1 s1, exec_kaction W st nil st (KAif weE (wport (wregs d)) (KAif ceE (kd_rule d) KAskip)) = Some (w1, s1) /\
     ~ In (KRpseudo (rdreg d)) w1 /\
     (forall r, kd_mapped d r = true ->
@@ -372,8 +392,8 @@ Proof.
     - destruct wregs_ok as [ND SM]. destruct (wport_exec _ ND SM nil st) as (w1 & R & I); [auto|].
       eexists w1, _. split; [exact R|]. split.
       + intros IN. destruct (I _ IN) as [[]|[C|[C|C]]]; try discriminate.
-        apply pregs_in in C. destruct C as (p & E & IP). inv E. pose proof (rdreg_fresh _ IP). lia.
-      + intros r M. cbv beta. apply wregs_kwrite. exact M. }
+        apply pregs_in in C. destruct C as (p & E & IP & _). inv E. pose proof (rdreg_fresh _ IP). lia.
+      + intros r M. cbv beta. apply wregs_kwrite; [exact M | exact (WOK NE r M)]. }
   destruct X as (w1 & s1 & X & NI & S1). unfold bus_rule.
   change (exec_kaction W st nil st (KAseq (KAif weE (wport (wregs d)) (KAif ceE (kd_rule d) KAskip))
             (KAwrite (KRpseudo (rdreg d)) (rport (rregs d)))))
@@ -383,8 +403,8 @@ Proof.
   rewrite X. cbn [exec_kaction]. destruct (in_dec kreg_eq (KRpseudo (rdreg d)) w1); [contradiction|].
   eexists. split; [reflexivity|]. split.
   - intros r M. cbv beta. destruct (kreg_eq r (KRpseudo (rdreg d))) as [->|]; [rewrite rdreg_unmapped in M; discriminate|]. auto.
-  - intros r M E. cbv beta. destruct (kreg_eq (KRpseudo (rdreg d)) (KRpseudo (rdreg d))) as [_|]; [|congruence].
-    destruct rregs_ok as [ND SM]. rewrite (rport_eval (rregs d) r SM (mapped_rregs r M) E). apply rval_mask.
+  - intros r M A E. cbv beta. destruct (kreg_eq (KRpseudo (rdreg d)) (KRpseudo (rdreg d))) as [_|]; [|congruence].
+    destruct rregs_ok as [ND SM]. rewrite (rport_eval (rregs d) r SM (mapped_rregs r M A) E). apply rval_mask.
 Qed.
 
 End CYCLE.

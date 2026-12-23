@@ -69,12 +69,18 @@ Definition xposted (f: function) (x: vunit) : option (memory_chunk * reg * node)
 (** The status read while a store is posted: the adapter performs the
     store, so the reply has the memory after it, and resumes the unit.
     [ty]: reads return a value of the read function's result type. *)
+(** The pseudo-register that index [i] names, if any, is one of those that
+    the unit has wires to the bus for ([HWFast.kd_port]).  Other accesses
+    are refused; that the stubs make none is part of the split's proof. *)
+Definition bus_idx (f: function) (i: Z) : Prop := 16 < i -> on_bus opts f (Z.to_pos (i - 16)) = true.
+
 Inductive vanswer_f (ty: bool) (se: Genv.symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
   | vanswer_f_read d k b sg u i m f:
       Genv.find_symbol se (mmio_read_ident k) = Some b ->
       H u = Some f ->
       (Int.unsigned i = kreg_index KRstatus -> vready (d u) /\ xposted f (d u) = None) ->
       (ty = true -> Val.has_type (vread (d u) (Int.unsigned i)) (proj_xtype (xtype_of_kind k))) ->
+      bus_idx f (Int.unsigned i) ->
       vanswer_f ty se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
                      (cr (vread (d u) (Int.unsigned i)) m) d
   | vanswer_f_store d k b sg u i m f ch src s m':
@@ -91,6 +97,7 @@ Inductive vanswer_f (ty: bool) (se: Genv.symtbl) : vdev -> c_query -> c_reply ->
       Genv.find_symbol se (mmio_write_ident k) = Some b ->
       H u = Some f ->
       vwrite f (d u) (Int.unsigned i) v = Some x' ->
+      bus_idx f (Int.unsigned i) ->
       vanswer_f ty se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: v :: nil) m)
                      (cr Vundef m) (vupd d u x').
 

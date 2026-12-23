@@ -175,7 +175,7 @@ Proof. apply rtree_wf. Qed.
 
 Lemma pregs_mapped r: In r (pregs d) -> kd_mapped B r = true.
 Proof.
-  intros IN. apply pregs_in in IN. destruct IN as (p & -> & IP). apply mapped_mono. cbn. apply existsb_exists.
+  intros IN. apply pregs_in in IN. destruct IN as (p & -> & IP & _). apply mapped_mono. cbn. apply existsb_exists.
   exists p. split; [exact IP | apply Pos.eqb_refl].
 Qed.
 
@@ -264,8 +264,12 @@ Qed.
 (** The register that the port has latched. *)
 Definition latched (e': kenv B) : option Z := kget B e' (16 + Zpos (rdreg d)).
 
+(** The register with index [i], if the unit has one, is on the port. *)
+Definition idx_on (i: Z) : Prop := forall r, kd_mapped d r = true -> i = kreg_index r -> reach d r = true.
+
 Lemma cycle_state c dt xt st e':
   krel B st e' ->
+  (c_we c <> 0 -> idx_on (c_widx c)) ->
   (c_we c = 0 -> c_ce c <> 0 -> kcycle W (kd_rule d) (with_ext xt st) <> None) ->
   exists st', krel B st' (ncyc B (words c dt xt) e') /\
     (forall r, kd_mapped d r = true ->
@@ -273,16 +277,16 @@ Lemma cycle_state c dt xt st e':
                then if Z.eqb (c_ce c) 0 then st r
                     else match kcycle W (kd_rule d) (with_ext xt st) with Some s => s r | None => st r end
                else kwrite W st (c_widx c) (mask 64 dt) r) /\
-    (forall r, kd_mapped d r = true -> c_ridx c = kreg_index r ->
+    (forall r, kd_mapped d r = true -> reach d r = true -> c_ridx c = kreg_index r ->
        st' (KRpseudo (rdreg d)) = rval st r).
 Proof.
-  intros REL K. set (stw := with_ext (words c dt xt) st) in *.
+  intros REL WO K. set (stw := with_ext (words c dt xt) st) in *.
   change (c_we c) with (we stw) in *. change (c_ce c) with (ce stw) in *. change (c_widx c) with (widx stw) in *. change (c_ridx c) with (ridx stw) in *.
   assert (AG: forall r, vis r = true -> stw r = with_ext xt st r).
   { intros r V. unfold stw, with_ext, words. destruct r; auto. cbn in V. unfold free_code in V.
     destruct (Z.eqb f bus_ctl); [discriminate|]. destruct (Z.eqb f bus_dat); [discriminate | reflexivity]. }
   pose proof (vis_kcycle _ _ AG ok_wf ok_free) as KK.
-  destruct (bus_cycle d stw ok_wf ok_small) as (st' & C & S1 & S2).
+  destruct (bus_cycle d stw ok_wf ok_small WO) as (st' & C & S1 & S2).
   { intros E1 E2 N. specialize (K E1 E2). rewrite N in KK. destruct (kcycle W (kd_rule d) (with_ext xt st)); [contradiction | auto]. }
   exists st'. split; [|split].
   - rewrite <- kcyc_ncyc. eapply krel_cycle; [apply bus_design_wf | exact C | reflexivity |].
@@ -294,7 +298,7 @@ Proof.
       * unfold stw, with_ext; destruct r; auto; discriminate.
     + change (dat stw) with (mask 64 dt). rewrite !kwrite_idx. destruct (kreg_of_widx (widx stw)); [unfold kset; destruct (kreg_eq r k); auto|];
         unfold stw, with_ext; destruct r; auto; discriminate.
-  - intros r M E. rewrite (S2 r M E). unfold rval, stw, with_ext. destruct r; auto; discriminate.
+  - intros r M A E. rewrite (S2 r M A E). unfold rval, stw, with_ext. destruct r; auto; discriminate.
 Qed.
 
 (** What the port latches for the CPU: a register, but for the status,
@@ -306,7 +310,7 @@ Definition seen (e: kenv d) (idx: Z) (v: Z) : Z :=
 
 (** The cycle has latched register [r] of [e], as the CPU is to see it. *)
 Definition reads_reg (e: kenv d) (r: Z) (after: kenv B) : Prop :=
-  forall v, kget d e r = Some v -> latched after = Some (seen e r v).
+  forall v, idx_on r -> kget d e r = Some v -> latched after = Some (seen e r v).
 
 Lemma width_64 r: (W r <= 64)%nat.
 Proof.
@@ -338,17 +342,17 @@ Qed.
 
 Lemma latch_ok st e st' e1 idx:
   krel d st e -> krel B st' e1 ->
-  (forall r, kd_mapped d r = true -> idx = kreg_index r -> st' (KRpseudo (rdreg d)) = rval st r) ->
+  (forall r, kd_mapped d r = true -> reach d r = true -> idx = kreg_index r -> st' (KRpseudo (rdreg d)) = rval st r) ->
   reads_reg e idx e1.
 Proof.
-  intros RD R' S2 v G. rewrite (rd_get _ _ R'). f_equal.
+  intros RD R' S2 v ON G. rewrite (rd_get _ _ R'). f_equal.
   pose proof (krel_get d st e idx v RD G) as V. rewrite kread_idx in V.
   unfold kget in G. destruct (kreg_of_idx idx) as [r|] eqn:KI; [|discriminate].
   destruct (kmap d r) as [i|] eqn:K; [|discriminate]. pose proof (kmap_is_mapped _ _ _ K) as M.
   assert (IX: idx = kreg_index r).
   { unfold kreg_of_idx in KI. repeat match type of KI with context [Z.eq_dec ?a ?b] => destruct (Z.eq_dec a b) end;
       try destruct (Z_lt_dec 16 idx); try discriminate; injection KI as <-; cbn [kreg_index]; auto; lia. }
-  rewrite (S2 r M IX). unfold seen, rval. subst v. pose proof (small_mask r st e RD M) as SM.
+  rewrite (S2 r M (ON r M IX) IX). unfold seen, rval. subst v. pose proof (small_mask r st e RD M) as SM.
   rewrite (kget_ctl d st e KRcmd RD eq_refl eq_refl).
   destruct r; try discriminate; rewrite SM, IX; try reflexivity.
   cbn [kreg_index]. destruct (Z.eqb_spec (16 + Zpos r) 1); [lia | reflexivity].
@@ -368,7 +372,7 @@ Proof.
     pose proof (vis_kcycle _ _ AG ok_wf ok_free) as KK. intros N. rewrite N in KK.
     destruct (kcycle W (kd_rule d) (with_ext xt st)); [contradiction | auto]. }
   destruct (tick_fields r IX) as (F1 & F2 & F3).
-  destruct (cycle_state (w_tick r) z xt st1 e' RB (fun _ _ => K)) as (st' & R' & S1 & S2).
+  destruct (cycle_state (w_tick r) z xt st1 e' RB) as (st' & R' & S1 & S2); [rewrite F2; congruence | exact (fun _ _ => K) |].
   rewrite F1, F2 in S1. rewrite F3 in S2. cbn [Z.eqb] in S1. split; [|eapply latch_ok; eauto].
   exists st'. split; [|exact R'].
   destruct (kcycle W (kd_rule d) (with_ext xt st1)) as [s2|] eqn:C; [|congruence].
@@ -380,12 +384,12 @@ Proof.
 Qed.
 
 (** A write of the CPU.  The unit does not run. *)
-Theorem port_write xt idx r z e' e: ix idx -> ix r -> port_rel e' e ->
+Theorem port_write xt idx r z e' e: ix idx -> ix r -> idx_on idx -> port_rel e' e ->
   let after := ncyc B (words (w_write idx r) z xt) e' in
   port_rel after (kput d e idx z) /\ reads_reg e r after.
 Proof.
-  intros II IX (st & RD & RB) after. destruct (write_fields idx r II IX) as (F1 & F2 & F3 & F4).
-  destruct (cycle_state (w_write idx r) z xt st e' RB) as (st' & R' & S1 & S2); [rewrite F2; discriminate|].
+  intros II IX ON (st & RD & RB) after. destruct (write_fields idx r II IX) as (F1 & F2 & F3 & F4).
+  destruct (cycle_state (w_write idx r) z xt st e' RB) as (st' & R' & S1 & S2); [rewrite F3; intros _; exact ON | rewrite F2; discriminate |].
   rewrite F2, F3 in S1. rewrite F4 in S2. cbn [Z.eqb] in S1. split; [|eapply latch_ok; eauto].
   exists st'. split; [|exact R']. intros r0 i M.
   rewrite (krel_put d st e idx z RD r0 i M), (S1 r0 (kmap_is_mapped _ _ _ M)), !kwrite_idx.
@@ -399,7 +403,7 @@ Theorem port_idle xt r z e' e: ix r -> port_rel e' e ->
   port_rel after e /\ reads_reg e r after.
 Proof.
   intros IX (st & RD & RB) after. destruct (idle_fields r IX) as (F1 & F2 & F3).
-  destruct (cycle_state (w_idle r) z xt st e' RB) as (st' & R' & S1 & S2); [rewrite F1; congruence|].
+  destruct (cycle_state (w_idle r) z xt st e' RB) as (st' & R' & S1 & S2); [rewrite F2; congruence | rewrite F1; congruence |].
   rewrite F1, F2 in S1. rewrite F3 in S2. cbn [Z.eqb] in S1. split; [|eapply latch_ok; eauto].
   exists st'. split; [|exact R']. intros r0 i M. rewrite (RD r0 i M). symmetry. apply S1. eapply kmap_is_mapped; eauto.
 Qed.

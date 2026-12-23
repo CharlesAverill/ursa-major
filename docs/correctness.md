@@ -828,6 +828,10 @@ the target:
   `ursa-hwgen` runs. What gives the netlist these words is not proved
   (§6).
 
+  With `-fhw-fast` the port has only the registers that the stub uses
+  (`stub_regs`, `kd_port`). The unit's specification refuses the others
+  (`bus_idx` in `vanswer_f`), so the simulation proves that the stub makes
+  no such access. Default units have all their registers on it.
 * **All of it in one system.** `ursa_hardware` (`UrsaMain.v`), for the
   default compiler, is the theorem to read first. Its system has the CPU
   and the units as they are printed: netlists with their bus port. Any

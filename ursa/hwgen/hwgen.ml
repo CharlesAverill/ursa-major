@@ -26,6 +26,7 @@ type design = {
   pcw: int;
   entry: int;
   regs: int list;
+  port: int list;                 (* the registers that the CPU reads or writes *)
   upcalls: int list;
   stores: (int * int * int * int) list;   (* stores for the adapter: node, size, register, next node *)
   descs: (int * string) list;
@@ -44,7 +45,7 @@ let int_of s = int_of_string (atom s)
 let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
-      let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; upcalls = []; stores = [];
+      let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; port = []; upcalls = []; stores = [];
                     descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
@@ -52,6 +53,7 @@ let parse_design (s: S.t) : design =
           | S.List [S.Atom "pcwidth"; n] -> d := { !d with pcw = int_of n }
           | S.List [S.Atom "entry"; n] -> d := { !d with entry = int_of n }
           | S.List (S.Atom "regs" :: rs) -> d := { !d with regs = List.map int_of rs }
+          | S.List (S.Atom "port" :: rs) -> d := { !d with port = List.map int_of rs }
           | S.List (S.Atom "upcalls" :: rs) -> d := { !d with upcalls = List.map int_of rs }
           | S.List [S.Atom "store"; n; z; r; s] ->
               d := { !d with stores = (int_of n, int_of z, int_of r, int_of s) :: !d.stores }
@@ -178,7 +180,8 @@ let kdesign_of (d: design) : K.kdesign =
   { K.kd_name = pos_of_int (max 1 d.unit_id); kd_pc_width = d.pcw;
     kd_regs = List.map pos_of_int d.regs; kd_entry = pos_of_int d.entry; kd_rule = rule;
     kd_upcalls = List.map pos_of_int d.upcalls;
-    kd_stores = [] }   (* the adapter's, not part of the circuit *)
+    kd_stores = [];   (* the adapter's, not part of the circuit *)
+    kd_port = List.map pos_of_int d.port }
 
 (* ---------- KIR -> Kôika: the proved conversion ----------
 
