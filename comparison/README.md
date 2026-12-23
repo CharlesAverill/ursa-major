@@ -144,8 +144,9 @@ every call.
 
 ### The optimizations, one at a time
 
-Every flag is opt-in and unverified; the default compiler is the
-verified one. Each idea comes from an HLS compiler:
+Every flag is opt-in. `-fhw-load-ports`, `-fhw-sched`, `-fhw-inline-size`
+and `-fhw-narrow` are verified (they were not when this was written); the
+others are not. Each idea comes from an HLS compiler:
 
 | flag | what it does | from | effect (cycles per call) |
 |---|---|---|---|
@@ -180,7 +181,7 @@ verified one. Each idea comes from an HLS compiler:
   handles only data in `main`'s own frame, not globals.
 
 Its published results use PolyBench rewritten to fit these
-restrictions.
+restrictions; those programs are [below](#vericerts-own-benchmarks-2026-12-23-results2026-12-23-polybenchjson).
 
 **bambu-ext** failed on adpcm-enc (a Bambu error with every object in
 external memory).
@@ -197,6 +198,72 @@ four things:
 The flags above come from that list. The first three are done; the
 fourth is open. In that run, memory latency was also counted one cycle
 later than Bambu counts it.
+
+## Vericert's own benchmarks (2026-12-23, `results/2026-12-23-polybench.json`)
+
+Vericert compiles none of the kernels above, so this is the comparison on
+its ground: the 27 PolyBench/C programs that its authors adapted (integers,
+small arrays, division by a software loop). Vericert puts the whole
+program in hardware, so Ursa does too: `main` is the hardware function,
+with everything inlined and no upcalls. `polybench.py` runs it:
+
+```
+export VERICERT=... VERICERT_SRC=.../vericert OSS_CAD=... BAMBU_HLS=...
+python3 polybench.py --out results/FILE.json [--synth]
+```
+
+Both compilers run with verified options only. Vericert always schedules;
+`-fif-conv` makes hyperblocks, and is its best setting. Ursa's are
+`-fhw-fast -fhw-load-ports=4 -fhw-chain=7 -fhw-sched -fhw-narrow` and
+inlining.
+
+Clock cycles of the whole program:
+
+| program | Ursa | Ursa, 1 port | Vericert | Vericert `-fif-conv` | Bambu |
+|---|---|---|---|---|---|
+| 2mm | 108,766 | 135,263 | 212,626 | 204,531 | 30,552 |
+| 3mm | 165,857 | 202,721 | 304,735 | 295,018 | 41,792 |
+| adi | 310,443 | 362,283 | 677,786 | 662,590 | 95,219 |
+| atas | 30,776 | 33,968 | 60,531 | 59,046 | 16,279 |
+| bicg | 34,059 | 38,847 | 77,514 | 68,254 | 21,880 |
+| cholesky | 398,521 | 547,841 | 958,250 | 953,649 | 381,623 |
+| covariance | 103,864 | 130,744 | 217,602 | 202,426 | 28,858 |
+| doitgen | 96,802 | 108,322 | 174,110 | 169,021 | 26,080 |
+| durbin | 11,439 | 12,219 | 21,350 | 18,853 | 3,088 |
+| fdtd-2d | 245,192 | 324,252 | 559,996 | 530,661 | 108,462 |
+| floyd-warshall | 1,380,479 | 1,812,479 | 3,313,732 | 3,106,396 | 970,862 |
+| gemm | 124,406 | 154,407 | 247,251 | 237,951 | 78,762 |
+| gemver | 44,583 | 55,785 | 111,122 | 101,976 | 25,158 |
+| gesummv | 24,549 | 28,150 | 63,779 | 54,045 | 15,766 |
+| heat-3d | 83,442 | 103,922 | 149,470 | 148,109 | 22,567 |
+| jacobi-1d | 10,343 | 12,583 | 16,155 | 14,650 | 2,383 |
+| jacobi-2d | 100,827 | 124,347 | 202,488 | 185,018 | 18,987 |
+| lu | 450,010 | 619,870 | 1,093,348 | 1,085,727 | 445,302 |
+| ludcmp | 391,822 | 543,482 | 1,022,659 | 1,011,855 | 368,965 |
+| mvt | 29,696 | 36,096 | 79,719 | 70,557 | 17,439 |
+| nussinov | 257,463 | 332,924 | 626,832 | 598,016 | 157,029 |
+| seidel-2d | 114,103 | 157,423 | 377,684 | 302,420 | 99,268 |
+| symm | 65,359 | 83,660 | 154,225 | 158,194 | 33,582 |
+| syr2k | 115,556 | 143,457 | 246,427 | 236,055 | 67,348 |
+| syrk | 83,776 | 102,377 | 178,993 | 167,340 | 54,098 |
+| trisolv | 7,902 | 9,502 | 19,917 | 17,690 | 4,396 |
+| trmm | 43,616 | 55,016 | 93,280 | 92,810 | 29,812 |
+
+* All four configurations give the right result on all 27 programs. The
+  result is one number, and for 13 of them it is 0, so this checks little;
+  the fuzzing ([docs/fuzzing.md](../docs/fuzzing.md)) is the test.
+* **Vericert** takes 2.07× the cycles of Ursa at its best setting
+  (geometric mean; 1.42 to 2.65), and 1.67× (1.16 to 1.95) if Ursa's
+  memory serves one load at a time.
+* **Bambu**, which is not verified, takes 0.48× the cycles of Ursa
+  (0.19 to 0.99), so about half.
+* **The memories differ.** Vericert's and Bambu's arrays are on the chip.
+  Ursa's are in the CPU's memory, which here answers in one cycle, as
+  Vericert's does. Four loads at once need a memory with four ports, which
+  a board doesn't have; the "1 port" column has them one after the other.
+  A real memory shared with a CPU is slower than either.
+* Cycles are not time: Ursa does more in a cycle, so its clock is slower.
+  The clocks are being measured.
 
 ## Synthesis
 

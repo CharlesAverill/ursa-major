@@ -1,0 +1,653 @@
+{
+ "latency": 1,
+ "results": {
+  "2mm": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 108766,
+    "loads": 40514,
+    "stores": 15486,
+    "cycles_1port": 135263
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 212626
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 204531
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 30552
+   }
+  },
+  "3mm": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 165857,
+    "loads": 65152,
+    "stores": 24276,
+    "cycles_1port": 202721
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 304735
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 295018
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 41792
+   }
+  },
+  "adi": {
+   "gcc": {
+    "result": 1
+   },
+   "ursa-ver": {
+    "result": 1,
+    "cycles": 310443,
+    "loads": 117760,
+    "stores": 42160,
+    "cycles_1port": 362283
+   },
+   "vericert": {
+    "result": 1,
+    "cycles": 677786
+   },
+   "vericert-ifconv": {
+    "result": 1,
+    "cycles": 662590
+   },
+   "bambu": {
+    "result": 1,
+    "cycles": 95219
+   }
+  },
+  "atas": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 30776,
+    "loads": 9618,
+    "stores": 4910,
+    "cycles_1port": 33968
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 60531
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 59046
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 16279
+   }
+  },
+  "bicg": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 34059,
+    "loads": 9656,
+    "stores": 4948,
+    "cycles_1port": 38847
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 77514
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 68254
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 21880
+   }
+  },
+  "cholesky": {
+   "gcc": {
+    "result": 1
+   },
+   "ursa-ver": {
+    "result": 1,
+    "cycles": 398521,
+    "loads": 227220,
+    "stores": 80320,
+    "cycles_1port": 547841
+   },
+   "vericert": {
+    "result": 1,
+    "cycles": 958250
+   },
+   "vericert-ifconv": {
+    "result": 1,
+    "cycles": 953649
+   },
+   "bambu": {
+    "result": 1,
+    "cycles": 381623
+   }
+  },
+  "covariance": {
+   "gcc": {
+    "result": 56
+   },
+   "ursa-ver": {
+    "result": 56,
+    "cycles": 103864,
+    "loads": 43345,
+    "stores": 16955,
+    "cycles_1port": 130744
+   },
+   "vericert": {
+    "result": 56,
+    "cycles": 217602
+   },
+   "vericert-ifconv": {
+    "result": 56,
+    "cycles": 202426
+   },
+   "bambu": {
+    "result": 56,
+    "cycles": 28858
+   }
+  },
+  "doitgen": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 96802,
+    "loads": 36480,
+    "stores": 14544,
+    "cycles_1port": 108322
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 174110
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 169021
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 26080
+   }
+  },
+  "durbin": {
+   "gcc": {
+    "result": 4294967255
+   },
+   "ursa-ver": {
+    "result": 4294967255,
+    "cycles": 11439,
+    "loads": 3980,
+    "stores": 1640,
+    "cycles_1port": 12219
+   },
+   "vericert": {
+    "result": 4294967255,
+    "cycles": 21350
+   },
+   "vericert-ifconv": {
+    "result": 4294967255,
+    "cycles": 18853
+   },
+   "bambu": {
+    "result": 4294967255,
+    "cycles": 3088
+   }
+  },
+  "fdtd-2d": {
+   "gcc": {
+    "result": 3697
+   },
+   "ursa-ver": {
+    "result": 3697,
+    "cycles": 245192,
+    "loads": 126500,
+    "stores": 36440,
+    "cycles_1port": 324252
+   },
+   "vericert": {
+    "result": 3697,
+    "cycles": 559996
+   },
+   "vericert-ifconv": {
+    "result": 3697,
+    "cycles": 530661
+   },
+   "bambu": {
+    "result": 3697,
+    "cycles": 108462
+   }
+  },
+  "floyd-warshall": {
+   "gcc": {
+    "result": 16
+   },
+   "ursa-ver": {
+    "result": 16,
+    "cycles": 1380479,
+    "loads": 651600,
+    "stores": 220642,
+    "cycles_1port": 1812479
+   },
+   "vericert": {
+    "result": 16,
+    "cycles": 3313732
+   },
+   "vericert-ifconv": {
+    "result": 16,
+    "cycles": 3106396
+   },
+   "bambu": {
+    "result": 16,
+    "cycles": 970862
+   }
+  },
+  "gemm": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 124406,
+    "loads": 46002,
+    "stores": 17352,
+    "cycles_1port": 154407
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 247251
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 237951
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 78762
+   }
+  },
+  "gemver": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 44583,
+    "loads": 17722,
+    "stores": 6762,
+    "cycles_1port": 55785
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 111122
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 101976
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 25158
+   }
+  },
+  "gesummv": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 24549,
+    "loads": 5462,
+    "stores": 3722,
+    "cycles_1port": 28150
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 63779
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 54045
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 15766
+   }
+  },
+  "heat-3d": {
+   "gcc": {
+    "result": 20
+   },
+   "ursa-ver": {
+    "result": 20,
+    "cycles": 83442,
+    "loads": 36840,
+    "stores": 7120,
+    "cycles_1port": 103922
+   },
+   "vericert": {
+    "result": 20,
+    "cycles": 149470
+   },
+   "vericert-ifconv": {
+    "result": 20,
+    "cycles": 148109
+   },
+   "bambu": {
+    "result": 20,
+    "cycles": 22567
+   }
+  },
+  "jacobi-1d": {
+   "gcc": {
+    "result": 1
+   },
+   "ursa-ver": {
+    "result": 1,
+    "cycles": 10343,
+    "loads": 3390,
+    "stores": 2300,
+    "cycles_1port": 12583
+   },
+   "vericert": {
+    "result": 1,
+    "cycles": 16155
+   },
+   "vericert-ifconv": {
+    "result": 1,
+    "cycles": 14650
+   },
+   "bambu": {
+    "result": 1,
+    "cycles": 2383
+   }
+  },
+  "jacobi-2d": {
+   "gcc": {
+    "result": 162
+   },
+   "ursa-ver": {
+    "result": 162,
+    "cycles": 100827,
+    "loads": 40100,
+    "stores": 17480,
+    "cycles_1port": 124347
+   },
+   "vericert": {
+    "result": 162,
+    "cycles": 202488
+   },
+   "vericert-ifconv": {
+    "result": 162,
+    "cycles": 185018
+   },
+   "bambu": {
+    "result": 162,
+    "cycles": 18987
+   }
+  },
+  "lu": {
+   "gcc": {
+    "result": 1
+   },
+   "ursa-ver": {
+    "result": 1,
+    "cycles": 450010,
+    "loads": 258380,
+    "stores": 90160,
+    "cycles_1port": 619870
+   },
+   "vericert": {
+    "result": 1,
+    "cycles": 1093348
+   },
+   "vericert-ifconv": {
+    "result": 1,
+    "cycles": 1085727
+   },
+   "bambu": {
+    "result": 1,
+    "cycles": 445302
+   }
+  },
+  "ludcmp": {
+   "gcc": {
+    "result": 4
+   },
+   "ursa-ver": {
+    "result": 4,
+    "cycles": 391822,
+    "loads": 240340,
+    "stores": 70640,
+    "cycles_1port": 543482
+   },
+   "vericert": {
+    "result": 4,
+    "cycles": 1022659
+   },
+   "vericert-ifconv": {
+    "result": 4,
+    "cycles": 1011855
+   },
+   "bambu": {
+    "result": 4,
+    "cycles": 368965
+   }
+  },
+  "mvt": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 29696,
+    "loads": 9680,
+    "stores": 4960,
+    "cycles_1port": 36096
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 79719
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 70557
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 17439
+   }
+  },
+  "nussinov": {
+   "gcc": {
+    "result": 28
+   },
+   "ursa-ver": {
+    "result": 28,
+    "cycles": 257463,
+    "loads": 118532,
+    "stores": 43190,
+    "cycles_1port": 332924
+   },
+   "vericert": {
+    "result": 28,
+    "cycles": 626832
+   },
+   "vericert-ifconv": {
+    "result": 28,
+    "cycles": 598016
+   },
+   "bambu": {
+    "result": 28,
+    "cycles": 157029
+   }
+  },
+  "seidel-2d": {
+   "gcc": {
+    "result": 39
+   },
+   "ursa-ver": {
+    "result": 39,
+    "cycles": 114103,
+    "loads": 66580,
+    "stores": 8820,
+    "cycles_1port": 157423
+   },
+   "vericert": {
+    "result": 39,
+    "cycles": 377684
+   },
+   "vericert-ifconv": {
+    "result": 39,
+    "cycles": 302420
+   },
+   "bambu": {
+    "result": 39,
+    "cycles": 99268
+   }
+  },
+  "symm": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 65359,
+    "loads": 30902,
+    "stores": 7902,
+    "cycles_1port": 83660
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 154225
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 158194
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 33582
+   }
+  },
+  "syr2k": {
+   "gcc": {
+    "result": 3
+   },
+   "ursa-ver": {
+    "result": 3,
+    "cycles": 115556,
+    "loads": 47867,
+    "stores": 11867,
+    "cycles_1port": 143457
+   },
+   "vericert": {
+    "result": 3,
+    "cycles": 246427
+   },
+   "vericert-ifconv": {
+    "result": 3,
+    "cycles": 236055
+   },
+   "bambu": {
+    "result": 3,
+    "cycles": 67348
+   }
+  },
+  "syrk": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 83776,
+    "loads": 29267,
+    "stores": 11267,
+    "cycles_1port": 102377
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 178993
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 167340
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 54098
+   }
+  },
+  "trisolv": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 7902,
+    "loads": 2500,
+    "stores": 1760,
+    "cycles_1port": 9502
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 19917
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 17690
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 4396
+   }
+  },
+  "trmm": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "result": 0,
+    "cycles": 43616,
+    "loads": 18301,
+    "stores": 7111,
+    "cycles_1port": 55016
+   },
+   "vericert": {
+    "result": 0,
+    "cycles": 93280
+   },
+   "vericert-ifconv": {
+    "result": 0,
+    "cycles": 92810
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 29812
+   }
+  }
+ }
+}

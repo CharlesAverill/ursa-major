@@ -4,7 +4,10 @@
    permutation at a time.  Lamport's one-time passwords are such chains.
 
    With -DTABLE, the round constants come from a table, as software has
-   them; without it, from their seven bit columns, which needs no memory. */
+   them; without it, from their seven bit columns, which needs no memory.
+
+   With -DCHECKPOINTS, the unit calls the CPU after every so many hashes, to
+   record where the chain is (sha3checkpoints.c). */
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,9 +37,21 @@ static const uint64_t rc[24] = {
                  (uint64_t)((0xBBE0CCu >> r) & 1) << 63)
 #endif
 
+#ifdef CHECKPOINTS
+#define EVERY , uint32_t every
+#define NOW , every
+static void record(uint64_t h0, uint64_t h1, uint64_t h2, uint64_t h3);
+#else
+#define EVERY
+#define NOW
+#endif
+
 __attribute((hardware))
-void sha3_chain(uint64_t h0, uint64_t h1, uint64_t h2, uint64_t h3, uint32_t n, uint64_t *h)
+void sha3_chain(uint64_t h0, uint64_t h1, uint64_t h2, uint64_t h3, uint32_t n, uint64_t *h EVERY)
 {
+#ifdef CHECKPOINTS
+  uint32_t left = every;
+#endif
   do {
     uint64_t a0 = h0, a1 = h1, a2 = h2, a3 = h3, a4 = 0x06;     /* padding */
     uint64_t a5 = 0, a6 = 0, a7 = 0, a8 = 0, a9 = 0, a10 = 0, a11 = 0, a12 = 0, a13 = 0, a14 = 0,
@@ -105,6 +120,9 @@ void sha3_chain(uint64_t h0, uint64_t h1, uint64_t h2, uint64_t h3, uint32_t n, 
       a24 = b24 ^ (~b20 & b21);
     }
     h0 = a0; h1 = a1; h2 = a2; h3 = a3;
+#ifdef CHECKPOINTS
+    if (--left == 0) { record(h0, h1, h2, h3); left = every; }
+#endif
   } while (--n != 0);
   h[0] = h0; h[1] = h1; h[2] = h2; h[3] = h3;
 }
@@ -115,13 +133,24 @@ static void print(const uint64_t *h)
   printf("\n");
 }
 
+#ifdef CHECKPOINTS
+static void record(uint64_t h0, uint64_t h1, uint64_t h2, uint64_t h3)
+{
+  uint64_t h[4] = { h0, h1, h2, h3 };
+  print(h);
+}
+#endif
+
 int main(int argc, char **argv)
 {
   int calls = argc > 1 ? atoi(argv[1]) : 2, n = argc > 2 ? atoi(argv[2]) : 100;
+#ifdef CHECKPOINTS
+  int every = argc > 3 ? atoi(argv[3]) : 25;
+#endif
   uint64_t h[4] = { 0, 0, 0, 0 };
-  sha3_chain(h[0], h[1], h[2], h[3], 1, h);
+  sha3_chain(h[0], h[1], h[2], h[3], 1, h NOW);
   print(h);            /* SHA3-256 of 32 zero bytes */
-  for (int c = 0; c < calls; c++) sha3_chain(h[0], h[1], h[2], h[3], n, h);
+  for (int c = 0; c < calls; c++) sha3_chain(h[0], h[1], h[2], h[3], n, h NOW);
   print(h);
   return 0;
 }

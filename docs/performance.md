@@ -154,6 +154,28 @@ so going from 16 to 24 operations deep (32 cycles per hash, a round per
 cycle) needs 2.5× the LUTs. Its routing was not finished after half an
 hour, so its clock is not known.
 
+### With calls to the CPU: checkpoints (2026-12-23)
+
+`ursa/tests/unit/sha3checkpoints.c` is the same chain, and the unit calls
+the CPU after every k hashes to print where it is. Solana's "proof of
+history" is a chain with such checkpoints (of SHA-256). The unit does not
+return: it stops for the call, and goes on.
+
+A call takes 19 bus accesses (8 reads, 11 writes) and four stores, about
+3.5 µs at 150 ns each (an estimate, as above). The unit runs at 63.1 MHz
+(13,593 LUTs).
+
+| hashes per checkpoint | cycles per hash | time per hash, calls included | against the A53 (1.33 µs) |
+|---|---|---|---|
+| 1 | 61.0 | 4.4 µs | 0.30× |
+| 10 | 49.3 | 1.13 µs | 1.18× |
+| 100 | 48.1 | 0.80 µs | 1.67× |
+| 1000 | 48.0 | 0.76 µs | 1.74× |
+
+The time that the CPU takes to print is left out on both sides. So on this
+estimate the calls pay off from about 7 hashes (300 cycles of the unit)
+per call. The programs below stop for the CPU much more often than that.
+
 ## First results (2026-12-20)
 
 `perf.py run -n 5`, i7-9700K, Cuttlesim; results in

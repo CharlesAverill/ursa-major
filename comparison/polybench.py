@@ -4,6 +4,7 @@ programs that its authors adapted (benchmarks/polybench-syn: integers,
 small arrays, division by a software loop).
 
   python3 polybench.py [--only gemm,lu] [--out results/FILE.json]
+  python3 polybench.py --report results/FILE.json     (a table in Markdown)
     env: VERICERT       the vericert driver
          VERICERT_SRC   a checkout of github.com/ymherklotz/vericert
          OSS_CAD        the OSS CAD Suite (Icarus Verilog)
@@ -156,13 +157,37 @@ def run_bambu(src, work):
     return {"result": result(out), "cycles": (e - s) // 2}
 
 
+def report(res):
+    def cell(x, k="cycles"):
+        if "error" in x:
+            return "fails"
+        c = f"{x[k]:,}"
+        return c + (f" ({x[k] / x['fmax_mhz']:,.0f} µs)" if "fmax_mhz" in x else "")
+    print("| program | Ursa | Ursa, 1 port | Vericert | Vericert `-fif-conv` | Bambu |\n|---|---|---|---|---|---|")
+    for n, r in res.items():
+        u = r["ursa-ver"]
+        print(f"| {n} | {cell(u)} | {cell(u, 'cycles_1port')} | {cell(r['vericert'])} | {cell(r['vericert-ifconv'])} | {cell(r['bambu'])} |")
+    for t in ("vericert", "vericert-ifconv", "bambu"):
+        for k in ("cycles", "cycles_1port"):
+            for what, time in (("cycles", False), ("time", True)):
+                q = [(r[t]["cycles"] / (r[t]["fmax_mhz"] if time else 1)) / (r["ursa-ver"][k] / (r["ursa-ver"]["fmax_mhz"] if time else 1))
+                     for r in res.values() if "error" not in r[t] and "error" not in r["ursa-ver"]
+                     and (not time or ("fmax_mhz" in r[t] and "fmax_mhz" in r["ursa-ver"]))]
+                if q:
+                    print(f"{t} / ursa {k}, {what}: geometric mean {statistics.geometric_mean(q):.2f}, "
+                          f"{min(q):.2f} to {max(q):.2f} ({len(q)} programs)")
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--only", default="")
     a.add_argument("--out")
     a.add_argument("--synth", action="store_true")
     a.add_argument("--no-bambu", action="store_true")
+    a.add_argument("--report")
     a = a.parse_args()
+    if a.report:
+        return report(json.load(open(a.report))["results"])
     global SYNTH
     SYNTH = a.synth
     root = os.path.join(os.environ["VERICERT_SRC"], "benchmarks", "polybench-syn")

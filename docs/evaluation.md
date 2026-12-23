@@ -18,20 +18,23 @@ Two precise points:
   fabric's static power. It wins on energy only if it finishes enough
   sooner. We report average power too, but energy per task and the
   energy-delay product (EDP = energy × time) are the headline metrics.
-* **Expected outcome today: probably not yet.** The current compiler
-  executes one RTL instruction per cycle at FPGA clock rates
-  (≈100–300 MHz versus a 1.2–1.5 GHz CPU), and sends *every* memory access
-  back to the CPU as an upcall over the bus. A win needs the phase-2
-  optimizations in [roadmap.md](roadmap.md): local on-chip memory,
-  DMA, several operations per cycle, and pipelined loops. The evaluation
-  is designed to show that progression (§6), so it is informative before
-  the hypothesis holds.
+* **Expected outcome: it depends on the program.** With the default
+  options a unit executes one RTL instruction per cycle, and sends every
+  memory access back to the CPU as an upcall over the bus: it loses to
+  the CPU. With the verified optimizations (`-fhw-fast` and others) a unit
+  does several operations per cycle and reads memory itself. Then we
+  estimate a win of 1.66× on long chains of hashes, and none on the
+  workloads of §4 ([performance.md](performance.md)). The evaluation is
+  designed to show that progression (§6), so it is informative also where
+  the hypothesis fails.
 
 ## 2. Boards
 
 Ursa Major's split happens at CompCert's RTL, before any target-specific
 pass, so the CPU side can be any CompCert target, with the plain CompCert
-build (`compcert/`). The proofs are for x86-64 only. A board needs: a hard CPU
+build (`compcert/`). The end-to-end theorems are for x86-64 only; for
+AArch64 and RV64 the units and the split are proved, and the CPU's back
+end next to them is not ([correctness.md](correctness.md)). A board needs: a hard CPU
 that CompCert targets, FPGA fabric on the same chip (MMIO latency of tens
 of cycles, not the ≈1 µs of PCIe), Linux or bare-metal support, and a way
 to measure power.
