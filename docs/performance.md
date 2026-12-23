@@ -189,8 +189,9 @@ What this says:
   - matrix1: 6112 → 1316;
   - fir2dim: 1476 with 293 upcalls → 1186 with 2 upcalls.
 
-  The best all-hardware configuration beats Bambu with the same
-  external memory on every kernel both compile.
+  These flags are not verified. Against Bambu's default, the best of
+  them wins on sha256, aes and fir2dim and loses on the rest
+  (`comparison/README.md`).
 * `cycles/call` assumes the depth budget (`-fhw-chain=8`) fits the
   clock. The budget has to be calibrated against synthesis, since
   deeper chains lower the clock frequency. For sha256: depth 4: 1089

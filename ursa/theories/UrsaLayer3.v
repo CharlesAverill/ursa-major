@@ -11,7 +11,7 @@
 
 Require Import Coqlib Maps Errors AST Integers Floats Values Memory Globalenvs Events.
 Require Import Op Registers RTL LanguageInterface OpenSmallstep.
-Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice UrsaCircuit UrsaUnit UrsaSplitproof UrsaLayer2 RTLopen.
+Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice UrsaCircuit HWArchproof UrsaUnit UrsaSplitproof UrsaLayer2 RTLopen.
 Require KoikaUnit.
 Require Import UrsaAdapter.
 From Stdlib Require Import Classical.
@@ -59,6 +59,7 @@ Qed.
 
 Section KDEVICE.
 
+Context `{P64: PTR64}.
 Variable base: block -> Z.
 Notation enc := (encodes (penc base)).
 Variable designs: list (kdesign * function).
@@ -295,7 +296,7 @@ Qed.
 (** The source program (with the MMIO functions reserved) is simulated by
     the split program running next to the Kôika circuits obtained from its
     hardware functions. *)
-Theorem ursa_split_koika_correct base p tp designs:
+Theorem ursa_split_koika_correct `{PTR64} base p tp designs:
   ursa_split p = OK (tp, designs) ->
   forward_simulation (cc_id @ cc_id) (cc_id @ cc_id)
     (reserve_mmio (RTLo.semantics p))

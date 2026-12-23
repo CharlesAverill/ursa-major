@@ -505,7 +505,9 @@ know of them is in one directory per CPU, `ursa/arch/<cpu>`:
   so a missing case costs time, not correctness.
 * `Ursaarch.ml`: which operations are addresses, for the OCaml heuristics.
 
-`HWBase.v` has the helpers they share. Everything else is common.
+`HWBase.v` has the helpers they share. `HWArchproof.v` proves
+`HWArch.v` against CompCert's semantics, from the lemmas in
+`HWDatapath.v`. Everything else is common.
 `compcert/configure` picks the CPU; `theories-oc` keeps its own copy of
 the x86 `HWArch.v`.
 

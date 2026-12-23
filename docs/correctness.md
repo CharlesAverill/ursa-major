@@ -604,13 +604,14 @@ holds because `tp` passes Allocation.
   `dist-riscv64`). The part of the
   passes that depends on the CPU is `ursa/arch/<cpu>/HWArch.v`: the
   hardware meaning of its operations, conditions and addressing modes.
-  For both, `UrsaSplitproof.v` (the split at the RTL level) checks
-  unchanged. Nothing is proved about the datapath: `RTLtoKIRproof.v`,
-  which says that `HWArch.v` agrees with CompCert's `Op.v`, is written
-  for the x86 operations, and Layers 2 and 3 build on it. The evidence
-  there is testing ([fuzzing.md](fuzzing.md)). An end-to-end theorem
-  would also need CompCertOC's back end for the CPU, which does not
-  exist.
+  `ursa/arch/<cpu>/HWArchproof.v` proves that they agree with CompCert's
+  `Op.v`, and `ursa_split_koika_correct` holds for both CPUs: the split
+  at the RTL level, down to the Kôika circuits, for the default units. On
+  RISC-V it assumes `Archi.ptr64 = true`, since CompCert treats RV32 and
+  RV64 in one development. The rest is not proved for these CPUs: the
+  step from RTL to assembly, which would need CompCertOC's back end for
+  them, and `-fhw-fast`, whose proofs are in `ursa/theories-oc`. The
+  evidence there is testing ([fuzzing.md](fuzzing.md)).
 * **`realizes`** (§2b.2): a tick of a circuit is specified only in
   memories where `base` keeps valid pointers non-null and distinct. This
   holds in every run whose allocations are apart (`UrsaLayout.v`).

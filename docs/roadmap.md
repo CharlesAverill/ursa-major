@@ -28,9 +28,10 @@ The gaps left, easiest to hardest (2026-12-22):
   the proofs are on the 3.18 base (`compcertoc/URSA.md`). `dist-3.18`,
   plain CompCert, stays for CPUs other than x86-64, unproved
 
-CPUs: AArch64 and RV64 work, without an end-to-end theorem (`dune build
-@aarch64 @riscv64`, `ursa/arch`; correctness.md §3.5). RV64 is the easier
-second CPU to prove: its operations are nearly a subset of the x86 ones.
+CPUs: AArch64 and RV64 work (`dune build @aarch64 @riscv64`, `ursa/arch`),
+proved at the RTL level down to the circuits, for the default units
+(correctness.md §3.5). An end-to-end theorem needs a CompCertOC back end
+for them.
 
 What stays trusted is listed in correctness.md §6. Verification work
 that could still shrink it, not scheduled:

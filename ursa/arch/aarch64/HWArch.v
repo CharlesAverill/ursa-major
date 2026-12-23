@@ -2,8 +2,8 @@
     hardware passes see them.  See ursa/arch/x86/HWArch.v for what a CPU
     has to provide.
 
-    No proof covers this file yet: the end-to-end theorems are about
-    x86-64. *)
+    HWArchproof.v proves it against CompCert's Op.v.  The end-to-end
+    theorems are about x86-64. *)
 
 Require Import Coqlib Maps AST Integers Floats Values Op Registers RTL KIR.
 Require Export HWBase.
@@ -203,6 +203,13 @@ Definition tr_operation (op: operation) (args: list reg) : option kexpr :=
   | _, _ => None
     (* addresses of symbols and stack slots, division, floating-point
        arithmetic and conversions: upcall. *)
+  end.
+
+(** Case analysis on what [tr_operation] calls, for the proof about it
+    (UrsaCircuit.v). *)
+Ltac arch_cases TR :=
+  match type of TR with
+  | (if width_ok ?w ?s then _ else _) = _ => destruct (width_ok w s) eqn:?
   end.
 
 (** * On constants ([HWKnown]) *)

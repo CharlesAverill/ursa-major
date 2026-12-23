@@ -28,6 +28,12 @@ Require Import RTLtoKIRproof.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
 
+(** Pointers are 64 bits wide.  True by definition on x86-64 and AArch64,
+    where the instance is found by itself; on RISC-V, [Archi.ptr64] is a
+    parameter (set by [configure]), and the theorems below assume it. *)
+Class PTR64 : Prop := ptr64_true: Archi.ptr64 = true.
+Global Hint Extern 0 PTR64 => (exact (eq_refl true)) : typeclass_instances.
+
 (** * Pointers as concrete addresses *)
 
 (** The machine places every memory block [b] at an address [base b]; a
@@ -61,8 +67,10 @@ Proof. apply mask_small. apply mask_range. Qed.
 Lemma M64_eq: M64 = Int64.modulus.
 Proof. reflexivity. Qed.
 
-Lemma Ptrofs_modulus_eq: Ptrofs.modulus = Int64.modulus.
-Proof. reflexivity. Qed.
+Lemma Ptrofs_modulus_eq `{PTR64}: Ptrofs.modulus = Int64.modulus.
+Proof.
+  unfold Ptrofs.modulus, Ptrofs.wordsize, Wordsize_Ptrofs.wordsize. rewrite ptr64_true. reflexivity.
+Qed.
 
 Ltac zm :=
   unfold mask, M64 in *;
@@ -355,6 +363,7 @@ Qed.
 
 Section DATAPATH.
 
+Context `{P64: PTR64}.
 Variable base: block -> Z.
 Variable W: kreg -> nat.
 Hypothesis W64: pseudo_64 W.
@@ -364,14 +373,6 @@ Notation enc := (encodes (penc base)).
 
 Lemma ev_rd r: eval_kexpr W st (rd r) = (64%nat, st (KRpseudo r)).
 Proof. unfold rd. cbn. rewrite W64. auto. Qed.
-
-Ltac encs ENC l :=
-  match l with
-  | ?a :: ?t =>
-      let H := fresh "E" in
-      pose proof (ENC a ltac:(simpl; auto)) as H; encs ENC t
-  | _ => idtac
-  end.
 
 Ltac hw_eval :=
   unfold op32, op32i, op64i, z64, s64, lo32, hi32, bin, c32, c64, z32c, z64c, shrx32, shrx64 in *;
@@ -412,7 +413,8 @@ Lemma cmplu_correct c v1 v2 z1 z2 b:
 Proof.
   intros E1 E2 C.
   destruct v1; try discriminate; destruct v2; try discriminate;
-  cbn in E1, E2; unfold penc in E1, E2; subst z1 z2; cbn in C.
+  cbn in E1, E2; unfold penc in E1, E2; subst z1 z2; cbn in C;
+  try rewrite ptr64_true in C; cbn in C.
   - inv C. destruct c; cbn; unfold Int64.eq, Int64.ltu; cmp_cases.
   - destruct (Int64.eq i Int64.zero && _) eqn:A; try discriminate.
     apply andb_prop in A; destruct A as [A1 A2].
@@ -439,43 +441,13 @@ Proof.
       apply zcmpu_neq_eq; auto. apply zcmpu_neq_ne; auto.
 Qed.
 
-Theorem tr_condition_correct cond args k (rs: regset) b:
-  tr_condition cond args = Some k ->
-  (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
-  eval_condition cond rs##args m = Some b ->
-  snd (eval_kexpr W st k) = bit b.
-Proof.
-  intros TR ENC EV.
-  assert (INT: (forall r, In r args -> int_encodes rs#r (st (KRpseudo r))) \/
-               (exists c a1 a2, cond = Ccomplu c /\ args = a1 :: a2 :: nil) \/
-               (exists c n a1, cond = Ccompluimm c n /\ args = a1 :: nil)).
-  { destruct (List.forallb (fun r => match rs#r with Vint _ | Vlong _ => true | _ => false end) args) eqn:F.
-    - left. intros r IN. rewrite forallb_forall in F. specialize (F r IN).
-      specialize (ENC r IN). destruct (rs#r); try discriminate; auto.
-    - right. destruct cond; cbn in TR;
-      (destruct args as [|a1 [|a2 [|a3 args]]]; try discriminate);
-      try (left; do 3 eexists; split; reflexivity);
-      try (right; do 3 eexists; split; reflexivity);
-      exfalso; cbn in F, EV;
-      destruct (rs#a1); try discriminate; try (destruct (rs#a2); discriminate). }
-  destruct INT as [INT | [(c & a1 & a2 & -> & ->) | (c & n & a1 & -> & ->)]].
-  - eapply tr_condition_correct_int; eauto.
-  - cbn in TR. inv TR. rewrite tr_cmp_kcmp. cbn [eval_kexpr]. rewrite !ev_rd.
-    rewrite kcmp_unsigned_raw. f_equal. cbn in EV.
-    eapply cmplu_correct; eauto; apply ENC; cbn; auto.
-  - cbn in TR. inv TR. rewrite tr_cmp_kcmp. cbn [eval_kexpr]. rewrite ev_rd.
-    unfold c64. cbn [eval_kexpr]. rewrite int64_unsigned_mask_64.
-    rewrite kcmp_unsigned_raw. f_equal. cbn in EV.
-    eapply cmplu_correct; eauto. apply ENC; cbn; auto. cbn. auto.
-Qed.
-
 End COND.
 
 (** The theorem: one evaluation of the expression generated for a native
     operation computes (an encoding of) CompCert's result. *)
 
 Lemma enc_normalize v t z: enc v z -> enc (Val.normalize v t) z.
-Proof. destruct v, t; cbn; auto. Qed.
+Proof. destruct v, t; cbn; auto; try rewrite ptr64_true; cbn; auto. Qed.
 
 Lemma bit_mask64 b: mask 64 (mask 64 (bit b)) = Int.unsigned (if b then Int.one else Int.zero).
 Proof. destruct b; reflexivity. Qed.
@@ -491,26 +463,6 @@ Ltac solve_lin :=
   rewrite ?signed_of_32, ?signed_of_64, ?mask_mask, ?mask64_int;
   int_ops; zm; rewrite ?lor_mod32, ?lor_mod64 in *; zm;
   try reflexivity; try (f_equal; ring).
-
-Ltac solve_ptr :=
-  unfold penc in *;
-  repeat match goal with H: st (KRpseudo _) = _ |- _ => rewrite H in *; clear H end;
-  solve_lin.
-
-Ltac solve_op :=
-  first
-  [ solve [apply (sext32 8%nat); lia] | solve [apply (sext32 16%nat); lia]
-  | solve [apply (zext32 8%nat); lia] | solve [apply (zext32 16%nat); lia]
-  | solve [apply not32] | solve [rewrite mask_mask; apply not64]
-  | solve [apply mulhs32] | solve [apply mulhu32] | solve [apply mulhu64]
-  | solve [apply ofwords64] | solve [apply hiword64] | solve [apply mask_32_unsigned]
-  | solve [apply ror32] | solve [apply ror64]
-  | solve [rewrite signed_of_32, mask_mask; apply mask_64_unsigned]
-  | solve [rewrite mask_mask; apply mask_64_unsigned]
-  | solve [solve_lin]
-  | solve [repeat (destruct (Int.ltu _ _)); cbn [Val.or encodes]; solve [exact I | solve_lin]]
-  | solve [destruct (eq_block _ _); [subst; cbn [encodes]; solve_ptr | exact I]]
-  | solve [solve_ptr] ].
 
 Lemma asr32 a k: mask 32 (Z.shiftr (signed_of 32 (Int.unsigned a)) (Int.unsigned k)) = Int.unsigned (Int.shr a k).
 Proof. rewrite signed_of_32. unfold Int.shr. apply mask_32_unsigned. Qed.
@@ -600,99 +552,9 @@ Proof.
   all: rewrite <- !Z.sub_add_distr, Zminus_mod_idemp_l; reflexivity.
 Qed.
 
-Lemma ocmp_hw (m: mem) cond args k (rs: regset):
-  realizes base m -> tr_condition cond args = Some k ->
-  (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
-  enc (Val.of_optbool (eval_condition cond rs##args m))
-      (mask 64 (snd (eval_unop (KZExt 64) (eval_kexpr W st k)))).
-Proof.
-  intros REAL TR ENC. destruct (eval_condition cond rs##args m) eqn:EC; [|exact I].
-  generalize (tr_condition_correct m REAL cond args k rs b TR ENC EC).
-  destruct (eval_kexpr W st k) as [w z]. cbn [snd]. intros ->.
-  destruct b; cbn; reflexivity.
-Qed.
 Lemma penc_add_comm b i z w n:
   penc base b i z -> mask 64 w = Int64.unsigned n ->
   penc base b (Ptrofs.add i (Ptrofs.of_int64 n)) (mask 64 (w + z)).
 Proof. intros. rewrite Z.add_comm. apply penc_add; auto. Qed.
-
-Ltac penc_w :=
-  solve [ apply int64_unsigned_mask_64
-        | unfold Int64.add, Int64.mul; rewrite <- ?mask_64_unsigned, ?mask_mask; reflexivity ].
-
-Ltac penc_go :=
-  first [ assumption
-        | apply penc_add; [penc_go | penc_w]
-        | apply penc_add_comm; [penc_go | penc_w]
-        | apply penc_sub; [penc_go | penc_w] ].
-
-Ltac solve_special :=
-  first
-  [ solve [match goal with |- penc _ _ _ _ => rewrite ?mask_mask; penc_go end]
-  | solve [match goal with |- _ = Int.unsigned (Int.mulhu _ _) => apply mulhu32 end]
-  | solve [match goal with |- _ = Int.unsigned (Int64.hiword _) => apply hiword64 end]
-  | solve [match goal with |- _ = Int64.unsigned (Int64.mulhs _ _) => apply mullhs_hw end]
-  | solve [match goal with
-           | EV: (if Int.ltu ?n ?k then Some (Vint (Int.shrx ?i ?n)) else None) = Some ?v,
-             E: st (KRpseudo ?r) = Int.unsigned ?i |- _ =>
-               destruct (Int.ltu n k) eqn:LT; [|discriminate];
-               injection EV; intros <-; cbn [encodes]; apply (shrx32_hw r i n E LT)
-           | EV: (if Int.ltu ?n ?k then Some (Vlong (Int64.shrx' ?i ?n)) else None) = Some ?v,
-             E: st (KRpseudo ?r) = Int64.unsigned ?i |- _ =>
-               destruct (Int.ltu n k) eqn:LT; [|discriminate];
-               injection EV; intros <-; cbn [encodes]; apply (shrx64_hw r i n E LT)
-           end]
-  | solve [match goal with |- enc (Val.of_optbool _) _ => eapply ocmp_hw; eauto end] ].
-
-Theorem tr_operation_correct m op args e (rs: regset) v:
-  realizes base m ->
-  tr_operation op args = Some e ->
-  (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
-  eval_operation (Genv.empty_genv fundef unit nil) Vundef op rs##args m = Some v ->
-  enc v (mask 64 (snd (eval_kexpr W st e))).
-Proof.
-  Local Opaque Z.add Z.sub Z.opp Z.mul.
-  intros REAL TR ENC EV.
-  destruct op; cbn [tr_operation] in TR;
-  repeat (match type of TR with
-          | match ?a with nil => _ | _ => _ end = _ => destruct a as [|? ?]
-          | context [match tr_condition ?c ?l with _ => _ end] =>
-              destruct (tr_condition c l) eqn:?
-          | tr_addressing32 ?a _ = _ => destruct a; cbn [tr_addressing32] in TR
-          | tr_addressing64 ?a _ = _ => destruct a; cbn [tr_addressing64] in TR
-          end; try discriminate).
-  all: try (injection TR; clear TR; intro; subst e).
-  (* Omove *)
-  all: try (cbn [eval_operation map] in EV; injection EV; clear EV; intro; subst v;
-            rewrite ev_rd; apply enc_mask; apply ENC; cbn; auto; fail).
-  (* Ocmp *)
-  all: try (match goal with H: tr_condition _ _ = Some _ |- _ =>
-              cbn [eval_operation] in EV; injection EV; clear EV; intro; subst v;
-              unfold z64; cbn [eval_kexpr];
-              destruct (eval_condition _ _ m) eqn:EC; [|exact I];
-              erewrite <- (tr_condition_correct m REAL _ _ _ _ _ H) by eauto;
-              destruct (eval_kexpr W st _); cbn [eval_unop snd encodes];
-              rewrite ?bit_mask64; auto end; fail).
-  (* Osel *)
-  all: try (match goal with H: tr_condition _ _ = Some _ |- _ =>
-              cbn [eval_operation map] in EV; injection EV; clear EV; intro; subst v;
-              cbn [eval_kexpr]; rewrite !ev_rd;
-              destruct (eval_condition _ _ m) eqn:EC; [|exact I];
-              erewrite (tr_condition_correct m REAL _ _ _ _ _ H)
-                by (eauto; intros; apply ENC; cbn; auto);
-              destruct b; cbn [Val.select bit Z.eqb snd]; apply enc_normalize;
-              apply enc_mask; apply ENC; cbn; auto end; fail).
-  all: match type of ENC with forall r, In r ?l -> _ => encs ENC l end.
-  all: cbn [map] in EV.
-  all: repeat match goal with
-       | E: encodes _ (Regmap.get ?a ?rs) _ |- _ =>
-           revert E; destruct (Regmap.get a rs) eqn:?; intro E; cbn [encodes penc] in E
-       end.
-  all: cbn in EV; try discriminate.
-  all: try (match type of EV with Some _ = Some _ => injection EV; clear EV; intro; subst v; exact I end).
-  all: try (match type of EV with Some _ = Some _ => injection EV; clear EV; intro; subst v end);
-       cbn [encodes penc]; hw_eval; mask_norm.
-  all: first [solve_special | solve_op].
-Qed.
 
 End DATAPATH.

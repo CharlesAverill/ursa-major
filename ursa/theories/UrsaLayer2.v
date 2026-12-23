@@ -30,7 +30,7 @@ Require Import RTLtoKIRproof.
 Require Import HWStub.
 Require Import UrsaCompiler.
 Require Import UrsaDevice.
-Require Import UrsaCircuit.
+Require Import UrsaCircuit HWArchproof.
 Require Import UrsaUnit.
 Require Import UrsaSplitproof.
 Require Import RTLopen.
@@ -156,6 +156,7 @@ End CANON.
 
 Section CDEVICE.
 
+Context `{P64: PTR64}.
 Variable base: block -> Z.
 Notation enc := (encodes (penc base)).
 Variable designs: list (kdesign * function).
@@ -301,7 +302,7 @@ End CDEVICE.
 
 (** The source program (with the MMIO functions reserved) is simulated by
     the split program running next to the generated circuits. *)
-Theorem ursa_split_circuits_correct base p tp designs:
+Theorem ursa_split_circuits_correct `{PTR64} base p tp designs:
   ursa_split p = OK (tp, designs) ->
   forward_simulation (cc_id @ cc_id) (cc_id @ cc_id)
     (reserve_mmio (RTLo.semantics p))

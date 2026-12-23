@@ -25,7 +25,7 @@ Require Import RTLtoKIR.
 Require Import RTLtoKIRproof.
 Require Import HWStub.
 Require Import UrsaDevice.
-Require Import UrsaCircuit.
+Require Import UrsaCircuit HWArchproof.
 
 Local Open Scope Z_scope.
 
@@ -193,6 +193,7 @@ Qed.
 
 Section UNIT.
 
+Context `{P64: PTR64}.
 Variable base: block -> Z.
 Notation enc := (encodes (penc base)).
 Variable id: ident.
@@ -460,6 +461,7 @@ Proof. unfold vready, vinit_unit; cbn. unfold st_idle, st_busy, cmd_none. split;
 
 Section MMIO.
 
+Context `{P64: PTR64}.
 Variable base: block -> Z.
 Notation enc := (encodes (penc base)).
 Variable id: ident.
@@ -562,6 +564,7 @@ End MMIO.
     value-level device when each unit's circuit state encodes that unit. *)
 Section DEVICE.
 
+Context `{P64: PTR64}.
 Variable H: Z -> option (ident * function).
 Variable base: block -> Z.
 Notation enc := (encodes (penc base)).

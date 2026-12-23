@@ -166,6 +166,14 @@ Definition tr_operation (op: operation) (args: list reg) : option kexpr :=
        conversions: upcall. *)
   end.
 
+(** Case analysis on what [tr_operation] calls, for the proof about it
+    (UrsaCircuit.v). *)
+Ltac arch_cases TR :=
+  match type of TR with
+  | tr_addressing32 ?a _ = _ => destruct a; cbn [tr_addressing32] in TR
+  | tr_addressing64 ?a _ = _ => destruct a; cbn [tr_addressing64] in TR
+  end.
+
 (** * On constants ([HWKnown])
 
     [cop] and [ccond] evaluate the integer operations and conditions on

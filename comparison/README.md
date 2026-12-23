@@ -38,6 +38,12 @@ BRAM). The floating-point unit (`-fhw-fpu`) has the latencies of
 pipelined FloPoCo/HardFloat operators: 3 cycles for add, sub and mul;
 10 or 20 for div; 2 for conversions; 1 for the rest.
 
+**What the simulated memory allows.** All the loads of a cycle are
+answered together, whatever their number: `-fhw-load-ports=4` is a memory
+with four ports. The wrapper that `ursa-hwgen` generates for boards has
+one AXI4-Lite master and serves them one after the other, so a board
+would need more cycles than these.
+
 **What the cycle counts leave out.** Ursa's unit cycles do not include
 the CPU's side of an upcall (calls, float operations), nor the MMIO
 transfers of arguments and results: the tables count them separately
@@ -111,9 +117,13 @@ verified. Both need the same upcalls.
 | fir2dim | 2947 (893) | 1432 (2) | 1186 (2) |
 | iir | 252 (87) | 207 (48) | 208 (48) |
 
-Against Bambu with the same external memory (`bambu-ext`), the best
-all-hardware Ursa configuration is faster on all seven kernels where
-both run:
+`bambu-ext` keeps every object in external memory. The Ursa column
+below is the fastest all-hardware configuration of each kernel, and none
+of them is verified. Except on md5, they use on-chip memories
+(`-fhw-local-mem`, `-fhw-local-globals`) or keep the frame in registers
+(`-fhw-partition`), which `bambu-ext` is not allowed to. So this table
+does not compare the compilers on equal terms; the fair comparison is
+with Bambu's default, below it.
 
 | kernel | Ursa, best | bambu-ext |
 |---|---|---|
@@ -125,7 +135,7 @@ both run:
 | fir2dim | 1186 | 2572 |
 
 On adpcm-enc, bambu-ext fails. Against Bambu's default (frame arrays,
-tables and globals in BRAMs it owns), Ursa wins on sha256, aes and
+tables and globals in BRAMs it owns), unverified Ursa wins on sha256, aes and
 fir2dim. It is 1.2–1.3× slower on md5, tiny-aes, matrix1 and
 adpcm-enc. On iir, the 48 volatile upcalls stay on the CPU. Bambu's
 default never pays for moving its globals in and out: they live in the
