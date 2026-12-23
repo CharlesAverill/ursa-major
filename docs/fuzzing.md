@@ -285,3 +285,25 @@ compiler:
 |---|---|---|
 | v3 | the flags of f16 (every verified option) | **1743/1743 PASS** |
 | v4 | the default compiler | **1743/1743 PASS** |
+
+## All verified optimizations, three CPUs (2026-12-23)
+
+The corpus of 96 programs, one hardware function at a time (`--mode each`),
+with `-fhw-fast -fhw-load-ports=4 -fhw-inline -fhw-inline-loops -fhw-unroll
+-fhw-sched -fhw-narrow` and the smaller inlining budget. ARM and RISC-V
+programs run under QEMU. There are fewer configurations than on x86-64.
+
+| CPU | default options | all verified optimizations |
+|---|---|---|
+| x86-64 | 1743 of 1743 | 1743 of 1743 |
+| AArch64 | 1683 of 1683 | 1683 of 1683 |
+| RV64 | 1683 of 1683 | running |
+
+The default runs used an earlier compiler: the changes since then concern
+only the optimizations. The first run of the optimizations on RV64 found
+no wrong output, but four functions of mpeg2 took too long to compile. That
+is why the inlining budget is smaller now.
+
+The generated Verilog, with random delays of the memory and random pauses of
+the CPU (`tests/verilog.sh`, `URSA_JITTER` 1, 2 and 3): all 27 runs of the
+unit tests and all 60 functions of the corpus programs, each time.

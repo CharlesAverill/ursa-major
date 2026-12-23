@@ -34,7 +34,9 @@ What it should not claim:
   pipelines: none of these is verified;
 * that a board's memory is coherent.
 
-There is no single theorem with everything in it. What holds where:
+`ursa_hardware` has the most in one statement, for the default units: from
+CompCert C to the netlists with their ports, on their own clock. No theorem
+covers all of that for `-fhw-fast`, or for linked files. What holds where:
 
 | | default units | `-fhw-fast` |
 |---|---|---|
@@ -42,7 +44,7 @@ There is no single theorem with everything in it. What holds where:
 | two linked files, forward | `ursa_correct_linked` | `ursa_fast_correct_linked` |
 | whole one-file programs, all behaviors, next to the circuits | `ursa_circuits_whole` | `ursa_fast_circuits_whole_flat`, for a coherent memory |
 | the circuits' states are reached by netlists with a bus port | `ursa_ports` | `ursa_fast_ports` |
-| units on their own clock, finite runs | `ursa_free_clock` | no |
+| netlists with ports, on their own clock, finite runs | **`ursa_hardware`** | no |
 
 ## Tier 1: best fit
 

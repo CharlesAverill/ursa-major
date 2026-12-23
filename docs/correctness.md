@@ -828,6 +828,22 @@ the target:
   `ursa-hwgen` runs. What gives the netlist these words is not proved
   (§6).
 
+* **All of it in one system.** `ursa_hardware` (`UrsaMain.v`), for the
+  default compiler, is the theorem to read first. Its system has the CPU
+  and the units as they are printed: netlists with their bus port. Any
+  unit can have a clock cycle at any moment, working or not. The CPU
+  reaches a unit only by putting words on its port for a cycle, and reads
+  what the port has latched. The source is CompCert C. The conclusion is
+  that of `ursa_free_clock`: every finite run does what the source does,
+  and does not get stuck but for lack of room.
+
+  Three things to know about it. A read or a write is a cycle in which the
+  unit itself does not run; the wrapper can latch a read while the unit
+  runs, which is here a read and then a clock cycle. A read gives the CPU
+  the value that the register stands for, and the latched bits encode it:
+  which value that is still comes from the value-level unit, as above. And
+  how the CPU's bus transactions become words on the port is trusted (§6).
+
 So what stays informal is the assembly side: that a CPU, whose registers
 hold bits, behaves as CompCert's assembly semantics, whose registers hold
 values. That is the same as for CompCert itself, but it matters more
@@ -1429,6 +1445,7 @@ files above have copies there):
 | `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole`**, **`ursa_fast_circuits_whole`**, `circuits_have_room` | ✅ no admits, axioms checked by the build |
 | `UrsaNetlist.v` | a clock cycle is what the gates of Kôika's netlist compute: `kcyc_ncyc`, `ncyc_any` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
+| `UrsaMain.v` | the netlists with their ports, on their own clock, next to the CPU: **`ursa_hardware`** (default compiler, finite runs) | ✅ no admits, axioms checked by the build |
 | `UrsaNoExt.v`, `UrsaClock.v` | units that run on their own clock while the CPU executes: **`ursa_free_clock`** (default compiler, finite runs) | ✅ no admits, axioms checked by the build |
 | `UrsaDeviceLift.v` | lifting any simulation to programs next to devices: **`device_lift`**; `kasm_fsim` and `kasm_fsim_fast` are instances | ✅ no admits |
 | `UrsaBusPort.v`, `UrsaBusNet.v`, `UrsaPorts.v` | the bus port as part of the design, and its netlist: `port_tick`, `port_write`, **`ursa_ports`**, **`ursa_fast_ports`** | ✅ no admits |
