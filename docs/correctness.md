@@ -1164,6 +1164,36 @@ Remaining obligations on this side:
   the Cuttlesim C++ backend are *not* verified: they are in the trusted
   base, like CompCert's assembler and linker.
 
+## 5a. Linking
+
+A program is compiled one file at a time, and several files can have
+hardware functions. `ursa_correct_linked` and `ursa_fast_correct_linked`
+(`UrsaLink.v`) are about two such files:
+
+* Each file's theorem is open, and holds next to any set of units that
+  includes its own (`ursa_correct_in`, `ursa_fast_correct_in`).
+* If the two assembly programs link, the linked program, next to the
+  units of both, simulates the two Clight modules side by side
+  (CompCertO's horizontal composition, `HCompBig`). Functions of one file
+  can call the other's, on the CPU or from a unit, and back.
+
+The proof is CompCertO's composition and assembly linking, lifted through
+the product with the circuits (`product_compose`, `product_id`).
+
+The hypotheses:
+
+* The unit numbers of the two files differ. A unit number is a hash of
+  the file and function names; the generated program checks for equal
+  numbers when it starts. In the theorem it is a function of the name
+  alone, so two `static` hardware functions with the same name in
+  different files are not covered.
+* The linked program does not define the MMIO functions, which are the
+  hardware's.
+* A file without hardware does not mention them.
+
+This is a forward simulation. The backward and whole-program theorems are
+about programs of one file.
+
 ## 5b. What the theorem does not say
 
 * **Nothing about speed or usefulness.** A compiler whose units hand
@@ -1317,6 +1347,7 @@ files above have copies there):
 | `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole`**, **`ursa_fast_circuits_whole`**, `circuits_have_room` | ✅ no admits, axioms checked by the build |
 | `UrsaNetlist.v` | a clock cycle is what the gates of Kôika's netlist compute: `kcyc_ncyc`, `ncyc_any` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
+| `UrsaUnits.v`, `UrsaLink.v` | separately compiled modules with hardware: `ursa_correct_linked`, `ursa_fast_correct_linked` | ✅ no admits |
 | `UrsaNative.v` | what a unit asks the CPU for: `unit_upcall`, `fast_unit_upcall` | ✅ no admits |
 | `UrsaAdapterRef.v` | an adapter that satisfies `adapter_ok`: `adapter_ref_ok` | ✅ no admits |
 | `UrsaLayout.v` | the memories of a run are realized: `whole_run_realizes`, `enough_addresses` | ✅ no admits, axioms checked by the build |

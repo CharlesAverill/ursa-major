@@ -35,7 +35,7 @@ Require Import UrsaKAsm UrsaKAsmProof UrsaBackOC UrsaFrontOC.
 Require Import HWFast UrsaFastLift UrsaSplitFastproof.
 Require HWAddrproof.
 
-Require Import UrsaAdapter.
+Require Import UrsaAdapter UrsaUnits.
 
 Section FAST.
 
@@ -204,6 +204,49 @@ Proof.
 Qed.
 
 (** ** The theorem *)
+
+Theorem ursa_fast_correct_in {AD: Adapter} p asm designs:
+  transf_c_program_hw_fast opts p = OK (asm, designs) ->
+  exists p1,
+    SimplExpr.transl_program p = OK p1 /\
+    forall all, hosts (designs_ok_fast opts) designs all -> mmio_sigs_ok designs asm ->
+    forall base,
+    GS.forward_simulation (cc_front @ cc_unit_world (wt_c @ cc_ready)%cc @ cc_compcert_k base all)
+      (reserve_mmio (Clight.semantics1 p1))
+      (kproduct_asm base all (Asm.semantics asm)).
+Proof.
+  intros T.
+  destruct (transf_c_program_hw_fast_inv _ _ _ T)
+    as (p1 & p2 & p3 & p4 & p5 & p6 & p6' & p6u & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp &
+        P1 & M1 & M2 & M3 & M4 & M5 & M5' & M5u & M6 & M7 & M8 & M9 & M10 & M11 & M12 & (p13a & p13r & p13s & RA & RR & RS & R) & S & B).
+  assert (WT: RTLtyping.wt_program p14).
+  { eapply ursa_split_fast_wt; eauto. eapply transf_rtl_backend_wt; eauto. }
+  exists p1. split; auto. intros all [ALLOK ALLWF ALLU] SIGS base.
+  eapply st_fsim_vcomp.
+  { apply reserve_fsim. apply cc_front_mmio_reflect. eapply front_gs_hw; eauto. }
+  eapply st_fsim_vcomp.
+  { apply NEWSIM.
+    (* address hoisting (HWAddrproof), register coalescing
+       (HWCoalesceproof), then the split with fast units *)
+    eapply CallconvAlgebra.open_fsim_ccref.
+    3: { eapply compose_forward_simulations.
+         - eapply (HWAddrproof.transf_program_correct_reserved (o_ext opts)); eauto.
+         - eapply compose_forward_simulations.
+           eapply HWRenameproof.transf_program_correct_reserved; eauto.
+           eapply compose_forward_simulations.
+           eapply HWSchedproof.transf_program_correct_reserved; eauto.
+           eapply compose_forward_simulations.
+           + eapply HWCoalesceproof.transf_program_correct_reserved; eauto.
+           + eapply ursa_split_fast_correct_in; eauto. }
+    all: unfold flip; rewrite !CallconvAlgebra.cc_compose_id_left; reflexivity. }
+  apply kasm_fsim_fast; auto.
+  - apply rtl_ext_nostep.
+  - apply rtl_ext_det.
+  - apply rtl_ext_nofinal.
+  - apply rtl_ext_mmio_sig_in with (designs := designs); [eapply ursa_split_fast_mmio; eauto|].
+    intros NIL id M. apply (mmio_names_erase asm tp id (backend_skel _ _ B)). exact (SIGS NIL id M).
+  - eapply backend_gs; eauto.
+Qed.
 
 Theorem ursa_fast_correct {AD: Adapter} p asm designs:
   transf_c_program_hw_fast opts p = OK (asm, designs) ->

@@ -2002,7 +2002,10 @@ Hypothesis DEFS: list_forall2 (dsplit designs) (prog_defs p) (prog_defs tp).
 Hypothesis PUB: prog_public tp = prog_public p.
 Hypothesis MAIN: prog_main tp = prog_main p.
 Hypothesis MMIO_P: designs <> nil -> mmio_decls_ok p = true.
-Hypothesis DISTINCT: uids_distinct (List.map (fun d => kd_name (fst d)) designs) = true.
+(** The units on the device: these designs, and perhaps those of other
+    modules ([UrsaLink]). *)
+Variable units: int -> option function.
+Hypothesis UNITS: forall kd f, In (kd, f) designs -> units (uid_of (kd_name kd)) = Some f.
 
 Lemma split_defmap id: option_rel (gsplit designs id) ((prog_defmap p)!id) ((prog_defmap tp)!id).
 Proof. apply (of_list_rel (gsplit designs)). exact DEFS. Qed.
@@ -2026,7 +2029,7 @@ Proof.
 Qed.
 
 Lemma split_match_defmap id:
-  option_rel (match_globdef tp opts (units_of designs)) ((prog_defmap p)!id) ((prog_defmap tp)!id).
+  option_rel (match_globdef tp opts units) ((prog_defmap p)!id) ((prog_defmap tp)!id).
 Proof.
   generalize (split_defmap id). intros R. inv R; constructor.
   match goal with H: gsplit _ _ _ _ |- _ => destruct H as [g | f stub IN CK T] end.
@@ -2036,7 +2039,7 @@ Proof.
       as (env & live & TF & TE & LV & BD & KW & LB & SG & PR & SS & sn & SH).
     apply match_fundef_hw with id env live (kd_upcalls (HWFast.transl_function opts id f)) sn. constructor; auto;
       try exact (type_function_correct _ _ TF).
-    + exact (units_of_spec designs (HWFast.transl_function opts id f) f IN DISTINCT).
+    + exact (UNITS (HWFast.transl_function opts id f) f IN).
     + intros n i C NU XN. exact (fast_upcall_nodes_complete opts NOMEM NOFPU _ O n i C NU XN).
     + intros n i C IN0. eapply (fast_upcall_nodes_sound opts) with (pcw := O); [exact NOMEM | exact NOFPU | exact C | exact IN0].
     + apply split_mmio. intro E; rewrite E in IN; contradiction.
@@ -2064,13 +2067,14 @@ Qed.
 
 (** ** The split of fast units *)
 
-Theorem ursa_split_fast_correct_typed p tp designs:
+Theorem ursa_split_fast_correct_typed p tp designs units:
   ursa_split_fast opts p = OK (tp, designs) ->
+  (forall kd f, In (kd, f) designs -> units (uid_of (kd_name kd)) = Some f) ->
   forward_simulation cc_ready cc_ready
     (restrict (reserve_mmio (RTL.semantics p)) wt_c wt_c (pt_inv p))
-    (vproduct_fp opts (units_of designs) tp).
+    (vproduct_fp opts units tp).
 Proof.
-  unfold ursa_split_fast. intros H.
+  unfold ursa_split_fast. intros H UNITS.
   destruct (mmap (split_def_fast opts) (prog_defs p)) as [l|] eqn:M; cbn [bind] in H; [|discriminate].
   cbv zeta in H.
   apply mmap_inversion in M.
@@ -2085,7 +2089,7 @@ Proof.
     destruct (negb (uids_distinct (List.map (fun d0 => kd_name (fst d0)) (d :: ds)))) eqn:UD; [discriminate|].
     inv H. apply negb_false_iff in MP. apply negb_false_iff in UD.
     apply split_fast_fsim; try assumption.
-    + apply split_match_defmap with (p := p); auto. all: try (rewrite <- DS; auto); try congruence.
+    + apply split_match_defmap with (p := p) (designs := d :: ds); auto. all: try (rewrite <- DS; auto); try congruence.
     + apply split_skel with (designs := d :: ds); auto. all: try (rewrite <- DS; auto).
 Qed.
 
@@ -2136,18 +2140,49 @@ Qed.
 
 (** For a well-typed source program, the typing invariant is discharged
     by [source_invariant_fsim]. *)
+Theorem ursa_split_fast_correct_polling_in p tp designs units:
+  ursa_split_fast opts p = OK (tp, designs) ->
+  (forall kd f, In (kd, f) designs -> units (uid_of (kd_name kd)) = Some f) ->
+  wt_program p ->
+  forward_simulation (wt_c @ cc_ready) (wt_c @ cc_ready)
+    (reserve_mmio (RTL.semantics p))
+    (vproduct_fp opts units tp).
+Proof.
+  intros S UN WT.
+  apply source_invariant_fsim with (IS := pt_inv p).
+  - apply pt_reserve_preserves; auto.
+  - eapply ursa_split_fast_correct_typed; eauto.
+Qed.
+
+Theorem ursa_split_fast_correct_in p tp designs units:
+  ursa_split_fast opts p = OK (tp, designs) ->
+  (forall kd f, In (kd, f) designs -> units (uid_of (kd_name kd)) = Some f) ->
+  wt_program p ->
+  forward_simulation (wt_c @ cc_ready) (wt_c @ cc_ready)
+    (reserve_mmio (RTL.semantics p))
+    (vproduct_f opts units (RTL.semantics tp)).
+Proof. intros S UN WT. eapply gproduct_weaken. eapply ursa_split_fast_correct_polling_in; eauto. Qed.
+
+Lemma ursa_split_fast_units p tp designs:
+  ursa_split_fast opts p = OK (tp, designs) ->
+  forall kd f, In (kd, f) designs -> units_of designs (uid_of (kd_name kd)) = Some f.
+Proof.
+  unfold ursa_split_fast. intros H kd f IN.
+  destruct (mmap (split_def_fast opts) (prog_defs p)) as [l|] eqn:M; cbn [bind] in H; [|discriminate].
+  cbv zeta in H. destruct (List.concat (List.map snd l)) as [|d ds] eqn:DS.
+  - inv H. contradiction.
+  - destruct (negb (mmio_decls_ok p)); [discriminate|].
+    destruct (negb (uids_distinct (List.map (fun d0 => kd_name (fst d0)) (d :: ds)))) eqn:UD; [discriminate|].
+    inv H. apply negb_false_iff in UD. apply units_of_spec; auto.
+Qed.
+
 Theorem ursa_split_fast_correct_polling p tp designs:
   ursa_split_fast opts p = OK (tp, designs) ->
   wt_program p ->
   forward_simulation (wt_c @ cc_ready) (wt_c @ cc_ready)
     (reserve_mmio (RTL.semantics p))
     (vproduct_fp opts (units_of designs) tp).
-Proof.
-  intros S WT.
-  apply source_invariant_fsim with (IS := pt_inv p).
-  - apply pt_reserve_preserves; auto.
-  - eapply ursa_split_fast_correct_typed; eauto.
-Qed.
+Proof. intros S. exact (ursa_split_fast_correct_polling_in _ _ _ _ S (ursa_split_fast_units _ _ _ S)). Qed.
 
 Theorem ursa_split_fast_correct p tp designs:
   ursa_split_fast opts p = OK (tp, designs) ->
@@ -2155,6 +2190,6 @@ Theorem ursa_split_fast_correct p tp designs:
   forward_simulation (wt_c @ cc_ready) (wt_c @ cc_ready)
     (reserve_mmio (RTL.semantics p))
     (vproduct_f opts (units_of designs) (RTL.semantics tp)).
-Proof. intros S WT. eapply gproduct_weaken. eapply ursa_split_fast_correct_polling; eauto. Qed.
+Proof. intros S. exact (ursa_split_fast_correct_in _ _ _ _ S (ursa_split_fast_units _ _ _ S)). Qed.
 
 End SPLIT_FAST.
