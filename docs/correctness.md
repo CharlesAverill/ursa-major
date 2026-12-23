@@ -683,35 +683,42 @@ ones, so only its closed small-step library is used here
 `UrsaCircuitsWhole.v` has the same statement with the Kôika circuits in
 the target:
 
-> `ursa_circuits_whole_placed`, `ursa_fast_circuits_whole_placed`: every
-> behavior of the compiled program next to its *circuits* is a behavior
-> of the source program, or improves on one that goes wrong.
+> `ursa_circuits_whole`, `ursa_fast_circuits_whole`: every behavior of
+> the compiled program next to its *circuits* is a behavior of the source
+> program, or improves on one that goes wrong, or is a part of one that
+> stops because there is no room for a new memory block.
 
 * **The circuits run unconditionally.** In a clock cycle a circuit's new
   state is the one that its Kôika rule computes (`ktick_x`). In
   `kproduct_asm` this holds only if the memory is realized and the
-  adapter is right, and the state is arbitrary otherwise. Here those are
-  hypotheses about the run, and the semantics has no such case.
-* **What is assumed** of the run:
-  - `placed_circuits`: the initial memory blocks are apart, and each new
-    block is placed apart from the live ones. That the memory is realized
-    follows (`placed_fits`);
-  - for `-fhw-fast` only, `adapter_ok` at each access to a unit: the
-    loads and the floating-point operations are answered correctly. The
-    default units don't use the adapter, so their theorem doesn't
-    mention it.
-* **An adapter that is always right** (`UrsaAdapterRef.v`). `adapter_ref`
+  adapter is right, and the state is arbitrary otherwise.
+* **Addresses.** The circuits compute on addresses, so the blocks of a run
+  have some (`base`). The initial blocks are apart, and a step that adds
+  blocks puts them where no live block is (`circuits_placed`). The theorem
+  holds for every `base`, so each run can have its own: where a stack
+  frame goes may depend on the input. A run whose `base` has no room for a
+  new block stops there (`no_room`), as a real one does when it is out of
+  memory. A finite run whose blocks fit in 2^64 bytes has a `base` with
+  room for all of it (`circuits_have_room`).
+  For runs that stop, these theorems use that every program has a
+  behavior, which CompCert proves with the axiom of choice
+  (`constructive_indefinite_description`). No other theorem here needs it.
+* **For `-fhw-fast`, the adapter** has to answer loads and floating-point
+  operations correctly (`adapter_ok`) in the memories that `base`
+  realizes. `UrsaAdapterRef.adapter_ref` does (`adapter_ref_ok`): it
   answers a load with the bytes at the address, whatever their type, and
-  a floating-point request with CompCert's operation on the bits. It
-  satisfies `adapter_ok` in every realized memory (`adapter_ref_ok`). So
-  if the hardware answers as `adapter_ref` does, the placement of the
-  blocks is the only assumption left (`ursa_fast_circuits_whole_ref`).
+  a floating-point request with CompCert's operation on the bits. If the
+  hardware answers like it, nothing is left to assume
+  (`ursa_fast_circuits_whole_ref`). The default units don't use the
+  adapter.
 * **Which value a read returns.** A circuit's register holds bits, and
   CompCert's assembly semantics works on values: the bits of a pointer
   are also those of an integer. The system records, for each register,
   the value that its bits stand for, and a read returns that one. The
   record never affects the circuits (`gstep_circuits`), and the bits
-  always encode it (`greach_rel`).
+  always encode it (`greach_rel`). But it comes from the value-level
+  units: that the CPU gets this value, and not another one with the same
+  bits, is part of the model, not a consequence of what the circuits do.
 * **The bus does not wait.** Everywhere above, a read of a unit's status
   is answered when the unit is ready. Here it is answered at once, with
   BUSY while the unit runs, and the stub's loop reads again. A sequence
@@ -1193,7 +1200,9 @@ Remaining obligations on this side:
   circuits (`adapter_ok`). The proof covers how a circuit uses the
   answers, not the answers. In particular, a unit's loads must see the
   CPU's earlier stores: caches and the ordering of memory accesses on a
-  board are not modeled.
+  board are not modeled. Nor is the
+  translation of the CPU's virtual addresses, which the unit gets, to
+  the addresses of the memory's bus.
 * The extraction of `ccomp` to OCaml, and the unverified OCaml parts of
   the driver (as for CompCert). The theorem is about the
   default `dist` compiler, not about `dist-3.18` (§3.5).
@@ -1257,7 +1266,7 @@ files above have copies there):
 | `UrsaValues.v`, `UrsaValuesDev.v`, `UrsaBackward.v` | the assembly program next to the value-level units: determinism, and the backward theorems | ✅ no admits |
 | `ClosedSmallstep.v`, `ClosedBehaviors.v`, `UrsaClose.v`, `UrsaCloseCC.v`, `UrsaCloseInit.v`, `UrsaClosed.v` | whole programs: **`ursa_correct_whole`**, **`ursa_fast_correct_whole`** | ✅ no admits, axioms checked by the build |
 | `UrsaPoll.v`, `UrsaBus.v`, `UrsaBusAsm.v`, `UrsaBusWhole.v` | a bus that answers BUSY instead of waiting: **`ursa_bus_whole`**, **`ursa_fast_bus_whole`** | ✅ no admits, axioms checked by the build |
-| `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole_placed`**, **`ursa_fast_circuits_whole_placed`** | ✅ no admits, axioms checked by the build |
+| `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole`**, **`ursa_fast_circuits_whole`**, `circuits_have_room` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapterRef.v` | an adapter that satisfies `adapter_ok`: `adapter_ref_ok` | ✅ no admits |
 | `UrsaLayout.v` | the memories of a run are realized: `whole_run_realizes`, `enough_addresses` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapter.v`, `UrsaXtick.v`, `UrsaKAsmStore.v` | the adapter; the unit's step with loads, stores and floating point; replies with a changed memory | ✅ no admits |

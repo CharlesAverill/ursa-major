@@ -94,13 +94,18 @@ if [ -f UrsaClosed.v ]; then
   check_axioms enough_addresses UrsaLayout "$src/ursa/build/allowed-axioms.txt"
   fast="$fast; whole-program theorems checked"
 fi
-# The same, next to the circuits.
+# The same, next to the circuits.  They say that every program has a
+# behavior, which CompCert proves with the axiom of choice (Behaviors.v).
 if [ -f UrsaCircuitsWhole.v ]; then
+  for l in "$src/ursa/build/allowed-axioms.txt" "$work/allowed-fast.txt"; do
+    { cat "$l"; echo ClassicalEpsilon.constructive_indefinite_description; } | sort >"$work/choice-$(basename "$l")"
+  done
   check_axioms ursa_bus_whole UrsaBusWhole "$src/ursa/build/allowed-axioms.txt"
   check_axioms ursa_fast_bus_whole UrsaBusWhole "$work/allowed-fast.txt"
-  check_axioms ursa_circuits_whole_placed UrsaCircuitsWhole "$src/ursa/build/allowed-axioms.txt"
-  check_axioms ursa_fast_circuits_whole_placed UrsaCircuitsWhole "$work/allowed-fast.txt"
-  check_axioms ursa_fast_circuits_whole_ref UrsaCircuitsWhole "$work/allowed-fast.txt"
+  check_axioms ursa_circuits_whole UrsaCircuitsWhole "$work/choice-allowed-axioms.txt"
+  check_axioms circuits_have_room UrsaCircuitsWhole "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ursa_fast_circuits_whole UrsaCircuitsWhole "$work/choice-allowed-fast.txt"
+  check_axioms ursa_fast_circuits_whole_ref UrsaCircuitsWhole "$work/choice-allowed-fast.txt"
   fast="$fast; circuit-level theorems checked"
 fi
 

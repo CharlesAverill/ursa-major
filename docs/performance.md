@@ -106,7 +106,7 @@ replace them.
 ## A workload that hardware wins: chains of SHA-3 hashes (2026-12-22)
 
 `ursa/tests/unit/sha3chain.c` computes h = SHA3-256(h), n times, as
-Lamport and Winternitz signatures do. It has what the workloads below
+Lamport's one-time passwords do. It has what the workloads below
 lack: much work per cycle with little logic depth (a Keccak round is about
 150 word operations), no memory accesses, and long calls. Each hash needs
 the one before it, so software can't compute several at once.
@@ -136,7 +136,10 @@ Where the numbers come from:
   `keccak1600-armv8.pl`, times 136 bytes per block.
 * **`gcc` on the A53, at best**: 3551 instructions per hash, counted in
   QEMU, at two per cycle, the most that an A53 can issue.
-* The bus adds a few microseconds per call, for any n.
+* The bus adds a few microseconds per call, for any n (an estimate: 8
+  accesses at 150 ns, and four stores). It does not matter for long
+  chains. It does for the short ones of Winternitz signatures: with 15
+  hashes, the lead drops to about 1.3×.
 
 What it does not say: nothing here ran on a board, and power is not
 measured. Software can compute independent chains on the A53's four cores.

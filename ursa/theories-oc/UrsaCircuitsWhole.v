@@ -19,11 +19,11 @@
       gets.
     - The bits always encode the recorded value ([greach_rel]).
 
-    What was in the semantics of [kproduct_asm] is a hypothesis about the
-    run here ([fits_run]): at each access to a unit, the memory is
-    realized by the addresses [base] and, for [-fhw-fast], the adapter
-    answers correctly about it.  [ursa_circuits_whole_placed] derives the
-    first from the placement of the memory blocks. *)
+    The circuits compute on addresses, so the memory blocks of a run have
+    addresses ([base]), and new blocks go where there is room
+    ([circuits_placed]).  A run can stop for lack of room ([no_room]);
+    otherwise it does what the source does.  For [-fhw-fast], the adapter
+    is assumed to answer correctly. *)
 
 Require Import Coqlib Errors AST Integers Values Memory Globalenvs.
 Require Import LanguageInterface Smallstep.
@@ -49,6 +49,7 @@ Require Import UrsaBackward ClosedSmallstep ClosedBehaviors UrsaClose UrsaCloseC
 Require Import UrsaClosed.
 Require Import UrsaLayout UrsaAdapterRef UrsaPoll UrsaBus UrsaBusAsm UrsaBusWhole.
 Require KoikaUnit.
+From Stdlib Require Import Classical.
 
 Local Open Scope Z_scope.
 
@@ -213,16 +214,43 @@ Definition circuits_whole : Closed.semantics :=
 
 Notation G := circuits_whole.
 
+(** *** The memory blocks have addresses
+
+    A run has a map [base] from blocks to addresses.  The initial blocks
+    are apart, and each step that adds blocks puts them where no live
+    block is.  The map belongs to the run: the theorems hold for every
+    [base], and another run can have another one.  A run gets stuck if
+    there is no room at the addresses that [base] gives ([no_room]);
+    [circuits_have_room] says that a run that fits in memory has a [base]
+    for which this does not happen. *)
+
+Definition circuits_mem (s: Closed.state G) : mem := asm_mem (snd (fst (fst s))).
+
+Definition circuits_placed : Closed.semantics :=
+  {| Closed.state := Closed.state G;
+     Closed.genvtype := Closed.genvtype G;
+     Closed.step ge s t s' := Closed.step G ge s t s' /\ placed base (circuits_mem s) (circuits_mem s');
+     Closed.initial_state s := Closed.initial_state G s /\ layout base (circuits_mem s);
+     Closed.final_state := Closed.final_state G;
+     Closed.globalenv := Closed.globalenv G;
+     Closed.symbolenv := Closed.symbolenv G |}.
+
+Notation P := circuits_placed.
+
+(** The program could go on, but there is no room for its new blocks. *)
+Definition no_room (t: trace) : Prop :=
+  (t = E0 /\ exists s, Closed.initial_state G s /\ ~ layout base (circuits_mem s)) \/
+  (exists s0 s, Closed.initial_state P s0 /\ star (Closed.step P) (Closed.globalenv P) s0 t s /\
+     (exists t' s', Closed.step G (Closed.globalenv G) s t' s') /\
+     (forall t' s', Closed.step G (Closed.globalenv G) s t' s' -> ~ placed base (circuits_mem s) (circuits_mem s'))).
+
 Definition reachable (s: Closed.state G) : Prop :=
-  exists s0 t, Closed.initial_state G s0 /\ star (Closed.step G) (Closed.globalenv G) s0 t s.
+  exists s0 t, Closed.initial_state P s0 /\ star (Closed.step P) (Closed.globalenv P) s0 t s.
 
-(** [fits] is what the units' correctness needs of the memory [m] in
-    which they run.  It is asked for where the program accesses a unit. *)
+(** What the units' correctness needs of the memory in which they run. *)
 Variable fits: mem -> Prop.
-
-Definition fits_run : Prop :=
-  forall s g o rs m, reachable (s, g, o) ->
-  Smallstep.at_external (Asm.semantics asm se) s (rs, m) -> mmio_asm se (rs, m) -> fits m.
+Hypothesis fits_ok: forall m, realizes base m -> fits m.
+Hypothesis ans_shrinks: forall se d q r d', ans2 se d q r d' -> shrinks (cq_mem q) (cr_mem r).
 
 (** *** The units implement their value-level specification *)
 
@@ -236,12 +264,31 @@ Hypothesis ans_keeps: forall d q r d' k k',
   ans2 se d q r d' -> kanswer base designs se k q r k' -> R d k -> R d' k'.
 Hypothesis init_ok: forall k, UrsaLayer3.kinit designs k -> R (fun _ => vreset) k.
 
-Hypothesis FITS: fits_run.
-
-Lemma reachable_step s t s': reachable s -> Closed.step G (Closed.globalenv G) s t s' -> reachable s'.
+Lemma circuits_step_shrinks s t s':
+  Closed.step G (Closed.globalenv G) s t s' -> shrinks (circuits_mem s) (circuits_mem s').
 Proof.
-  intros (s0 & t0 & I & ST) S. exists s0, (t0 ** t). split; auto.
-  eapply star_right; eauto.
+  destruct s as [[s g] o], s' as [[s' g'] o']. unfold circuits_mem. cbn [fst].
+  intros ST. inversion ST as [x y z ST1 | x q y r z AT EN AF]; subst.
+  - cbn in ST1. inversion ST1; subst.
+    + match goal with X: Smallstep.step _ _ _ _ _ |- _ => destruct s as [n a], s' as [n' a']; destruct X as [X _];
+        cbn [snd]; eapply asm_step_shrinks; exact X end.
+    + apply shrinks_refl.
+    + match goal with A: Smallstep.at_external _ _ _, B: Smallstep.after_external _ _ _ _, C: gbusy_asm _ _ _ _ |- _ =>
+        rewrite (at_mem asm _ _ _ A), (after_mem asm _ _ _ _ B); inversion C; subst; cbn [snd];
+        match goal with D: vbusy _ _ _ _ _ |- _ => inversion D; subst; apply shrinks_refl end end.
+    + match goal with A: Smallstep.at_external _ _ _, B: Smallstep.after_external _ _ _ _, C: gans_asm _ _ _ _ _ |- _ =>
+        rewrite (at_mem asm _ _ _ A), (after_mem asm _ _ _ _ B); inversion C; subst; cbn [snd];
+        match goal with D: ans2 _ _ _ _ _ |- _ => exact (ans_shrinks _ _ _ _ _ D) end end.
+  - destruct AT as (A1 & _). destruct AF as (B1 & _). cbn [fst] in *.
+    rewrite (at_mem asm _ _ _ A1), (after_mem asm _ _ _ _ B1).
+    inversion EN as [q1 d3 t1 r1 E1]; subst. inversion E1; subst. cbn [snd fst]. eapply shrinks_external; eauto.
+Qed.
+
+Lemma layout_fits s g o rs m:
+  layout base (circuits_mem (s, g, o)) -> Smallstep.at_external (Asm.semantics asm se) s (rs, m) -> fits m.
+Proof.
+  intros LAY AT. apply fits_ok, layout_realizes. unfold circuits_mem in LAY. cbn [fst] in LAY.
+  rewrite (at_mem asm _ _ _ AT) in LAY. exact LAY.
 Qed.
 
 Lemma busy_ok d q r k: vbusy H se d q r -> R d k -> kbusy se k q r.
@@ -253,7 +300,7 @@ Proof.
 Qed.
 
 Lemma gstep_rel s d k o t s' d' k' o':
-  reachable (s, (d, k), o) -> R d k ->
+  layout base (circuits_mem (s, (d, k), o)) -> R d k ->
   Closed.step G (Closed.globalenv G) (s, (d, k), o) t (s', (d', k'), o') -> R d' k'.
 Proof.
   intros RE REL ST. inversion ST as [x y z ST1 | x q y r z AT EN AF]; subst.
@@ -261,27 +308,35 @@ Proof.
     + match goal with T: gtick_asm _ _ _ _ |- _ => inv T end.
       match goal with T: tick2 _ _ _ _, X: ktick_x _ _ _ _ |- _ =>
         destruct (tick_ok _ _ _ k T REL) as (k2 & X2 & R2);
-          [ cbn [cview cq_mem]; eapply FITS; [exact RE | eassumption | econstructor; eassumption]
+          [ cbn [cview cq_mem]; eapply layout_fits; [exact RE | eassumption]
           | rewrite (ktick_x_det _ _ _ _ _ X X2); exact R2 ] end.
     + match goal with T: gans_asm _ _ _ _ _ |- _ => inv T end; eapply ans_keeps; eauto.
   - destruct AT as (_ & _ & A3). destruct AF as (_ & B2 & _). cbn [fst snd] in *.
     inv EN. cbn [snd] in *. subst. inv B2. exact REL.
 Qed.
 
-(** The bits of the circuits' registers always encode the recorded
-    values. *)
-Theorem greach_rel s d k o: reachable (s, (d, k), o) -> R d k.
+(** The live blocks are apart, and the bits of the circuits' registers
+    always encode the recorded values. *)
+Definition ginv (s: Closed.state G) : Prop :=
+  layout base (circuits_mem s) /\ R (fst (snd (fst s))) (snd (snd (fst s))).
+
+Lemma ginv_step s t s': ginv s -> Closed.step P (Closed.globalenv P) s t s' -> ginv s'.
 Proof.
-  intros (s0 & t & I & ST).
-  assert (X: forall s1 t s2, star (Closed.step G) (Closed.globalenv G) s1 t s2 ->
-               reachable s1 -> R (fst (snd (fst s1))) (snd (snd (fst s1))) -> R (fst (snd (fst s2))) (snd (snd (fst s2)))).
-  { clear s0 t s d k o I ST. induction 1 as [|s1 t1 s2 t2 s3 t ST1 _ IH]; intros RE REL; auto.
-    apply IH. eapply reachable_step; eauto.
-    destruct s1 as [[s1 [d1 k1]] o1], s2 as [[s2 [d2 k2]] o2]. eapply gstep_rel; eauto. }
-  apply (X _ _ _ ST).
-  - exists s0, E0. split; auto. apply star_refl.
-  - destruct I as (q & (_ & D & K) & (_ & E & _)). rewrite E, D. auto.
+  intros [LAY REL] [ST PL]. split.
+  - eapply layout_step; eauto. eapply circuits_step_shrinks; eauto.
+  - destruct s as [[s [d k]] o], s' as [[s' [d' k']] o']. eapply gstep_rel; eauto.
 Qed.
+
+Lemma ginv_star s t s': star (Closed.step P) (Closed.globalenv P) s t s' -> ginv s -> ginv s'.
+Proof. induction 1; auto. intros I. apply IHstar. eapply ginv_step; eauto. Qed.
+
+Lemma ginv_init s: Closed.initial_state P s -> ginv s.
+Proof.
+  intros [(q & (_ & D & K) & (_ & E & _)) LAY]. split; auto. rewrite E, D. auto.
+Qed.
+
+Theorem greach_rel s d k o: reachable (s, (d, k), o) -> R d k.
+Proof. intros (s0 & t & I & ST). exact (proj2 (ginv_star _ _ _ ST (ginv_init _ I))). Qed.
 
 (** *** Every behavior next to the circuits is one next to the units *)
 
@@ -295,63 +350,160 @@ Definition kdev0 : kdev := fun u =>
 Lemma kdev0_init: UrsaLayer3.kinit designs kdev0.
 Proof. intros u kd f D. unfold kdev0. rewrite D. reflexivity. Qed.
 
-Definition gmatch (_: unit) (s1: Closed.state V) (s2: Closed.state G) : Prop :=
-  s1 = (fst (fst s2), fst (snd (fst s2)), snd s2) /\ reachable s2.
+Definition erase (s: Closed.state G) : Closed.state V := (fst (fst s), fst (snd (fst s)), snd s).
 
-Lemma circuits_backward: Closed.backward_simulation V G.
+(** A step next to the circuits is a step next to the value-level units. *)
+Lemma step_erase s t s':
+  Closed.step G (Closed.globalenv G) s t s' -> Closed.step V (Closed.globalenv V) (erase s) t (erase s').
 Proof.
-  apply (@Closed.Backward_simulation V G unit (fun _ _ => False) gmatch). constructor.
-  - intros x. constructor. intros y F; contradiction.
-  - intros [[s d] o] (q & (Q & D) & (I & EO)). cbn [fst snd] in *. inv I. cbn [fst snd] in *. subst.
-    exists (s, ((fun _ => vreset), kdev0), o0). exists (q0, ((fun _ => vreset), kdev0)).
-    split; [split; [exact Q | split; [reflexivity | apply kdev0_init]]|]. split; auto.
-  - intros s1 s2 _ I2. assert (I2' := I2). destruct I2 as (q & (Q & D & K) & (I & E & EO)).
-    destruct s2 as [[s g] o], q as [q g0]. cbn [fst snd] in *. subst g0 o.
-    exists tt, (s, fst g, o0). split.
-    + exists (q, fst g). split; [split; [exact Q | exact D]|]. split; [constructor; auto | reflexivity].
-    + split; [reflexivity|]. eexists; exists E0. split; [exact I2'|]. apply star_refl.
-  - intros _ s1 [[s2 [d2 k2]] o2] r (E1 & RE) _ (rr & F & (FS & _)). cbn [fst snd] in *. subst.
-    exists (s2, d2, o2). split; [apply star_refl|]. exists (fst rr, d2). split; [exact F|]. constructor; auto.
-  - intros _ s1 [[s2 [d2 k2]] o2] (E1 & RE) SAFE. cbn [fst snd] in *. subst s1.
-    pose proof (greach_rel _ _ _ _ RE) as REL.
-    destruct (SAFE _ (star_refl _ _ _)) as [(r & rr & F & FS) | (t & s' & ST)].
-    + left. cbn in FS. inv FS. exists r, (r0, (d2, k2)). split; [exact F|]. split; auto.
-    + right. inversion ST as [x y z ST1 | x q y r z AT EN AF]; subst.
-      * cbn in ST1. inv ST1.
-        -- eexists _, _. apply cstep_prog. cbn. eapply gstep_internal; eauto.
-        -- match goal with T: vtick_asm _ _ _ _ _ |- _ => inv T end.
-           match goal with T: tick2 _ _ _ _ |- _ => destruct (tick_ok _ _ _ k2 T REL) as (k3 & X3 & _) end.
-           { cbn [cview cq_mem]. eapply FITS; [exact RE | eassumption | econstructor; eassumption]. }
-           eexists _, _. apply cstep_prog. cbn. eapply gstep_tick; eauto. econstructor; eauto.
-        -- match goal with T: vbusy_asm _ _ _ _ _ |- _ => inv T end.
-           match goal with T: vbusy _ _ _ _ _ |- _ => pose proof (busy_ok _ _ _ k2 T REL) as KB end.
-           eexists _, _. apply cstep_prog. cbn. eapply gstep_busy; eauto. econstructor; eauto.
-        -- match goal with T: vans_asm _ _ _ _ _ _ |- _ => inv T end;
-           match goal with T: ans2 _ _ _ _ _ |- _ => destruct (ans_ok _ _ _ _ k2 T REL) as (k3 & X3 & _) end;
-           eexists _, _; apply cstep_prog; cbn; eapply gstep_mmio; eauto;
-             [eapply gans_asm_read | eapply gans_asm_write]; eauto.
-      * cbn in AT, AF. inv AT. destruct AF as [AF _]. cbn [fst] in AF. destruct s' as [[sz dz] oz]. cbn [fst] in AF. inv AF. inv EN.
-        exists t, (sz, (dz, k2), o2). eapply (@cstep_env (li_dev Asm.li_asm gdev) _ _ _ _ _ (q0, (dz, k2)) t (r0, (dz, k2))).
-        -- repeat split; auto.
-        -- constructor; eauto.
-        -- repeat split; auto.
-  - intros [[s2 [d2 k2]] o2] t [[s3 [d3 k3]] o3] ST _ s1 (E1 & RE) _. cbn [fst snd] in *. subst s1.
-    exists tt, (s3, d3, o3). split.
-    + left. apply plus_one. inversion ST as [x y z ST1 | x q y r z AT EN AF]; subst.
-      * apply cstep_prog. eapply gstep_values. exact ST1.
-      * destruct AT as (A1 & A2 & A3). destruct AF as (B1 & B2 & B3). destruct q as [q gq], r as [r gr].
-        inversion EN as [q1 g1 t1 r1 E1]; subst. cbn [fst snd] in *. subst. inversion B2; subst.
-        eapply (@cstep_env (li_dev Asm.li_asm vdev) _ _ _ _ _ (q, d2) t (r, d2)).
-        -- constructor; auto.
-        -- constructor; auto.
-        -- split; [constructor; auto | reflexivity].
-    + split; [reflexivity|]. eapply reachable_step; eauto.
-  - reflexivity.
+  destruct s as [[s2 [d2 k2]] o2], s' as [[s3 [d3 k3]] o3]. unfold erase. cbn [fst snd]. intros ST.
+  inversion ST as [x y z ST1 | x q y r z AT EN AF]; subst.
+  - apply cstep_prog. eapply gstep_values. exact ST1.
+  - destruct AT as (A1 & A2 & A3). destruct AF as (B1 & B2 & B3). destruct q as [q gq], r as [r gr].
+    inversion EN as [q1 g1 t1 r1 E1]; subst. cbn [fst snd] in *. subst. inversion B2; subst.
+    eapply (@cstep_env (li_dev Asm.li_asm vdev) _ _ _ _ _ (q, d2) t (r, d2)).
+    + constructor; auto.
+    + constructor; auto.
+    + split; [constructor; auto | reflexivity].
 Qed.
 
-Lemma circuits_improve beh:
-  program_behaves G beh -> exists beh1, program_behaves V beh1 /\ behavior_improves beh1 beh.
-Proof. apply backward_simulation_behavior_improves. apply circuits_backward. Qed.
+(** The circuits can do what the units do. *)
+Lemma step_follow s t v':
+  ginv s -> Closed.step V (Closed.globalenv V) (erase s) t v' ->
+  exists s', Closed.step G (Closed.globalenv G) s t s' /\ erase s' = v'.
+Proof.
+  destruct s as [[s2 [d2 k2]] o2]. unfold erase. cbn [fst snd]. intros [LAY REL] ST. cbn [fst snd] in REL.
+  inversion ST as [x y z ST1 | x q y r z AT EN AF]; subst.
+  - cbn in ST1. inv ST1.
+    + eexists (_, (_, _), _). split; [apply cstep_prog; cbn; eapply gstep_internal; eauto | reflexivity].
+    + match goal with T: vtick_asm _ _ _ _ _ |- _ => inv T end.
+      match goal with T: tick2 _ _ _ _ |- _ => destruct (tick_ok _ _ _ k2 T REL) as (k3 & X3 & _) end.
+      { cbn [cview cq_mem]. eapply layout_fits; [exact LAY | eassumption]. }
+      eexists (_, (_, _), _). split; [apply cstep_prog; cbn; eapply gstep_tick; eauto; econstructor; eauto | reflexivity].
+    + match goal with T: vbusy_asm _ _ _ _ _ |- _ => inv T end.
+      match goal with T: vbusy _ _ _ _ _ |- _ => pose proof (busy_ok _ _ _ k2 T REL) as KB end.
+      eexists (_, (_, _), _). split; [apply cstep_prog; cbn; eapply gstep_busy; eauto; econstructor; eauto | reflexivity].
+    + match goal with T: vans_asm _ _ _ _ _ _ |- _ => inv T end;
+      match goal with T: ans2 _ _ _ _ _ |- _ => destruct (ans_ok _ _ _ _ k2 T REL) as (k3 & X3 & _) end;
+      eexists (_, (_, _), _); (split; [apply cstep_prog; cbn; eapply gstep_mmio; eauto;
+        first [eapply gans_asm_read; eauto; fail | eapply gans_asm_write; eauto; fail] | reflexivity]).
+  - cbn in AT, AF. inv AT. destruct AF as [AF AO]. cbn [fst snd] in AF, AO. destruct v' as [[sz dz] oz].
+    cbn [fst snd] in AF, AO. subst oz. inv AF. inv EN.
+    exists (sz, (dz, k2), o2). split; [|reflexivity].
+    eapply (@cstep_env (li_dev Asm.li_asm gdev) _ _ _ _ _ (q0, (dz, k2)) t (r0, (dz, k2))).
+    + repeat split; auto.
+    + constructor; eauto.
+    + repeat split; auto.
+Qed.
+
+Lemma init_erase s: Closed.initial_state G s -> Closed.initial_state V (erase s).
+Proof.
+  destruct s as [[s g] o]. intros ([q g0] & (Q & D & K) & (I & E & EO)). cbn [fst snd] in *. subst g0 o.
+  exists (q, fst g). split; [split; [exact Q | exact D]|]. split; [constructor; auto | reflexivity].
+Qed.
+
+Lemma init_follow v: Closed.initial_state V v -> exists s, Closed.initial_state G s /\ erase s = v.
+Proof.
+  destruct v as [[s d] o]. intros (q & (Q & D) & (I & EO)). cbn [fst snd] in *. inv I. cbn [fst snd] in *. subst.
+  exists (s, ((fun _ => vreset), kdev0), o0). split; [|reflexivity]. exists (q0, ((fun _ => vreset), kdev0)).
+  split; [split; [exact Q | split; [reflexivity | apply kdev0_init]]|]. split; auto.
+Qed.
+
+Lemma final_erase s r: Closed.final_state G s r <-> Closed.final_state V (erase s) r.
+Proof.
+  destruct s as [[s [d k]] o]. split.
+  - intros (rr & F & (FS & _)). cbn [fst snd] in *. exists (fst rr, d). split; [exact F|]. constructor; auto.
+  - intros (rr & F & FS). cbn in FS. inv FS. exists (r0, (d, k)). split; [exact F|]. split; auto.
+Qed.
+
+Lemma star_erase s t s': star (Closed.step P) (Closed.globalenv P) s t s' ->
+  star (Closed.step V) (Closed.globalenv V) (erase s) t (erase s').
+Proof.
+  induction 1 as [|s1 t1 s2 t2 s3 t [ST _] _ IH E]; [apply star_refl|].
+  eapply star_step; [apply step_erase; exact ST | exact IH | exact E].
+Qed.
+
+Lemma silent_erase: forall s, forever_silent (Closed.step P) (Closed.globalenv P) s ->
+  forever_silent (Closed.step V) (Closed.globalenv V) (erase s).
+Proof.
+  cofix CIH. intros s F. inversion F as [s1 s2 [ST _] F2]; subst.
+  eapply forever_silent_intro; [apply step_erase; exact ST | apply CIH; exact F2].
+Qed.
+
+Lemma reactive_erase: forall s T, forever_reactive (Closed.step P) (Closed.globalenv P) s T ->
+  forever_reactive (Closed.step V) (Closed.globalenv V) (erase s) T.
+Proof.
+  cofix CIH. intros s T F. inversion F as [s1 s2 t T2 ST NE F2]; subst.
+  eapply forever_reactive_intro; [apply star_erase; exact ST | exact NE | apply CIH; exact F2].
+Qed.
+
+(** A behavior next to the circuits is one next to the units, or the run
+    ends for lack of room. *)
+Theorem circuits_behave beh:
+  program_behaves P beh ->
+  program_behaves V beh \/
+  exists t, beh = Goes_wrong t /\ no_room t /\ exists b, program_behaves V b /\ behavior_prefix t b.
+Proof.
+  intros B. inversion B as [s beh' I SB | NI]; subst.
+  - pose proof (ginv_init _ I) as INV. pose proof (init_erase _ (proj1 I)) as IV.
+    inversion SB as [t s' r ST F | t s' ST F | T F | t s' ST NS NF]; subst.
+    + left. eapply program_runs; [exact IV|]. eapply state_terminates; [apply star_erase; exact ST | apply final_erase; exact F].
+    + left. eapply program_runs; [exact IV|]. eapply state_diverges; [apply star_erase; exact ST | apply silent_erase; exact F].
+    + left. eapply program_runs; [exact IV|]. eapply state_reacts. apply reactive_erase; exact F.
+    + destruct (classic (exists t' s2, Closed.step G (Closed.globalenv G) s' t' s2)) as [CAN|CANT].
+      * right. exists t. split; [reflexivity|]. split.
+        { right. exists s, s'. split; [exact I|]. split; [exact ST|]. split; [exact CAN|].
+          intros t' s2 ST2 PL. exact (NS t' s2 (conj ST2 PL)). }
+        destruct (state_behaves_exists V (erase s')) as (b & SBV).
+        exists (behavior_app t b). split; [|exists b; reflexivity].
+        eapply program_runs; [exact IV|]. eapply state_behaves_app; [apply star_erase; exact ST | exact SBV].
+      * left. eapply program_runs; [exact IV|]. eapply state_goes_wrong; [apply star_erase; exact ST | |].
+        { intros t' v' ST2. destruct (step_follow _ _ _ (ginv_star _ _ _ ST INV) ST2) as (s2 & ST3 & _). apply CANT. eauto. }
+        { intros r F. apply (NF r). apply final_erase. exact F. }
+  - destruct (classic (exists s, Closed.initial_state G s)) as [(s & I) | NONE].
+    + right. exists E0. split; [reflexivity|]. split.
+      { left. split; [reflexivity|]. exists s. split; [exact I|]. intros LAY. exact (NI s (conj I LAY)). }
+      destruct (program_behaves_exists V) as (b & BV). exists b. split; [exact BV|]. exists b. symmetry. apply behavior_app_E0.
+    + left. apply program_goes_initially_wrong. intros v IV. destruct (init_follow v IV) as (s & I & _). apply NONE. eauto.
+Qed.
+
+(** ** Runs that fit in memory *)
+
+(** A run next to the units, all of whose memories satisfy [Q]. *)
+Inductive run_in (Q: mem -> Prop) : Closed.state V -> trace -> Closed.state V -> Prop :=
+  | run_in_nil v: Q (asm_mem (snd (fst (fst v)))) -> run_in Q v E0 v
+  | run_in_cons v1 t1 v2 t2 v3:
+      Q (asm_mem (snd (fst (fst v1)))) -> Closed.step V (Closed.globalenv V) v1 t1 v2 -> run_in Q v2 t2 v3 ->
+      run_in Q v1 (t1 ** t2) v3.
+
+Lemma layout_placed m m': layout base m' -> placed base m m'.
+Proof. intros [A B]. constructor; intros; eauto. Qed.
+
+Lemma run_follow Q v t v':
+  (forall m, Q m -> layout base m) -> run_in Q v t v' ->
+  forall s, erase s = v -> ginv s -> exists s', star (Closed.step P) (Closed.globalenv P) s t s' /\ erase s' = v'.
+Proof.
+  intros QL R. induction R as [v Q1 | v1 t1 v2 t2 v3 Q1 ST R IH]; intros s E INV.
+  - exists s. split; auto. apply star_refl.
+  - subst v1. destruct (step_follow _ _ _ INV ST) as (s2 & ST2 & E2).
+    assert (LAY: layout base (circuits_mem s2)).
+    { assert (Q2: Q (asm_mem (snd (fst (fst v2))))) by (inversion R; subst; auto).
+      apply QL in Q2. subst v2. exact Q2. }
+    assert (ST3: Closed.step P (Closed.globalenv P) s t1 s2) by (split; [exact ST2 | apply layout_placed; exact LAY]).
+    destruct (IH s2 E2 (ginv_step _ _ _ INV ST3)) as (s3 & ST4 & E3).
+    exists s3. split; auto. eapply star_step; eauto.
+Qed.
+
+Lemma run_from_start Q v t v':
+  (forall m, Q m -> layout base m) -> Closed.initial_state V v -> run_in Q v t v' ->
+  exists s s', Closed.initial_state P s /\ star (Closed.step P) (Closed.globalenv P) s t s' /\ erase s' = v'.
+Proof.
+  intros QL IV R. destruct (init_follow v IV) as (s & I & E).
+  assert (LAY: layout base (circuits_mem s)).
+  { assert (Q1: Q (asm_mem (snd (fst (fst v))))) by (inversion R; subst; auto). apply QL in Q1. subst v. exact Q1. }
+  destruct (run_follow Q v t v' QL R s E (ginv_init s (conj I LAY))) as (s' & ST & E').
+  exists s, s'. split; [split; auto|]. auto.
+Qed.
 
 End SYSTEM.
 
@@ -485,205 +637,165 @@ Qed.
 
 End FASTUNITS.
 
-(** ** Placement of the memory blocks
-
-    [fits_run] asks that the memory is realized at every access to a
-    unit.  That follows from what an allocator does, as in [UrsaLayout]:
-    the initial blocks are apart, and each new block is placed apart from
-    the live ones. *)
-
-Section PLACED.
-
-Variable base: Values.block -> Z.
-Variable designs: list (kdesign * RTL.function).
-Variable tick2: Genv.symtbl -> vdev -> c_query -> vdev -> Prop.
-Variable ans2: Genv.symtbl -> vdev -> c_query -> c_reply -> vdev -> Prop.
-Hypothesis ans_shrinks: forall se d q r d', ans2 se d q r d' -> shrinks (cq_mem q) (cr_mem r).
-Variable asm: Asm.program.
-Variable lib: ident -> option (String.string * signature).
-Variable p1: Clight.program.
-Variable o0: timing.
-
-Notation G := (circuits_whole base designs tick2 ans2 asm lib p1 o0).
-
-(** The memory of a state. *)
-Definition circuits_mem (s: Closed.state G) : mem := asm_mem (snd (fst (fst s))).
-
-Definition placed_circuits : Prop :=
-  (forall s, Closed.initial_state G s -> layout base (circuits_mem s)) /\
-  (forall s t s', reachable base designs tick2 ans2 asm lib p1 o0 s ->
-     Closed.step G (Closed.globalenv G) s t s' -> placed base (circuits_mem s) (circuits_mem s')).
-
-Lemma circuits_step_shrinks s t s':
-  Closed.step G (Closed.globalenv G) s t s' -> shrinks (circuits_mem s) (circuits_mem s').
-Proof.
-  destruct s as [[s g] o], s' as [[s' g'] o']. unfold circuits_mem. cbn [fst].
-  intros ST. inversion ST as [x y z ST1 | x q y r z AT EN AF]; subst.
-  - cbn in ST1. inversion ST1; subst.
-    + match goal with X: Smallstep.step _ _ _ _ _ |- _ => destruct s as [n a], s' as [n' a']; destruct X as [X _];
-        cbn [snd]; eapply asm_step_shrinks; exact X end.
-    + apply shrinks_refl.
-    + match goal with A: Smallstep.at_external _ _ _, B: Smallstep.after_external _ _ _ _, C: gbusy_asm _ _ _ _ _ |- _ =>
-        rewrite (at_mem asm _ _ _ A), (after_mem asm _ _ _ _ B); inversion C; subst; cbn [snd];
-        match goal with D: vbusy _ _ _ _ _ |- _ => inversion D; subst; apply shrinks_refl end end.
-    + match goal with A: Smallstep.at_external _ _ _, B: Smallstep.after_external _ _ _ _, C: gans_asm _ _ _ _ _ _ _ _ |- _ =>
-        rewrite (at_mem asm _ _ _ A), (after_mem asm _ _ _ _ B); inversion C; subst; cbn [snd];
-        match goal with D: ans2 _ _ _ _ _ |- _ => exact (ans_shrinks _ _ _ _ _ D) end end.
-  - destruct AT as (A1 & _). destruct AF as (B1 & _). cbn [fst] in *.
-    rewrite (at_mem asm _ _ _ A1), (after_mem asm _ _ _ _ B1).
-    inversion EN as [q1 d3 t1 r1 E1]; subst. inversion E1; subst. cbn [snd fst]. eapply shrinks_external; eauto.
-Qed.
-
-Lemma placed_layout s:
-  placed_circuits -> reachable base designs tick2 ans2 asm lib p1 o0 s -> layout base (circuits_mem s).
-Proof.
-  intros [INIT PL] (s0 & t & I & ST).
-  assert (X: forall s1 t s2, star (Closed.step G) (Closed.globalenv G) s1 t s2 ->
-               reachable base designs tick2 ans2 asm lib p1 o0 s1 ->
-               layout base (circuits_mem s1) -> layout base (circuits_mem s2)).
-  { clear s t s0 I ST. induction 1 as [|s1 t1 s2 t2 s3 t ST1 _ IH]; intros RE LAY; auto.
-    apply IH. eapply reachable_step; eauto.
-    eapply layout_step; eauto. eapply circuits_step_shrinks; eauto. }
-  apply (X _ _ _ ST); auto. exists s0, E0. split; auto. apply star_refl.
-Qed.
-
-Lemma placed_fits: placed_circuits -> fits_run base designs tick2 ans2 asm lib p1 o0 (realizes base).
-Proof.
-  intros PL s g o rs m RE AT _. apply layout_realizes.
-  pose proof (placed_layout _ PL RE) as LAY. unfold circuits_mem in LAY. cbn [fst] in LAY.
-  rewrite (at_mem asm _ _ _ AT) in LAY. exact LAY.
-Qed.
-
-End PLACED.
-
 (** ** The theorems *)
 
-Lemma only_source_trans src V G:
+(** [G] does only what the source program [src] does, or improves on a
+    source that goes wrong, or stops where [stops] says, after a part of
+    what the source does. *)
+Definition only_source_unless (stops: trace -> Prop) (src G: Closed.semantics) : Prop :=
+  forall beh, program_behaves G beh ->
+    (exists beh1, program_behaves src beh1 /\ behavior_improves beh1 beh) \/
+    (exists t, beh = Goes_wrong t /\ stops t /\
+       exists beh1 beh2, program_behaves src beh1 /\ behavior_improves beh1 beh2 /\ behavior_prefix t beh2).
+
+Lemma only_source_stops stops src V G:
   only_source_behaviors src V ->
-  (forall beh, program_behaves G beh -> exists beh1, program_behaves V beh1 /\ behavior_improves beh1 beh) ->
-  only_source_behaviors src G.
+  (forall beh, program_behaves G beh -> program_behaves V beh \/
+     exists t, beh = Goes_wrong t /\ stops t /\ exists b, program_behaves V b /\ behavior_prefix t b) ->
+  only_source_unless stops src G.
 Proof.
-  intros [A _] C.
-  assert (I: forall beh, program_behaves G beh -> exists beh1, program_behaves src beh1 /\ behavior_improves beh1 beh).
-  { intros beh B. destruct (C beh B) as (b1 & B1 & I1). destruct (A b1 B1) as (b2 & B2 & I2).
-    exists b2. split; auto. eapply behavior_improves_trans; eauto. }
-  split; auto. intros NW beh B. destruct (I beh B) as (b1 & B1 & [E | (t & E & _)]).
-  - subst. exact B1.
-  - subst. destruct (NW _ B1).
+  intros [A _] C beh B. destruct (C beh B) as [BV | (t & E & N & b & BV & PR)].
+  - left. exact (A beh BV).
+  - right. exists t. split; [exact E|]. split; [exact N|]. destruct (A b BV) as (b1 & B1 & I). eauto.
 Qed.
 
-(** The default compiler. *)
+(** If the source never goes wrong: *)
+Lemma only_source_safe stops src G:
+  only_source_unless stops src G -> (forall b, program_behaves src b -> not_wrong b) ->
+  forall beh, program_behaves G beh ->
+    program_behaves src beh \/ exists t, beh = Goes_wrong t /\ stops t /\ exists b, program_behaves src b /\ behavior_prefix t b.
+Proof.
+  intros U NW beh B. destruct (U beh B) as [(b1 & B1 & I) | (t & E & N & b1 & b2 & B1 & I & PR)].
+  - left. destruct I as [-> | (t & -> & _)]; [exact B1 | destruct (NW _ B1)].
+  - right. exists t. split; [exact E|]. split; [exact N|].
+    destruct I as [-> | (t' & -> & _)]; [eauto | destruct (NW _ B1)].
+Qed.
+
+(** The default compiler: for any addresses [base] and timing [o]. *)
 Theorem ursa_circuits_whole p asm designs:
   transf_c_program_hw p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
-    forall base lib o,
-      let H := units_of designs in
-      fits_run base designs (vtick_q H) (vanswer H) asm lib p1 o (realizes base) ->
-      only_source_behaviors (source_whole lib p1) (circuits_whole base designs (vtick_q H) (vanswer H) asm lib p1 o).
+    forall base lib o, let H := units_of designs in
+      only_source_unless (no_room base designs (vtick_q H) (vanswer H) asm lib p1 o)
+        (source_whole lib p1) (circuits_placed base designs (vtick_q H) (vanswer H) asm lib p1 o).
 Proof.
   intros T. destruct (ursa_bus_whole p asm designs T) as (p1 & P1 & X).
-  exists p1. split; [exact P1|]. intros base lib o H FITS.
+  exists p1. split; [exact P1|]. intros base lib o H.
   destruct (transf_c_program_hw_inv _ _ _ T)
     as (? & p2 & p3 & p4 & p5 & p6 & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
   assert (S: ursa_split p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
   pose proof (ursa_split_designs_ok _ _ _ S) as OKD. pose proof (ursa_split_designs_wf _ _ _ S) as WF.
-  eapply only_source_trans; [exact (X lib o)|].
-  apply circuits_improve with (fits := realizes base); auto.
+  eapply only_source_stops; [exact (X lib o)|].
+  apply circuits_behave with (fits := realizes base); auto.
+  - intros. eapply vanswer_shrinks; eauto.
   - intros. eapply tick_ok_d; eauto.
   - intros. eapply answer_sim; eauto.
   - intros. eapply ans_keeps_d; eauto.
   - intros. eapply init_ok_d; eauto.
 Qed.
 
-(** The same, with the memory assumption reduced to where blocks are
-    placed. *)
-Theorem ursa_circuits_whole_placed p asm designs:
+(** A finite run of the program that fits in memory ([bs] are its blocks,
+    with their bounds) is also a run next to the circuits, for some
+    addresses: there is room for it. *)
+Theorem circuits_have_room p asm designs p1 lib o v t v' (lo hi: Values.block -> Z) bs:
   transf_c_program_hw p = OK (asm, designs) ->
-  exists p1,
-    SimplExpr.transl_program p = OK p1 /\
-    forall base lib o,
-      let H := units_of designs in
-      placed_circuits base designs (vtick_q H) (vanswer H) asm lib p1 o ->
-      only_source_behaviors (source_whole lib p1) (circuits_whole base designs (vtick_q H) (vanswer H) asm lib p1 o).
+  let H := units_of designs in
+  let V := compiled_whole lib p1 (nbproduct_asm H (vtick_q H) (vanswer H) (Asm.semantics asm) o) in
+  total lo hi bs + 1 < M64 ->
+  Closed.initial_state V v ->
+  run_in designs (vtick_q H) (vanswer H) asm lib p1 o (fun m => forall b x, live m b x -> In b bs /\ lo b <= x < hi b) v t v' ->
+  exists base s s',
+    let G := circuits_placed base designs (vtick_q H) (vanswer H) asm lib p1 o in
+    Closed.initial_state G s /\ star (Closed.step G) (Closed.globalenv G) s t s'.
 Proof.
-  intros T. destruct (ursa_circuits_whole p asm designs T) as (p1 & P1 & X).
-  exists p1. split; [exact P1|]. intros base lib o H PL. apply X.
-  apply placed_fits; auto. intros. eapply vanswer_shrinks; eauto.
+  intros T H V TOT IV R.
+  destruct (transf_c_program_hw_inv _ _ _ T)
+    as (? & p2 & p3 & p4 & p5 & p6 & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
+  assert (S: ursa_split p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
+  pose proof (ursa_split_designs_ok _ _ _ S) as OKD. pose proof (ursa_split_designs_wf _ _ _ S) as WF.
+  destruct (enough_addresses lo hi bs TOT) as (base & EN).
+  edestruct (run_from_start base designs (vtick_q H) (vanswer H) asm lib p1 o (realizes base)) as (s & s' & I & ST & _);
+    [| | | | | | | exact IV | exact R | exists base, s, s'; split; [exact I | exact ST]].
+  - auto.
+  - intros. eapply vanswer_shrinks; eauto.
+  - intros. eapply tick_ok_d; eauto.
+  - intros. eapply answer_sim; eauto.
+  - intros. eapply ans_keeps_d; eauto.
+  - intros. eapply init_ok_d; eauto.
+  - intros m Q. exact (proj1 (EN m Q)).
 Qed.
 
-(** [-fhw-fast]: the adapter also has to answer correctly. *)
-Section FAST.
-
-Variable opts: options.
-Hypothesis NOMEM: o_memport opts = false.
-Hypothesis NOFPU: o_fports opts = O.
-
-Theorem ursa_fast_circuits_whole p asm designs:
+(** [-fhw-fast]: the adapter has to answer correctly in realized
+    memories, as [UrsaAdapterRef.adapter_ref] does. *)
+Theorem ursa_fast_circuits_whole opts p asm designs:
+  o_memport opts = false -> o_fports opts = O ->
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
-    forall base lib o,
-      let H := units_of designs in
-      fits_run base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o
-               (fun m => realizes base m /\ adapter_ok base m (adapter base m)) ->
-      only_source_behaviors (source_whole lib p1)
-        (circuits_whole base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
+    forall base lib o, let H := units_of designs in
+      (forall m, realizes base m -> adapter_ok base m (adapter base m)) ->
+      only_source_unless (no_room base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o)
+        (source_whole lib p1) (circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
 Proof.
-  intros T. destruct (ursa_fast_bus_whole opts p asm designs NOMEM NOFPU T) as (p1 & P1 & X).
-  exists p1. split; [exact P1|]. intros base lib o H FITS.
+  intros NOMEM NOFPU T. destruct (ursa_fast_bus_whole opts p asm designs NOMEM NOFPU T) as (p1 & P1 & X).
+  exists p1. split; [exact P1|]. intros base lib o H AD.
   destruct (transf_c_program_hw_fast_inv opts NOMEM _ _ _ T)
     as (? & p2 & p3 & p4 & p5 & p6 & p6' & p6u & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
   assert (S: ursa_split_fast opts p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
   destruct (ursa_split_fast_designs _ _ _ _ S) as [OKF WF].
-  eapply only_source_trans; [exact (X lib o)|].
-  apply circuits_improve with (fits := fun m => realizes base m /\ adapter_ok base m (adapter base m)); auto.
+  eapply only_source_stops; [exact (X lib o)|].
+  apply circuits_behave with (fits := fun m => realizes base m /\ adapter_ok base m (adapter base m)); auto.
+  - intros. eapply vanswer_f_shrinks; eauto.
   - intros. eapply tick_ok_f; eauto.
   - intros. eapply answer_sim_f; eauto.
   - intros. eapply ans_keeps_f; eauto.
   - intros. eapply init_ok_f; eauto.
 Qed.
 
-(** With placed blocks, only the adapter is left to assume. *)
-Theorem ursa_fast_circuits_whole_placed p asm designs:
+(** With the adapter [adapter_ref], nothing is left to assume. *)
+Theorem ursa_fast_circuits_whole_ref opts p asm designs:
+  o_memport opts = false -> o_fports opts = O ->
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
-    forall base lib o,
-      let H := units_of designs in
-      placed_circuits base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o ->
-      fits_run base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o
-               (fun m => adapter_ok base m (adapter base m)) ->
-      only_source_behaviors (source_whole lib p1)
-        (circuits_whole base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
-Proof.
-  intros T. destruct (ursa_fast_circuits_whole p asm designs T) as (p1 & P1 & X).
-  exists p1. split; [exact P1|]. intros base lib o H PL AD. apply X.
-  intros s g o1 rs m RE AT MM. split; [|exact (AD s g o1 rs m RE AT MM)].
-  revert s g o1 rs m RE AT MM. change (fits_run base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o (realizes base)).
-  apply placed_fits; auto. intros. eapply vanswer_f_shrinks; eauto.
-Qed.
-
-(** With an adapter that answers as [UrsaAdapterRef.adapter_ref] does (the
-    bytes at the address; CompCert's floating-point operations), the
-    placement of the blocks is the only assumption. *)
-Theorem ursa_fast_circuits_whole_ref p asm designs:
-  transf_c_program_hw_fast opts p = OK (asm, designs) ->
-  exists p1,
-    SimplExpr.transl_program p = OK p1 /\
-    forall base lib o,
-      let H := units_of designs in
-      placed_circuits base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o ->
+    forall base lib o, let H := units_of designs in
       (forall m, adapter base m = adapter_ref base m) ->
-      only_source_behaviors (source_whole lib p1)
-        (circuits_whole base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
+      only_source_unless (no_room base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o)
+        (source_whole lib p1) (circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
 Proof.
-  intros T. destruct (ursa_fast_circuits_whole p asm designs T) as (p1 & P1 & X).
-  exists p1. split; [exact P1|]. intros base lib o H PL AD. apply X.
-  assert (F: fits_run base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o (realizes base)).
-  { apply placed_fits; auto. intros. eapply vanswer_f_shrinks; eauto. }
-  intros s g o1 rs m RE AT MM. pose proof (F s g o1 rs m RE AT MM) as REAL.
-  split; [exact REAL|]. rewrite AD. apply adapter_ref_ok. exact REAL.
+  intros NOMEM NOFPU T. destruct (ursa_fast_circuits_whole opts p asm designs NOMEM NOFPU T) as (p1 & P1 & X).
+  exists p1. split; [exact P1|]. intros base lib o H AD. apply X.
+  intros m REAL. rewrite AD. apply adapter_ref_ok. exact REAL.
 Qed.
 
-End FAST.
+(** The same for [-fhw-fast]. *)
+Theorem circuits_have_room_fast opts p asm designs p1 lib o v t v' (lo hi: Values.block -> Z) bs:
+  o_memport opts = false -> o_fports opts = O ->
+  (forall base m, realizes base m -> adapter_ok base m (adapter base m)) ->
+  transf_c_program_hw_fast opts p = OK (asm, designs) ->
+  let H := units_of designs in
+  let V := compiled_whole lib p1 (nbproduct_asm H (vtick_qf opts H) (vanswer_f opts H false) (Asm.semantics asm) o) in
+  total lo hi bs + 1 < M64 ->
+  Closed.initial_state V v ->
+  run_in designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o (fun m => forall b x, live m b x -> In b bs /\ lo b <= x < hi b) v t v' ->
+  exists base s s',
+    let G := circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o in
+    Closed.initial_state G s /\ star (Closed.step G) (Closed.globalenv G) s t s'.
+Proof.
+  intros NOMEM NOFPU AD T H V TOT IV R.
+  destruct (transf_c_program_hw_fast_inv opts NOMEM _ _ _ T)
+    as (? & p2 & p3 & p4 & p5 & p6 & p6' & p6u & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
+  assert (S: ursa_split_fast opts p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
+  destruct (ursa_split_fast_designs _ _ _ _ S) as [OKF WF].
+  destruct (enough_addresses lo hi bs TOT) as (base & EN).
+  edestruct (run_from_start base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o (fun m => realizes base m /\ adapter_ok base m (adapter base m))) as (s & s' & I & ST & _);
+    [| | | | | | | exact IV | exact R | exists base, s, s'; split; [exact I | exact ST]].
+  - auto.
+  - intros. eapply vanswer_f_shrinks; eauto.
+  - intros. eapply tick_ok_f; eauto.
+  - intros. eapply answer_sim_f; eauto.
+  - intros. eapply ans_keeps_f; eauto.
+  - intros. eapply init_ok_f; eauto.
+  - intros m Q. exact (proj1 (EN m Q)).
+Qed.

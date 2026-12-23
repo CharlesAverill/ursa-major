@@ -1,8 +1,7 @@
 /* A chain of SHA3-256 hashes: h = SHA3-256(h), n times.
 
    Each hash needs the one before it, so a chain has to be computed one
-   permutation at a time.  Lamport and Winternitz one-time signatures (and
-   XMSS and SPHINCS+ on top of them) are made of such chains.
+   permutation at a time.  Lamport's one-time passwords are such chains.
 
    With -DTABLE, the round constants come from a table, as software has
    them; without it, from their seven bit columns, which needs no memory. */
