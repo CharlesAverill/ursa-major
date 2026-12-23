@@ -60,6 +60,8 @@ Qed.
 
 Section KDEVICE.
 
+Context {AD: Adapter}.
+
 Variable base: block -> Z.
 Notation enc := (encodes (penc base)).
 Variable designs: list (kdesign * function).

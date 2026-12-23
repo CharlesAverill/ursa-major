@@ -48,7 +48,7 @@ Require HWAddrproof.
 Require Import Linking.
 Require Import UrsaBackward ClosedSmallstep ClosedBehaviors UrsaClose UrsaCloseCC UrsaCloseInit.
 Require Import UrsaClosed.
-Require Import UrsaLayout UrsaAdapterRef UrsaPoll UrsaBus UrsaBusAsm UrsaBusWhole.
+Require Import UrsaLayout UrsaAdapterRef UrsaFlat UrsaPoll UrsaBus UrsaBusAsm UrsaBusWhole.
 Require KoikaUnit UrsaNetlist.
 From Stdlib Require Import Classical.
 
@@ -59,6 +59,8 @@ Definition gdev : Type := (vdev * kdev)%type.
 (** ** The circuits' clock cycle, without assumptions *)
 
 Section SYSTEM.
+
+Context {AD: Adapter}.
 
 Variable base: Values.block -> Z.
 Variable designs: list (kdesign * RTL.function).
@@ -535,6 +537,8 @@ Qed.
 (** The write is right whichever bits stand for the value written. *)
 Section DEFAULT.
 
+Context {AD: Adapter}.
+
 Variable base: Values.block -> Z.
 Variable designs: list (kdesign * RTL.function).
 Hypothesis OK: designs_ok designs.
@@ -589,6 +593,8 @@ Qed.
 End DEFAULT.
 
 Section FASTUNITS.
+
+Context {AD: Adapter}.
 
 Variable base: Values.block -> Z.
 Variable opts: options.
@@ -687,7 +693,7 @@ Proof.
 Qed.
 
 (** The default compiler: for any addresses [base] and timing [o]. *)
-Theorem ursa_circuits_whole p asm designs:
+Theorem ursa_circuits_whole {ADP: Adapter} p asm designs:
   transf_c_program_hw p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
@@ -713,7 +719,7 @@ Qed.
 (** A finite run of the program that fits in memory ([bs] are its blocks,
     with their bounds) is also a run next to the circuits, for some
     addresses: there is room for it. *)
-Theorem circuits_have_room p asm designs p1 lib o v t v' (lo hi: Values.block -> Z) bs:
+Theorem circuits_have_room {ADP: Adapter} p asm designs p1 lib o v t v' (lo hi: Values.block -> Z) bs:
   transf_c_program_hw p = OK (asm, designs) ->
   let H := units_of designs in
   let V := compiled_whole lib p1 (nbproduct_asm H (vtick_q H) (vanswer H) (Asm.semantics asm) o) in
@@ -743,7 +749,7 @@ Qed.
 
 (** [-fhw-fast]: the adapter has to answer correctly in realized
     memories, as [UrsaAdapterRef.adapter_ref] does. *)
-Theorem ursa_fast_circuits_whole opts p asm designs:
+Theorem ursa_fast_circuits_whole {ADP: Adapter} opts p asm designs:
   o_memport opts = false -> o_fports opts = O ->
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
   exists p1,
@@ -769,7 +775,7 @@ Proof.
 Qed.
 
 (** With the adapter [adapter_ref], nothing is left to assume. *)
-Theorem ursa_fast_circuits_whole_ref opts p asm designs:
+Theorem ursa_fast_circuits_whole_ref {ADP: Adapter} opts p asm designs:
   o_memport opts = false -> o_fports opts = O ->
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
   exists p1,
@@ -785,7 +791,7 @@ Proof.
 Qed.
 
 (** The same for [-fhw-fast]. *)
-Theorem circuits_have_room_fast opts p asm designs p1 lib o v t v' (lo hi: Values.block -> Z) bs:
+Theorem circuits_have_room_fast {ADP: Adapter} opts p asm designs p1 lib o v t v' (lo hi: Values.block -> Z) bs:
   o_memport opts = false -> o_fports opts = O ->
   (forall base m, realizes base m -> adapter_ok base m (adapter base m)) ->
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
@@ -813,4 +819,27 @@ Proof.
   - intros. eapply ans_keeps_f; eauto.
   - intros. eapply init_ok_f; eauto.
   - intros m Q. exact (proj1 (EN m Q)).
+Qed.
+
+(** The hardware reads a flat memory [pm] that holds the CPU's: at each
+    clock cycle, the bytes at the addresses of the blocks are those that
+    the program has written ([UrsaFlat.image]).  This is what has to be
+    true of a board's memory system. *)
+Theorem ursa_fast_circuits_whole_flat {ADP: Adapter} opts p asm designs:
+  o_memport opts = false -> o_fports opts = O ->
+  transf_c_program_hw_fast opts p = OK (asm, designs) ->
+  exists p1,
+    SimplExpr.transl_program p = OK p1 /\
+    forall base lib o, let H := units_of designs in
+      (forall m, realizes base m ->
+         exists pm, image base m pm /\ forall code a b, adapter base m code a b = flat_adapter base pm code a b) ->
+      only_source_unless (no_room base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o)
+        (source_whole lib p1) (circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
+Proof.
+  intros NOMEM NOFPU T. destruct (ursa_fast_circuits_whole opts p asm designs NOMEM NOFPU T) as (p1 & P1 & X).
+  exists p1. split; [exact P1|]. intros base lib o H AD. apply X.
+  intros m REAL. destruct (AD m REAL) as (pm & IM & EQ). destruct (flat_adapter_ok base m pm REAL IM) as [A B].
+  constructor.
+  - intros. rewrite EQ. eapply A; eauto.
+  - intros. rewrite EQ. eapply B; eauto.
 Qed.

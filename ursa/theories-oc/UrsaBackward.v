@@ -251,7 +251,7 @@ End FASTEND.
     ([UrsaLayer3.ktick]), if the memory is realized and the adapter is
     right about it. *)
 
-Theorem vstep_circuits base designs L se s d t s' d' k:
+Theorem vstep_circuits {AD: Adapter} base designs L se s d t s' d' k:
   designs_ok designs -> designs_wf designs ->
   Step (vproduct_asm (vtick_q (units_of designs)) (vanswer (units_of designs)) L se) (s, d) t (s', d') ->
   kdev_rel base designs d k ->
@@ -269,7 +269,7 @@ Proof.
     + eapply kanswer_asm_write; eauto.
 Qed.
 
-Theorem vstep_circuits_fast base opts designs L se s d t s' d' k:
+Theorem vstep_circuits_fast {AD: Adapter} base opts designs L se s d t s' d' k:
   o_memport opts = false -> o_fports opts = O ->
   designs_ok_fast opts designs -> designs_wf designs ->
   Step (vproduct_asm (vtick_qf opts (units_of designs)) (vanswer_f opts (units_of designs) false) L se) (s, d) t (s', d') ->

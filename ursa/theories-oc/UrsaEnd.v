@@ -39,8 +39,9 @@ Require Clight RTL Asm RTLtyping.
 Require Import KIR HWStub UrsaCompiler UrsaDevice UrsaSplitproof UrsaLayer2 UrsaLayer3.
 Require Import UrsaKAsm UrsaKAsmProof UrsaBackOC UrsaFrontOC.
 Require HWAddrproof.
+Require Import UrsaAdapter.
 
-Theorem ursa_correct p asm designs:
+Theorem ursa_correct {AD: Adapter} p asm designs:
   transf_c_program_hw p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\

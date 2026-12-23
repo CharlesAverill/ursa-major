@@ -13,6 +13,8 @@ Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice U
 Require Import UrsaSplitproof UrsaLayer2 UrsaLayer3 UrsaVRel UrsaKAsm.
 Require Asm.
 
+Require Import UrsaAdapter.
+
 Local Open Scope Z_scope.
 
 (** ** Worlds of [cc_compcert] *)
@@ -212,6 +214,8 @@ Qed.
 
 Section DEVICE.
 
+Context {AD: Adapter}.
+
 Variable base: block -> Z.
 Variable designs: list (kdesign * RTL.function).
 Hypothesis OK: designs_ok designs.
@@ -346,6 +350,8 @@ End DEVICE.
 (** ** The lifting theorem *)
 
 Section LIFT.
+
+Context {AD: Adapter}.
 
 Variable base: block -> Z.
 Variable designs: list (kdesign * RTL.function).

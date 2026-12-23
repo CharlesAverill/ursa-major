@@ -215,6 +215,8 @@ Qed.
 
 Section KFAST.
 
+Context {AD: Adapter}.
+
 Variable base: Values.block -> Z.
 Notation enc := (encodes (penc base)).
 Variable opts: options.
@@ -448,6 +450,8 @@ End KFAST.
 
 Section DEVICE.
 
+Context {AD: Adapter}.
+
 Variable base: Values.block -> Z.
 Variable opts: options.
 Hypothesis NOMEM: o_memport opts = false.
@@ -575,6 +579,8 @@ Qed.
 End DEVICE.
 
 Section LIFT.
+
+Context {AD: Adapter}.
 
 Variable base: Values.block -> Z.
 Variable opts: options.

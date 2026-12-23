@@ -27,6 +27,8 @@ Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice U
 Require Import UrsaSplitproof UrsaLayer2 UrsaLayer3 UrsaVRel.
 Require Asm.
 
+Require Import UrsaAdapter.
+
 Local Open Scope Z_scope.
 
 (** ** MMIO calls at the assembly interface *)
@@ -57,6 +59,8 @@ Inductive mmio_asm (se: Genv.symtbl) : query Asm.li_asm -> Prop :=
       mmio_asm se (rs, m).
 
 Section KASM.
+
+Context {AD: Adapter}.
 
 Variable base: block -> Z.
 Variable designs: list (kdesign * RTL.function).

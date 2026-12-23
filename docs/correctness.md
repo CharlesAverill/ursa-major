@@ -709,16 +709,23 @@ the target:
   For runs that stop, these theorems use that every program has a
   behavior, which CompCert proves with the axiom of choice
   (`constructive_indefinite_description`). No other theorem here needs it.
-* **For `-fhw-fast`, the adapter** has to answer loads and floating-point
-  operations correctly (`adapter_ok`) in the memories that `base`
-  realizes. `UrsaAdapterRef.adapter_ref` does (`adapter_ref_ok`): it
-  answers a load with the bytes at the address, whatever their type, and
-  a floating-point request with CompCert's operation on the bits. If the
-  hardware answers like it, the theorem needs no other hypothesis
-  (`ursa_fast_circuits_whole_ref`). That is still an assumption about the
-  hardware: the unit reads the same memory as the CPU's assembly
-  semantics, and gets CompCert's floating-point results to the bit, the
-  payloads of NaNs included (§6). The default units don't use the
+* **For `-fhw-fast`, the memory and the FPU.** The circuits get loads and
+  floating-point results from an adapter, which the theorems leave open:
+  they hold for any adapter that answers correctly (`adapter_ok`).
+  `ursa_fast_circuits_whole_flat` says what that takes of a real memory
+  (`UrsaFlat.v`):
+  - the hardware reads a flat array of bytes, at the addresses it
+    computes, and the bytes are those of the CPU's memory (`image`): the
+    blocks at their addresses, integers and floats in little-endian
+    order, and pointers as their addresses;
+  - floating-point results are CompCert's, to the bit.
+
+  That such an adapter is correct is proved (`flat_adapter_ok`), and also
+  that a store of the CPU, which writes the bytes of its value, keeps the
+  flat memory an image of the CPU's (`image_store`), as do allocation and
+  release (`image_alloc`, `image_free`). So the assumption about the
+  memory system is that a load of the unit sees the bytes of the CPU's
+  earlier stores, at the same addresses. The default units don't use the
   adapter.
 * **Which value a read returns.** A circuit's register holds bits, and
   CompCert's assembly semantics works on values: the bits of a pointer
@@ -1229,10 +1236,10 @@ Remaining obligations on this side:
   calls is the programmer's job. Re-entrancy within a thread (a callback,
   recursion) is covered (§3.3).
 * For `-fhw-fast`, the memory and the floating-point unit that answer the
-  circuits (`adapter_ok`). The proof covers how a circuit uses the
-  answers, not the answers. In particular, a unit's loads must see the
-  CPU's earlier stores: caches and the ordering of memory accesses on a
-  board are not modeled. Nor is the translation of the CPU's virtual
+  circuits. What the memory has to do is stated and is small (§3b,
+  `UrsaFlat.v`): a unit's loads see the CPU's earlier stores, at the same
+  addresses. That a board does it is trusted: caches and the ordering of
+  memory accesses are not modeled. Nor is the translation of the CPU's virtual
   addresses, which the unit gets, to the addresses of the memory's bus:
   a board under Linux needs an IOMMU with the process's page tables, or
   memory whose physical address the program knows. The floating-point
@@ -1304,6 +1311,7 @@ files above have copies there):
 | `UrsaPoll.v`, `UrsaBus.v`, `UrsaBusAsm.v`, `UrsaBusWhole.v` | a bus that answers BUSY instead of waiting: **`ursa_bus_whole`**, **`ursa_fast_bus_whole`** | ✅ no admits, axioms checked by the build |
 | `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole`**, **`ursa_fast_circuits_whole`**, `circuits_have_room` | ✅ no admits, axioms checked by the build |
 | `UrsaNetlist.v` | a clock cycle is what the gates of Kôika's netlist compute: `kcyc_ncyc`, `ncyc_any` | ✅ no admits |
+| `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
 | `UrsaAdapterRef.v` | an adapter that satisfies `adapter_ok`: `adapter_ref_ok` | ✅ no admits |
 | `UrsaLayout.v` | the memories of a run are realized: `whole_run_realizes`, `enough_addresses` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapter.v`, `UrsaXtick.v`, `UrsaKAsmStore.v` | the adapter; the unit's step with loads, stores and floating point; replies with a changed memory | ✅ no admits |

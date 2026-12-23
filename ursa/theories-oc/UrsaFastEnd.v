@@ -35,6 +35,8 @@ Require Import UrsaKAsm UrsaKAsmProof UrsaBackOC UrsaFrontOC.
 Require Import HWFast UrsaFastLift UrsaSplitFastproof.
 Require HWAddrproof.
 
+Require Import UrsaAdapter.
+
 Section FAST.
 
 Variable opts: options.
@@ -203,7 +205,7 @@ Qed.
 
 (** ** The theorem *)
 
-Theorem ursa_fast_correct p asm designs:
+Theorem ursa_fast_correct {AD: Adapter} p asm designs:
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\

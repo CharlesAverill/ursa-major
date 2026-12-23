@@ -14,8 +14,9 @@ Require Import KIR RTLtoKIR RTLtoKIRproof UrsaCircuit HWFast.
 Local Open Scope Z_scope.
 
 (** The answer, in a cycle with memory [m], to a request with two
-    operands. *)
-Parameter adapter: (Values.block -> Z) -> mem -> Z -> Z -> Z -> Z.
+    operands.  Everything about the circuits is stated for any adapter
+    (a class, so that it need not be written each time). *)
+Class Adapter : Type := adapter: (Values.block -> Z) -> mem -> Z -> Z -> Z -> Z.
 
 (** The sign extension that a load does itself ([HWFast.load_ext]). *)
 Definition load_val (ch: memory_chunk) (z: Z) : Z :=
