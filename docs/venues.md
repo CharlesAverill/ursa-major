@@ -6,6 +6,28 @@ automation (EDA). Each venue below has a note on fit and on what a paper
 there would need to emphasize. Submission months are typical and shift
 from year to year: check each call for papers.
 
+## What a paper can claim (2026-12-23)
+
+Four reviews in the style of a program committee pushed the claim to this:
+
+1. **A way to verify a compiler for a CPU and its hardware**: any
+   simulation of a CPU compiler, in CompCertO's style, lifts to programs
+   next to a device whose state is part of the interface
+   (`device_lift`), and calls from hardware into software and back are
+   sound. The compiler for the CPU is reused as it is.
+2. **An instance, end to end**: CompCert C to x86-64 assembly next to
+   Kôika netlists, with the CPU's port to the hardware inside the proof,
+   units that run on their own clock, and separately compiled files.
+3. **Optimizations** checked by translation validation, in the same
+   theorem.
+4. **A feasibility study**, not a performance result: one kernel that wins
+   by estimate, the others that lose, and a comparison with Vericert on
+   its own programs with the differences in memory stated.
+
+What it should not claim: speed in general; anything about the CPU next
+to the hardware on AArch64 or RV64, where only the split and the units
+are proved; that a board's memory is coherent.
+
 ## Tier 1: best fit
 
 | venue | area | fit | the paper's emphasis |

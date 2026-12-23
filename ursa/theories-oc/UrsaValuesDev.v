@@ -106,7 +106,7 @@ Proof.
     exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2), d2, (get wa).
     split; [|split; [|split; [|split]]].
     + eapply vans_asm_read; eauto. unfold cview. rewrite ARGS.
-      econstructor; eauto. intros I. rewrite <- (vready_inject _ _ _ (DI u)). auto.
+      econstructor; eauto. rewrite <- (vready_inject _ _ _ (DI u)). auto.
     + apply gw_acce_refl.
     + reflexivity.
     + exact DI.
@@ -121,7 +121,7 @@ Proof.
       [exact (DI u) | exact V | eassumption |].
     exists (asm_ret (mmio_write_sig k0) Vundef rs2, m2), (vupd d2 u x2'), (get wa).
     split; [|split; [|split; [|split]]].
-    + eapply vans_asm_write; eauto. unfold cview. rewrite ARGS. econstructor; eauto.
+    + eapply vans_asm_write; eauto. unfold cview. rewrite ARGS. econstructor; eauto. rewrite <- (vready_inject _ _ _ (DI u)). auto.
     + apply gw_acce_refl.
     + reflexivity.
     + intros uu; apply vunit_inject_upd; auto.

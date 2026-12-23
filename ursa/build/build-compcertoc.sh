@@ -120,6 +120,11 @@ if [ -f UrsaPorts.v ]; then
   check_axioms ursa_fast_ports UrsaPorts "$work/allowed-fast.txt"
   fast="$fast; bus port checked"
 fi
+# Units that run on their own clock.
+if [ -f UrsaClock.v ]; then
+  check_axioms ursa_free_clock UrsaClock "$work/choice-allowed-axioms.txt"
+  fast="$fast; free clock checked"
+fi
 # What the units ask the CPU for.
 if [ -f UrsaNative.v ]; then
   check_axioms unit_upcall UrsaNative "$src/ursa/build/allowed-axioms.txt"

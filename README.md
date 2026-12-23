@@ -8,6 +8,7 @@ The two sides communicate over MMIO.
 It is for sequential one-file programs on x86-64, built atop CompCertOC, on CompCert 3.18, and holds for any delay of the hardware's answers.
 The source semantics is CompCert C's.
 The bus that connects the CPU to the circuits' ports is trusted, and with `-fhw-fast`, so are the memory and FPU that answer the circuits.
+[UrsaClock.v](ursa/theories-oc/UrsaClock.v) has the same for circuits that run on their own clock while the CPU executes, for finite runs without `-fhw-fast`.
 [UrsaEnd.v](ursa/theories-oc/UrsaEnd.v) contains the forward simulation that it is built on, for open programs.
 [correctness.md](docs/correctness.md) describes the proof, its trusted base, and what it doesn't say.
 

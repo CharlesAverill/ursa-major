@@ -787,6 +787,29 @@ the target:
   - `UrsaBusWhole.v`: whole programs next to the value-level units
     (`ursa_bus_whole`, `ursa_fast_bus_whole`).
 
+* **Units on their own clock.** In the systems above a unit's clock ticks
+  while a read of its status waits. In `circuits_free` (`UrsaClock.v`) any
+  running unit can have a clock cycle at any moment: between two
+  instructions of the CPU, during a call to a library function, or never.
+  A read of its status gets what the unit is at that moment.
+  `ursa_free_clock`, for the default compiler: if the source never goes
+  wrong, then in any finite run of this system, with any interleaving,
+  - the events so far are those of a behavior of the source;
+  - if the program has ended, the source ends so, with this exit code;
+  - otherwise the run can go on, or there is no room for a new block.
+
+  Two facts make it work. A default unit's cycle does not depend on
+  memory (`UrsaNoExt.ncyc_noext`), so it commutes with the CPU's steps.
+  And the CPU does nothing with a running unit but read its status: the
+  value-level device refuses any other access (`vanswer`), so that the
+  stubs never make one is part of the split's proof. Then the cycles can
+  be put off until the CPU sees that the unit is ready (`fstep_match`),
+  and the CPU always gets there (`fstep_progress`).
+
+  What it leaves out: infinite runs are covered only through their finite
+  parts, so nothing is said about a unit whose clock stops for good.
+  `-fhw-fast` units read memory in their cycles, and are not covered. And
+  the CPU still only polls: the compiler makes no code that uses the time.
 * **The bus port is hardware too.** In the system above the CPU acts on
   the circuits' register files (`kget`, `kput`), and a circuit's clock
   ticks when the system says so. The unit that `ursa-hwgen` prints has
@@ -1259,8 +1282,10 @@ about programs of one file.
   completely (`unit_native`, `fast_unit_native`). With `-fhw-fast`,
   loads run in the unit, and the memory adapter does the stores. How
   fast it all is is measured (performance.md).
-* **Nothing about overlap.** The CPU waits while a unit runs. The timing
-  in `ursa_bus_whole` is that of the units' answers.
+* **Nothing about useful overlap.** The units run while the CPU executes
+  its polling loop, which the theorems cover (`ursa_free_clock`; for
+  `-fhw-fast`, only up to the timing of the units' answers). The compiler
+  doesn't give the CPU anything else to do meanwhile.
 * **The forward theorems alone** (`ursa_correct`, `ursa_fast_correct`)
   have a nondeterministic target: it can do what the source does. That
   it can do nothing else is what the backward and whole-program theorems
@@ -1312,13 +1337,14 @@ about programs of one file.
   includes that the CPU observes a unit only through MMIO, so running
   the unit concurrently with the polling stub is equivalent to ticking
   it during the polls.
-  The whole-program theorems next to the circuits have a bus that answers
-  BUSY and a stub that polls. What they leave out: a unit's clock ticks
-  only while a read of its status is pending, and the cycles between two
-  reads count at the next one. On hardware they are spread over the
-  instructions of the loop. That is the same unless the unit loads memory
-  that the loop writes, which is only stack space of the stub (the return
-  address, spilled registers).
+  For the default units this equivalence is proved, for finite runs
+  (`ursa_free_clock`, §3b). For `-fhw-fast`, the theorems have a bus that
+  answers BUSY and a stub that polls, but a unit's clock ticks only while
+  a read of its status is pending: the cycles between two reads count at
+  the next one. On hardware they are spread over the instructions of the
+  loop. That is the same unless the unit loads memory that the loop
+  writes, which is only stack space of the stub (the return address,
+  spilled registers).
 * **One thread.** A unit is shared by all the calls of its function, and a
   call is a sequence of bus accesses. The theorems are about sequential
   programs, as CompCert's are: calls of a hardware function from two
@@ -1403,6 +1429,7 @@ files above have copies there):
 | `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole`**, **`ursa_fast_circuits_whole`**, `circuits_have_room` | ✅ no admits, axioms checked by the build |
 | `UrsaNetlist.v` | a clock cycle is what the gates of Kôika's netlist compute: `kcyc_ncyc`, `ncyc_any` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
+| `UrsaNoExt.v`, `UrsaClock.v` | units that run on their own clock while the CPU executes: **`ursa_free_clock`** (default compiler, finite runs) | ✅ no admits, axioms checked by the build |
 | `UrsaDeviceLift.v` | lifting any simulation to programs next to devices: **`device_lift`**; `kasm_fsim` and `kasm_fsim_fast` are instances | ✅ no admits |
 | `UrsaBusPort.v`, `UrsaBusNet.v`, `UrsaPorts.v` | the bus port as part of the design, and its netlist: `port_tick`, `port_write`, **`ursa_ports`**, **`ursa_fast_ports`** | ✅ no admits |
 | `UrsaUnits.v`, `UrsaLink.v` | separately compiled modules with hardware: `ursa_correct_linked`, `ursa_fast_correct_linked` | ✅ no admits |

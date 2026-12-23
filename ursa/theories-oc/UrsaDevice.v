@@ -288,16 +288,20 @@ Inductive vtick_q (se: symtbl) : vdev -> c_query -> vdev -> Prop :=
       vtick f m (d u) x' ->
       vtick_q se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) (vupd d u x').
 
+(** The CPU reads and writes a unit's registers only while the unit is
+    ready: other accesses are refused, so that the system would be stuck.
+    That the stubs never make them is part of the proof. *)
 Inductive vanswer (se: symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
   | vanswer_read d k b sg u i m f:
       Genv.find_symbol se (mmio_read_ident k) = Some b ->
       H u = Some f ->
-      (Int.unsigned i = kreg_index KRstatus -> vready (d u)) ->
+      vready (d u) ->
       vanswer se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
                    (cr (vread (d u) (Int.unsigned i)) m) d
   | vanswer_write d k b sg u i v m f x':
       Genv.find_symbol se (mmio_write_ident k) = Some b ->
       H u = Some f ->
+      vready (d u) ->
       vwrite f (d u) (Int.unsigned i) v = Some x' ->
       vanswer se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: v :: nil) m)
                    (cr Vundef m) (vupd d u x').
@@ -309,13 +313,14 @@ Inductive vanswer_t (se: symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
   | vanswer_t_read d k b sg u i m f:
       Genv.find_symbol se (mmio_read_ident k) = Some b ->
       H u = Some f ->
-      (Int.unsigned i = kreg_index KRstatus -> vready (d u)) ->
+      vready (d u) ->
       Val.has_type (vread (d u) (Int.unsigned i)) (proj_xtype (xtype_of_kind k)) ->
       vanswer_t se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
                      (cr (vread (d u) (Int.unsigned i)) m) d
   | vanswer_t_write d k b sg u i v m f x':
       Genv.find_symbol se (mmio_write_ident k) = Some b ->
       H u = Some f ->
+      vready (d u) ->
       vwrite f (d u) (Int.unsigned i) v = Some x' ->
       vanswer_t se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: v :: nil) m)
                      (cr Vundef m) (vupd d u x').

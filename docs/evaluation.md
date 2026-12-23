@@ -23,7 +23,7 @@ Two precise points:
   memory access back to the CPU as an upcall over the bus: it loses to
   the CPU. With the verified optimizations (`-fhw-fast` and others) a unit
   does several operations per cycle and reads memory itself. Then we
-  estimate a win of 1.66× on long chains of hashes, and none on the
+  estimate a win of 1.63× on long chains of hashes, and none on the
   workloads of §4 ([performance.md](performance.md)). The evaluation is
   designed to show that progression (§6), so it is informative also where
   the hypothesis fails.

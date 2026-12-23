@@ -318,7 +318,7 @@ Proof.
     edestruct (answer_sim base designs OK se2 d2
                  (cq (Vptr b2 Ptrofs.zero) (mmio_read_sig k0) (Vint u :: Vint i :: nil) m2)
                  (cr (vread (d2 u) (Int.unsigned i)) m2) d2 k) as (k' & KA & KR').
-    { econstructor; eauto. intros I. rewrite <- (vready_inject _ _ _ (DI u)). auto. }
+    { econstructor; eauto. rewrite <- (vready_inject _ _ _ (DI u)). auto. }
     { exact KR. }
     exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2), k'.
     split; [|split].
@@ -336,7 +336,7 @@ Proof.
     edestruct (answer_sim base designs OK se2 d2
                  (cq (Vptr b2 Ptrofs.zero) (mmio_write_sig k0) (Vint u :: Vint i :: v2 :: nil) m2)
                  (cr Vundef m2) (vupd d2 u x2') k) as (k' & KA & KR').
-    { econstructor; eauto. }
+    { econstructor; eauto. rewrite <- (vready_inject _ _ _ (DI u)). auto. }
     { exact KR. }
     exists (asm_ret (mmio_write_sig k0) Vundef rs2, m2), k'.
     split; [|split].

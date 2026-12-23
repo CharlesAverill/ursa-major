@@ -116,12 +116,12 @@ The unit is compiled with verified options only: `-fhw-fast
 
 | | cycles per hash | clock | time per hash |
 |---|---|---|---|
-| Ursa Major, ECP5 FPGA | 48.3 | 60.3 MHz | **0.80 µs** |
+| Ursa Major, ECP5 FPGA | 48.3 | 59.1 MHz | **0.82 µs** |
 | Cortex-A53, OpenSSL's assembly | 1768 | 1.33 GHz | 1.33 µs |
 | Cortex-A53, `gcc -O3`, at best | 1776 | 1.33 GHz | 1.34 µs |
 | i7-9700K, `gcc -O3 -march=native` | 1303 | 4.7 GHz | 0.28 µs |
 
-So the unit is 1.66× faster than one core of the CPU that sits next to the
+So the unit is 1.63× faster than one core of the CPU that sits next to the
 FPGA on the KV260, and about 3× slower than a desktop CPU.
 
 Where the numbers come from:
@@ -130,7 +130,7 @@ Where the numbers come from:
   Verilog. The hashes agree with Python's `hashlib`.
 * **The unit's clock**: after place and route, with the register bus and
   memory adapter that `ursa-hwgen` generates for boards
-  (`ursa/perf/synth.sh`; 12,955 LUTs, 15% of an ECP5-85k). The KV260's
+  (`ursa/perf/synth.sh`; 11,264 LUTs, 13% of an ECP5-85k). The KV260's
   FPGA is faster, but we have not run its tools.
 * **OpenSSL's assembly**: 13 cycles per byte, from the header of its
   `keccak1600-armv8.pl`, times 136 bytes per block.
@@ -162,15 +162,15 @@ history" is a chain with such checkpoints (of SHA-256). The unit does not
 return: it stops for the call, and goes on.
 
 A call takes 19 bus accesses (8 reads, 11 writes) and four stores, about
-3.5 µs at 150 ns each (an estimate, as above). The unit runs at 63.1 MHz
-(13,593 LUTs).
+3.5 µs at 150 ns each (an estimate, as above). The unit runs at 64.0 MHz
+(12,577 LUTs).
 
 | hashes per checkpoint | cycles per hash | time per hash, calls included | against the A53 (1.33 µs) |
 |---|---|---|---|
 | 1 | 61.0 | 4.4 µs | 0.30× |
-| 10 | 49.3 | 1.13 µs | 1.18× |
-| 100 | 48.1 | 0.80 µs | 1.67× |
-| 1000 | 48.0 | 0.76 µs | 1.74× |
+| 10 | 49.3 | 1.12 µs | 1.19× |
+| 100 | 48.1 | 0.79 µs | 1.69× |
+| 1000 | 48.0 | 0.75 µs | 1.77× |
 
 The time that the CPU takes to print is left out on both sides. So on this
 estimate the calls pay off from about 7 hashes (300 cycles of the unit)
