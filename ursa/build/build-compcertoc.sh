@@ -108,6 +108,11 @@ if [ -f UrsaCircuitsWhole.v ]; then
   check_axioms ursa_fast_circuits_whole_flat UrsaCircuitsWhole "$work/choice-allowed-fast.txt"
   fast="$fast; circuit-level theorems checked"
 fi
+# What the units ask the CPU for.
+if [ -f UrsaNative.v ]; then
+  check_axioms unit_upcall UrsaNative "$src/ursa/build/allowed-axioms.txt"
+  check_axioms fast_unit_upcall UrsaNative "$work/allowed-fast.txt"
+fi
 
 echo "CompCertOC proofs checked; ursa_correct axioms: $(wc -l <"$work/AxiomCheck.ursa_correct") allowed$fast (log: $log)" >"$stamp"
 # The rules that use the checked theories depend on this stamp: it changes

@@ -70,7 +70,7 @@ let fun_inline_analysis id io fn =
    functions are inlined into them, so that a call is not an upcall to
    the CPU.  Excluded: hardware functions themselves (they must stay
    calls, to reach their unit), recursive functions, functions of more
-   than [hw_inline_max ()] (-fhw-inline-size, 400) RTL instructions or 8 times that with their callees inlined, functions with loops (a loop
+   than [hw_inline_max ()] (-fhw-inline-size, 400) RTL instructions or 4 times that with their callees inlined, functions with loops (a loop
    runs faster on the CPU than in a unit), and functions with an
    instruction the unit would hand back to the CPU (an operation without
    hardware, a builtin, a call to a function not inlined; a load, a store
@@ -137,7 +137,7 @@ let hw_inline_analysis (p: program) =
       reach c in
     (* [c] can be inlined, and so can everything it calls *)
     (* the size of [c] with its callees inlined, each call site
-       counting: no function grows past 8 times -fhw-inline-size (a call
+       counting: no function grows past 4 times -fhw-inline-size (a call
        tree inlined whole can be tens of thousands of instructions, and
        the unit's build time grows with it) *)
     let expanded = Hashtbl.create 17 in
@@ -159,7 +159,7 @@ let hw_inline_analysis (p: program) =
             not (Ursaaux.is_hardware_function c) &&
             match Hashtbl.find_opt funs c with
             | Some g -> friendly g && not (recursive c) && List.for_all ok (callees g)
-                        && exp_size c <= 8 * hw_inline_max ()
+                        && exp_size c <= 4 * hw_inline_max ()
             | None -> false in
           if not b && Sys.getenv_opt "URSA_HW_INLINE_DEBUG" <> None then begin
             let name = Camlcoq.extern_atom c in
@@ -188,11 +188,13 @@ let hw_inline_analysis (p: program) =
        smallest expansions first, until it is spent (the others stay
        calls) *)
     let root f =
-      let budget = ref (8 * hw_inline_max () - size f) in
+      let budget = ref (4 * hw_inline_max () - size f) in
       let sites = List.filter ok (callees f) in
-      let sites = List.stable_sort (fun a b -> compare (exp_size a) (exp_size b)) sites in
+      (* a function is inlined at all its call sites or at none *)
+      let cost c = exp_size c * List.length (List.filter ((=) c) sites) in
+      let cs = List.stable_sort (fun a b -> compare (cost a) (cost b)) (List.sort_uniq compare sites) in
       List.iter (fun c ->
-          let n = exp_size c in
+          let n = cost c in
           if Hashtbl.mem hw_inline_set c then budget := !budget - n
           else if n <= !budget then begin
             budget := !budget - n;
@@ -200,7 +202,7 @@ let hw_inline_analysis (p: program) =
             match Hashtbl.find_opt funs c with Some g -> visit g | None -> ()
           end else if Sys.getenv_opt "URSA_HW_INLINE_DEBUG" <> None then
             Printf.eprintf "hw-inline: %s: over the budget of its caller\n%!" (Camlcoq.extern_atom c))
-        sites in
+        cs in
     Hashtbl.iter (fun id f -> if Ursaaux.is_hardware_function id then root f) funs
   end
 

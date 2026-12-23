@@ -226,9 +226,9 @@ let try_loop g orig entry h latch =
              walk ch in
            (match sim 0 with
             (* many small loops (inlined callees) add up: the function
-               stays under 4 times the budget as a whole *)
+               stays under twice the budget as a whole *)
             | Some (trip, b_exit) when (trip + 1) * size <= !budget
-                                       && List.length g.rpo + trip * size <= 4 * !budget ->
+                                       && List.length g.rpo + trip * size <= 2 * !budget ->
                 let stay = posi (stay_if (not b_exit)) in
                 let next = ref (1 + List.fold_left max 0
                                   (List.map (fun (n, _) -> posi n) (PTree.elements g.code))) in

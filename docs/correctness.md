@@ -1166,10 +1166,15 @@ Remaining obligations on this side:
 
 ## 5b. What the theorem does not say
 
-* **Nothing about speed or usefulness.** A unit may hand any instruction
-  back to the CPU. A compiler whose units hand back all of them would
-  satisfy the same theorem. How much runs in hardware is measured
-  (performance.md, fuzzing.md).
+* **Nothing about speed or usefulness.** A compiler whose units hand
+  every instruction back to the CPU would satisfy the same theorem. That
+  Ursa's units do not is a separate one (`UrsaNative.v`): a unit asks the
+  CPU only for calls, builtins, the operations without a translation to
+  hardware and, by default, loads and stores (`unit_upcall`,
+  `fast_unit_upcall`), so a function without these runs in hardware
+  completely (`unit_native`, `fast_unit_native`). With `-fhw-fast`,
+  loads run in the unit, and the memory adapter does the stores. How
+  fast it all is is measured (performance.md).
 * **Nothing about overlap.** The CPU waits while a unit runs. The timing
   in `ursa_bus_whole` is that of the units' answers.
 * **The forward theorems alone** (`ursa_correct`, `ursa_fast_correct`)
@@ -1312,6 +1317,7 @@ files above have copies there):
 | `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole`**, **`ursa_fast_circuits_whole`**, `circuits_have_room` | ✅ no admits, axioms checked by the build |
 | `UrsaNetlist.v` | a clock cycle is what the gates of Kôika's netlist compute: `kcyc_ncyc`, `ncyc_any` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
+| `UrsaNative.v` | what a unit asks the CPU for: `unit_upcall`, `fast_unit_upcall` | ✅ no admits |
 | `UrsaAdapterRef.v` | an adapter that satisfies `adapter_ok`: `adapter_ref_ok` | ✅ no admits |
 | `UrsaLayout.v` | the memories of a run are realized: `whole_run_realizes`, `enough_addresses` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapter.v`, `UrsaXtick.v`, `UrsaKAsmStore.v` | the adapter; the unit's step with loads, stores and floating point; replies with a changed memory | ✅ no admits |
