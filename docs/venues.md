@@ -82,7 +82,7 @@ A reviewer will say these, so the paper should say them first.
   loads in one cycle, and Ursa needs 3.7× the LUTs. Of the 27 PolyBench
   designs, 5 don't route.
 - **A benefit from upcalls or shared memory**, other than accepting more
-  programs. How many more is not measured (below).
+  programs (counted below).
 - **A verified system on a board.** The CPU is CompCert's assembly
   semantics. The bus, the memory system, the FPU and the Verilog printer are
   trusted, and the boards have ARM or RISC-V cores.
@@ -110,7 +110,7 @@ This is a choice for the author. The theorems are the same in both.
 | Rejection that the reader has in mind | "Why split a program?" | "What does an HLS compiler do with a call to `printf`?" It refuses the program |
 | Objections it answers | "It is only another HLS" | "Upcalls only accept more programs": that is the claim. "No workload wins": a fallback has to be correct, and cheap when it is not used |
 | Objections it does not answer | No proved setting is shown to be useful. The CPU isn't verified. ARM and RISC-V aren't covered end to end | The hardware is compared as HLS: Bambu is 2.3× faster on SHA-3, and Vericert's memory is in its theorem. Inlining removes many calls, so the need for a fallback has to be shown |
-| What it still needs | A workload where the split pays, on a board; best with the CPU of the theorem | The count below. The cost of a fallback as a function of how often it is used (the checkpoint table in [performance.md](performance.md) is a start, by estimate). Units that route and are not 4× larger |
+| What it still needs | A workload where the split pays, on a board; best with the CPU of the theorem | The cost of a fallback as a function of how often it is used (the checkpoint table in [performance.md](performance.md) is a start, by estimate). Units that route and are not 4× larger |
 
 ### Evidence for the fallback
 
@@ -137,41 +137,21 @@ What there is:
   [comparison](../comparison/README.md). For the 4 from TACLeBench the reason
   is globals; it is not calls to software for any of the 8.
 
-What speaks against it: Bambu compiles all 8 kernels without a CPU. With
-enough inlining only volatile accesses and a few calls are left. And 12
-functions chosen to suit hardware are not a sample of C.
+- **The count over the corpus** ([evaluation.md](evaluation.md) §8): 1573
+  functions, one at a time. With `-fhw-fast` and inlining, 750 (48%) run in
+  hardware completely. If every call could be inlined, 598 (38%) would still
+  stop for the CPU, and 223 (14%) for something that needs software: input
+  and output, recursion, function pointers, `malloc`. Vericert accepts 118.
 
-**What is missing** is the count over the corpus: how many of its functions
-a compiler without upcalls would refuse, and for what. The fuzzing results
-record only whether the output was right. But the compiler writes the
-answer: a unit's `.kir` file has an `upcall-kind` for each instruction that
-the CPU does. No simulator is needed, so it is one compilation per source
-file (or per function, see below), with the include paths of `corpus.py`:
+What speaks against it:
 
-```sh
-# writes FILE.kir; URSA_HWGEN=/bin/true skips the simulation model
-URSA_HWGEN=/bin/true ccomp -S -fall '-fhardware-functions=*' FLAGS FILE.c
-grep -E '^ ?\((name|upcall-kind|store) ' FILE.kir
-```
-
-- With `FLAGS` = `-fhw-fast`, a function with no `upcall-kind` line runs in
-  hardware completely. The others need the CPU: `call`, `builtin` (volatile
-  accesses among them), or `op`. Leave out an `op` that is the address of a
-  global or of the frame, which another compiler would have as a constant
-  (the `upcall-desc` line shows it).
-- An HLS compiler inlines calls, so that count is too high. Hardware
-  functions are never inlined, so the fair count takes one function at a
-  time, not `*`, with `-fhw-fast -fhw-inline -fhw-inline-loops
-  -fhw-inline-size=2000`. What is left is recursion, function pointers,
-  library functions and what is too large.
-- With no `FLAGS`, `load` and `store` show the functions that touch memory
-  other than through the stack pointer. This is an upper bound for shared
-  memory: an array in the frame is accessed through a register.
-- Weigh the count by function and by program, and say how many upcalls are
-  executed (`URSA_STATS`): a function whose only call is an error path is
-  the best case for a fallback.
-
-The commands were tried on `ursa/tests/unit/calls.c` only.
+- Bambu compiles all 8 kernels without a CPU.
+- Most of what Vericert refuses is addresses and operations, not calls. So the
+  count supports "accepts nearly any C function" more than it supports the
+  upcalls as such.
+- A function that needs the CPU needs it in nearly every call (96 of 103
+  functions that were run). The fallback makes such a function correct, not
+  fast.
 
 ## Tier 1: best fit
 
