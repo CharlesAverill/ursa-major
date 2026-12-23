@@ -18,6 +18,7 @@ but `-fhw-memport` and its FPU ports, which are off unless asked for
 |---|---|---|
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
+| `ursa_one_memory` | the hardware, and the hardware with one flat array of bytes for the CPU and the units | whole programs, finite runs |
 | `ursa_circuits` | CompCert C, and the assembly next to the circuits, clocked while the CPU waits | whole programs, all behaviors |
 | `ursa_program` | the same, next to the units' specification | whole programs, all behaviors |
 | `ursa_timing` | the assembly next to the units' specification, for any two delays of the hardware | whole programs, all behaviors |
@@ -44,12 +45,18 @@ The system has two clocks, as the printed wrapper does. Default units run on the
 own, at any moment. Those of `-fhw-fast` read memory in their cycles, and
 have them only while the CPU waits for their status.
 
-**The memory assumption** (`memory_assumption`) is a premise only of
-`-fhw-fast`: what a unit loads are the bytes of a flat memory that holds the
-CPU's, and its floating-point results are CompCert's. There is an adapter for
-which it holds
-(`memory_assumption_holds`), so the theorems are not empty. Default units ask
-the CPU for every access, and their theorems assume nothing about memory.
+**Memory.** No theorem has a premise about it. That is not because nothing is
+assumed: what the units find in memory is part of the hardware's model, where
+one can read it. Default units ask the CPU for every access. A unit of
+`-fhw-fast` gets answers in its clock cycles, any that are right about the
+CPU's memory at that moment (`adapter_ok`): the bytes that the program stored,
+anything for undefined ones, and CompCert's floating-point results.
+
+`ursa_one_memory` (`UrsaOneMemory.v`) says what that takes: one flat array of
+bytes. The units load from it, and their stores write the bits of their
+registers to it. If the CPU's stores get there, and the CPU has no other copy,
+then it holds the CPU's memory after every step, also after the units' stores.
+That a board's memory system does this is trusted (§6).
 
 The sections below are about how these are proved, for each of the two
 compilers first (`ursa_correct`, `ursa_fast_correct`, and so on).
@@ -793,28 +800,26 @@ the target:
   behavior, which CompCert proves with the axiom of choice
   (`constructive_indefinite_description`). So do the theorems built on
   them, and `ursa_timing`. The simulations and `ursa_program` don't need it.
-* **For `-fhw-fast`, the memory and the FPU.** The circuits get loads and
-  floating-point results from an adapter, which the theorems leave open:
-  they hold for any adapter that answers correctly (`adapter_ok`).
-  `ursa_fast_circuits_whole_flat` says what that takes of a real memory
-  (`UrsaFlat.v`):
+* **For `-fhw-fast`, the memory and the FPU.** In a cycle the circuits get
+  loads and floating-point results from an adapter: any answers that are right
+  about the memory of that cycle (`adapter_ok`). There always are some
+  (`UrsaAdapterRef.adapter_ref_ok`). Undefined bytes can be anything, and
+  differ from one cycle to the next. What that takes of a real memory
+  (`UrsaFlat.v`, `flat_memory_answers`):
   - the hardware reads a flat array of bytes, at the addresses it
     computes, and the bytes are those of the CPU's memory (`image`): the
     blocks at their addresses, integers and floats in little-endian
     order, and pointers as their addresses;
   - floating-point results are CompCert's, to the bit.
 
-  That such an adapter is correct is proved (`flat_adapter_ok`), and also
-  that a store of the CPU, which writes the bytes of its value, keeps the
-  flat memory an image of the CPU's (`image_store`), as do allocation and
-  release (`image_alloc`, `image_free`).
-  The other direction is `UrsaCoherence.unit_store`: a store of a unit writes
-  the low bytes of the word in its register at the address in its register,
-  and the flat memory is then an image of the CPU's memory after
-  CompCert's store. So the CPU's later loads find it (`flat_load`). So the assumption about the
-  memory system is that a load of the unit sees the bytes of the CPU's
-  earlier stores, at the same addresses. The default units don't use the
-  adapter.
+  A store of the CPU, which writes the bytes of its value, keeps the flat
+  memory an image of the CPU's (`image_store`), as do allocation and
+  release (`image_alloc`, `image_free`). So does a store of a unit, which
+  writes the low bytes of the word in its register at the address in its
+  register (`UrsaCoherence.unit_store`), so the CPU's later loads find it
+  (`flat_load`). `UrsaOneMemory.v` puts this array into the hardware's state
+  (`mstep`) and proves it for whole runs (`ursa_one_memory`). What is assumed
+  there is that after a step of the CPU the array holds the CPU's memory.
 * **Which value a read returns.** A circuit's register holds bits, and
   CompCert's assembly semantics works on values: the bits of a pointer
   are also those of an integer. The system records, for each register,
@@ -1192,8 +1197,8 @@ not change.
     part of the state that expressions read (`KRext f a b`), so the
     evaluation functions and the proofs about them keep their types. It
     converts to a Kôika external function call (`KIRtoKoika.ext_ok`).
-  - `UrsaAdapter.adapter` is any function. A circuit is constrained only
-    in cycles where the adapter is right about the memory (`adapter_ok`):
+  - The adapter can give any answers that are right about the memory of the
+    cycle (`UrsaAdapter.adapter_ok`):
     a load answers bytes that encode the value CompCert loads, a
     floating-point request the result of CompCert's operation. This
     treats the memory as `realizes` treats the pointer encoding, so no
@@ -1453,7 +1458,8 @@ about programs of one file.
   recursion) is covered (§3.3).
 * For `-fhw-fast`, the memory and the floating-point unit that answer the
   circuits. What the memory has to do is stated and is small (§3b,
-  `UrsaFlat.v`): a unit's loads see the CPU's earlier stores, at the same
+  `UrsaOneMemory.v`): a unit's loads see the CPU's earlier stores, and the
+  CPU's loads see the unit's, at the same
   addresses. That a board does it is trusted: caches and the ordering of
   memory accesses are not modeled. Nor is the translation of the CPU's virtual
   addresses, which the unit gets, to the addresses of the memory's bus:
@@ -1529,7 +1535,8 @@ files above have copies there):
 | `UrsaNetlist.v` | a clock cycle is what the gates of Kôika's netlist compute: `kcyc_ncyc`, `ncyc_any` | ✅ no admits |
 | `UrsaCoherence.v` | a unit's store writes its registers' bits, and the flat memory still holds the CPU's: `unit_store`, `flat_load` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
-| `UrsaTheorem.v` | one theorem of each kind for every setting: **`ursa_open`**, `ursa_linked`, `ursa_backward`, `ursa_program`, **`ursa_circuits`**; `memory_assumption_holds` | ✅ no admits, axioms checked by the build |
+| `UrsaTheorem.v` | one theorem of each kind for every setting: **`ursa_open`**, `ursa_linked`, `ursa_backward`, `ursa_program`, **`ursa_circuits`**; `flat_memory_answers` | ✅ no admits, axioms checked by the build |
+| `UrsaOneMemory.v` | the hardware with one flat memory for the CPU and the units: **`ursa_one_memory`** | ✅ no admits, axioms checked by the build |
 | `UrsaRuns.v`, `UrsaMain.v` | the netlists with their ports and clock, next to the CPU: **`ursa_hardware`** (every setting, finite runs), **`ursa_hardware_endless`** (infinite runs, fair clocks) | ✅ no admits, axioms checked by the build |
 | `UrsaNoExt.v`, `UrsaClock.v` | units that run on their own clock while the CPU executes: **`ursa_free_clock`** (default compiler, finite runs) | ✅ no admits, axioms checked by the build |
 | `UrsaDeviceLift.v` | lifting any simulation to programs next to devices: **`device_lift`**; `kasm_fsim` and `kasm_fsim_fast` are instances | ✅ no admits |

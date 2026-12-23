@@ -96,8 +96,6 @@ Qed.
 
 Section SYSTEM.
 
-Context {AD: Adapter}.
-
 Variable base: Values.block -> Z.
 Variable designs: list (kdesign * RTL.function).
 Variable tick2: Genv.symtbl -> vdev -> c_query -> vdev -> Prop.
@@ -160,24 +158,25 @@ Variable fits: mem -> Prop.
 Hypothesis fits_ok: forall m, realizes base m -> fits m.
 Hypothesis ans_shrinks: forall se d q r d', ans2 se d q r d' -> shrinks (cq_mem q) (cr_mem r).
 Hypothesis tick_ok: forall d q d' k,
-  tick2 se d q d' -> R d k -> fits (cq_mem q) -> exists k', ktick_x base designs se k q k' /\ R d' k'.
+  tick2 se d q d' -> R d k -> fits (cq_mem q) ->
+  (exists k', ktick_x base designs se k q k') /\ (forall k', ktick_x base designs se k q k' -> R d' k').
 Hypothesis ans_keeps: forall d q r d' k k',
   ans2 se d q r d' -> kanswer base designs se k q r k' -> R d k -> R d' k'.
 Hypothesis init_ok: forall k, UrsaLayer3.kinit designs k -> R (fun _ => vreset) k.
 (** The rule of a unit whose clock ticks does not abort. *)
-Hypothesis tick_runs: forall d d' k b sg u i m kd f e,
+Hypothesis tick_runs: forall d d' k b sg u i m kd f e xt, adapter_ok base m xt ->
   tick2 se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) d' -> R d k -> fits m ->
   dunit_of designs u = Some (kd, f) -> k u = existT _ kd e ->
-  exists st, krel kd st e /\ kcycle (kreg_width kd) (kd_rule kd) (with_ext (adapter base m) st) <> None.
+  exists st, krel kd st e /\ kcycle (kreg_width kd) (kd_rule kd) (with_ext xt st) <> None.
 
 Lemma ported_tick d d' k q k': ktick_x base designs se k q k' -> tick2 se d q d' -> R d k -> fits (cq_mem q) -> ported k -> ported k'.
 Proof.
   intros X T REL F PK. inv X. cbn [cq_mem] in F.
-  match goal with D: dunit_of _ _ = Some (?kd, _) |- _ => pose proof (BOK _ _ (dunit_of_in _ _ _ _ D)) as OK;
+  match goal with D: dunit_of _ _ = Some (?kd, _), AO: adapter_ok _ _ _ |- _ => pose proof (BOK _ _ (dunit_of_in _ _ _ _ D)) as OK;
     destruct (PK _ _ _ D) as (l & e & KU & PR); eapply ported_upd; eauto;
-    destruct (tick_runs _ _ _ _ _ _ _ _ _ _ _ T REL F D KU) as (st & RD & NA) end.
+    destruct (tick_runs _ _ _ _ _ _ _ _ _ _ _ xt AO T REL F D KU) as (st & RD & NA) end.
   rewrite KU. unfold ncycu. cbn [projT1 projT2].
-  exists (l ++ words (w_tick 0) 0 (adapter base m) :: nil). eexists. split; [reflexivity|].
+  exists (l ++ words (w_tick 0) 0 xt :: nil). eexists. split; [reflexivity|].
   rewrite prun_app. cbn [prun fold_left]. eapply port_tick; eauto. unfold ix; lia.
 Qed.
 
@@ -240,7 +239,7 @@ Qed.
 
 (** The compiler's units, whenever they pass [bus_ok], which ursa-hwgen
     checks. *)
-Theorem ursa_ports {ADP: Adapter} p asm designs base lib p1 o s d k o':
+Theorem ursa_ports p asm designs base lib p1 o s d k o':
   transf_c_program_hw p = OK (asm, designs) ->
   (forall kd f, In (kd, f) designs -> bus_ok kd = true) ->
   let H := units_of designs in
@@ -259,24 +258,24 @@ Proof.
   - intros. eapply tick_ok_d; eauto.
   - intros. eapply ans_keeps_d; eauto.
   - intros. eapply init_ok_d; eauto.
-  - intros d0 d' k0 b sg u i m kd f e TK REL REAL D KU. subst H. inv TK.
+  - intros d0 d' k0 b sg u i m kd f e xt _ TK REL REAL D KU. subst H. inv TK.
     match goal with U: units_of _ _ = Some _ |- _ => destruct (units_of_dunit _ _ _ U) as (kd1 & D1); rewrite D in D1; inv D1 end.
     destruct (OKD _ _ (dunit_of_in _ _ _ _ D)) as (KD & B). destruct (REL _ _ _ D) as (e1 & st & KU1 & E & KR).
     assert (RD: krel (projT1 (k0 u)) st (projT2 (k0 u))) by (rewrite KU1; exact KR). rewrite KU in RD. cbn [projT1 projT2] in RD.
     exists st. split; [exact RD|].
     match goal with V: vtick ?f1 ?m1 ?x1 ?x2, D0: dunit_of _ _ = Some (?kd, _) |- _ =>
-      destruct (unit_tick base (kd_name kd) f1 B m1 x1 x2 _ REAL V (unit_enc_ext base f1 (adapter base m) (d0 u) st E)) as (s1 & K & _) end.
+      destruct (unit_tick base (kd_name kd) f1 B m1 x1 x2 _ REAL V (unit_enc_ext base f1 xt (d0 u) st E)) as (s1 & K & _) end.
     rewrite KD, K. discriminate.
 Qed.
 
 (** The rule of a fast unit does not abort in a cycle that its
     specification allows. *)
-Lemma fast_tick_runs {ADP: Adapter} base opts designs se0 d0 d' k0 b sg u i m kd f e:
+Lemma fast_tick_runs base opts designs se0 d0 d' k0 b sg u i m kd f e xt:
   o_memport opts = false -> o_fports opts = O -> designs_ok_fast opts designs ->
-  adapter_ok base m (adapter base m) ->
+  adapter_ok base m xt ->
   vtick_qf opts (units_of designs) se0 d0 (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) d' ->
   kdev_rel base designs d0 k0 -> realizes base m -> dunit_of designs u = Some (kd, f) -> k0 u = existT _ kd e ->
-  exists st, krel kd st e /\ kcycle (kreg_width kd) (kd_rule kd) (with_ext (adapter base m) st) <> None.
+  exists st, krel kd st e /\ kcycle (kreg_width kd) (kd_rule kd) (with_ext xt st) <> None.
 Proof.
   intros NOMEM NOFPU OKF ADOK TK REL REAL D KU. inv TK.
     match goal with U: units_of _ _ = Some _ |- _ => destruct (units_of_dunit _ _ _ U) as (kd1 & D1); rewrite D in D1; inv D1 end.
@@ -284,25 +283,24 @@ Proof.
   assert (RD: krel (projT1 (k0 u)) st (projT2 (k0 u))) by (rewrite KU1; exact KR). rewrite KU in RD. cbn [projT1 projT2] in RD.
   exists st. split; [exact RD|].
   match goal with V: vfast_of _ ?f1 ?m1 ?x1 ?x2, D0: dunit_of _ _ = Some (?kd, _) |- _ =>
-    destruct (fast_design_vfast_n opts NOMEM NOFPU f1 CK base (kd_name kd) B (with_ext (adapter base m) st) m1 x1 x2
+    destruct (fast_design_vfast_n opts NOMEM NOFPU f1 CK base (kd_name kd) B (with_ext xt st) m1 x1 x2
                 (unit_enc_ext _ _ _ _ _ (proj1 (unit_enc_fast _ _ _ _) E)) REAL ADOK V) as (s1 & K & _) end.
   rewrite KD, K. discriminate.
 Qed.
 
-Theorem ursa_fast_ports {ADP: Adapter} opts p asm designs base lib p1 o s d k o':
+Theorem ursa_fast_ports opts p asm designs base lib p1 o s d k o':
   o_memport opts = false -> o_fports opts = O ->
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
   (forall kd f, In (kd, f) designs -> bus_ok kd = true) ->
-  (forall m, realizes base m -> adapter_ok base m (adapter base m)) ->
   let H := units_of designs in
   reachable base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o (s, (d, k), o') -> ported designs k.
 Proof.
-  intros NOMEM NOFPU T BOK AOK H RE.
+  intros NOMEM NOFPU T BOK H RE.
   destruct (transf_c_program_hw_fast_inv opts NOMEM _ _ _ T)
     as (? & p2 & p3 & p4 & p5 & p6 & p6' & p6u & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
   assert (S: ursa_split_fast opts p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
   destruct (ursa_split_fast_designs opts p14 tp designs S) as [OKF WF].
-  eapply ports_reach with (fits := fun m => realizes base m /\ adapter_ok base m (adapter base m)); [exact BOK | | | | | | | | | exact RE].
+  eapply ports_reach with (fits := realizes base); [exact BOK | | | | | | | | | exact RE].
   - intros kd f IN. destruct (OKF kd f IN) as (KD & _). rewrite KD.
     change (1 <= fast_pcw opts f)%nat. unfold fast_pcw, memo2. pose proof (pc_width_pos f). lia.
   - intros u kd f i b sg l m r d0 d' D AN. eapply fast_on; eauto. eapply dunit_of_in; eauto.
@@ -311,5 +309,5 @@ Proof.
   - intros. eapply tick_ok_f; eauto.
   - intros. eapply ans_keeps_f; eauto.
   - intros. eapply init_ok_f; eauto.
-  - intros d0 d' k0 b sg u i m kd f e TK REL [REAL ADOK] D KU. exact (fast_tick_runs base opts designs _ _ _ _ _ _ _ _ _ _ _ _ NOMEM NOFPU OKF ADOK TK REL REAL D KU).
+  - intros d0 d' k0 b sg u i m kd f e xt ADOK TK REL REAL D KU. exact (fast_tick_runs base opts designs _ _ _ _ _ _ _ _ _ _ _ _ xt NOMEM NOFPU OKF ADOK TK REL REAL D KU).
 Qed.

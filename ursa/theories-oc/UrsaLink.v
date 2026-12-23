@@ -33,8 +33,6 @@ Local Open Scope Z_scope.
 
 Section PRODUCT.
 
-Context {AD: Adapter}.
-
 Variable base: Values.block -> Z.
 Variable designs: list (kdesign * RTL.function).
 
@@ -236,7 +234,7 @@ End PRODUCT.
 Definition unit_names (designs: list (kdesign * RTL.function)) : list ident :=
   List.map (fun d => kd_name (fst d)) designs.
 
-Theorem ursa_correct_linked {AD: Adapter} p1 p2 asm1 asm2 asm designs1 designs2:
+Theorem ursa_correct_linked p1 p2 asm1 asm2 asm designs1 designs2:
   transf_c_program_hw p1 = OK (asm1, designs1) ->
   transf_c_program_hw p2 = OK (asm2, designs2) ->
   link asm1 asm2 = Some asm ->
@@ -268,7 +266,7 @@ Proof.
   intros base. eapply linked_fsim; eauto.
 Qed.
 
-Theorem ursa_fast_correct_linked {AD: Adapter} opts p1 p2 asm1 asm2 asm designs1 designs2:
+Theorem ursa_fast_correct_linked opts p1 p2 asm1 asm2 asm designs1 designs2:
   o_memport opts = false -> o_fports opts = O ->
   transf_c_program_hw_fast opts p1 = OK (asm1, designs1) ->
   transf_c_program_hw_fast opts p2 = OK (asm2, designs2) ->
@@ -278,7 +276,7 @@ Theorem ursa_fast_correct_linked {AD: Adapter} opts p1 p2 asm1 asm2 asm designs1
   exists c1 c2 spec,
     SimplExpr.transl_program p1 = OK c1 /\ SimplExpr.transl_program p2 = OK c2 /\
     HCompBig.compose (reserve_mmio (Clight.semantics1 c1)) (reserve_mmio (Clight.semantics1 c2)) = Some spec /\
-    forall base, (forall m, realizes base m -> adapter_ok base m (adapter base m)) ->
+    forall base,
     GS.forward_simulation (cc_front @ cc_unit_world (wt_c @ cc_ready)%cc @ cc_compcert_k base (designs1 ++ designs2))
       spec (kproduct_asm base (designs1 ++ designs2) (Asm.semantics asm)).
 Proof.
@@ -298,14 +296,7 @@ Proof.
   destruct (UrsaFastEnd.ursa_fast_correct_in opts NOMEM NOFPU _ _ _ T1) as (c1 & C1 & F1).
   destruct (UrsaFastEnd.ursa_fast_correct_in opts NOMEM NOFPU _ _ _ T2) as (c2 & C2 & F2).
   specialize (F1 _ H1 M1). specialize (F2 _ H2 M2).
-  (* that the sources compose does not depend on the adapter: take the reference one *)
-  assert (SPEC: exists spec, HCompBig.compose (reserve_mmio (Clight.semantics1 c1)) (reserve_mmio (Clight.semantics1 c2)) = Some spec).
-  { destruct (UrsaFastEnd.ursa_fast_correct_in (AD := adapter_ref) opts NOMEM NOFPU _ _ _ T1) as (c1' & C1' & G1).
-    destruct (UrsaFastEnd.ursa_fast_correct_in (AD := adapter_ref) opts NOMEM NOFPU _ _ _ T2) as (c2' & C2' & G2).
-    rewrite C1 in C1'. inv C1'. rewrite C2 in C2'. inv C2'.
-    exact (linked_spec_exists (AD := adapter_ref) (fun _ => 0) _ _ _ _ _ _ _ LK
-             (G1 _ H1 M1 _ (fun m => adapter_ref_ok _ m)) (G2 _ H2 M2 _ (fun m => adapter_ref_ok _ m))). }
-  destruct SPEC as (spec & SP).
+  destruct (linked_spec_exists (fun _ => 0) _ _ _ _ _ _ _ LK (F1 _) (F2 _)) as (spec & SP).
   exists c1, c2, spec. split; [exact C1|]. split; [exact C2|]. split; [exact SP|].
-  intros base AOK. eapply linked_fsim; eauto.
+  intros base. eapply linked_fsim; eauto.
 Qed.

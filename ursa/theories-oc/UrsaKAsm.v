@@ -60,8 +60,6 @@ Inductive mmio_asm (se: Genv.symtbl) : query Asm.li_asm -> Prop :=
 
 Section KASM.
 
-Context {AD: Adapter}.
-
 Variable base: block -> Z.
 Variable designs: list (kdesign * RTL.function).
 

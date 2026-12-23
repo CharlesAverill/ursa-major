@@ -13,7 +13,7 @@ Require Import Coqlib Maps Errors AST Integers Floats Values Memory Globalenvs E
 Require Import Op Registers RTL LanguageInterface Smallstep.
 Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice UrsaCircuit UrsaUnit UrsaSplitproof UrsaLayer2.
 Require KoikaUnit.
-Require Import UrsaAdapter.
+Require Import UrsaAdapter UrsaAdapterRef.
 Require Invariant.
 From Stdlib Require Import Classical.
 
@@ -60,8 +60,6 @@ Qed.
 
 Section KDEVICE.
 
-Context {AD: Adapter}.
-
 Variable base: block -> Z.
 Notation enc := (encodes (penc base)).
 Variable designs: list (kdesign * function).
@@ -80,7 +78,7 @@ Inductive ktick (se: symtbl) : kdev -> c_query -> kdev -> Prop :=
       dunit_of designs u = Some (kd, f) ->
       Int.unsigned i = kreg_index KRstatus ->
       ~ kready (k u) ->
-      (realizes base m -> ku' = kcycu (adapter base m) (k u)) ->
+      (realizes base m -> exists xt, adapter_ok base m xt /\ ku' = kcycu xt (k u)) ->
       ktick se k (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) (kupd k u ku').
 
 (** Reads of registers the unit does not have return anything. *)
@@ -182,12 +180,12 @@ Proof.
   assert (W := WF kd f (dunit_of_in _ _ _ _ D)).
   destruct (R u kd f D) as (e & st & KU & E & REL).
   assert (E': exists st' e', unit_enc base f x' st' /\ KoikaUnit.krel kd st' e' /\
-                (realizes base m -> existT _ kd e' = kcycu (adapter base m) (k u))).
+                (realizes base m -> exists xt, adapter_ok base m xt /\ existT _ kd e' = kcycu xt (k u))).
   { destruct (classic (realizes base m)) as [REAL|NREAL].
-    - destruct (unit_tick base (kd_name kd) f B m (d u) x' _ REAL H3 (unit_enc_ext base f (adapter base m) (d u) st E)) as (s & K & E2).
-      exists s, (KoikaUnit.kcyc kd (adapter base m) e). split; [auto|]. split.
+    - destruct (unit_tick base (kd_name kd) f B m (d u) x' _ REAL H3 (unit_enc_ext base f (adapter_ref base m) (d u) st E)) as (s & K & E2).
+      exists s, (KoikaUnit.kcyc kd (adapter_ref base m) e). split; [auto|]. split.
       + eapply KoikaUnit.krel_cycle; [exact W | rewrite KD; exact K | reflexivity | apply krel_ext; exact REL].
-      + intros _. rewrite KU. reflexivity.
+      + intros _. exists (adapter_ref base m). split; [exact (adapter_ref_ok base m REAL) | rewrite KU; reflexivity].
     - assert (RNG: vranges f x') by (eapply vtick_ranges; eauto; eapply unit_enc_ranges; eauto).
       exists (canon base x'), (KoikaUnit.kenc kd (canon base x')). split; [apply canon_enc; auto|].
       split; [|contradiction].

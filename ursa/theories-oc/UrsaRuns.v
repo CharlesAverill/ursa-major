@@ -298,8 +298,6 @@ End SILENT.
 
 Section RUNS.
 
-Context {AD: Adapter}.
-
 Variable base: Values.block -> Z.
 Variable designs: list (kdesign * RTL.function).
 Variable tick2: Genv.symtbl -> vdev -> c_query -> vdev -> Prop.

@@ -60,8 +60,6 @@ Local Open Scope Z_scope.
 
 Section FREE.
 
-Context {AD: Adapter}.
-
 Variable base: Values.block -> Z.
 Variable designs: list (kdesign * RTL.function).
 Hypothesis OK: designs_ok designs.
@@ -340,7 +338,8 @@ Qed.
 Lemma fans_shrinks: forall se d q r d', ans2 se d q r d' -> shrinks (cq_mem q) (cr_mem r).
 Proof. intros. eapply vanswer_shrinks; eauto. Qed.
 Lemma ftick_ok: forall d q d' k,
-  tick2 se d q d' -> R d k -> realizes base (cq_mem q) -> exists k', ktick_x base designs se k q k' /\ R d' k'.
+  tick2 se d q d' -> R d k -> realizes base (cq_mem q) ->
+  (exists k', ktick_x base designs se k q k') /\ (forall k', ktick_x base designs se k q k' -> R d' k').
 Proof. intros. eapply tick_ok_d; eauto. Qed.
 Lemma fans_keeps: forall d q r d' k k', ans2 se d q r d' -> kanswer base designs se k q r k' -> R d k -> R d' k'.
 Proof. intros. eapply ans_keeps_d; eauto. Qed.
@@ -694,7 +693,7 @@ End FREE.
 
 (** ** The theorem *)
 
-Theorem ursa_free_clock {ADP: Adapter} p asm designs:
+Theorem ursa_free_clock p asm designs:
   transf_c_program_hw p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\

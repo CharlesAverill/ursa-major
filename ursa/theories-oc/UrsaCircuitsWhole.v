@@ -10,7 +10,7 @@
 
     The system ([gproduct_asm]):
     - In a clock cycle, the circuit's new state is the one that the gates
-      of its netlist compute, whatever the memory ([ktick_x]).  The netlist
+      of its netlist compute ([ktick_x]).  The netlist
       is the output of Koika's verified compiler ([UrsaNetlist]).
     - A circuit's registers hold bits, and the assembly semantics works on
       values: an integer, or an offset in a block.  The system records the
@@ -23,8 +23,12 @@
     The circuits compute on addresses, so the memory blocks of a run have
     addresses ([base]), and new blocks go where there is room
     ([circuits_placed]).  A run can stop for lack of room ([no_room]);
-    otherwise it does what the source does.  For [-fhw-fast], the adapter
-    is assumed to answer correctly. *)
+    otherwise it does what the source does.
+
+    A circuit of [-fhw-fast] gets answers from memory in its cycle: any that
+    are right about the CPU's memory at that moment
+    ([UrsaAdapter.adapter_ok]), such as the bytes of a flat memory that
+    holds it ([UrsaFlat.flat_adapter_ok]). *)
 
 Require Import Coqlib Errors AST Integers Values Memory Globalenvs.
 Require Import LanguageInterface Smallstep.
@@ -60,8 +64,6 @@ Definition gdev : Type := (vdev * kdev)%type.
 
 Section SYSTEM.
 
-Context {AD: Adapter}.
-
 Variable base: Values.block -> Z.
 Variable designs: list (kdesign * RTL.function).
 
@@ -74,25 +76,17 @@ Lemma ncycu_kcycu xt ku: ncycu xt ku = kcycu xt ku.
 Proof. unfold ncycu, kcycu. rewrite UrsaNetlist.kcyc_ncyc. reflexivity. Qed.
 
 Inductive ktick_x (se: Genv.symtbl) : kdev -> c_query -> kdev -> Prop :=
-  | ktick_x_intro k kk b sg u i m kd f:
+  | ktick_x_intro k kk b sg u i m kd f xt:
       Genv.find_symbol se (mmio_read_ident kk) = Some b ->
       dunit_of designs u = Some (kd, f) ->
       Int.unsigned i = kreg_index KRstatus ->
       ~ kready (k u) ->
+      adapter_ok base m xt ->
       ktick_x se k (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
-              (kupd k u (ncycu (adapter base m) (k u))).
+              (kupd k u (ncycu xt (k u))).
 
 Lemma ktick_x_ktick se k q k': ktick_x se k q k' -> ktick base designs se k q k'.
 Proof. intros T. inv T. rewrite ncycu_kcycu. econstructor; eauto. Qed.
-
-Lemma ktick_x_koika se k kk b sg u i m kd f:
-  Genv.find_symbol se (mmio_read_ident kk) = Some b -> dunit_of designs u = Some (kd, f) ->
-  Int.unsigned i = kreg_index KRstatus -> ~ kready (k u) ->
-  ktick_x se k (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) (kupd k u (kcycu (adapter base m) (k u))).
-Proof. intros. rewrite <- ncycu_kcycu. econstructor; eauto. Qed.
-
-Lemma ktick_x_det se k q k1 k2: ktick_x se k q k1 -> ktick_x se k q k2 -> k1 = k2.
-Proof. intros A B. inv A. inv B. reflexivity. Qed.
 
 (** The bus answers BUSY while the unit is not ready. *)
 Inductive kbusy (se: Genv.symtbl) : kdev -> c_query -> c_reply -> Prop :=
@@ -274,7 +268,8 @@ Hypothesis ans_shrinks: forall se d q r d', ans2 se d q r d' -> shrinks (cq_mem 
 Notation R := (kdev_rel base designs).
 
 Hypothesis tick_ok: forall d q d' k,
-  tick2 se d q d' -> R d k -> fits (cq_mem q) -> exists k', ktick_x se k q k' /\ R d' k'.
+  tick2 se d q d' -> R d k -> fits (cq_mem q) ->
+  (exists k', ktick_x se k q k') /\ (forall k', ktick_x se k q k' -> R d' k').
 Hypothesis ans_ok: forall d q r d' k,
   ans2 se d q r d' -> R d k -> exists k', kanswer base designs se k q r k' /\ R d' k'.
 Hypothesis ans_keeps: forall d q r d' k k',
@@ -324,9 +319,8 @@ Proof.
   - cbn in ST1. inv ST1; auto.
     + match goal with T: gtick_asm _ _ _ _ |- _ => inv T end.
       match goal with T: tick2 _ _ _ _, X: ktick_x _ _ _ _ |- _ =>
-        destruct (tick_ok _ _ _ k T REL) as (k2 & X2 & R2);
-          [ cbn [cview cq_mem]; eapply layout_fits; [exact RE | eassumption]
-          | rewrite (ktick_x_det _ _ _ _ _ X X2); exact R2 ] end.
+        refine (proj2 (tick_ok _ _ _ k T REL _) _ X);
+          cbn [cview cq_mem]; eapply layout_fits; [exact RE | eassumption] end.
     + match goal with T: gans_asm _ _ _ _ _ |- _ => inv T end; eapply ans_keeps; eauto.
   - destruct AT as (_ & _ & A3). destruct AF as (_ & B2 & _). cbn [fst snd] in *.
     inv EN. cbn [snd] in *. subst. inv B2. exact REL.
@@ -394,7 +388,7 @@ Proof.
   - cbn in ST1. inv ST1.
     + eexists (_, (_, _), _). split; [apply cstep_prog; cbn; eapply gstep_internal; eauto | reflexivity].
     + match goal with T: vtick_asm _ _ _ _ _ |- _ => inv T end.
-      match goal with T: tick2 _ _ _ _ |- _ => destruct (tick_ok _ _ _ k2 T REL) as (k3 & X3 & _) end.
+      match goal with T: tick2 _ _ _ _ |- _ => destruct (tick_ok _ _ _ k2 T REL) as ((k3 & X3) & _) end.
       { cbn [cview cq_mem]. eapply layout_fits; [exact LAY | eassumption]. }
       eexists (_, (_, _), _). split; [apply cstep_prog; cbn; eapply gstep_tick; eauto; econstructor; eauto | reflexivity].
     + match goal with T: vbusy_asm _ _ _ _ _ |- _ => inv T end.
@@ -537,8 +531,6 @@ Qed.
 (** The write is right whichever bits stand for the value written. *)
 Section DEFAULT.
 
-Context {AD: Adapter}.
-
 Variable base: Values.block -> Z.
 Variable designs: list (kdesign * RTL.function).
 Hypothesis OK: designs_ok designs.
@@ -548,19 +540,20 @@ Notation R := (kdev_rel base designs).
 
 Lemma tick_ok_d se d q d' k:
   vtick_q (units_of designs) se d q d' -> R d k -> realizes base (cq_mem q) ->
-  exists k', ktick_x base designs se k q k' /\ R d' k'.
+  (exists k', ktick_x base designs se k q k') /\ (forall k', ktick_x base designs se k q k' -> R d' k').
 Proof.
   intros T REL REAL. inv T. cbn [cq_mem] in REAL.
   match goal with U: units_of _ _ = Some _ |- _ => destruct (units_of_dunit _ _ _ U) as (kd & D) end.
   destruct (OK kd f (dunit_of_in _ _ _ _ D)) as (KD & B).
   assert (W := WF kd f (dunit_of_in _ _ _ _ D)).
-  destruct (REL u kd f D) as (e & st & KU & E & KR).
-  match goal with V: vtick _ _ _ _, N: ~ vready _ |- _ =>
-    destruct (unit_tick base (kd_name kd) f B m (d u) x' _ REAL V (unit_enc_ext base f (adapter base m) (d u) st E)) as (s & K & E2);
-    exists (kupd k u (kcycu (adapter base m) (k u))); split;
-      [ eapply ktick_x_koika; eauto; rewrite KU, <- (kready_iff _ _ _ _ _ _ E KR); exact N |] end.
-  rewrite KU. unfold kcycu. cbn [projT1 projT2]. eapply kdev_rel_upd; eauto.
-  eapply KoikaUnit.krel_cycle; [exact W | rewrite KD; exact K | reflexivity | apply krel_ext; exact KR].
+  destruct (REL u kd f D) as (e & st & KU & E & KR). split.
+  - eexists. eapply ktick_x_intro with (xt := adapter_ref base m); eauto; [|exact (adapter_ref_ok base m REAL)].
+    rewrite KU, <- (kready_iff _ _ _ _ _ _ E KR). assumption.
+  - intros k' X. inv X. match goal with D1: dunit_of _ u = Some (?kd1, _) |- _ => rewrite D in D1; inv D1 end.
+    match goal with V: vtick _ _ _ _ |- _ =>
+      destruct (unit_tick base (kd_name kd0) f0 B m (d u) x' _ REAL V (unit_enc_ext base f0 xt (d u) st E)) as (s & K & E2) end.
+    rewrite ncycu_kcycu, KU. unfold kcycu. cbn [projT1 projT2]. eapply kdev_rel_upd; eauto.
+    eapply KoikaUnit.krel_cycle; [exact W | rewrite KD; exact K | reflexivity | apply krel_ext; exact KR].
 Qed.
 
 Lemma ans_keeps_d se d q r d' k k':
@@ -594,8 +587,6 @@ End DEFAULT.
 
 Section FASTUNITS.
 
-Context {AD: Adapter}.
-
 Variable base: Values.block -> Z.
 Variable opts: options.
 Hypothesis NOMEM: o_memport opts = false.
@@ -607,13 +598,23 @@ Hypothesis WF: designs_wf designs.
 Notation R := (kdev_rel base designs).
 
 Lemma tick_ok_f se d q d' k:
-  vtick_qf opts (units_of designs) se d q d' -> R d k ->
-  realizes base (cq_mem q) /\ adapter_ok base (cq_mem q) (adapter base (cq_mem q)) ->
-  exists k', ktick_x base designs se k q k' /\ R d' k'.
+  vtick_qf opts (units_of designs) se d q d' -> R d k -> realizes base (cq_mem q) ->
+  (exists k', ktick_x base designs se k q k') /\ (forall k', ktick_x base designs se k q k' -> R d' k').
 Proof.
-  intros T REL [REAL AOK]. destruct (tick_sim_f base opts NOMEM NOFPU designs OKF WF _ _ _ _ _ (fun _ => AOK) T REL) as (k' & K & R').
-  exists k'. split; auto. inv K. cbn [cq_mem] in *.
-  match goal with E: realizes _ _ -> _ |- _ => rewrite (E REAL) end. eapply ktick_x_koika; eauto.
+  intros T REL REAL. inv T. cbn [cq_mem] in REAL.
+  match goal with U: units_of _ _ = Some _ |- _ => destruct (units_of_dunit _ _ _ U) as (kd & D) end.
+  destruct (OKF kd f (dunit_of_in _ _ _ _ D)) as (KD & B & CK).
+  assert (W := WF kd f (dunit_of_in _ _ _ _ D)).
+  destruct (REL u kd f D) as (e & st & KU & E & KR). split.
+  - eexists. eapply ktick_x_intro with (xt := adapter_ref base m); eauto; [|exact (adapter_ref_ok base m REAL)].
+    rewrite KU, <- (kready_iff _ _ _ _ _ _ E KR). assumption.
+  - intros k' X. inv X. match goal with D1: dunit_of _ u = Some (?kd1, _) |- _ => rewrite D in D1; inv D1 end.
+    match goal with V: vfast_of _ _ _ _ _, AO: adapter_ok _ _ _ |- _ =>
+      destruct (fast_design_vfast_n opts NOMEM NOFPU f0 CK base (kd_name kd0) B (KoikaUnit.with_ext xt st) m (d u) x'
+                  (unit_enc_ext _ _ _ _ _ (proj1 (unit_enc_fast _ _ _ _) E)) REAL AO V) as (s & K & E2) end.
+    rewrite ncycu_kcycu, KU. unfold kcycu. cbn [projT1 projT2].
+    eapply kdev_rel_upd; [exact REL | exact D | apply unit_enc_fast; exact E2 |].
+    eapply KoikaUnit.krel_cycle; [exact W | rewrite KD; exact K | reflexivity | apply krel_ext; exact KR].
 Qed.
 
 Lemma ans_keeps_f se d q r d' k k':
@@ -693,7 +694,7 @@ Proof.
 Qed.
 
 (** The default compiler: for any addresses [base] and timing [o]. *)
-Theorem ursa_circuits_whole {ADP: Adapter} p asm designs:
+Theorem ursa_circuits_whole p asm designs:
   transf_c_program_hw p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
@@ -719,7 +720,7 @@ Qed.
 (** A finite run of the program that fits in memory ([bs] are its blocks,
     with their bounds) is also a run next to the circuits, for some
     addresses: there is room for it. *)
-Theorem circuits_have_room {ADP: Adapter} p asm designs p1 lib o v t v' (lo hi: Values.block -> Z) bs:
+Theorem circuits_have_room p asm designs p1 lib o v t v' (lo hi: Values.block -> Z) bs:
   transf_c_program_hw p = OK (asm, designs) ->
   let H := units_of designs in
   let V := compiled_whole lib p1 (nbproduct_asm H (vtick_q H) (vanswer H) (Asm.semantics asm) o) in
@@ -747,26 +748,24 @@ Proof.
   - intros m Q. exact (proj1 (EN m Q)).
 Qed.
 
-(** [-fhw-fast]: the adapter has to answer correctly in realized
-    memories, as [UrsaAdapterRef.adapter_ref] does. *)
-Theorem ursa_fast_circuits_whole {ADP: Adapter} opts p asm designs:
+(** The same for [-fhw-fast]. *)
+Theorem ursa_fast_circuits_whole opts p asm designs:
   o_memport opts = false -> o_fports opts = O ->
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
     forall base lib o, let H := units_of designs in
-      (forall m, realizes base m -> adapter_ok base m (adapter base m)) ->
       only_source_unless (no_room base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o)
         (source_c lib p) (circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
 Proof.
   intros NOMEM NOFPU T. destruct (ursa_fast_bus_whole opts p asm designs NOMEM NOFPU T) as (p1 & P1 & X).
-  exists p1. split; [exact P1|]. intros base lib o H AD.
+  exists p1. split; [exact P1|]. intros base lib o H.
   destruct (transf_c_program_hw_fast_inv opts NOMEM _ _ _ T)
     as (? & p2 & p3 & p4 & p5 & p6 & p6' & p6u & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
   assert (S: ursa_split_fast opts p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
   destruct (ursa_split_fast_designs _ _ _ _ S) as [OKF WF].
   eapply only_source_stops; [exact (X lib o)|].
-  apply circuits_behave with (fits := fun m => realizes base m /\ adapter_ok base m (adapter base m)); auto.
+  apply circuits_behave with (fits := realizes base); auto.
   - intros. eapply vanswer_f_shrinks; eauto.
   - intros. eapply tick_ok_f; eauto.
   - intros. eapply answer_sim_f; eauto.
@@ -774,26 +773,9 @@ Proof.
   - intros. eapply init_ok_f; eauto.
 Qed.
 
-(** With the adapter [adapter_ref], nothing is left to assume. *)
-Theorem ursa_fast_circuits_whole_ref {ADP: Adapter} opts p asm designs:
-  o_memport opts = false -> o_fports opts = O ->
-  transf_c_program_hw_fast opts p = OK (asm, designs) ->
-  exists p1,
-    SimplExpr.transl_program p = OK p1 /\
-    forall base lib o, let H := units_of designs in
-      (forall m, adapter base m = adapter_ref base m) ->
-      only_source_unless (no_room base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o)
-        (source_c lib p) (circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
-Proof.
-  intros NOMEM NOFPU T. destruct (ursa_fast_circuits_whole opts p asm designs NOMEM NOFPU T) as (p1 & P1 & X).
-  exists p1. split; [exact P1|]. intros base lib o H AD. apply X.
-  intros m REAL. rewrite AD. apply adapter_ref_ok. exact REAL.
-Qed.
-
 (** The same for [-fhw-fast]. *)
-Theorem circuits_have_room_fast {ADP: Adapter} opts p asm designs p1 lib o v t v' (lo hi: Values.block -> Z) bs:
+Theorem circuits_have_room_fast opts p asm designs p1 lib o v t v' (lo hi: Values.block -> Z) bs:
   o_memport opts = false -> o_fports opts = O ->
-  (forall base m, realizes base m -> adapter_ok base m (adapter base m)) ->
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
   let H := units_of designs in
   let V := compiled_whole lib p1 (nbproduct_asm H (vtick_qf opts H) (vanswer_f opts H false) (Asm.semantics asm) o) in
@@ -804,13 +786,13 @@ Theorem circuits_have_room_fast {ADP: Adapter} opts p asm designs p1 lib o v t v
     let G := circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o in
     Closed.initial_state G s /\ star (Closed.step G) (Closed.globalenv G) s t s'.
 Proof.
-  intros NOMEM NOFPU AD T H V TOT IV R.
+  intros NOMEM NOFPU T H V TOT IV R.
   destruct (transf_c_program_hw_fast_inv opts NOMEM _ _ _ T)
     as (? & p2 & p3 & p4 & p5 & p6 & p6' & p6u & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
   assert (S: ursa_split_fast opts p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
   destruct (ursa_split_fast_designs _ _ _ _ S) as [OKF WF].
   destruct (enough_addresses lo hi bs TOT) as (base & EN).
-  edestruct (run_from_start base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o (fun m => realizes base m /\ adapter_ok base m (adapter base m))) as (s & s' & I & ST & _);
+  edestruct (run_from_start base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o (realizes base)) as (s & s' & I & ST & _);
     [| | | | | | | exact IV | exact R | exists base, s, s'; split; [exact I | exact ST]].
   - auto.
   - intros. eapply vanswer_f_shrinks; eauto.
@@ -819,27 +801,4 @@ Proof.
   - intros. eapply ans_keeps_f; eauto.
   - intros. eapply init_ok_f; eauto.
   - intros m Q. exact (proj1 (EN m Q)).
-Qed.
-
-(** The hardware reads a flat memory [pm] that holds the CPU's: at each
-    clock cycle, the bytes at the addresses of the blocks are those that
-    the program has written ([UrsaFlat.image]).  This is what has to be
-    true of a board's memory system. *)
-Theorem ursa_fast_circuits_whole_flat {ADP: Adapter} opts p asm designs:
-  o_memport opts = false -> o_fports opts = O ->
-  transf_c_program_hw_fast opts p = OK (asm, designs) ->
-  exists p1,
-    SimplExpr.transl_program p = OK p1 /\
-    forall base lib o, let H := units_of designs in
-      (forall m, realizes base m ->
-         exists pm, image base m pm /\ forall code a b, adapter base m code a b = flat_adapter base pm code a b) ->
-      only_source_unless (no_room base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o)
-        (source_c lib p) (circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
-Proof.
-  intros NOMEM NOFPU T. destruct (ursa_fast_circuits_whole opts p asm designs NOMEM NOFPU T) as (p1 & P1 & X).
-  exists p1. split; [exact P1|]. intros base lib o H AD. apply X.
-  intros m REAL. destruct (AD m REAL) as (pm & IM & EQ). destruct (flat_adapter_ok base m pm REAL IM) as [A B].
-  constructor.
-  - intros. rewrite EQ. eapply A; eauto.
-  - intros. rewrite EQ. eapply B; eauto.
 Qed.

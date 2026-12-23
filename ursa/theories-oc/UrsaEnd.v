@@ -41,7 +41,7 @@ Require Import UrsaKAsm UrsaKAsmProof UrsaBackOC UrsaFrontOC.
 Require HWAddrproof.
 Require Import UrsaAdapter UrsaUnits.
 
-Theorem ursa_correct_in {AD: Adapter} p asm designs:
+Theorem ursa_correct_in p asm designs:
   transf_c_program_hw p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
@@ -82,7 +82,7 @@ Proof.
   - eapply backend_gs; eauto.
 Qed.
 
-Theorem ursa_correct {AD: Adapter} p asm designs:
+Theorem ursa_correct p asm designs:
   transf_c_program_hw p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\

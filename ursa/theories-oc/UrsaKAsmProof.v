@@ -214,8 +214,6 @@ Qed.
 
 Section DEVICE.
 
-Context {AD: Adapter}.
-
 Variable base: block -> Z.
 Variable designs: list (kdesign * RTL.function).
 Hypothesis OK: designs_ok designs.
@@ -350,8 +348,6 @@ End DEVICE.
 (** ** The lifting theorem *)
 
 Section LIFT.
-
-Context {AD: Adapter}.
 
 Variable base: block -> Z.
 Variable designs: list (kdesign * RTL.function).

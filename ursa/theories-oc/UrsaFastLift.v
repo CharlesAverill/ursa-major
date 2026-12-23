@@ -20,7 +20,7 @@ Require Import ValueAnalysis Invariant.
 Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice UrsaCircuit UrsaUnit.
 Require Import UrsaSplitproof UrsaLayer2 UrsaLayer3 UrsaVRel UrsaKAsm UrsaKAsmProof.
 Require Import UrsaDeviceLift.
-Require Import HWFast HWFast0 HWFast0proof HWFastproof HWNarrowproof UrsaAdapter UrsaXtick.
+Require Import HWFast HWFast0 HWFast0proof HWFastproof HWNarrowproof UrsaAdapter UrsaAdapterRef UrsaXtick.
 Require Import UrsaKAsmStore.
 Require KoikaUnit.
 Require Asm.
@@ -225,8 +225,6 @@ Qed.
 
 Section KFAST.
 
-Context {AD: Adapter}.
-
 Variable base: Values.block -> Z.
 Notation enc := (encodes (penc base)).
 Variable opts: options.
@@ -260,24 +258,23 @@ Proof.
 Qed.
 
 Lemma tick_sim_f se d q d' k:
-  (realizes base (cq_mem q) -> adapter_ok base (cq_mem q) (adapter base (cq_mem q))) ->
   vtick_qf opts (units_of designs) se d q d' -> kdev_rel base designs d k ->
   exists k', ktick base designs se k q k' /\ kdev_rel base designs d' k'.
 Proof.
-  intros AOK T R. inv T.
+  intros T R. inv T.
   destruct (units_of_dunit _ _ _ H0) as (kd & D).
   destruct (OKF kd f (dunit_of_in _ _ _ _ D)) as (KD & B & CK).
   assert (W := WF kd f (dunit_of_in _ _ _ _ D)).
   destruct (R u kd f D) as (e & st & KU & E & REL).
   assert (E': exists st' e', unit_enc base f x' st' /\ KoikaUnit.krel kd st' e' /\
-                (realizes base m -> existT _ kd e' = kcycu (adapter base m) (k u))).
+                (realizes base m -> exists xt, adapter_ok base m xt /\ existT _ kd e' = kcycu xt (k u))).
   { destruct (classic (realizes base m)) as [REAL|NREAL].
     - destruct (fast_design_vfast_n opts NOMEM NOFPU f CK base (kd_name kd) B
-                  (KoikaUnit.with_ext (adapter base m) st) m (d u) x'
-                  (unit_enc_ext _ _ _ _ _ (proj1 (unit_enc_fast _ _ _ _) E)) REAL (AOK REAL) H3) as (s & K & E2).
-      exists s, (KoikaUnit.kcyc kd (adapter base m) e). split; [apply unit_enc_fast; auto|]. split.
+                  (KoikaUnit.with_ext (adapter_ref base m) st) m (d u) x'
+                  (unit_enc_ext _ _ _ _ _ (proj1 (unit_enc_fast _ _ _ _) E)) REAL (adapter_ref_ok base m REAL) H3) as (s & K & E2).
+      exists s, (KoikaUnit.kcyc kd (adapter_ref base m) e). split; [apply unit_enc_fast; auto|]. split.
       + eapply KoikaUnit.krel_cycle; [exact W | rewrite KD; exact K | reflexivity | apply krel_ext; exact REL].
-      + intros _. rewrite KU. reflexivity.
+      + intros _. exists (adapter_ref base m). split; [exact (adapter_ref_ok base m REAL) | rewrite KU; reflexivity].
     - assert (RNG: vranges f x') by (eapply vfast_ranges; eauto; eapply unit_enc_ranges; eauto).
       exists (canon base x'), (KoikaUnit.kenc kd (canon base x')). split; [apply canon_enc; auto|].
       split; [|contradiction].
@@ -461,8 +458,6 @@ End KFAST.
 
 Section DEVICE.
 
-Context {AD: Adapter}.
-
 Variable base: Values.block -> Z.
 Variable opts: options.
 Hypothesis NOMEM: o_memport opts = false.
@@ -471,14 +466,10 @@ Variable designs: list (kdesign * RTL.function).
 Hypothesis OKF: designs_ok_fast opts designs.
 Hypothesis WF: designs_wf designs.
 
-(** The memory assumption: the adapter gives the units the bytes of the
-    program's memory ([UrsaAdapter.adapter_ok]). *)
-Hypothesis AOK: forall m, realizes base m -> adapter_ok base m (adapter base m).
-
 Let Hu := units_of designs.
 
 Notation drel := (UrsaKAsmProof.drel base designs).
-Let tick_sim_f := fun se d q d' k => tick_sim_f base opts NOMEM NOFPU designs OKF WF se d q d' k (AOK (cq_mem q)).
+Let tick_sim_f := tick_sim_f base opts NOMEM NOFPU designs OKF WF.
 Let answer_sim_f := answer_sim_f base opts NOMEM NOFPU designs OKF.
 
 Lemma dev_tick_f wa se1 se2 q1 q2 d d' k:
@@ -595,8 +586,6 @@ End DEVICE.
 
 Section LIFT.
 
-Context {AD: Adapter}.
-
 Variable base: Values.block -> Z.
 Variable opts: options.
 Hypothesis NOMEM: o_memport opts = false.
@@ -604,7 +593,6 @@ Hypothesis NOFPU: o_fports opts = O.
 Variable designs: list (kdesign * RTL.function).
 Hypothesis OKF: designs_ok_fast opts designs.
 Hypothesis WF: designs_wf designs.
-Hypothesis AOK: forall m, realizes base m -> adapter_ok base m (adapter base m).
 
 Variable L1: semantics li_c li_c.
 Variable L2: semantics Asm.li_asm Asm.li_asm.
@@ -621,7 +609,7 @@ Hypothesis ext_mmio_sig: forall se s q kk b,
   (Genv.find_symbol se (mmio_read_ident kk) = Some b -> cq_sg q = mmio_read_sig kk) /\
   (Genv.find_symbol se (mmio_write_ident kk) = Some b -> cq_sg q = mmio_write_sig kk).
 
-Let dev_tick_f := dev_tick_f base opts NOMEM NOFPU designs OKF WF AOK.
+Let dev_tick_f := dev_tick_f base opts NOMEM NOFPU designs OKF WF.
 Let dev_answer_f := dev_answer_f base opts NOMEM NOFPU designs OKF.
 
 (** An instance of [device_lift]. *)

@@ -12,8 +12,15 @@
       specification;
     - [ursa_circuits]: whole programs next to the circuits.
 
-    [ursa_linked] is [ursa_open] for two files.  The memory assumption is
-    a premise only with [-fhw-fast] ([memory_assumption]). *)
+    [ursa_linked] is [ursa_open] for two files.
+
+    None of them has a premise about memory.  A default unit asks the CPU
+    for every access.  A unit of [-fhw-fast] reads memory in its clock
+    cycles, and that it finds the CPU's memory there is part of the system
+    next to which the program runs ([UrsaAdapter.adapter_ok] in
+    [UrsaLayer3.ktick] and [UrsaCircuitsWhole.ktick_x]).
+    [flat_memory_answers]: one flat array of bytes, which holds the CPU's
+    memory, is enough for that. *)
 
 Require Import Coqlib Errors AST Integers Values Memory Globalenvs.
 Require Import LanguageInterface Smallstep.
@@ -54,29 +61,9 @@ Definition spec_tick (fast: setting) (H: int -> option RTL.function) : Genv.symt
 Definition spec_answer (fast: setting) (H: int -> option RTL.function) : Genv.symtbl -> vdev -> c_query -> c_reply -> vdev -> Prop :=
   match fast with None => vanswer H | Some opts => vanswer_f opts H false end.
 
-(** The memory assumption, needed only with [-fhw-fast]: such a unit reads
-    memory by itself, through its adapter.  The bytes that it is given are
-    those of a flat memory that holds the program's memory
-    ([UrsaFlat.image]), and its floating-point results are CompCert's.
-    Default units ask the CPU for both. *)
-Definition memory_assumption {AD: Adapter} (base: Values.block -> Z) (fast: setting) : Prop :=
-  match fast with
-  | None => True
-  | Some _ => forall m, realizes base m ->
-      exists pm, image base m pm /\ forall code a b, adapter base m code a b = flat_adapter base pm code a b
-  end.
-
-Lemma memory_adapter {AD: Adapter} base opts: memory_assumption base (Some opts) ->
-  forall m, realizes base m -> adapter_ok base m (adapter base m).
-Proof.
-  intros M m REAL. destruct (M m REAL) as (pm & IM & EQ). destruct (flat_adapter_ok base m pm REAL IM) as [A B].
-  constructor.
-  - intros. rewrite EQ. eapply A; eauto.
-  - intros. rewrite EQ. eapply B; eauto.
-Qed.
-
-(** The assumption can be met: a memory whose blocks have addresses has a
-    flat image, so there is an adapter for which it holds. *)
+(** A memory whose blocks have addresses can be laid out in a flat one, and
+    what that one answers is right.  In the other direction, a unit's
+    stores keep it so ([UrsaCoherence.unit_store]). *)
 Theorem image_exists base m: realizes base m -> exists pm, image base m pm.
 Proof.
   intros REAL.
@@ -95,31 +82,22 @@ Proof.
   exact (proj2_sig (ClassicalEpsilon.constructive_indefinite_description _ (C (base b + o))) b o mv eq_refl L).
 Qed.
 
-Theorem memory_assumption_holds: exists AD: Adapter, forall base fast, @memory_assumption AD base fast.
-Proof.
-  assert (C: forall (x: (Values.block -> Z) * mem), exists pm, realizes (fst x) (snd x) -> image (fst x) (snd x) pm).
-  { intros [base m]. cbn [fst snd]. destruct (Classical_Prop.classic (realizes base m)) as [R|N].
-    - destruct (image_exists base m R) as (pm & I). exists pm. auto.
-    - exists (fun _ => 0). intros R. contradiction. }
-  exists (fun base m => flat_adapter base (proj1_sig (ClassicalEpsilon.constructive_indefinite_description _ (C (base, m))))).
-  intros base [opts|]; [|exact Logic.I]. intros m R. eexists. split; [|intros; reflexivity].
-  exact (proj2_sig (ClassicalEpsilon.constructive_indefinite_description _ (C (base, m))) R).
-Qed.
+Theorem flat_memory_answers base m: realizes base m ->
+  (exists pm, image base m pm) /\ (forall pm, image base m pm -> adapter_ok base m (flat_adapter base pm)).
+Proof. intros R. split; [exact (image_exists base m R) | intros pm I; exact (flat_adapter_ok base m pm R I)]. Qed.
 
-Theorem ursa_open {AD: Adapter} fast p asm designs:
+Theorem ursa_open fast p asm designs:
   proved fast -> compile fast p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
-    forall base, memory_assumption base fast ->
+    forall base,
     GS.forward_simulation (cc_front @ cc_unit_world (wt_c @ cc_ready)%cc @ cc_compcert_k base designs)
       (reserve_mmio (Clight.semantics1 p1))
       (kproduct_asm base designs (Asm.semantics asm)).
 Proof.
   destruct fast as [opts|]; intros P T.
-  - destruct P as [NM NF]. destruct (UrsaFastEnd.ursa_fast_correct opts NM NF p asm designs T) as (p1 & P1 & X).
-    exists p1. split; [exact P1|]. intros base M. exact (X base (memory_adapter base opts M)).
-  - destruct (UrsaEnd.ursa_correct p asm designs T) as (p1 & P1 & X).
-    exists p1. split; [exact P1|]. intros base _. exact (X base).
+  - destruct P as [NM NF]. exact (UrsaFastEnd.ursa_fast_correct opts NM NF p asm designs T).
+  - exact (UrsaEnd.ursa_correct p asm designs T).
 Qed.
 
 Theorem ursa_backward fast p asm designs:
@@ -189,23 +167,21 @@ Proof.
   intros o. destruct (ursa_fast_bus_forward opts NM NF p asm designs o T) as (p1' & P1' & F). rewrite P1 in P1'. injection P1' as <-. exact F.
 Qed.
 
-Theorem ursa_circuits {AD: Adapter} fast p asm designs:
+Theorem ursa_circuits fast p asm designs:
   proved fast -> compile fast p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
     forall base lib o, let H := units_of designs in
-      memory_assumption base fast ->
       only_source_unless (no_room base designs (spec_tick fast H) (spec_answer fast H) asm lib p1 o)
         (source_c lib p) (circuits_placed base designs (spec_tick fast H) (spec_answer fast H) asm lib p1 o).
 Proof.
   destruct fast as [opts|]; intros P T.
-  - destruct P as [NM NF]. exact (ursa_fast_circuits_whole_flat opts p asm designs NM NF T).
-  - destruct (ursa_circuits_whole p asm designs T) as (p1 & P1 & X).
-    exists p1. split; [exact P1|]. intros base lib o H _. exact (X base lib o).
+  - destruct P as [NM NF]. exact (ursa_fast_circuits_whole opts p asm designs NM NF T).
+  - exact (ursa_circuits_whole p asm designs T).
 Qed.
 
 (** Two files, compiled with the same setting and linked. *)
-Theorem ursa_linked {AD: Adapter} fast p1 p2 asm1 asm2 asm designs1 designs2:
+Theorem ursa_linked fast p1 p2 asm1 asm2 asm designs1 designs2:
   proved fast ->
   compile fast p1 = OK (asm1, designs1) -> compile fast p2 = OK (asm2, designs2) ->
   link asm1 asm2 = Some asm ->
@@ -214,16 +190,11 @@ Theorem ursa_linked {AD: Adapter} fast p1 p2 asm1 asm2 asm designs1 designs2:
   exists c1 c2 spec,
     SimplExpr.transl_program p1 = OK c1 /\ SimplExpr.transl_program p2 = OK c2 /\
     HCompBig.compose (reserve_mmio (Clight.semantics1 c1)) (reserve_mmio (Clight.semantics1 c2)) = Some spec /\
-    forall base, memory_assumption base fast ->
+    forall base,
     GS.forward_simulation (cc_front @ cc_unit_world (wt_c @ cc_ready)%cc @ cc_compcert_k base (designs1 ++ designs2))
       spec (kproduct_asm base (designs1 ++ designs2) (Asm.semantics asm)).
 Proof.
   destruct fast as [opts|]; intros P T1 T2 LK D EX M1 M2.
-  - destruct P as [NM NF].
-    destruct (ursa_fast_correct_linked opts p1 p2 asm1 asm2 asm designs1 designs2 NM NF T1 T2 LK D EX M1 M2) as (c1 & c2 & spec & C1 & C2 & SP & X).
-    exists c1, c2, spec. split; [exact C1|]. split; [exact C2|]. split; [exact SP|].
-    intros base M. exact (X base (memory_adapter base opts M)).
-  - destruct (ursa_correct_linked p1 p2 asm1 asm2 asm designs1 designs2 T1 T2 LK D EX M1 M2) as (c1 & c2 & spec & C1 & C2 & SP & X).
-    exists c1, c2, spec. split; [exact C1|]. split; [exact C2|]. split; [exact SP|].
-    intros base _. exact (X base).
+  - destruct P as [NM NF]. exact (ursa_fast_correct_linked opts p1 p2 asm1 asm2 asm designs1 designs2 NM NF T1 T2 LK D EX M1 M2).
+  - exact (ursa_correct_linked p1 p2 asm1 asm2 asm designs1 designs2 T1 T2 LK D EX M1 M2).
 Qed.

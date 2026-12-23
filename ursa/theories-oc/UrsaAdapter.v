@@ -3,20 +3,17 @@
     ([KIR.KEext]), within the cycle that makes them (in hardware, the
     unit's clock is stopped until the answers are there).
 
-    The adapter is not part of the compiler: [adapter base m] is any
-    function.  The circuits are only constrained in cycles where it is
-    right about the memory [m] ([adapter_ok]), like the pointer encoding
-    [base] ([UrsaCircuit.realizes]). *)
+    The adapter is not part of the compiler.  In a cycle with memory [m] it
+    can give any answers [xt] that are right about [m] ([adapter_ok]):
+    undefined bytes can be anything, and differ from one cycle to the next.
+    There always are such answers ([UrsaAdapterRef.adapter_ref_ok]), and
+    those of a flat memory that holds [m] are among them
+    ([UrsaFlat.flat_adapter_ok]). *)
 
 Require Import Coqlib Maps AST Integers Values Memory Globalenvs Op Registers RTL.
 Require Import KIR RTLtoKIR RTLtoKIRproof UrsaCircuit HWFast.
 
 Local Open Scope Z_scope.
-
-(** The answer, in a cycle with memory [m], to a request with two
-    operands.  Everything about the circuits is stated for any adapter
-    (a class, so that it need not be written each time). *)
-Class Adapter : Type := adapter: (Values.block -> Z) -> mem -> Z -> Z -> Z -> Z.
 
 (** The sign extension that a load does itself ([HWFast.load_ext]). *)
 Definition load_val (ch: memory_chunk) (z: Z) : Z :=
