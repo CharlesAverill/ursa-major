@@ -48,12 +48,13 @@ The system has two clocks, as the printed wrapper does. Default units run on the
 own, at any moment. Those of `-fhw-fast` read memory in their cycles, and
 have them only while the CPU waits for their status.
 
-**Memory.** No theorem has a premise about it. That is not because nothing is
-assumed: what the units find in memory is part of the hardware's model, where
-one can read it. Default units ask the CPU for every access. A unit of
-`-fhw-fast` gets answers in its clock cycles, any that are right about the
-CPU's memory at that moment (`adapter_ok`): the bytes that the program stored,
-anything for undefined ones, and CompCert's floating-point results.
+**Memory is assumed, inside the model.** What the units find in memory is part
+of the hardware's steps, not a premise of the theorems: a run in which memory
+answers wrongly is not a run of the model. Default units ask the CPU for
+every access. A unit of `-fhw-fast` gets answers in its clock cycles, any that
+are right about the CPU's memory at that moment (`adapter_ok`): the bytes that
+the program stored, anything for undefined ones, and CompCert's
+floating-point results.
 
 `ursa_one_memory` (`UrsaOneMemory.v`) says what that takes: one flat array of
 bytes. The units load from it, and their stores write the bits of their

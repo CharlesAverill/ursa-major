@@ -8,7 +8,7 @@ from year to year: check each call for papers.
 
 ## What a paper can claim (2026-12-23)
 
-Seven reviews in the style of a program committee pushed the claims to
+Eight reviews in the style of a program committee pushed the claims to
 these. [models.md](models.md) says which system each theorem is about.
 
 ### Contributions
@@ -32,19 +32,7 @@ these. [models.md](models.md) says which system each theorem is about.
      CompCert's `fib.c` ([fuzzing.md](fuzzing.md)).
    - `ursa_hardware` covers recursion, but not a library function that calls
      back: there, library functions return without doing so.
-3. **Default units run on their own clock.** Their cycles can come at any
-   moment between the CPU's steps. The proof puts them off until the CPU
-   looks (`fstep_match`, `ursa_free_clock` in
-   [UrsaClock.v](../ursa/theories-oc/UrsaClock.v)), because a cycle does
-   not depend on memory (`ncyc_noext`) and the stubs don't touch a running
-   unit. With fair clocks, an infinite run is one behavior of the source.
-   This is for default units only: those of `-fhw-fast` run while the CPU
-   waits.
-   Silver Oak's machine also runs a device for any number of cycles per
-   instruction, for one handwritten driver at a time
-   ([related-work.md](related-work.md)). New here are the compiler, the
-   events and the infinite runs, not the free clock as such.
-4. **An evaluation that says where it loses.**
+3. **An evaluation that says where it loses.**
    - Testing of what is trusted: 1743 configurations of 96 programs, on the
      Cuttlesim models and on the generated Verilog, with no wrong output.
      It found errors in Kôika's Verilog printer and in our bus wrapper
@@ -58,6 +46,13 @@ these. [models.md](models.md) says which system each theorem is about.
 
 A reviewer will say these, so the paper should say them first.
 
+- **The free clock of default units.** Their cycles can come at any moment
+  between the CPU's steps (`ursa_free_clock` in
+  [UrsaClock.v](../ursa/theories-oc/UrsaClock.v)). But such a unit shares
+  nothing with the CPU while it runs, so its cycles commute with the CPU's
+  steps (`ncyc_noext`). Units that share memory run only while the CPU waits.
+  Silver Oak's machine also runs a device for any number of cycles per
+  instruction ([related-work.md](related-work.md)).
 - **`device_lift` is a small theorem.** It passes a device's state in
   queries and replies, as CompCertO passes memory, and its proof is short.
   CompCertO's paper already sketches a driver and a network card as
@@ -111,7 +106,7 @@ This is a choice for the author. The theorems are the same in both.
 |---|---|---|
 | Claim | A C program is split between a CPU and circuits, and the whole does what the source does | Any C function can be given to a verified HLS compiler. What the circuit can't do, the CPU does, and the result is still correct |
 | Compared with | Lightbulb, CakeML on Silver, CertiKOS drivers | Vericert first, then Bambu and LegUp |
-| What carries it | Contributions 1 and 3 | Contribution 2, then 1 |
+| What carries it | Contribution 1 | Contribution 2, then 1 |
 | Rejection that the reader has in mind | "Why split a program?" | "What does an HLS compiler do with a call to `printf`?" It refuses the program |
 | Objections it answers | "It is only another HLS" | "Upcalls only accept more programs": that is the claim. "No workload wins": a fallback has to be correct, and cheap when it is not used |
 | Objections it does not answer | No proved setting is shown to be useful. The CPU isn't verified. ARM and RISC-V aren't covered end to end | The hardware is compared as HLS: Bambu is 2.3× faster on SHA-3, and Vericert's memory is in its theorem. Inlining removes many calls, so the need for a fallback has to be shown |
