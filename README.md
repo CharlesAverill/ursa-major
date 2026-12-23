@@ -5,8 +5,8 @@ Functions marked with `__attribute((hardware))` are compiled to circuits in [Kô
 The two sides communicate over MMIO.
 
 [UrsaEnd.v](ursa/theories-oc/UrsaEnd.v) contains the end-to-end correctness theorem, built atop CompCertOC, on CompCert 3.18.
-[UrsaBackward.v](ursa/theories-oc/UrsaBackward.v) contains the converse: the compiled program has no behaviors that a well-defined source doesn't.
-[UrsaClosed.v](ursa/theories-oc/UrsaClosed.v) states this for whole programs, from `main`, like CompCert's own theorem.
+[UrsaCircuitsWhole.v](ursa/theories-oc/UrsaCircuitsWhole.v) contains the converse for whole programs: next to its circuits, the compiled program has no behaviors that a well-defined source doesn't.
+It assumes that memory blocks don't overlap, and with `-fhw-fast`, that the memory and FPU answer the circuits correctly.
 [correctness.md](docs/correctness.md) describes the proof and its trusted base.
 
 ## Example
@@ -75,7 +75,7 @@ dune build @test-aarch64 @test-riscv64
 
 Currently-verified optimizations:
 - [x] Chaining and if-conversion
-- [x] Loads, stores, and floating-point in hardware
+- [x] Loads, stores, and floating-point requested by hardware (the memory and FPU themselves are trusted)
 - [x] Inlining (`-fhw-inline`)
 - [x] Loop unrolling (`-fhw-unroll`)
 - [x] Scheduling (`-fhw-sched`)

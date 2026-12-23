@@ -33,6 +33,15 @@ proved at the RTL level down to the circuits, for the default units
 (correctness.md §3.5). An end-to-end theorem needs a CompCertOC back end
 for them.
 
+From an outside review of the design (2026-12-22):
+
+- [x] a whole-program theorem next to the circuits, not the value-level
+  units (`ursa/theories-oc/UrsaCircuitsWhole.v`)
+- [x] the datapath of AArch64 and RV64 (`ursa/arch/*/HWArchproof.v`)
+- [ ] an adapter that satisfies `adapter_ok`
+- [ ] a unit that runs freely on a bus that doesn't block refines the
+  model, where a status read waits
+
 What stays trusted is listed in correctness.md §6. Verification work
 that could still shrink it, not scheduled:
 

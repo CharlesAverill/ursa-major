@@ -94,6 +94,12 @@ if [ -f UrsaClosed.v ]; then
   check_axioms enough_addresses UrsaLayout "$src/ursa/build/allowed-axioms.txt"
   fast="$fast; whole-program theorems checked"
 fi
+# The same, next to the circuits.
+if [ -f UrsaCircuitsWhole.v ]; then
+  check_axioms ursa_circuits_whole_placed UrsaCircuitsWhole "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ursa_fast_circuits_whole_placed UrsaCircuitsWhole "$work/allowed-fast.txt"
+  fast="$fast; circuit-level theorems checked"
+fi
 
 echo "CompCertOC proofs checked; ursa_correct axioms: $(wc -l <"$work/AxiomCheck.ursa_correct") allowed$fast (log: $log)" >"$stamp"
 # The rules that use the checked theories depend on this stamp: it changes
