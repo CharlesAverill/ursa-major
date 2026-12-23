@@ -1449,13 +1449,20 @@ about programs of one file.
   unit through the port. This is the protocol that the proofs assume.
   *Modelled and proved* for loads and stores: `UrsaAdapterFsm.v` is that
   state machine, next to a bus of 64-bit words that takes any number of
-  cycles per transfer. When it lets the unit have its cycle, what it has
-  latched is right about the memory (`unit_loads`), and after a store the
-  memory is what the theorems expect (`unit_stores`), for accesses that
-  cross a word too. The Verilog is still written by `board.ml`: that it is
-  this machine was checked by comparing them cycle by cycle on one unit,
-  1537 cycles with random bus timing. The model does not have the FPU, and it
-  is not yet joined to `ursa_hardware`.
+  cycles per transfer, and `ursa_board` (`UrsaBoard.v`) is the theorem
+  about the whole: the compiled `-fhw-fast` program, the netlists in their
+  wrappers, and one flat memory of bytes behind the wrappers. In every
+  finite run the events are the source's, and each wrapper can always have
+  its next clock cycle. It is about the wrapper that answers the CPU after
+  each store of a unit (`ursa-hwgen -reread`). By default the unit goes on
+  under the same read, which saves a read per store: for that, the theorems
+  end at the single store (`unit_stores`).
+  What is left to trust in `board.ml`: that the Verilog it prints is that
+  machine. This is tested: `ursa/tests/board.sh` compares all its registers
+  and outputs with the machine of the proofs, computed by Rocq, in every
+  clock cycle of a unit with loads and stores of all sizes. Not in the
+  model: floating point; errors from the memory (the unit stops for good,
+  and the CPU's reads get SLVERR); the slave side's response channels.
   *Tested*: `ursa/tests/verilog.sh` runs programs with the
   generated Verilog and the board wrapper in Verilator, and compares them
   with the software build. It found two errors that neither the proofs
@@ -1480,9 +1487,11 @@ about programs of one file.
   The board wrapper does the same: it holds that read while the unit runs,
   up to 4096 cycles, and answers BUSY then (`board.ml`). So these units
   never read memory while the CPU executes instructions, and the
-  theorems' bus is the one that is built. One step is not in the theorems:
-  after a store, they give the CPU the status 0, and it reads again. The
-  wrapper does the store and lets the unit go on under the same read.
+  theorems' bus is the one that is built. (It answers only when no load of
+  the unit's cycle and no store is under way, so the 4096 can be exceeded by
+  those.) After a store, the theorems give the CPU the status 0, and it
+  reads again. The wrapper does that with `-reread`; without, it lets the
+  unit go on under the same read.
   What a CPU does with a read that takes this long (at 60 MHz, up to 70
   microseconds, in which it takes no interrupt) is for a board to show.
 * **One thread.** A unit is shared by all the calls of its function, and a

@@ -10,8 +10,8 @@
      (KIRopt.gact), and its latch then holds 0.  When the unit stops at a
      store (status 0, HWFast.xstore) the adapter stores and resumes it at
      the next node.  The state machine that loads and stores is
-     UrsaAdapterFsm.step, and proved (UrsaAdapterUnit); this text is a
-     transcription of it, and board.sh compares the two.
+     UrsaAdapterFsm.step, and proved (UrsaBoard.ursa_board); this text is a
+     transcription of it, and tests/board.sh compares the two.
 
    The circuit is that of UrsaBusPort.bus_design: the ports that read and
    write its registers and the clock enable are part of the Kôika design,
@@ -27,7 +27,7 @@
    takes a pending read).  Other units run all the time (UrsaMain).
 
    With [~reread], the read is also answered after each store, as in the
-   theorems (UrsaMain.h_store): the CPU then reads again.  It costs such a
+   theorems (UrsaBoard): the CPU then reads again.  It costs such a
    read per store.  Without, the unit goes on under the same read.
 
    If the memory answers with an error, the unit stops for good, and every
