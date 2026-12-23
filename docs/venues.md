@@ -8,25 +8,41 @@ from year to year: check each call for papers.
 
 ## What a paper can claim (2026-12-23)
 
-Four reviews in the style of a program committee pushed the claim to this:
+Five reviews in the style of a program committee pushed the claim to this:
 
-1. **A way to verify a compiler for a CPU and its hardware**: any
-   simulation of a CPU compiler, in CompCertO's style, lifts to programs
-   next to a device whose state is part of the interface
-   (`device_lift`), and calls from hardware into software and back are
-   sound. The compiler for the CPU is reused as it is.
-2. **An instance, end to end**: CompCert C to x86-64 assembly next to
-   Kôika netlists, with the CPU's port to the hardware inside the proof,
-   units that run on their own clock, and separately compiled files.
-3. **Optimizations** checked by translation validation, in the same
-   theorem.
-4. **A feasibility study**, not a performance result: one kernel that wins
-   by estimate, the others that lose, and a comparison with Vericert on
-   its own programs with the differences in memory stated.
+1. **A way to verify a compiler for a CPU and coprocessors that it calls**:
+   any simulation of a CPU compiler, in CompCertO's style, lifts to
+   programs next to a device that answers their calls and whose state is
+   part of the interface (`device_lift`). Calls from hardware into software
+   and back are sound. The compiler for the CPU is reused as it is.
+2. **An instance**: CompCert C to x86-64 assembly next to Kôika netlists.
+   The circuits refine value-level units cycle for cycle, under CompCert's
+   assembly semantics; what the CPU reads is the value of that unit, which
+   the circuit's bits encode.
+3. **Optimizations** checked by translation validation.
+4. **A feasibility study**, not a performance result: one kernel, written
+   to suit a unit, that wins by estimate; the others lose. And a comparison
+   with Vericert on its own programs, with the differences in memory stated.
 
-What it should not claim: speed in general; anything about the CPU next
-to the hardware on AArch64 or RV64, where only the split and the units
-are proved; that a board's memory is coherent.
+What it should not claim:
+
+* speed in general, or a workload where calls between hardware and software
+  pay off in practice;
+* a verified system on a board: the boards have ARM or RISC-V cores, where
+  only the split and the units are proved;
+* hardware that works at the same time as the program, on-chip memory, or
+  pipelines: none of these is verified;
+* that a board's memory is coherent.
+
+There is no single theorem with everything in it. What holds where:
+
+| | default units | `-fhw-fast` |
+|---|---|---|
+| open programs, forward | `ursa_correct` | `ursa_fast_correct` |
+| two linked files, forward | `ursa_correct_linked` | `ursa_fast_correct_linked` |
+| whole one-file programs, all behaviors, next to the circuits | `ursa_circuits_whole` | `ursa_fast_circuits_whole_flat`, for a coherent memory |
+| the circuits' states are reached by netlists with a bus port | `ursa_ports` | `ursa_fast_ports` |
+| units on their own clock, finite runs | `ursa_free_clock` | no |
 
 ## Tier 1: best fit
 

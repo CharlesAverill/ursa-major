@@ -64,6 +64,29 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
   hardware unit is an uncompiled (from the CPU's point of view) environment
   that touches CPU memory only via well-defined external interactions.
 
+### CertiKOS device drivers — Chen, Wu, Shao, Lockerman, Gu (PLDI 2016)
+
+* Verifies interruptible kernels and device drivers. Devices are state
+  machines next to the CPU, with their state in the abstract state that
+  the layers thread through the code, and they act on their own.
+* **Closest prior use of the same idea**: passing a device's state along
+  with the program's. There it serves to verify handwritten drivers for
+  given devices. Here the device is generated from the program by the
+  compiler, calls back into it, and is related to a circuit; and the state
+  is in CompCertO's queries and replies, so that a compiler's simulation
+  lifts as it is. Their devices are more general in one way: they raise
+  interrupts and act while the program does something else, which
+  `device_lift` excludes.
+
+### CakeML on Silver — Lööw, Kumar, Tan, Myreen, Norrish, Abrahamsson, Fox (PLDI 2019)
+
+* A verified compiler on a verified processor, down to Verilog: one
+  theorem from the source program to the hardware that runs it.
+* The hardware is one fixed processor. Here it is generated per program,
+  next to a processor that is not verified. Their machine code runs on a
+  memory of bytes that the hardware has; ours stops at CompCert's assembly
+  semantics, with blocks.
+
 ### CompCertX / Stack-Aware CompCert — Wang, Wilke, Shao (POPL 2019); CertiKOS
 <https://flint.cs.yale.edu/shao/papers/sacc.pdf>
 * Contextual compilation of *layers*; finite stack. Relevant for (future)
