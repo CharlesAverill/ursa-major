@@ -27,7 +27,7 @@ against the full paper.
 | **Dynamatic** (EPFL, FPGA 2018+) | whole kernel | — | load-store queues for unpredictable accesses | **dynamic**: elastic (dataflow) circuits, no central FSM | no |
 | **Calyx** (ASPLOS 2021) | IR for accelerator generators (not a C partitioner) | — | — | structural groups + a control language lowered to FSMs | no |
 | **Vericert** (OOPSLA 2021; Herklotz PhD 2024, PLDI 2024) | **whole program**: `main` is hardware; no external calls, no I/O | none (no CPU) | stack frame in one on-chip RAM | FSMD from CompCert RTL, one instruction per state; later **hyperblock scheduling** (if-conversion + list scheduling, translation-validated) | **yes** (Coq) |
-| **Ursa Major** (this repo) | whole functions (`__attribute((hardware))` or `-fhardware-functions=`) | MMIO registers; **upcalls**: the unit stops, the CPU runs one instruction for it (call, printf, unsupported op), resumes | verified: every memory access is an upcall. `-fhw-fast`: a load port and a store port on CPU memory | verified: one RTL instruction per cycle. `-fhw-fast`: blocks chained into one cycle, branches if-converted (depth budget) | **yes** for the default compiler (`ursa_correct`, CompCertO/CompCertOC); `-fhw-fast` not yet |
+| **Ursa Major** (this repo) | whole functions (`__attribute((hardware))` or `-fhardware-functions=`) | MMIO registers; **upcalls**: the unit stops, the CPU runs one instruction for it (call, printf, unsupported op), resumes | default: every memory access is an upcall. `-fhw-fast`: loads and stores on CPU memory, through an adapter | default: one RTL instruction per cycle. `-fhw-fast`: blocks chained into one cycle, branches if-converted (depth budget) | **yes** for both on x86-64 (`ursa_hardware`, on CompCertOC), but not `-fhw-memport`'s port registers |
 
 ## 2. Strategies compared
 
@@ -46,21 +46,21 @@ an upcall costs several MMIO round trips.
 production flow gives the accelerator its own memory path. LegUp puts
 local arrays in block RAM; C2H gives every pointer an Avalon master;
 Vitis uses `m_axi` masters with bursts and partitions local arrays into
-many BRAMs, so a pipelined loop can read several words per cycle. The
-verified Ursa Major unit reaches memory only through the CPU, with
-several MMIO accesses per load. `-fhw-fast` adds one load port and one
-store port to CPU memory, which is C2H's design with a single master.
+many BRAMs, so a pipelined loop can read several words per cycle. A
+default Ursa Major unit reaches memory only through the CPU, with
+several MMIO accesses per load. `-fhw-fast` units load and store in
+CPU memory themselves, which is C2H's design with a single master.
 There are no local memories, no bursts and no array partitioning yet.
 
-**Scheduling.** Vericert started exactly where the verified Ursa Major
+**Scheduling.** Vericert started exactly where the default Ursa Major
 translation is: one CompCert RTL instruction per FSM state, which is
 an order of magnitude slower than LegUp on PolyBench/C. With hyperblock
 scheduling (if-conversion plus list scheduling) it became 2.1× faster,
 within 1.6× of unoptimized Bambu and 3.6× of optimized Bambu. `-fhw-fast`
 does a comparable step: operations chained into one cycle under a depth
 budget, branches if-converted (`-fhw-branches`), the pc existing only
-at block heads. It is unverified, while Vericert's scheduling is
-translation-validated, which is one route to proving ours. Production
+at block heads. This is proved, and its scheduler is validated, as
+Vericert's is. Production
 flows additionally *pipeline loops* (LegUp, C2H, Vitis, Bambu), which
 neither Vericert nor we do. Dynamatic replaces the FSM altogether with
 elastic dataflow circuits; that is the paradigm the user asked for in
@@ -123,11 +123,13 @@ technique the systems above use:
    (LegUp, C2H, Vitis, Bambu) overlaps iterations, which is what lets
    a 200 MHz fabric beat a GHz CPU on loops.
 
-Our distinguishing point remains the guarantee: Vericert is the only
-other verified flow, and it compiles whole programs with no CPU, no
-external calls and no I/O. Ursa Major is, as far as we know, the only
-verified flow for *heterogeneous* programs, where hardware functions
-call software and share its memory.
+Our distinguishing point remains the guarantee. Vericert is verified, and
+compiles whole programs with no CPU, no external calls and no I/O. Silver
+Oak has a proof about a compiled driver next to a circuit, one
+handwritten pair at a time, and there is older work on algebraic
+hardware/software partitioning ([related-work.md](related-work.md)). We
+know of no other verified compiler that makes both sides from one C
+program, with hardware functions that call software and share its memory.
 
 ## 4. Against plain hardware (rough)
 

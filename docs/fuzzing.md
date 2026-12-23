@@ -67,7 +67,9 @@ Final results, after the fixes below. Files:
 
 No configuration produced different output, and every function tested
 could be compiled to hardware: floating-point, recursive and
-pointer-heavy code included. Non-native operations become upcalls.
+pointer-heavy code included. `main` and variadic functions stay in
+software and are not among them. A mode `all` run of a program that has only
+those (`compcert/mandelbrot`) has no unit, and says nothing. Non-native operations become upcalls.
 
 The OpenSSL build is itself a test of the compiler. OpenSSL 3.6.5 (no
 assembly, static, no threads) compiled entirely with Ursa Major's ccomp
@@ -130,7 +132,7 @@ These include DEBIE (185 hardware units in one program), Monocypher
 With the patch, `rijndael_enc` and `rijndael_dec` pass in modes `each`
 (25/25) and `all` (2/2).
 
-## The fast units (`-fhw-fast`, not yet verified)
+## The fast units (`-fhw-fast`)
 
 `fuzz.py --hw-flags=-fhw-fast` builds the HW/SW programs with the
 prototype translation (ursa/theories-oc/HWFast.v). In mode `each`, the

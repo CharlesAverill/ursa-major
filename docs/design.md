@@ -23,8 +23,9 @@ uint32_t is_even_and_print_hello(uint32_t x) {
    Cuttlesim models run together as a single native process.
 
 The observable behavior (CompCert event trace: `printf`s, volatile
-accesses, …) of the HW/SW program must equal that of the original C program.
-That is the correctness theorem we are working towards (`docs/correctness.md`).
+accesses, …) of the HW/SW program is that of the original C program. This is
+proved for x86-64 ([correctness.md](correctness.md)). [models.md](models.md)
+says what "the HW/SW program" is in the theorem.
 
 ## 1. Pipeline
 
@@ -41,7 +42,7 @@ That is the correctness theorem we are working towards (`docs/correctness.md`).
                          ┌────────────────────────────────────────────┤
                          │ hardware functions                         │ software functions
                          ▼                                            ▼
-        RTLtoKIR (Coq, ursa/theories/RTLtoKIR.v):                 HWStub (ursa/theories/HWStub.v):
+        RTLtoKIR (ursa/theories-oc/RTLtoKIR.v):           HWStub (ursa/theories-oc/HWStub.v):
         RTL CFG → FSMD expressed as one Kôika rule        hardware fn body := MMIO driver loop
         + an *upcall table*                              (calls Ursa runtime; services upcalls)
                          │  .kir file                                 │
@@ -188,8 +189,8 @@ the split) and that unit numbers are distinct.
 unit's MMIO window (CompCert turns these into `Event_vload`/`Event_vstore`
 trace events), and in simulation calls into the Cuttlesim bus shim
 (`__ursa_mmio_read_<k>`/`__ursa_mmio_write_<k>(unit, index, ...)`, `k` ∈ i32/i64/f32/f64, which are CompCert external
-calls). Either way, the MMIO traffic is visible in the CompCert trace of the
-*compiled* program, which is what lets us state the theorem (correctness.md).
+calls). In the theorems they are external calls that the units answer, inside
+the system, so they are not events of its trace (models.md).
 
 ## 4. Events: greedy upcalls vs. buffered events
 
@@ -202,7 +203,8 @@ Reasons:
    include `Diverges(t)` and `Reacts(T)` (infinite traces). A hardware
    function that loops forever printing must print forever. A
    buffer-until-return design would turn `Reacts(T)` into `Diverges(ε)` —
-   not a refinement. Greedy upcalls preserve all four behavior kinds.
+   not a refinement. Greedy upcalls keep it: `ursa_hardware_endless` proves
+   that an infinite run of the hardware is one behavior of the source.
 2. **Inputs / results.** CompCert events carry *results* (an external
    call's return value, a volatile load's value). `printf` returns an int;
    `getchar`, `read`, volatile device reads feed back into the computation.
@@ -272,7 +274,7 @@ composed into `ursa_correct`). The stubs and the MMIO interface are
 generated after the pass, from the renamed function, so nothing else
 changes. `URSA_HWGEN_STATS=1` prints each unit's register count.
 
-## 5c. Address hoisting (proved) and fast units (`-fhw-fast`, prototype)
+## 5c. Address hoisting and fast units (`-fhw-fast`)
 
 **Address hoisting** (`HWAddr.v`, proved in `HWAddrproof.v` and composed
 into `ursa_correct`). A unit cannot compute the address of its stack
@@ -450,8 +452,8 @@ functions only, by `HWInline` (CompCert's inliner, run right after
 RTLgen with Inliningaux's decision set to the hardware set). The
 verified pipeline inlines them in every caller, because its decision
 depends on the callee alone; that grew the CPU code too (monocypher:
-register allocation took 23 s instead of 0.8 s). Unverified for now: a
-proof would reuse Inlining's, which holds for any function environment
+register allocation took 23 s instead of 0.8 s). It is proved
+(`HWInlineproof.v`), as Inlining is, for any function environment that is
 compatible with the program.
 
 **Loop unrolling** (`-fhw-unroll[=N]`, `HWUnroll`, an OCaml oracle in
@@ -485,10 +487,13 @@ adpcm-enc 257 → 245; iir 208 → 193. matrix1 gets about 4% slower
   small: OpenSSL's unrolled `sha256_block_data_order` (1539 RTL nodes,
   1166 pseudo-registers) needs a few dozen registers, and `ursa-hwgen`
   takes seconds instead of more than 10 minutes.
-* Values are 64-bit registers; all memory goes through upcalls (slow, but
-  correct). Planned: keep non-escaping stack slots in on-chip registers
-  (Vericert does this for the whole stack frame).
-* Division/floating point are software-assisted.
+* No verified unit has memory on the chip. By default all memory accesses
+  are upcalls; with `-fhw-fast` they go to the CPU's memory through an
+  adapter. (Vericert keeps the stack frame in a RAM of the circuit.)
+* Integer division is an upcall (except by a constant power of two), and by default so is floating point.
+* The CPU only polls while a unit runs. Default units run on their own clock,
+  and those of `-fhw-fast` only while the CPU waits for their status.
+* What the theorems leave to trust is in correctness.md §6.
 
 ## 6b. CPUs
 

@@ -77,7 +77,8 @@ models, reports.
 
 *Status (2026-12-20): address hoisting done and proved; `-fhw-fast`
 (chaining, if-conversion, memory ports) prototyped, 3–14× fewer cycles
-(performance.md, First results); proof pending. Comparison with other
+(performance.md, First results). Since then all of it is proved but
+`-fhw-memport` ([correctness.md](correctness.md) §3c). Comparison with other
 heterogeneous compilers: [heterogeneous-compilers.md](heterogeneous-compilers.md).*
 
 0. **Inline the callees of hardware functions.** *Done* (`-fhw-inline`,

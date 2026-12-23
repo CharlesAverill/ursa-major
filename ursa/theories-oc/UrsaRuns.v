@@ -474,13 +474,21 @@ Proof.
   apply Int.same_if_eq in E. apply in_map_iff. exists d. split; [exact E | exact IN].
 Qed.
 
-(** Where the waiting system, with the CPU going on at once ([zeros]),
-    can go from [s]: on, or it has finished.  This will come from the
-    source program. *)
+(** Where the waiting system can go from [s] without an event, whatever the
+    timing: on, or it has finished.  This will come from the source
+    program. *)
 Definition goes_on (s: gst) : Prop :=
-  forall s', star (Closed.step (P zeros)) tt (s, zeros) E0 (s', zeros) ->
-    (exists i, Closed.final_state (P zeros) (s', zeros) i) \/
-    (exists t s2, Closed.step (P zeros) tt (s', zeros) t s2).
+  forall o s' o', star (Closed.step (P zeros)) tt (s, o) E0 (s', o') ->
+    (exists i, Closed.final_state (P zeros) (s', o') i) \/
+    (exists t s2, Closed.step (P zeros) tt (s', o') t s2).
+
+Lemma goes_on_tick s q g g': Smallstep.at_external L s q -> gtick_asm base designs tick2 se g q g' ->
+  goes_on (s, g) -> goes_on (s, g').
+Proof.
+  intros AT T GO o s' o' R. apply (GO (ocons O o)). change E0 with (E0 ** E0). eapply star_step; [|exact R | reflexivity].
+  split; [|apply placed_refl]. apply cstep_prog.
+  exact (gstep_tick base designs tick2 ans2 (Asm.semantics asm) se s q g g' (ocons O o) AT eq_refl T).
+Qed.
 
 (** The timing is part of the state: the steps are the same whichever the
     run starts with. *)
@@ -524,9 +532,9 @@ Proof. cofix CIH. intros s T F. inversion F as [x y t T1 A N B]; subst. econstru
 (** From [g], with no more events, the run comes to where the program needs
     a block of memory and there is no room for it. *)
 Definition out_of_room (g: gst) : Prop :=
-  exists s', star (Closed.step (P zeros)) tt (g, zeros) E0 (s', zeros) /\
-    (exists t s2, Closed.step (G zeros) tt (s', zeros) t s2) /\
-    (forall t s2, Closed.step (G zeros) tt (s', zeros) t s2 -> ~ placed base (g_mem s') (g_mem (fst s2))).
+  exists o s' o', star (Closed.step (P zeros)) tt (g, o) E0 (s', o') /\
+    (exists t s2, Closed.step (G zeros) tt (s', o') t s2) /\
+    (forall t s2, Closed.step (G zeros) tt (s', o') t s2 -> ~ placed base (g_mem s') (g_mem (fst s2))).
 
 Section SAFE.
 
@@ -563,20 +571,21 @@ Theorem safe_run g0 t g:
   (forall r, Closed.final_state (P zeros) (g, zeros) r -> program_behaves src (Terminates t r)) /\
   (goes_on g \/ out_of_room g).
 Proof.
-  intros I0 PR IG. destruct (PR zeros) as (o1 & RUN).
-  assert (BEH: forall b0, state_behaves (V zeros) (erase (g, zeros)) b0 -> program_behaves src (behavior_app t b0)).
-  { intros b0 SB. apply (proj2 (SRC o1) SAFE). eapply in_source; eauto. }
+  intros I0 PR IG.
+  assert (BEH: forall o b0, state_behaves (V zeros) (erase (g, o)) b0 -> program_behaves src (behavior_app t b0)).
+  { intros o b0 SB. destruct (PR o) as (o1 & RUN). apply (proj2 (SRC o1) SAFE). eapply in_source; eauto. }
   split; [|split].
-  - destruct (state_behaves_exists (V zeros) (erase (g, zeros))) as (b0 & SB). eexists. split; [exact (BEH _ SB) | exists b0; reflexivity].
-  - intros r F. rewrite <- (E0_right t). apply (BEH (Terminates E0 r)).
+  - destruct (state_behaves_exists (V zeros) (erase (g, zeros))) as (b0 & SB). eexists. split; [exact (BEH _ _ SB) | exists b0; reflexivity].
+  - intros r F. rewrite <- (E0_right t). apply (BEH zeros (Terminates E0 r)).
     eapply state_terminates; [apply star_refl | exact (proj1 (final_erase base designs tick2 ans2 asm lib p1 zeros _ _) F)].
   - destruct (classic (goes_on g)) as [GO|NG]; [left; exact GO | right].
-    unfold goes_on in NG. apply not_all_ex_not in NG. destruct NG as (s' & N).
+    unfold goes_on in NG. apply not_all_ex_not in NG. destruct NG as (o & NG). apply not_all_ex_not in NG. destruct NG as (s' & NG).
+    apply not_all_ex_not in NG. destruct NG as (o' & N).
     apply imply_to_and in N. destruct N as [RUN2 N]. apply not_or_and in N. destruct N as [NF NS].
-    exists s'. split; [exact RUN2|].
-    destruct (classic (exists t1 s2, Closed.step (G zeros) tt (s', zeros) t1 s2)) as [CAN|CANT].
+    exists o, s', o'. split; [exact RUN2|].
+    destruct (classic (exists t1 s2, Closed.step (G zeros) tt (s', o') t1 s2)) as [CAN|CANT].
     + split; [exact CAN|]. intros t1 s2 X PL. apply NS. exists t1, s2. split; [exact X | exact PL].
-    + exfalso. apply (SAFE (behavior_app t (Goes_wrong E0))). apply BEH.
+    + exfalso. apply (SAFE (behavior_app t (Goes_wrong E0))). apply (BEH o).
       eapply state_goes_wrong; [exact (star_erase base designs tick2 ans2 asm lib p1 zeros _ _ _ RUN2) | |].
       * intros t1 v X. apply CANT. destruct (FOLLOWS _ _ _ (KEEPS _ _ _ RUN2 IG) X) as (s2 & Y). eauto.
       * intros r X. apply NF. exists r. exact (proj2 (final_erase base designs tick2 ans2 asm lib p1 zeros _ _) X).

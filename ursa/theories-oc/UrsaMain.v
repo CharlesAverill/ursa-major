@@ -234,6 +234,12 @@ Definition hardware : Closed.semantics :=
      Closed.globalenv := tt;
      Closed.symbolenv := se |}.
 
+(** The CPU can go on, with an instruction, a library function, or an
+    answer from a unit, if only BUSY.  A clock cycle of some unit is not
+    enough. *)
+Definition cpu_goes_on (s: hstate) : Prop :=
+  exists l t s', (forall u, l <> Clock u) /\ hstep l s t s' /\ placed base (h_mem s) (h_mem s').
+
 (** A unit that the CPU waits for, and that has not stopped, can have its
     clock cycle: nothing in the system holds it up. *)
 Definition clocked (s: hstate) : Prop :=
@@ -576,19 +582,20 @@ Proof.
 Qed.
 
 (** What the free system can do, the hardware can, or something else. *)
-Theorem hstep_progress s b t fs':
-  hinv s b -> Closed.step F tt (fst s, b) t fs' -> exists t' s', Closed.step hardware tt s t' s'.
+Theorem hstep_progress s b l0 t fs':
+  hinv s b -> (forall u, l0 <> Clock u) -> fstep base designs asm lib p1 l0 (fst s, b) t fs' -> placed base (f_mem asm (fst s, b)) (f_mem asm fs') ->
+  cpu_goes_on base designs true tick2 ans2 asm lib p1 s.
 Proof.
-  intros (I & LAG & PR) [[l0 ST] PL]. destruct s as [[s g] p], fs' as [[s' g'] b']. cbn [fst snd] in *. inv ST.
-  - exists t, (s', g', p). split; [eexists; apply h_prog; assumption | exact PL].
-  - exists t, (s', g', p). split; [eexists; eapply h_lib; eauto | exact PL].
-  - eexists E0, (s', g', _). split; [eexists; eapply h_clock with (u := u) (kd := kd) (f := f) (r := 0) (z := 0) (xt := xt); eauto; unfold ix; lia | apply (placed_refl base)].
+  intros (I & LAG & PR) NCL ST PL. destruct s as [[s g] p], fs' as [[s' g'] b']. cbn [fst snd] in *. inv ST.
+  - exists Cpu, t, (s', g', p). split; [discriminate|]. split; [apply h_prog; assumption | exact PL].
+  - exists Cpu, t, (s', g', p). split; [discriminate|]. split; [eapply h_lib; eauto | exact PL].
+  - destruct (NCL u eq_refl).
   - match goal with X: UrsaClock.fbusy _ _ _ _ _ |- _ => inv X end. unfold cview in *.
     match goal with X: kbusy _ _ _ _ _ |- _ => inv X end.
     match goal with D: dunit_of _ ?u = Some (?kd, ?f), NR: ~ kready _, E: _ = asm_args _ _ _, SI: Int.unsigned ?i = _ |- _ =>
       destruct (read_ok p b' u kd f i 0 (fun _ _ _ => 0) PR D) as (_ & _ & BU); specialize (BU NR SI) end.
-    eexists E0, (s', g', _). split; [|exact PL].
-    eexists; eapply h_busy; [eassumption | reflexivity | eapply (access_read p1 MK_i64); [eassumption | assumption | symmetry; eassumption]
+    eexists (Busy _), E0, (s', g', _). split; [discriminate|]. split; [|exact PL].
+    eapply h_busy; [eassumption | reflexivity | eapply (access_read p1 MK_i64); [eassumption | assumption | symmetry; eassumption]
                     | assumption | eassumption | assumption | eassumption | exact BU | assumption].
   - match goal with C: catch_up _ _ _ |- _ => rename C into CU end.
     match goal with A: gans_asm _ _ _ _ _ _ _ _ |- _ => rename A into GA end.
@@ -598,11 +605,11 @@ Proof.
     assert (u1 = u) by (destruct CASE as [[A E] | [(v & z1 & A & _) | (ch & src & n & A & _)]]; eapply names_same; eauto; eapply (access_arg p1); eauto). subst u1.
     match goal with E: k u = b u |- _ => rename E into KB end. pose proof (eq_holds _ _ _ _ _ _ PR D0 KB) as HO.
     destruct CASE as [[A E] | [(v & z & A & EN & E & SM) | (ch & src & n & A & _ & PO & _)]]; [| | exfalso; eapply no_store; eauto].
-    + eexists E0, (s', (d', k'), _). split; [|exact PL].
-      eexists; eapply h_read with (z := 0) (xt := fun _ _ _ => 0); eauto.
+    + eexists Cpu, E0, (s', (d', k'), _). split; [discriminate|]. split; [|exact PL].
+      eapply h_read with (z := 0) (xt := fun _ _ _ => 0); eauto.
       intros bits G. rewrite KB in *. exact (proj1 (proj2 (read_ok p b u kd f i 0 (fun _ _ _ => 0) PR D0)) ON RDY bits G).
-    + eexists E0, (s', (d', k'), _). split; [|exact PL].
-      eexists; eapply h_write with (z := z) (w := 0) (xt := fun _ _ _ => 0); eauto; unfold ix; lia.
+    + eexists Cpu, E0, (s', (d', k'), _). split; [discriminate|]. split; [|exact PL].
+      eapply h_write with (z := z) (w := 0) (xt := fun _ _ _ => 0); eauto; unfold ix; lia.
 Qed.
 
 (** *** Runs *)
@@ -930,7 +937,7 @@ Lemma w_ticks s d k q u kd f:
   dunit_of designs u = Some (kd, f) -> ~ kready (k u) -> exists g', gtick_asm base designs tick2 se (d, k) q g'.
 Proof.
   pose proof (Asm.semantics_determinate asm se) as D. intros GO I AT MM NU DU NR.
-  destruct (GO _ (star_refl _ _ _)) as [(i & r & _ & FI) | (t & [[s2 g2] o2] & [ST PL])].
+  destruct (GO zeros _ zeros (star_refl _ _ _)) as [(i & r & _ & FI) | (t & [[s2 g2] o2] & [ST PL])].
   { exfalso. destruct FI as [FI _]. exact (sd_final_noext D _ _ _ FI AT). }
   inversion ST as [x y z ST1 | x q1 y r z AT1 EN AF]; subst.
   2: { exfalso. destruct AT1 as (A1 & N1 & _). rewrite (sd_at_external_determ D _ _ _ AT A1) in MM. exact (N1 MM). }
@@ -945,34 +952,52 @@ Proof.
 Qed.
 
 Theorem wprogress s: goes_on (fst s) -> winv s ->
-  (exists i, Closed.final_state hardware s i) \/ (exists t s', Closed.step hardware tt s t s').
+  (exists i, Closed.final_state hardware s i) \/ cpu_goes_on base designs false tick2 ans2 asm lib p1 s.
 Proof.
-  intros GO [I PR]. destruct s as [[s [d k]] p]. cbn [fst snd] in *.
-  destruct (GO _ (star_refl _ _ _)) as [(i & r & FI & F) | (t & [[s2 g2] o2] & [ST PL])].
+  pose proof (Asm.semantics_determinate asm se) as DA. intros GO [I PR]. destruct s as [[s [d k]] p]. cbn [fst snd] in *.
+  destruct (GO zeros _ zeros (star_refl _ _ _)) as [(i & r & FI & F) | (t & [[s2 g2] o2] & [ST PL])].
   { left. exists i, (fst r). split; [exact FI | exact (proj1 F)]. }
   right. inversion ST as [x y z ST1 | x q1 y r z AT1 EN AF]; subst.
   - cbn in ST1. inv ST1.
-    + exists t, (s2, (d, k), p). split; [eexists; apply h_prog; assumption | exact PL].
+    + exists Cpu, t, (s2, (d, k), p). split; [discriminate|]. split; [apply h_prog; assumption | exact PL].
     + match goal with T: gtick_asm _ _ _ _ _ _ _ |- _ => rename T into TK end.
       destruct (gtick_unit _ _ _ _ TK) as (u & i & kd & f & b & sg & xt & AO & AC & _ & D & _ & EK & _).
-      eexists E0, (s2, g2, _). split; [|exact PL].
-      eexists; eapply h_clock_wait with (u := u) (r := 0) (z := 0); eauto; [exact (access_arg p1 _ _ _ _ AC) | unfold ix; lia|].
-      eapply eq_holds; eauto.
+      (* the unit is not ready: BUSY *)
+      match goal with N: ~ kready (k u) |- _ => rename N into NR0 | _ => idtac end.
+      destruct (gtick_unit _ _ _ _ TK) as (u' & i' & kd' & f' & b' & sg' & xt' & _ & AC' & IX' & D' & NR' & _ & _).
+      destruct (GO (fun _ => 1%nat) _ _ (star_refl _ _ _)) as [(i3 & r3 & _ & F3) | (t1 & [[s3 g3] o3] & [ST2 PL2])].
+      { exfalso. destruct F3 as [F3 _]. exact (sd_final_noext DA _ _ _ F3 ltac:(eassumption)). }
+      inversion ST2 as [x1 y1 z1 ST3 | x1 q2 y1 r1 z1 AT2 EN2 AF2]; subst.
+      2: { exfalso. destruct AT2 as (A2 & N2 & _). match goal with A: Smallstep.at_external _ _ ?q0, T: gtick_asm _ _ _ _ _ ?q0 _ |- _ => pose proof (sd_at_external_determ DA _ _ _ A A2) as EQ end.
+           apply N2. rewrite <- EQ. inv AC'. eapply mmio_asm_read; eauto. }
+      cbn in ST3. inv ST3; try discriminate; try (exfalso; eapply (sd_at_external_nostep DA); eauto; fail);
+        match goal with A1: Smallstep.at_external _ _ ?q0, A2: Smallstep.at_external _ _ ?q1 |- _ => tryif constr_eq q0 q1 then fail else (assert (q0 = q1) by (eapply (sd_at_external_determ DA); eauto); subst q0) end.
+      * match goal with X: gbusy_asm _ _ _ _ _ |- _ => inv X end. unfold cview in *.
+        match goal with X: kbusy _ _ _ _ _ |- _ => inv X end.
+        match goal with D0: dunit_of _ ?v = Some (?kd0, ?f0), SI: Int.unsigned ?i0 = _, E: Vint ?v :: Vint ?i0 :: nil = asm_args _ _ _ |- _ =>
+          destruct (read_ok designs BOK p k v kd0 f0 i0 0 (fun _ _ _ => 0) PR D0) as (_ & _ & BU); specialize (BU ltac:(assumption) SI);
+          eexists (Busy v), E0, (s3, (d, k), _); (split; [discriminate|]); (split; [|exact PL2]);
+          eapply h_busy with (i := i0); [eassumption | reflexivity | eapply (access_read p1 MK_i64); [eassumption | assumption | symmetry; exact E]
+             | exact SI | eassumption | assumption | exact D0 | exact BU | assumption] end.
+      * exfalso. match goal with T: gans_asm _ _ _ _ _ _ _ ?g4 |- _ => destruct g4 as [d4 k4];
+          destruct (gans_access base designs ans2 p1 ANSW _ _ _ _ _ _ (proj2 I) T) as (u2 & i2 & kd2 & f2 & D2 & RDY & _ & CASE) end.
+        assert (u2 = u') by (destruct CASE as [[A E] | [(v0 & z0 & A & _) | (ch0 & src0 & n0 & A & _)]]; eapply names_same; eapply (access_arg p1); eauto).
+        subst u2. exact (NR' RDY).
     + match goal with O0: zeros O = Datatypes.S _ |- _ => discriminate O0 end.
     + destruct g2 as [d2 k2]. match goal with A: gans_asm _ _ _ _ _ _ _ _ |- _ => rename A into GA end.
       destruct (gans_access base designs ans2 p1 ANSW _ _ _ _ _ _ (proj2 I) GA) as (u & i & kd & f & D0 & RDY & ON & CASE).
       pose proof (eq_holds designs _ _ k _ _ _ PR D0 eq_refl) as HO.
       destruct CASE as [[A E] | [(v & z & A & EN & E & SM) | (ch & src & n & A & IX & PO & E)]].
-      * eexists E0, (s2, (d2, k2), _). split; [|exact PL].
-        eexists; eapply h_read with (z := 0) (xt := fun _ _ _ => 0); eauto using catch_nil.
+      * eexists Cpu, E0, (s2, (d2, k2), _). split; [discriminate|]. split; [|exact PL].
+        eapply h_read with (z := 0) (xt := fun _ _ _ => 0); eauto using catch_nil.
         intros bits G. exact (proj1 (proj2 (read_ok designs BOK p k u kd f i 0 (fun _ _ _ => 0) PR D0)) ON RDY bits G).
-      * eexists E0, (s2, (d2, k2), _). split; [|exact PL].
-        eexists; eapply h_write with (z := z) (w := 0) (xt := fun _ _ _ => 0); eauto using catch_nil; unfold ix; lia.
-      * eexists E0, (s2, (d2, k2), _). split; [|exact PL].
-        eexists; eapply h_store with (w1 := 0) (w2 := 0) (xt1 := fun _ _ _ => 0) (xt2 := fun _ _ _ => 0); eauto using catch_nil; unfold ix; lia.
+      * eexists Cpu, E0, (s2, (d2, k2), _). split; [discriminate|]. split; [|exact PL].
+        eapply h_write with (z := z) (w := 0) (xt := fun _ _ _ => 0); eauto using catch_nil; unfold ix; lia.
+      * eexists Cpu, E0, (s2, (d2, k2), _). split; [discriminate|]. split; [|exact PL].
+        eapply h_store with (w1 := 0) (w2 := 0) (xt1 := fun _ _ _ => 0) (xt2 := fun _ _ _ => 0); eauto using catch_nil; unfold ix; lia.
   - destruct AT1 as (A1 & N1 & Q1). destruct AF as (B1 & B2 & B3). destruct q1 as [q gq], r as [r gr].
     inversion EN as [q0 g0 t0 r0 E1]; subst. cbn [fst snd] in *.
-    exists t, (s2, (d, k), p). split; [eexists; eapply h_lib; eauto | exact PL].
+    exists Cpu, t, (s2, (d, k), p). split; [discriminate|]. split; [eapply h_lib; eauto | exact PL].
 Qed.
 
 Theorem wclocked s: goes_on (fst s) -> winv s -> clocked base designs false tick2 ans2 asm lib p1 s.
@@ -1009,15 +1034,15 @@ Definition runs_free (fast: setting) : bool := match fast with None => true | So
 (** What one can say of a program next to its hardware [HW], after a run
     from [s0] to [s] with events [t], if the source program [src] does not
     go wrong. *)
-Record faithful (src HW: Closed.semantics) (fair full: Closed.state HW -> Prop) (t: trace) (s: Closed.state HW) : Prop := {
+Record faithful (src HW: Closed.semantics) (moves fair full: Closed.state HW -> Prop) (t: trace) (s: Closed.state HW) : Prop := {
   (** the events so far are the source's *)
   fa_events: exists beh, program_behaves src beh /\ behavior_prefix t beh;
   (** if the program has ended, the source ends so *)
   fa_end: forall r, Closed.final_state HW s r -> program_behaves src (Terminates t r);
-  (** if not, it can go on, and a unit that the CPU waits for can have its
+  (** if not, the CPU can go on, and a unit that the CPU waits for can have its
       clock cycle; or it comes, without another event, to where the program
       needs a block and there is no room for it *)
-  fa_goes_on: (((exists r, Closed.final_state HW s r) \/ (exists t' s', Closed.step HW (Closed.globalenv HW) s t' s')) /\ fair s) \/ full s
+  fa_goes_on: (((exists r, Closed.final_state HW s r) \/ moves s) /\ fair s) \/ full s
 }.
 
 Theorem ursa_hardware fast p asm designs:
@@ -1031,7 +1056,7 @@ Theorem ursa_hardware fast p asm designs:
       let HW := hardware base designs (runs_free fast) tick answer asm lib p1 in
       (forall beh, program_behaves src beh -> not_wrong beh) ->
       forall s0 t s, Closed.initial_state HW s0 -> star (Closed.step HW) (Closed.globalenv HW) s0 t s ->
-        faithful src HW (clocked base designs (runs_free fast) tick answer asm lib p1)
+        faithful src HW (cpu_goes_on base designs (runs_free fast) tick answer asm lib p1) (clocked base designs (runs_free fast) tick answer asm lib p1)
                  (fun s => out_of_room base designs tick answer asm lib p1 (fst s)) t s /\
         (* the blocks in use have addresses of their own *)
         realizes base (h_mem asm s).
@@ -1099,9 +1124,9 @@ Proof.
     destruct (X base lib SAFE _ _ _ I0 ST2) as (A & B & C).
     split; [|exact (layout_realizes base _ (proj1 (proj1 HI)))].
     split; [exact A | exact B |].
-    destruct C as [F | [(t' & s' & N) | NR]]; [left | left | right; exact NR].
+    destruct C as [F | [(l & t' & s' & NCL & N & PLN) | NR]]; [left | left | right; exact NR].
     + split; [left; exact F | apply free_clocked].
-    + split; [right; exact (hstep_progress base designs OKD WF BOK asm lib p1 _ _ _ _ HI N) | apply free_clocked].
+    + split; [right; exact (hstep_progress base designs OKD WF BOK asm lib p1 _ _ _ _ _ HI NCL N PLN) | apply free_clocked].
 Qed.
 
 (** ** Runs without end

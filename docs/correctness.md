@@ -31,8 +31,8 @@ wrong, then after any finite run of the hardware
 
 - the events so far are the source's,
 - if the program has ended, the source ends so,
-- if not, it can go on, and a unit that the CPU waits for can have its clock
-  cycle; or, without another event, it comes to where the program needs a
+- if not, the CPU can go on, if only by reading BUSY, and a unit that it
+  waits for can have its clock cycle; or, without another event, it comes to where the program needs a
   memory block and there is no room for it.
 
 `ursa_hardware_endless` is about the runs that don't end. If the CPU is not
@@ -57,6 +57,11 @@ bytes. The units load from it, and their stores write the bits of their
 registers to it. If the CPU's stores get there, and the CPU has no other copy,
 then it holds the CPU's memory after every step, also after the units' stores.
 That a board's memory system does this is trusted (§6).
+
+[models.md](models.md) says what the hardware's model is, and how the other
+systems of the proof relate to it. In whole programs, library functions don't
+call back into the program (`qsort` with a hardware comparator); `ursa_open`
+covers that.
 
 The sections below are about how these are proved, for each of the two
 compilers first (`ursa_correct`, `ursa_fast_correct`, and so on).
@@ -905,9 +910,10 @@ the target:
     the port. Each step of this system is one of `circuits_placed`, for some
     timing (`wstep_sim`).
 
-  That the run "can go on" could be true only because the CPU reads BUSY
-  for ever. So the theorem also says that the clock of a unit that the CPU
-  waits for is never held up by the model (`clocked`).
+  In a run that has not ended, the CPU can go on (`cpu_goes_on`): a clock
+  cycle of some unit is not enough. But it could go on reading BUSY for
+  ever. So the theorem also says that the clock of a unit that the CPU waits
+  for is never held up by the model (`clocked`).
 
   *Infinite runs* (`ursa_hardware_endless`). A run of the hardware is one of
   the waiting system for some timing, and a timing says how many reads get

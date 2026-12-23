@@ -378,7 +378,7 @@ Lemma catches n: forall s d k b q u kd f,
     placed base (asm_mem (snd s)) (asm_mem (snd s2)).
 Proof.
   pose proof ldet as D. induction n as [|n IH]; intros s d k b q u kd f GO I AT MM NU DU LN RB.
-  all: destruct (GO _ (star_refl _ _ _)) as [(i & r & _ & F) | (t & [[s2 g2] o2] & [ST PL])].
+  all: destruct (GO zeros _ zeros (star_refl _ _ _)) as [(i & r & _ & F) | (t & [[s2 g2] o2] & [ST PL])].
   1, 3: exfalso; destruct F as [F _]; exact (sd_final_noext D _ _ _ F AT).
   all: inversion ST as [x y z ST1 | x q1 y r z AT1 EN AF]; subst;
     [|exfalso; destruct AT1 as (A1 & N1 & _); rewrite (sd_at_external_determ D _ _ _ AT A1) in MM; exact (N1 MM)].
@@ -396,7 +396,7 @@ Proof.
     unfold names_unit in N1, NU. assert (u1 = u) by congruence. subst u1. destruct g2 as [d1 k1]. cbn [snd] in EK. subst k1.
     assert (S1: Closed.step (P zeros) tt ((s2, (d, k)), zeros) E0 ((s2, (d1, kupd k u (ncycu xt (k u)))), zeros)) by (split; [exact ST | exact PL]).
     destruct (IH s2 d1 (kupd k u (ncycu xt (k u))) b q u kd f) as (d3 & k3 & r & d4 & k4 & s4 & C & E & A & F & PL2); auto.
-    + intros s' SS. apply GO. eapply star_step; [exact S1 | exact SS | reflexivity].
+    + eapply goes_on_tick; eauto.
     + eapply inv_star; [apply star_one; exact S1 | exact I].
     + rewrite kupd_same. rewrite (cyc_any u kd f (k u) xt DU) by (eapply rel_design; [exact (proj2 I) | exact DU]).
       apply lag_tick. exact LN.
@@ -406,31 +406,48 @@ Proof.
     unfold names_unit in *. assert (u1 = u) by congruence. subst u1. destruct (lag_ready _ _ _ LN RD) as [X _]. discriminate X.
 Qed.
 
+(** The CPU can go on: not only the clock of some unit. *)
 Theorem fstep_progress s g b:
   goes_on (s, g) -> INV ((s, g), zeros) -> lagged (snd g) b ->
   (exists i, Closed.final_state circuits_free (s, g, b) i) \/
-  (exists t s', Closed.step circuits_free tt (s, g, b) t s').
+  (exists l t s', (forall u, l <> Clock u) /\ fstep l (s, g, b) t s' /\ placed base (f_mem (s, g, b)) (f_mem s')).
 Proof.
   intros GO I LAG. destruct g as [d k]. cbn [snd] in LAG. pose proof ldet as D.
-  destruct (GO _ (star_refl _ _ _)) as [(i & r & FI & F) | (t & [[s2 g2] o2] & [ST PL])].
+  destruct (GO zeros _ zeros (star_refl _ _ _)) as [(i & r & FI & F) | (t & [[s2 g2] o2] & [ST PL])].
   { left. exists i, (fst r). split; [exact FI | exact (proj1 F)]. }
   right. inversion ST as [x y z ST1 | x q1 y r z AT1 EN AF]; subst.
   - cbn in ST1. inv ST1.
-    + exists t, (s2, (d, k), b). split; [eexists; apply f_prog; assumption | exact PL].
+    + exists Cpu, t, (s2, (d, k), b). split; [discriminate|]. split; [apply f_prog; assumption | exact PL].
     + match goal with T: gtick_asm _ _ _ _ _ _ _ |- _ => pose proof (gtick_mmio _ _ _ T) as MM;
         destruct (gtick_names _ _ _ _ T) as (u & kd & f & xt & N1 & D1 & NR & _) end.
       destruct (classic (kready (b u))) as [RB|NB].
       * destruct (LAG _ _ _ D1) as (n & LN).
         destruct (catches n s2 d k b _ u kd f GO I ltac:(eassumption) MM N1 D1 LN RB) as (d1 & k1 & r & d3 & k3 & s4 & C & E & A & F & PL2).
-        eexists E0, (s4, (d3, k3), _). split; [eexists; eapply f_access; eauto | exact PL2].
-      * eexists E0, (s2, (d, k), _). split; [eexists; eapply (f_clock _ _ _ u kd f xt0); eauto | apply placed_refl].
+        eexists Cpu, E0, (s4, (d3, k3), _). split; [discriminate|]. split; [eapply f_access; eauto | exact PL2].
+      * (* it gets BUSY: what the waiting system does for another timing *)
+        destruct (GO (fun _ => 1%nat) _ _ (star_refl _ _ _)) as [(i & r & _ & F) | (t1 & [[s3 g3] o3] & [ST2 PL2])].
+        { exfalso. destruct F as [F _]. exact (sd_final_noext D _ _ _ F ltac:(eassumption)). }
+        inversion ST2 as [x1 y1 z1 ST3 | x1 q2 y1 r1 z1 AT2 EN2 AF2]; subst.
+        2: { exfalso. destruct AT2 as (A2 & N2 & _). match goal with A: Smallstep.at_external _ _ ?q0, M: mmio_asm _ ?q0 |- _ => rewrite (sd_at_external_determ D _ _ _ A A2) in M; exact (N2 M) end. }
+        cbn in ST3. inv ST3; try (match goal with O0: 1%nat = O |- _ => discriminate O0 end); try discriminate;
+          try (exfalso; eapply (sd_at_external_nostep D); eauto; fail);
+          match goal with A1: Smallstep.at_external _ _ ?q0, A2: Smallstep.at_external _ _ ?q1 |- _ => tryif constr_eq q0 q1 then fail else (assert (q0 = q1) by (eapply (sd_at_external_determ D); eauto); subst q0) end.
+        -- match goal with X: gbusy_asm _ _ _ _ _ |- _ => inv X end. unfold cview in *.
+           match goal with X: kbusy _ _ _ _ _ |- _ => inv X end.
+           eexists (Busy u), E0, (s3, (d, k), b). split; [discriminate|]. split; [|exact PL2].
+           eapply f_busy; [eassumption | exact N1 | | eassumption]. econstructor; [eassumption | assumption |].
+           unfold cview. match goal with E: _ :: _ = asm_args _ _ _ |- _ => rewrite <- E end.
+           match goal with E: _ :: _ = asm_args _ ?rs ?m |- _ => destruct (read_args MK_i64 rs m) as (l & EA); rewrite <- E in EA; injection EA as EU _ end.
+           unfold names_unit in N1. cbn [fst snd] in N1. rewrite N1 in EU. injection EU as ->. econstructor; eauto.
+        -- exfalso. match goal with T: gans_asm _ _ _ _ _ _ _ _ |- _ => destruct (gans_ready _ _ _ _ _ (proj2 I) T) as (u2 & kd2 & f2 & N2 & D2 & RD) end.
+           unfold names_unit in N1, N2. assert (u2 = u) by congruence. subst u2. exact (NR RD).
     + match goal with O0: zeros O = Datatypes.S _ |- _ => discriminate O0 end.
     + match goal with T: gans_asm _ _ _ _ _ _ _ _ |- _ => destruct (gans_ready _ _ _ _ _ (proj2 I) T) as (u & kd & f & N1 & D1 & RD) end.
       destruct (LAG _ _ _ D1) as (n & LN). destruct (lag_ready _ _ _ LN RD) as [_ E]. destruct g2 as [d2 k2].
-      eexists E0, (s2, (d2, k2), _). split; [eexists; eapply f_access; eauto using catch_nil | exact PL].
+      eexists Cpu, E0, (s2, (d2, k2), _). split; [discriminate|]. split; [eapply f_access; eauto using catch_nil | exact PL].
   - destruct AT1 as (A1 & N1 & Q1). destruct AF as (B1 & B2 & B3). destruct q1 as [q gq], r as [r gr].
     inversion EN as [q0 g0 t0 r0 E1]; subst. cbn [fst snd] in *.
-    exists t, (s2, (d, k), b). split; [eexists; eapply f_lib; eauto | exact PL].
+    exists Cpu, t, (s2, (d, k), b). split; [discriminate|]. split; [eapply f_lib; eauto | exact PL].
 Qed.
 
 (** *** A unit that never stops *)
@@ -440,10 +457,10 @@ Qed.
 Lemma ticks_on s g q u kd f:
   goes_on (s, g) -> INV ((s, g), zeros) -> Smallstep.at_external L s q -> mmio_asm se q -> names_unit q u ->
   dunit_of designs u = Some (kd, f) -> ~ kready (snd g u) ->
-  exists g1, Closed.step (P zeros) tt ((s, g), zeros) E0 ((s, g1), zeros) /\ snd g1 u = ncycu xt0 (snd g u).
+  exists g1, Closed.step (P zeros) tt ((s, g), zeros) E0 ((s, g1), zeros) /\ goes_on (s, g1) /\ snd g1 u = ncycu xt0 (snd g u).
 Proof.
   pose proof ldet as D. destruct g as [d k]. cbn [snd]. intros GO I AT MM NU DU NR.
-  destruct (GO _ (star_refl _ _ _)) as [(i & r & _ & F) | (t & [[s2 g2] o2] & [ST PL])].
+  destruct (GO zeros _ zeros (star_refl _ _ _)) as [(i & r & _ & F) | (t & [[s2 g2] o2] & [ST PL])].
   { exfalso. destruct F as [F _]. exact (sd_final_noext D _ _ _ F AT). }
   inversion ST as [x y z ST1 | x q1 y r z AT1 EN AF]; subst.
   2: { exfalso. destruct AT1 as (A1 & N1 & _). rewrite (sd_at_external_determ D _ _ _ AT A1) in MM. exact (N1 MM). }
@@ -452,7 +469,7 @@ Proof.
     match goal with A: Smallstep.at_external _ _ ?q0 |- _ => assert (q0 = q) by (eapply (sd_at_external_determ D); eauto); subst q0 end.
   - match goal with T: gtick_asm _ _ _ _ _ _ _ |- _ => destruct (gtick_names _ _ _ _ T) as (u1 & kd1 & f1 & xt & N1 & D1 & _ & EK) end.
     unfold names_unit in N1, NU. assert (u1 = u) by congruence. subst u1.
-    exists g2. split; [split; [exact ST | exact PL]|]. rewrite EK, kupd_same. apply (cyc_any u kd f _ _ DU).
+    exists g2. split; [split; [exact ST | exact PL]|]. split; [eapply goes_on_tick; eauto|]. rewrite EK, kupd_same. apply (cyc_any u kd f _ _ DU).
     eapply rel_design; [exact (proj2 I) | exact DU].
   - exfalso. match goal with T: gans_asm _ _ _ _ _ _ _ _ |- _ => destruct (gans_ready _ _ _ _ _ (proj2 I) T) as (u1 & kd1 & f1 & N1 & D1 & RD) end.
     unfold names_unit in *. assert (u1 = u) by congruence. subst u1. exact (NR RD).
@@ -463,9 +480,9 @@ Theorem never_ready s q u kd f: Smallstep.at_external L s q -> mmio_asm se q -> 
   forever_silent (Closed.step (P zeros)) tt ((s, g), zeros).
 Proof.
   intros AT MM NU DU. cofix CIH. intros g GO I NR.
-  destruct (ticks_on s g q u kd f GO I AT MM NU DU (NR O)) as (g1 & ST & E).
+  destruct (ticks_on s g q u kd f GO I AT MM NU DU (NR O)) as (g1 & ST & GO1 & E).
   econstructor; [exact ST|]. apply CIH.
-  - intros s' SS. apply GO. eapply star_step; [exact ST | exact SS | reflexivity].
+  - exact GO1.
   - eapply inv_star; [apply star_one; exact ST | exact I].
   - intros n. rewrite E. exact (NR (Datatypes.S n)).
 Qed.
@@ -673,7 +690,8 @@ Theorem free_run s0 t s:
   (* so is the end, if this is one *)
   (forall r, Closed.final_state circuits_free s r -> program_behaves src (Terminates t r)) /\
   (* and if not, it goes on, or there is no room for a new block *)
-  ((exists r, Closed.final_state circuits_free s r) \/ (exists t' s', Closed.step circuits_free tt s t' s') \/
+  ((exists r, Closed.final_state circuits_free s r) \/
+   (exists l t' s', (forall u, l <> Clock u) /\ fstep l s t' s' /\ placed base (f_mem s) (f_mem s')) \/
    out_of_room base designs tick2 ans2 asm lib p1 (fst s)).
 Proof.
   intros (g0 & I0 & ->) ST.
@@ -702,7 +720,9 @@ Theorem ursa_free_clock p asm designs:
       forall s0 t s, Closed.initial_state F s0 -> star (Closed.step F) (Closed.globalenv F) s0 t s ->
         (exists beh, program_behaves src beh /\ behavior_prefix t beh) /\
         (forall r, Closed.final_state F s r -> program_behaves src (Terminates t r)) /\
-        ((exists r, Closed.final_state F s r) \/ (exists t' s', Closed.step F (Closed.globalenv F) s t' s') \/
+        ((exists r, Closed.final_state F s r) \/
+         (* the CPU can go on *)
+         (exists l t' s', (forall u, l <> Clock u) /\ fstep base designs asm lib p1 l s t' s' /\ placed base (f_mem asm s) (f_mem asm s')) \/
          out_of_room base designs (vtick_q (units_of designs)) (vanswer (units_of designs)) asm lib p1 (fst s)).
 Proof.
   intros T. destruct (ursa_timing_default p asm designs T) as (p1 & P1 & X).
