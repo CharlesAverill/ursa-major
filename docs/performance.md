@@ -103,6 +103,48 @@ The model ignores overlap: while a unit runs, the CPU waits. These are
 estimates to compare optimizations, not measurements; the board will
 replace them.
 
+## A workload that hardware wins: chains of SHA-3 hashes (2026-12-22)
+
+`ursa/tests/unit/sha3chain.c` computes h = SHA3-256(h), n times, as
+Lamport and Winternitz signatures do. It has what the workloads below
+lack: much work per cycle with little logic depth (a Keccak round is about
+150 word operations), no memory accesses, and long calls. Each hash needs
+the one before it, so software can't compute several at once.
+
+The unit is compiled with verified options only: `-fhw-fast
+-fhw-load-ports=1 -fhw-sched -fhw-chain=16`.
+
+| | cycles per hash | clock | time per hash |
+|---|---|---|---|
+| Ursa Major, ECP5 FPGA | 48.3 | 60.3 MHz | **0.80 µs** |
+| Cortex-A53, OpenSSL's assembly | 1768 | 1.33 GHz | 1.33 µs |
+| Cortex-A53, `gcc -O3`, at best | 1776 | 1.33 GHz | 1.34 µs |
+| i7-9700K, `gcc -O3 -march=native` | 1303 | 4.7 GHz | 0.28 µs |
+
+So the unit is 1.66× faster than one core of the CPU that sits next to the
+FPGA on the KV260, and about 3× slower than a desktop CPU.
+
+Where the numbers come from:
+
+* **The unit's cycles**: Cuttlesim, and the same count on the generated
+  Verilog. The hashes agree with Python's `hashlib`.
+* **The unit's clock**: after place and route, with the register bus and
+  memory adapter that `ursa-hwgen` generates for boards
+  (`ursa/perf/synth.sh`; 12,955 LUTs, 15% of an ECP5-85k). The KV260's
+  FPGA is faster, but we have not run its tools.
+* **OpenSSL's assembly**: 13 cycles per byte, from the header of its
+  `keccak1600-armv8.pl`, times 136 bytes per block.
+* **`gcc` on the A53, at best**: 3551 instructions per hash, counted in
+  QEMU, at two per cycle, the most that an A53 can issue.
+* The bus adds a few microseconds per call, for any n.
+
+What it does not say: nothing here ran on a board, and power is not
+measured. Software can compute independent chains on the A53's four cores.
+
+What limits the unit: chaining copies expressions instead of sharing them,
+so going from 16 to 24 operations deep (32 cycles per hash, a round per
+cycle) needs 2.5× the LUTs, and did not route.
+
 ## First results (2026-12-20)
 
 `perf.py run -n 5`, i7-9700K, Cuttlesim; results in
@@ -128,7 +170,7 @@ verified, ursa/theories-oc/HWFast.v). Per call of the hardware function:
 
 What this says:
 
-* **No workload beats software yet**, not even on the estimated KV260
+* **None of these workloads beats software**, not even on the estimated KV260
   (`kv260-est`: best are debie at 0.71× and adpcm at 0.52× with
   `hw-fast`). See [heterogeneous-compilers.md](heterogeneous-compilers.md)
   §3 for the comparison with LegUp, C2H, Vitis and Vericert.

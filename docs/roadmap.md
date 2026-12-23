@@ -42,7 +42,8 @@ From an outside review of the design (2026-12-22):
   (`ursa/theories-oc/UrsaAdapterRef.v`)
 - [x] a bus that answers BUSY and a stub that polls, for any timing,
   instead of a status read that waits (`ursa/theories-oc/UrsaBus*.v`)
-- [ ] a workload that is faster than software
+- [x] a workload that is faster than software, on one core of the KV260's
+  CPU (performance.md, chains of SHA-3 hashes; estimated, not on a board)
 
 What stays trusted is listed in correctness.md §6. Verification work
 that could still shrink it, not scheduled:

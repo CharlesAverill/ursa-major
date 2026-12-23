@@ -101,7 +101,7 @@ cycles. It is not a measurement.
 because they own no memory and every access crosses MMIO. `-fhw-fast` is
 the analogue of Vericert's scheduling work, plus C2H's memory master.
 It cuts cycles 3–14× and nearly eliminates MMIO traffic on kernels
-without calls, but no workload beats software yet, even on the
+without calls, but none of these workloads beats software, even on the
 estimated A53 board. The gap has three causes, each addressed by a
 technique the systems above use:
 
