@@ -277,3 +277,11 @@ Cuttlesim models:
 |---|---|---|
 | g1 | the default compiler | **1743/1743 PASS** |
 | g2 | the flags of f16 (every verified option) | **1743/1743 PASS** |
+
+The same on the generated Verilog, repeating v1 and v2 with the 3.18
+compiler:
+
+| run | what | result |
+|---|---|---|
+| v3 | the flags of f16 (every verified option) | **1743/1743 PASS** |
+| v4 | the default compiler | **1743/1743 PASS** |
