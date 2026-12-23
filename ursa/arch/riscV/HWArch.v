@@ -106,15 +106,8 @@ Definition tr_operation (op: operation) (args: list reg) : option kexpr :=
       Some (z64 (hi32 (bin KMul (s64 (lo32 (rd a1))) (s64 (lo32 (rd a2))))))
   | Omulhu, a1 :: a2 :: nil =>
       Some (z64 (hi32 (bin KMulFull (lo32 (rd a1)) (lo32 (rd a2)))))
-  | Omullhs, a1 :: a2 :: nil =>
-      (* signed high part = unsigned high part
-                            - (a1 < 0 ? a2 : 0) - (a2 < 0 ? a1 : 0)  (mod 2^64) *)
-      let hu := KEunop (KSlice 64 64) (bin KMulFull (rd a1) (rd a2)) in
-      let neg (r: reg) := bin (KLt true) (rd r) (KEconst 64 0) in
-      Some (bin KMinus (bin KMinus hu (KEmux (neg a1) (rd a2) (KEconst 64 0)))
-                       (KEmux (neg a2) (rd a1) (KEconst 64 0)))
-  | Omullhu, a1 :: a2 :: nil =>
-      Some (KEunop (KSlice 64 64) (bin KMulFull (rd a1) (rd a2)))
+  | Omullhs, a1 :: a2 :: nil => Some (mullhs_expr a1 a2)
+  | Omullhu, a1 :: a2 :: nil => Some (mullhu_expr a1 a2)
   | Ocmp c, _ =>
       match tr_condition c args with
       | Some e => Some (z64 e)
@@ -181,19 +174,6 @@ Definition cop (op: operation) (vl: list val) : option val :=
   | _, _ => None
   end.
 
-Definition ccond (c: condition) (vl: list val) : option bool :=
-  match c, vl with
-  | Ccomp c, Vint a :: Vint b :: nil => Some (Int.cmp c a b)
-  | Ccompu c, Vint a :: Vint b :: nil => Some (Int.cmpu c a b)
-  | Ccompimm c n, Vint a :: nil => Some (Int.cmp c a n)
-  | Ccompuimm c n, Vint a :: nil => Some (Int.cmpu c a n)
-  | Ccompl c, Vlong a :: Vlong b :: nil => Some (Int64.cmp c a b)
-  | Ccomplu c, Vlong a :: Vlong b :: nil => Some (Int64.cmpu c a b)
-  | Ccomplimm c n, Vlong a :: nil => Some (Int64.cmp c a n)
-  | Ccompluimm c n, Vlong a :: nil => Some (Int64.cmpu c a n)
-  | _, _ => None
-  end.
-
 (** * Addresses ([HWSchedCheck]) *)
 
 (** The address computed by [a args]. *)
@@ -217,9 +197,6 @@ Definition aoffset (a: addressing) : option (Z * addressing) :=
   end.
 
 (** * Floating point ([HWFast]) *)
-
-Definition cmp_code (c: comparison) : Z :=
-  match c with Ceq => 0 | Cne => 1 | Clt => 2 | Cle => 3 | Cgt => 4 | Cge => 5 end.
 
 (** The operation codes of the FPU (ursa/hwgen/hwgen.ml implements them),
     and the operands. *)

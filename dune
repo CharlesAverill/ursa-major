@@ -29,9 +29,9 @@
  (action
   (run sh %{dep:ursa/build/build-compcertoc.sh} %{targets})))
 
-(rule
- (targets
-  (dir dist-3.18))
+; What build-compcert.sh reads, for every CPU.
+(alias
+ (name compcert-sources)
  (deps
   ursa/build/build-compcert.sh
   ursa/build/sync-tree.sh
@@ -41,7 +41,13 @@
   (source_tree ursa/theories)
   (source_tree ursa/ocaml)
   (source_tree ursa/arch)
-  (source_tree ursa/include))
+  (source_tree ursa/include)))
+
+(rule
+ (targets
+  (dir dist-3.18))
+ (deps
+  (alias compcert-sources))
  (action
   (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist-3.18)))
 
@@ -52,16 +58,8 @@
  (targets
   (dir dist-aarch64))
  (deps
-  (env_var URSA_TOOLPREFIX)
-  ursa/build/build-compcert.sh
-  ursa/build/sync-tree.sh
-  ursa/build/clean-extraction.sh
-  (glob_files_rec koika/coq/*.vo)
-  (source_tree compcert)
-  (source_tree ursa/theories)
-  (source_tree ursa/ocaml)
-  (source_tree ursa/arch)
-  (source_tree ursa/include))
+  (env_var URSA_TOOLPREFIX_AARCH64)
+  (alias compcert-sources))
  (action
   (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist-aarch64 aarch64-linux)))
 
@@ -76,16 +74,8 @@
  (targets
   (dir dist-riscv64))
  (deps
-  (env_var URSA_TOOLPREFIX)
-  ursa/build/build-compcert.sh
-  ursa/build/sync-tree.sh
-  ursa/build/clean-extraction.sh
-  (glob_files_rec koika/coq/*.vo)
-  (source_tree compcert)
-  (source_tree ursa/theories)
-  (source_tree ursa/ocaml)
-  (source_tree ursa/arch)
-  (source_tree ursa/include))
+  (env_var URSA_TOOLPREFIX_RISCV64)
+  (alias compcert-sources))
  (action
   (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist-riscv64 rv64-linux)))
 

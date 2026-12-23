@@ -14,7 +14,11 @@ dist=$(cd "$1" && pwd)
 cpu=$2
 cd "$(dirname "$0")"
 export CCOMP="$dist/bin/ccomp" STDLIB="$dist/lib/compcert" URSA_HWGEN="$dist/bin/ursa-hwgen"
-export NM="${URSA_TOOLPREFIX:-$cpu-linux-gnu-}nm"
+case $cpu in
+  aarch64) prefix=${URSA_TOOLPREFIX_AARCH64:-} ;;
+  riscv64) prefix=${URSA_TOOLPREFIX_RISCV64:-} ;;
+esac
+export URSA_NM="${prefix:-$cpu-linux-gnu-}nm"
 if [ "$(uname -m)" != "$cpu" ]; then
   export QEMU_LD_PREFIX="${QEMU_LD_PREFIX:-/usr/$cpu-linux-gnu}"
   export URSA_CXXFLAGS="${URSA_CXXFLAGS:--idirafter /usr/include}"

@@ -10,9 +10,8 @@
     This pass computes each base address once, in a prologue at the
     function's entry, into a fresh register, and rewrites every such
     instruction into [Oleal (Aindexed ofs) [base]], an addition the unit
-    performs itself.  (Definitions only in this CompCert 3.18 copy; the
-    proof is ursa/theories-oc/HWAddrproof.v.)  On x86-64, [Val.addl (Vptr b 0) (Vlong ofs)] is
-    [Vptr b ofs]: HWAddrproof.v proves the pass correct.
+    performs itself.  On x86-64, [Val.addl (Vptr b 0) (Vlong ofs)] is
+    [Vptr b ofs]: ursa/theories-oc/HWAddrproof.v proves the pass correct.
 
     The fresh registers and nodes are checked (they must be above the
     function's maximum and distinct), and the function is left unchanged

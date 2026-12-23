@@ -12,8 +12,8 @@
 # TARGET is a configure target, x86_64-linux by default; for another one
 # (aarch64-linux, rv64-linux) the tree is _build/ursa-compcert-TARGET and
 # the C compiler, assembler and linker are the cross tools whose names
-# start with $URSA_TOOLPREFIX (by default aarch64-linux-gnu- or
-# riscv64-linux-gnu-).
+# start with $URSA_TOOLPREFIX_AARCH64 or $URSA_TOOLPREFIX_RISCV64 (by
+# default aarch64-linux-gnu- and riscv64-linux-gnu-).
 # dune installs it as dist-3.18 (the default compiler, dist, is the
 # verified CompCertOC instance: build-ccomp-oc.sh).
 set -eu
@@ -26,8 +26,11 @@ work=$src/_build/ursa-compcert
 prefix=
 if [ "$target" != x86_64-linux ]; then
   work=$work-$target
-  case $target in rv64-linux) gnu=riscv64-linux-gnu ;; *) gnu=$target-gnu ;; esac
-  prefix=${URSA_TOOLPREFIX:-$gnu-}
+  case $target in
+    aarch64-linux) gnu=aarch64-linux-gnu; prefix=${URSA_TOOLPREFIX_AARCH64:-$gnu-} ;;
+    rv64-linux) gnu=riscv64-linux-gnu; prefix=${URSA_TOOLPREFIX_RISCV64:-$gnu-} ;;
+    *) echo "unsupported target $target"; exit 1 ;;
+  esac
   command -v "${prefix}gcc" >/dev/null && command -v "${prefix}g++" >/dev/null || {
     echo "$target: ${prefix}gcc and ${prefix}g++ are needed (Debian/Ubuntu: g++-$gnu)"; exit 1; }
 fi

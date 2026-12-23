@@ -130,15 +130,8 @@ Definition tr_operation (op: operation) (args: list reg) : option kexpr :=
   | Osubl, a1 :: a2 :: nil => Some (bin KMinus (rd a1) (rd a2))
   | Omull, a1 :: a2 :: nil => Some (bin KMul (rd a1) (rd a2))
   | Omullimm n, a1 :: nil => Some (op64i KMul (rd a1) n)
-  | Omullhs, a1 :: a2 :: nil =>
-      (* signed high part = unsigned high part
-                            - (a1 < 0 ? a2 : 0) - (a2 < 0 ? a1 : 0)  (mod 2^64) *)
-      let hu := KEunop (KSlice 64 64) (bin KMulFull (rd a1) (rd a2)) in
-      let neg (r: reg) := bin (KLt true) (rd r) (KEconst 64 0) in
-      Some (bin KMinus (bin KMinus hu (KEmux (neg a1) (rd a2) (KEconst 64 0)))
-                       (KEmux (neg a2) (rd a1) (KEconst 64 0)))
-  | Omullhu, a1 :: a2 :: nil =>
-      Some (KEunop (KSlice 64 64) (bin KMulFull (rd a1) (rd a2)))
+  | Omullhs, a1 :: a2 :: nil => Some (mullhs_expr a1 a2)
+  | Omullhu, a1 :: a2 :: nil => Some (mullhu_expr a1 a2)
   | Oandl, a1 :: a2 :: nil => Some (bin KAnd (rd a1) (rd a2))
   | Oandlimm n, a1 :: nil => Some (op64i KAnd (rd a1) n)
   | Oorl, a1 :: a2 :: nil => Some (bin KOr (rd a1) (rd a2))
@@ -246,19 +239,6 @@ Definition cop (op: operation) (vl: list val) : option val :=
   | _, _ => None
   end.
 
-Definition ccond (c: condition) (vl: list val) : option bool :=
-  match c, vl with
-  | Ccomp c, Vint a :: Vint b :: nil => Some (Int.cmp c a b)
-  | Ccompu c, Vint a :: Vint b :: nil => Some (Int.cmpu c a b)
-  | Ccompimm c n, Vint a :: nil => Some (Int.cmp c a n)
-  | Ccompuimm c n, Vint a :: nil => Some (Int.cmpu c a n)
-  | Ccompl c, Vlong a :: Vlong b :: nil => Some (Int64.cmp c a b)
-  | Ccomplu c, Vlong a :: Vlong b :: nil => Some (Int64.cmpu c a b)
-  | Ccomplimm c n, Vlong a :: nil => Some (Int64.cmp c a n)
-  | Ccompluimm c n, Vlong a :: nil => Some (Int64.cmpu c a n)
-  | _, _ => None
-  end.
-
 (** * Addresses ([HWSchedCheck]) *)
 
 (** The address computed by [a args]. *)
@@ -296,9 +276,6 @@ Definition aoffset (a: addressing) : option (Z * addressing) :=
   end.
 
 (** * Floating point ([HWFast]) *)
-
-Definition cmp_code (c: comparison) : Z :=
-  match c with Ceq => 0 | Cne => 1 | Clt => 2 | Cle => 3 | Cgt => 4 | Cge => 5 end.
 
 (** The operation codes of the FPU (ursa/hwgen/hwgen.ml implements them),
     and the operands. *)

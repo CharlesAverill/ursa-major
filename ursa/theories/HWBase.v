@@ -2,7 +2,7 @@
     ursa/arch) build on: hardware expressions over the registers of a
     unit, and facts about addresses. *)
 
-Require Import Coqlib Maps AST Integers Op Registers RTL KIR.
+Require Import Coqlib Maps AST Integers Values Op Registers RTL KIR.
 
 Local Open Scope Z_scope.
 
@@ -51,8 +51,41 @@ Definition shrx64 (x: kexpr) (n: int) : kexpr :=
                                   (z32c (64 - Int.unsigned n))))
       (c32 n).
 
+(** The high half of a 64-bit product.  Notations, so that a translation
+    stays a term over the helpers above.  Signed high part = unsigned high
+    part - (a1 < 0 ? a2 : 0) - (a2 < 0 ? a1 : 0)  (mod 2^64). *)
+Notation mullhu_expr a1 a2 :=
+  (KEunop (KSlice 64 64) (bin KMulFull (rd a1) (rd a2))) (only parsing).
+Notation mullhs_expr a1 a2 :=
+  (let hu := KEunop (KSlice 64 64) (bin KMulFull (rd a1) (rd a2)) in
+   let neg (r: reg) := bin (KLt true) (rd r) (KEconst 64 0) in
+   bin KMinus (bin KMinus hu (KEmux (neg a1) (rd a2) (KEconst 64 0)))
+              (KEmux (neg a2) (rd a1) (KEconst 64 0))) (only parsing).
+
 Definition sign64 : Z := two_p 63.
 Definition sign32 : Z := two_p 31.
+
+(** * Conditions on constants ([HWKnown])
+
+    The integer comparisons, which every CPU's [condition] has. *)
+
+Definition ccond (c: condition) (vl: list val) : option bool :=
+  match c, vl with
+  | Ccomp c, Vint a :: Vint b :: nil => Some (Int.cmp c a b)
+  | Ccompu c, Vint a :: Vint b :: nil => Some (Int.cmpu c a b)
+  | Ccompimm c n, Vint a :: nil => Some (Int.cmp c a n)
+  | Ccompuimm c n, Vint a :: nil => Some (Int.cmpu c a n)
+  | Ccompl c, Vlong a :: Vlong b :: nil => Some (Int64.cmp c a b)
+  | Ccomplu c, Vlong a :: Vlong b :: nil => Some (Int64.cmpu c a b)
+  | Ccomplimm c n, Vlong a :: nil => Some (Int64.cmp c a n)
+  | Ccompluimm c n, Vlong a :: nil => Some (Int64.cmpu c a n)
+  | _, _ => None
+  end.
+
+(** * Comparison codes of the FPU ([HWFast]) *)
+
+Definition cmp_code (c: comparison) : Z :=
+  match c with Ceq => 0 | Cne => 1 | Clt => 2 | Cle => 3 | Cgt => 4 | Cge => 5 end.
 
 (** * Address facts
 

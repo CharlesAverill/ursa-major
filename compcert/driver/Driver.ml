@@ -48,11 +48,19 @@ let ursa_hwgen () =
       if Sys.file_exists here then here else "ursa-hwgen"
 
 (* The C++ compiler and the linker for the simulation model: those of the
-   target ([aarch64-linux-gnu-g++] next to the linker driver
-   [aarch64-linux-gnu-gcc]). *)
+   target, found next to the linker driver.  [/opt/x/aarch64-linux-gnu-gcc-12]
+   gives [/opt/x/aarch64-linux-gnu-g++-12] and [/opt/x/aarch64-linux-gnu-ld]. *)
+let re_cross_gcc = Str.regexp "^\\(.*-\\)gcc\\(-[0-9.]+\\)?$"
+
 let ursa_tool name =
   match Configuration.linker with
-  | gcc :: _ when Filename.check_suffix gcc "-gcc" -> Filename.chop_suffix gcc "gcc" ^ name
+  | path :: _ when Str.string_match re_cross_gcc (Filename.basename path) 0 ->
+      let base = Filename.basename path in
+      let prefix = Str.matched_group 1 base in
+      let version = try Str.matched_group 2 base with Not_found -> "" in
+      let tool = prefix ^ name ^ (if name = "g++" then version else "") in
+      if Filename.is_implicit path then tool
+      else Filename.concat (Filename.dirname path) tool
   | _ -> name
 
 let ursa_process_designs sourcename designs =
