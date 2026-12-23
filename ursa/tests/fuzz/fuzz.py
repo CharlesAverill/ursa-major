@@ -278,10 +278,12 @@ def print_program(r):
     for c in r["configs"]:
         counts[c["outcome"]] = counts.get(c["outcome"], 0) + 1
     s = " ".join(f"{k}={v}" for k, v in sorted(counts.items()))
-    print(f"  {'OK  ' if not counts.get('MISMATCH') and not counts.get('CRASH') else 'BUG '}"
+    label = "BUG " if counts.get("MISMATCH") or counts.get("CRASH") else \
+        "OK  " if set(counts) <= {"PASS"} else "FAIL"      # HWFAIL, HWTIMEOUT
+    print(f"  {label}"
           f"  {r['name']:<28} [{r['domain']}] {r['functions']} functions: {s}", flush=True)
     for c in r["configs"]:
-        if c["outcome"] in ("MISMATCH", "CRASH", "HWTIMEOUT"):
+        if c["outcome"] in ("MISMATCH", "CRASH", "HWTIMEOUT", "HWFAIL"):
             print(f"        {c['outcome']} hw={','.join(c['hw'])}: {c.get('reason', '')[:200]}")
 
 
@@ -347,7 +349,7 @@ def main():
     if args.report:
         with open(args.report, "w") as fh:
             json.dump({"mode": args.mode, "totals": tot, "programs": results}, fh, indent=1)
-    return 1 if tot.get("MISMATCH") or tot.get("CRASH") else 0
+    return 0 if set(tot) == {"PASS"} else 1      # also when nothing was tested
 
 
 def main_openssl(args):
@@ -376,7 +378,7 @@ def main_openssl(args):
     if args.report:
         with open(args.report, "w") as fh:
             json.dump({"mode": "openssl", "totals": tot, "programs": results}, fh, indent=1)
-    return 1 if tot.get("MISMATCH") or tot.get("CRASH") else 0
+    return 0 if set(tot) == {"PASS"} else 1      # also when nothing was tested
 
 
 if __name__ == "__main__":
