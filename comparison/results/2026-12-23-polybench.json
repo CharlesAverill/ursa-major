@@ -95,7 +95,12 @@
    "vericert-ifconv": {
     "result": 1,
     "cycles": 662590,
-    "synth_error": "nextpnr: timeout"
+    "fmax_mhz": 50.34,
+    "luts": 13217,
+    "ffs": 8402,
+    "brams": 4,
+    "dsps": 45,
+    "seed": 1
    },
    "bambu": {
     "result": 1,

@@ -142,3 +142,11 @@ by moving them to hardware.**
 Related work to review for this phase: HLS partitioning and HW/SW
 co-design (e.g. LegUp's profiling-driven hybrid flow, COSYMA,
 Vulcan), profile-guided accelerator selection.
+
+## Units that don't route
+
+Of the 27 PolyBench programs, compiled as one unit each, 12 don't finish
+place and route on an ECP5, with a fifth of the FPGA in use
+([comparison](../comparison/README.md)). To find out: which nets are
+dense, and whether sharing operators (binding), a second pipeline stage
+before the register file, or splitting a unit helps.

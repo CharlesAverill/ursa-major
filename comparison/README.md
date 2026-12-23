@@ -218,14 +218,14 @@ Both compilers run with verified options only. Vericert always schedules;
 inlining.
 
 Clock cycles of the whole program, and the time at the clock that the design
-reaches on a Lattice ECP5 (no time: place and route did not finish in 30
-minutes, or for Bambu, was not run):
+reaches on a Lattice ECP5 (no time: place and route did not finish, or
+for Bambu, was not run):
 
 | program | Ursa | Ursa, 1 port | Vericert | Vericert `-fif-conv` | Bambu |
 |---|---|---|---|---|---|
 | 2mm | 108,766 | 135,263 | 212,626 (4,083 µs) | 204,531 (3,587 µs) | 30,552 |
 | 3mm | 165,857 | 202,721 | 304,735 (5,955 µs) | 295,018 (5,741 µs) | 41,792 |
-| adi | 310,443 | 362,283 | 677,786 (14,956 µs) | 662,590 | 95,219 |
+| adi | 310,443 | 362,283 | 677,786 (14,956 µs) | 662,590 (13,162 µs) | 95,219 |
 | atas | 30,776 (756 µs) | 33,968 (835 µs) | 60,531 (1,189 µs) | 59,046 (1,085 µs) | 16,279 |
 | bicg | 34,059 (884 µs) | 38,847 (1,009 µs) | 77,514 (1,390 µs) | 68,254 (1,328 µs) | 21,880 |
 | cholesky | 398,521 (18,197 µs) | 547,841 (25,016 µs) | 958,250 (22,958 µs) | 953,649 (24,841 µs) | 381,623 |
@@ -288,9 +288,18 @@ minutes, or for Bambu, was not run):
   of the 15.
 * **Ursa's designs are larger**: 4.1× the LUTs, with the bus wrapper, which
   Vericert's do not have.
-* **12 of Ursa's 27 designs did not route in 30 minutes** (2mm, 3mm, adi, fdtd-2d, gemver, gesummv, heat-3d, jacobi-2d, ludcmp, mvt, seidel-2d, symm).
-  Vericert's failed on 1. So the times above are of the programs that suit
-  Ursa better. The runs used the bus wrapper from before the proved port.
+* **12 of Ursa's 27 designs did not route in 30 minutes** (2mm, 3mm, adi,
+  fdtd-2d, gemver, gesummv, heat-3d, jacobi-2d, ludcmp, mvt, seidel-2d,
+  symm). All of Vericert's did, adi with a second run. So the times above
+  are of the programs that suit Ursa better.
+
+  This is not bad luck with the placement. 2mm, 3mm, adi and jacobi-2d were
+  tried again with the proved bus port and six seeds, 12 minutes each, and
+  none routed. gesummv routed with the third seed tried, at 29 MHz. Nor is
+  the FPGA full: gesummv takes 22% of it. The router gets down to some
+  hundreds of conflicts in a few rounds and stays there, so the wires are
+  too dense in places. All the registers of a unit feed one datapath, which
+  is the likely reason; that has not been studied.
 
 ## Synthesis
 

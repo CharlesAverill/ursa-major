@@ -38,6 +38,7 @@ VER = "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched 
 # 4 each, out of one cycle.
 URSA = {"ursa-ver": VER + ["-fhw-load-ports=4", "-fhw-chain=7"]}
 SYNTH = False
+SEEDS, PNR_LIMIT = (1, 9, 5, 3, 7, 11), 720
 # Vericert schedules by default; -fif-conv makes hyperblocks. Both are verified.
 VERICERT = {"vericert": [], "vericert-ifconv": ["-fif-conv"]}
 
@@ -75,13 +76,19 @@ def synth(v, top, work):
     rc, log = sh([os.path.join(b, "yosys"), "-q", ys], cwd=work, timeout=1800)
     if rc:
         return {"synth_error": "yosys: " + log[-300:]}
-    rc, log = sh([os.path.join(b, "nextpnr-ecp5"), "--85k", "--package", "CABGA381", "--out-of-context", "--json", js,
-                  "--router", "router2", "--freq", "100", "--timing-allow-fail"], cwd=work, timeout=1800)
+    # Some designs route with one placement and not with another: the first
+    # seed that finishes in PNR_LIMIT seconds counts, for every compiler.
+    for seed in SEEDS:
+        rc, log = sh([os.path.join(b, "nextpnr-ecp5"), "--85k", "--package", "CABGA381", "--out-of-context", "--json", js,
+                      "--router", "router2", "--freq", "100", "--timing-allow-fail", "--seed", str(seed)],
+                     cwd=work, timeout=PNR_LIMIT)
+        if rc == 0:
+            break
     f = re.findall(r"Max frequency for clock '[^']*': ([\d.]+) MHz", log)
     if rc or not f:
         return {"synth_error": "nextpnr: " + log[-300:]}
     num = lambda k: int(re.search(k + r":\s+(\d+)", log).group(1))
-    return {"fmax_mhz": float(f[-1]), "luts": num("Total LUT4s"), "ffs": num("Total DFFs"),
+    return {"seed": seed, "fmax_mhz": float(f[-1]), "luts": num("Total LUT4s"), "ffs": num("Total DFFs"),
             "brams": num("DP16KD"), "dsps": num("MULT18X18D")}
 
 
