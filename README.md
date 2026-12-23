@@ -95,7 +95,7 @@ Currently-verified optimizations:
 - [ursa/hwgen](ursa/hwgen/) - simulator and Verilog generation
 - [ursa/tests](ursa/tests/) - unit tests and fuzzer
 - [comparison](comparison/) - benchmarks
-- [docs](docs/) - design notes, related work, fuzzing results
+- [docs](docs/) - design notes, related work, fuzzing results; [storyline.md](docs/storyline.md) tells how the project developed
 - [compcert](compcert/), [compcertoc](compcertoc/), [koika](koika/) - vendored dependencies
 
 ## License
