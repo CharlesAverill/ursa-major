@@ -643,7 +643,7 @@ programs next to the circuits are below.
 
 ### Whole programs (proved, no admits)
 
-The theorems above are about open components. `UrsaClosed.v` states them
+The theorems above are about open components. `UrsaFromC.v` states them
 for a whole program that runs from `main`:
 
 > `ursa_correct_whole`, `ursa_fast_correct_whole`: every behavior
@@ -652,9 +652,11 @@ for a whole program that runs from `main`:
 > goes wrong. If the source never goes wrong, the compiled program has
 > only the source's behaviors.
 
-This is the statement of CompCert's `transf_c_program_correct`, except
-that the source is the Clight program that CompCert's `SimplExpr` makes,
-as in the open theorems.
+This is the statement of CompCert's `transf_c_program_correct`, with its
+source semantics, CompCert C (`Csem`). The open theorems start one pass
+later, at the Clight program that `SimplExpr` makes: `UrsaFromC.v` adds
+that pass for whole programs, as CompCert does (`strat_backward`,
+`clight_forward`).
 
 * **Library functions.** In CompCertO a call to `printf` leaves the
   component and records no event. `UrsaClose.closed` runs a component

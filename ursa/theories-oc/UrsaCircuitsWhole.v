@@ -1,6 +1,6 @@
 (** * Ursa Major: whole programs next to their circuits
 
-    [UrsaClosed.ursa_correct_whole] is about the compiled program next to
+    [UrsaFromC.ursa_correct_whole] is about the compiled program next to
     the value-level units.  Here it runs next to the Koika circuits: every
     behavior of the assembly program and the circuits is a behavior of the
     source program, or improves on one that goes wrong.  The bus is that
@@ -47,7 +47,7 @@ Require Import KIRwf RTLtoKIR UrsaCircuit UrsaUnit UrsaVRel UrsaKAsmStore HWFast
 Require HWAddrproof.
 Require Import Linking.
 Require Import UrsaBackward ClosedSmallstep ClosedBehaviors UrsaClose UrsaCloseCC UrsaCloseInit.
-Require Import UrsaClosed.
+Require Import UrsaClosed UrsaFromC.
 Require Import UrsaLayout UrsaAdapterRef UrsaFlat UrsaPoll UrsaBus UrsaBusAsm UrsaBusWhole.
 Require KoikaUnit UrsaNetlist.
 From Stdlib Require Import Classical.
@@ -699,7 +699,7 @@ Theorem ursa_circuits_whole {ADP: Adapter} p asm designs:
     SimplExpr.transl_program p = OK p1 /\
     forall base lib o, let H := units_of designs in
       only_source_unless (no_room base designs (vtick_q H) (vanswer H) asm lib p1 o)
-        (source_whole lib p1) (circuits_placed base designs (vtick_q H) (vanswer H) asm lib p1 o).
+        (source_c lib p) (circuits_placed base designs (vtick_q H) (vanswer H) asm lib p1 o).
 Proof.
   intros T. destruct (ursa_bus_whole p asm designs T) as (p1 & P1 & X).
   exists p1. split; [exact P1|]. intros base lib o H.
@@ -757,7 +757,7 @@ Theorem ursa_fast_circuits_whole {ADP: Adapter} opts p asm designs:
     forall base lib o, let H := units_of designs in
       (forall m, realizes base m -> adapter_ok base m (adapter base m)) ->
       only_source_unless (no_room base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o)
-        (source_whole lib p1) (circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
+        (source_c lib p) (circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
 Proof.
   intros NOMEM NOFPU T. destruct (ursa_fast_bus_whole opts p asm designs NOMEM NOFPU T) as (p1 & P1 & X).
   exists p1. split; [exact P1|]. intros base lib o H AD.
@@ -783,7 +783,7 @@ Theorem ursa_fast_circuits_whole_ref {ADP: Adapter} opts p asm designs:
     forall base lib o, let H := units_of designs in
       (forall m, adapter base m = adapter_ref base m) ->
       only_source_unless (no_room base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o)
-        (source_whole lib p1) (circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
+        (source_c lib p) (circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
 Proof.
   intros NOMEM NOFPU T. destruct (ursa_fast_circuits_whole opts p asm designs NOMEM NOFPU T) as (p1 & P1 & X).
   exists p1. split; [exact P1|]. intros base lib o H AD. apply X.
@@ -834,7 +834,7 @@ Theorem ursa_fast_circuits_whole_flat {ADP: Adapter} opts p asm designs:
       (forall m, realizes base m ->
          exists pm, image base m pm /\ forall code a b, adapter base m code a b = flat_adapter base pm code a b) ->
       only_source_unless (no_room base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o)
-        (source_whole lib p1) (circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
+        (source_c lib p) (circuits_placed base designs (vtick_qf opts H) (vanswer_f opts H false) asm lib p1 o).
 Proof.
   intros NOMEM NOFPU T. destruct (ursa_fast_circuits_whole opts p asm designs NOMEM NOFPU T) as (p1 & P1 & X).
   exists p1. split; [exact P1|]. intros base lib o H AD. apply X.

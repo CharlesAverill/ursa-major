@@ -6,7 +6,7 @@ The two sides communicate over MMIO.
 
 [UrsaCircuitsWhole.v](ursa/theories-oc/UrsaCircuitsWhole.v) contains the main theorem: next to its circuits, the compiled program has no behaviors that a well-defined source doesn't, except that it stops if it runs out of addresses.
 It is for sequential one-file programs on x86-64, built atop CompCertOC, on CompCert 3.18, and holds for any delay of the hardware's answers.
-The source is Clight, after CompCert's first pass.
+The source semantics is CompCert C's.
 The bus between the CPU and the circuits is trusted, and with `-fhw-fast`, so are the memory and FPU that answer the circuits.
 [UrsaEnd.v](ursa/theories-oc/UrsaEnd.v) contains the forward simulation that it is built on, for open programs.
 [correctness.md](docs/correctness.md) describes the proof, its trusted base, and what it doesn't say.

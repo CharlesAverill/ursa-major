@@ -645,22 +645,12 @@ Proof.
   subst T0; traceEq.
 Qed.
 
-Theorem atomic_behaviors:
-  forall beh, program_behaves L beh <-> program_behaves (atomic L) beh.
+(** One direction, which does not need that every program has a behavior
+    (and so no axiom of choice). *)
+Lemma atomic_behaviors_inv:
+  forall beh, program_behaves (atomic L) beh -> program_behaves L beh.
 Proof.
-  intros; split; intros.
-- (* L -> atomic L *)
-  exploit forward_simulation_behavior_improves. eapply atomic_forward_simulation. eauto.
-  intros [beh2 [A B]]. red in B. destruct B as [EQ | [t [C D]]].
-  congruence.
-  subst beh. inv H. inv H1.
-  apply program_runs with (E0,s). simpl; auto.
-  apply state_goes_wrong with (E0,s'). apply star_atomic_star; auto.
-  red; intros; red; intros. inv H. eelim H3; eauto. eelim H3; eauto.
-  intros; red; intros. simpl in H. destruct H. eelim H4; eauto.
-  apply program_goes_initially_wrong.
-  intros; red; intros. simpl in H; destruct H. eelim H1; eauto.
-- (* atomic L -> L *)
+  intros beh H.
   inv H.
 + (* initial state defined *)
   destruct s as [t s]. simpl in H0. destruct H0; subst t.
@@ -689,6 +679,25 @@ Proof.
 + (* initial state undefined *)
   apply program_goes_initially_wrong.
   intros; red; intros. elim (H0 (E0,s)); simpl; auto.
+Qed.
+
+Theorem atomic_behaviors:
+  forall beh, program_behaves L beh <-> program_behaves (atomic L) beh.
+Proof.
+  intros; split; intros.
+- (* L -> atomic L *)
+  exploit forward_simulation_behavior_improves. eapply atomic_forward_simulation. eauto.
+  intros [beh2 [A B]]. red in B. destruct B as [EQ | [t [C D]]].
+  congruence.
+  subst beh. inv H. inv H1.
+  apply program_runs with (E0,s). simpl; auto.
+  apply state_goes_wrong with (E0,s'). apply star_atomic_star; auto.
+  red; intros; red; intros. inv H. eelim H3; eauto. eelim H3; eauto.
+  intros; red; intros. simpl in H. destruct H. eelim H4; eauto.
+  apply program_goes_initially_wrong.
+  intros; red; intros. simpl in H; destruct H. eelim H1; eauto.
+- (* atomic L -> L *)
+  apply atomic_behaviors_inv; auto.
 Qed.
 
 End ATOMIC.

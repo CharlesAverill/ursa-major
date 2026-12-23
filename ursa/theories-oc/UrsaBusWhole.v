@@ -1,6 +1,6 @@
 (** * Ursa Major: whole programs on a bus that does not wait
 
-    [UrsaClosed.ursa_correct_whole] and its [-fhw-fast] version, with the
+    [UrsaFromC.ursa_correct_whole] and its [-fhw-fast] version, with the
     bus of [UrsaBus] in place of reads that wait: every behavior of the
     compiled program is a behavior of the source, or improves on one that
     goes wrong, whatever the timing of the units ([ursa_bus_whole],
@@ -28,7 +28,7 @@ Require HWAddrproof.
 
 
 Require Import Linking.
-Require Import UrsaBackward ClosedSmallstep ClosedBehaviors UrsaClose UrsaCloseCC UrsaCloseInit UrsaClosed.
+Require Import UrsaBackward ClosedSmallstep ClosedBehaviors UrsaClose UrsaCloseCC UrsaCloseInit UrsaClosed UrsaFromC.
 Require Import UrsaPoll UrsaBus UrsaBusAsm.
 
 Local Open Scope Z_scope.
@@ -222,15 +222,15 @@ Theorem ursa_bus_whole p asm designs:
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
     forall lib o, let H := units_of designs in
-      only_source_behaviors (source_whole lib p1)
+      only_source_behaviors (source_c lib p)
         (compiled_whole lib p1 (nbproduct_asm H (vtick_q H) (vanswer H) (Asm.semantics asm) o)).
 Proof.
   intros T. destruct (ursa_bus_forward p asm designs (fun _ => O) T) as (p1 & P1 & _).
   exists p1. split; [exact P1|]. intros lib o H.
   destruct (ursa_bus_forward p asm designs o T) as (p1' & P1' & F). rewrite P1 in P1'. inv P1'.
   pose proof (bus_determinate p asm designs o T) as D. split.
-  - intros beh. apply whole_improves; assumption.
-  - intros NW beh. apply whole_same; assumption.
+  - intros beh. apply c_improves; assumption.
+  - intros NW beh. apply c_same; assumption.
 Qed.
 
 Theorem ursa_fast_bus_whole opts p asm designs:
@@ -239,13 +239,13 @@ Theorem ursa_fast_bus_whole opts p asm designs:
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
     forall lib o, let H := units_of designs in
-      only_source_behaviors (source_whole lib p1)
+      only_source_behaviors (source_c lib p)
         (compiled_whole lib p1 (nbproduct_asm H (vtick_qf opts H) (vanswer_f opts H false) (Asm.semantics asm) o)).
 Proof.
   intros NOMEM NOFPU T. destruct (ursa_fast_bus_forward opts NOMEM NOFPU p asm designs (fun _ => O) T) as (p1 & P1 & _).
   exists p1. split; [exact P1|]. intros lib o H.
   destruct (ursa_fast_bus_forward opts NOMEM NOFPU p asm designs o T) as (p1' & P1' & F). rewrite P1 in P1'. inv P1'.
   pose proof (bus_determinate_fast opts NOMEM p asm designs o T) as D. split.
-  - intros beh. apply whole_improves; assumption.
-  - intros NW beh. apply whole_same; assumption.
+  - intros beh. apply c_improves; assumption.
+  - intros NW beh. apply c_same; assumption.
 Qed.

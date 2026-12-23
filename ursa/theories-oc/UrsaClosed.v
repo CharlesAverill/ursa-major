@@ -5,7 +5,7 @@
     [main] in the initial memory, with library functions performed by an
     environment that records their events ([UrsaClose], [UrsaCloseCC]).
 
-    [ursa_correct_whole] and [ursa_fast_correct_whole]: every behavior of
+    [ursa_correct_whole] and [ursa_fast_correct_whole] ([UrsaFromC]): every behavior of
     the compiled program next to its units is a behavior of the source
     program, or improves on one that goes wrong.  This is the statement of
     CompCert's theorem [transf_c_program_correct].
@@ -161,49 +161,3 @@ Proof.
 Qed.
 
 End WHOLE.
-
-(** ** The theorems *)
-
-Theorem ursa_correct_whole p asm designs:
-  transf_c_program_hw p = OK (asm, designs) ->
-  exists p1,
-    SimplExpr.transl_program p = OK p1 /\
-    let target := vproduct_asm (vtick_q (units_of designs)) (vanswer (units_of designs)) (Asm.semantics asm) in
-    forall lib,
-      (forall beh, program_behaves (compiled_whole lib p1 target) beh ->
-         exists beh1, program_behaves (source_whole lib p1) beh1 /\ behavior_improves beh1 beh) /\
-      ((forall b, program_behaves (source_whole lib p1) b -> not_wrong b) ->
-         forall beh, program_behaves (compiled_whole lib p1 target) beh -> program_behaves (source_whole lib p1) beh).
-Proof.
-  intros T. destruct (ursa_forward_values p asm designs T) as (p1 & P1 & F).
-  pose proof (vasm_determinate p asm designs T) as D.
-  exists p1. split; [exact P1|]. intros target lib. split.
-  - intros beh. apply whole_improves; assumption.
-  - intros NW beh. apply whole_same; assumption.
-Qed.
-
-Section FAST.
-
-Variable opts: options.
-Hypothesis NOMEM: o_memport opts = false.
-Hypothesis NOFPU: o_fports opts = O.
-
-Theorem ursa_fast_correct_whole p asm designs:
-  transf_c_program_hw_fast opts p = OK (asm, designs) ->
-  exists p1,
-    SimplExpr.transl_program p = OK p1 /\
-    let target := vproduct_asm (vtick_qf opts (units_of designs)) (vanswer_f opts (units_of designs) false) (Asm.semantics asm) in
-    forall lib,
-      (forall beh, program_behaves (compiled_whole lib p1 target) beh ->
-         exists beh1, program_behaves (source_whole lib p1) beh1 /\ behavior_improves beh1 beh) /\
-      ((forall b, program_behaves (source_whole lib p1) b -> not_wrong b) ->
-         forall beh, program_behaves (compiled_whole lib p1 target) beh -> program_behaves (source_whole lib p1) beh).
-Proof.
-  intros T. destruct (ursa_fast_forward_values opts NOMEM NOFPU p asm designs T) as (p1 & P1 & F).
-  pose proof (vasm_determinate_fast opts NOMEM p asm designs T) as D.
-  exists p1. split; [exact P1|]. intros target lib. split.
-  - intros beh. apply whole_improves; assumption.
-  - intros NW beh. apply whole_same; assumption.
-Qed.
-
-End FAST.

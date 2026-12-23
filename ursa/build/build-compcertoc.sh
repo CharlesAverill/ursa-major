@@ -88,8 +88,8 @@ if [ -f UrsaBackward.v ]; then
 fi
 # The theorems about whole programs and their traces.
 if [ -f UrsaClosed.v ]; then
-  check_axioms ursa_correct_whole UrsaClosed "$src/ursa/build/allowed-axioms.txt"
-  check_axioms ursa_fast_correct_whole UrsaClosed "$work/allowed-fast.txt"
+  check_axioms ursa_correct_whole UrsaFromC "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ursa_fast_correct_whole UrsaFromC "$work/allowed-fast.txt"
   check_axioms whole_run_realizes UrsaLayout "$src/ursa/build/allowed-axioms.txt"
   check_axioms enough_addresses UrsaLayout "$src/ursa/build/allowed-axioms.txt"
   fast="$fast; whole-program theorems checked"
