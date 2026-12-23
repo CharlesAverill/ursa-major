@@ -298,8 +298,15 @@ for Bambu, was not run):
   none routed. gesummv routed with the third seed tried, at 29 MHz. Nor is
   the FPGA full: gesummv takes 22% of it. The router gets down to some
   hundreds of conflicts in a few rounds and stays there, so the wires are
-  too dense in places. All the registers of a unit feed one datapath, which
-  is the likely reason; that has not been studied.
+  too dense in places.
+
+  A good part of the reason is the port to the CPU, through which every
+  register can be read and written, though these programs, without
+  upcalls, use only the status, the command and the return value. An
+  experiment on the Verilog, with only those on the port (one seed, 7
+  minutes): 2mm routes, at 34.5 MHz; gesummv routes, at 34.6 MHz, with
+  13,715 LUTs instead of 19,038; mvt and jacobi-2d still don't. The
+  compiler does not do this yet.
 
 ## Synthesis
 

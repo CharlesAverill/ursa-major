@@ -8,9 +8,10 @@ from year to year: check each call for papers.
 
 ## What a paper can claim (2026-12-23)
 
-Five reviews in the style of a program committee pushed the claim to this:
+Six reviews in the style of a program committee pushed the claim to this:
 
-1. **A way to verify a compiler for a CPU and coprocessors that it calls**:
+1. **A way to verify a compiler for a CPU and synchronous coprocessors**,
+   which it calls and waits for:
    any simulation of a CPU compiler, in CompCertO's style, lifts to
    programs next to a device that answers their calls and whose state is
    part of the interface (`device_lift`). Calls from hardware into software
@@ -33,6 +34,10 @@ What it should not claim:
 * hardware that works at the same time as the program, on-chip memory, or
   pipelines: none of these is verified;
 * that a board's memory is coherent.
+* that the program ends if the source does, for `ursa_hardware`: it is about
+  what happens in finite runs, and a unit that hangs does not contradict it.
+  (`ursa_circuits_whole` does say it, for units that are clocked while the
+  CPU waits.)
 
 `ursa_hardware` has the most in one statement, for the default units: from
 CompCert C to the netlists with their ports, on their own clock. No theorem

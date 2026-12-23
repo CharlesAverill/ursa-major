@@ -147,6 +147,9 @@ Vulcan), profile-guided accelerator selection.
 
 Of the 27 PolyBench programs, compiled as one unit each, 12 don't finish
 place and route on an ECP5, with a fifth of the FPGA in use
-([comparison](../comparison/README.md)). To find out: which nets are
-dense, and whether sharing operators (binding), a second pipeline stage
-before the register file, or splitting a unit helps.
+([comparison](../comparison/README.md)). First: put only the registers
+that the stub uses on the port to the CPU (arguments, and at each upcall
+what it reads, writes and saves), which made two of four designs route.
+For the proof, the value-level device refuses the other accesses, as it
+refuses those to a running unit. Then: sharing operators (binding), or
+splitting a unit.
