@@ -1426,6 +1426,15 @@ about programs of one file.
   the port, holds the clock enable off while a request to the memory or
   the FPU is answered, and performs posted stores and then resumes the
   unit through the port. This is the protocol that the proofs assume.
+  *Modelled and proved* for loads and stores: `UrsaAdapterFsm.v` is that
+  state machine, next to a bus of 64-bit words that takes any number of
+  cycles per transfer. When it lets the unit have its cycle, what it has
+  latched is right about the memory (`unit_loads`), and after a store the
+  memory is what the theorems expect (`unit_stores`), for accesses that
+  cross a word too. The Verilog is still written by `board.ml`: that it is
+  this machine was checked by comparing them cycle by cycle on one unit,
+  1537 cycles with random bus timing. The model does not have the FPU, and it
+  is not yet joined to `ursa_hardware`.
   *Tested*: `ursa/tests/verilog.sh` runs programs with the
   generated Verilog and the board wrapper in Verilator, and compares them
   with the software build. It found two errors that neither the proofs
@@ -1539,6 +1548,7 @@ files above have copies there):
 | `UrsaPoll.v`, `UrsaBus.v`, `UrsaBusAsm.v`, `UrsaBusWhole.v` | a bus that answers BUSY instead of waiting: **`ursa_bus_whole`**, **`ursa_fast_bus_whole`** | ✅ no admits, axioms checked by the build |
 | `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole`**, **`ursa_fast_circuits_whole`**, `circuits_have_room` | ✅ no admits, axioms checked by the build |
 | `UrsaNetlist.v` | a clock cycle is what the gates of Kôika's netlist compute: `kcyc_ncyc`, `ncyc_any` | ✅ no admits |
+| `UrsaAdapterData.v`, `UrsaAdapterFsm.v`, `UrsaAdapterUnit.v` | the wrapper's state machine that loads and stores for a unit over a bus of words: `unit_loads`, `unit_stores` | ✅ no admits, axioms checked by the build |
 | `UrsaCoherence.v` | a unit's store writes its registers' bits, and the flat memory still holds the CPU's: `unit_store`, `flat_load` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
 | `UrsaTheorem.v` | one theorem of each kind for every setting: **`ursa_open`**, `ursa_linked`, `ursa_backward`, `ursa_program`, **`ursa_circuits`**; `flat_memory_answers` | ✅ no admits, axioms checked by the build |

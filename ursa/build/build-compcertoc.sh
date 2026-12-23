@@ -119,6 +119,12 @@ if [ -f UrsaPorts.v ]; then
   check_axioms ursa_fast_ports UrsaPorts "$work/allowed-fast.txt"
   fast="$fast; bus port checked"
 fi
+# The state machine that loads and stores for a unit.
+if [ -f UrsaAdapterUnit.v ]; then
+  check_axioms unit_loads UrsaAdapterUnit "$src/ursa/build/allowed-axioms.txt"
+  check_axioms unit_stores UrsaAdapterUnit "$src/ursa/build/allowed-axioms.txt"
+  fast="$fast; adapter checked"
+fi
 # Units that run on their own clock.
 if [ -f UrsaClock.v ]; then
   check_axioms ursa_free_clock UrsaClock "$work/choice-allowed-axioms.txt"
