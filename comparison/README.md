@@ -262,6 +262,22 @@ Clock cycles of the whole program:
   Vericert's does. Four loads at once need a memory with four ports, which
   a board doesn't have; the "1 port" column has them one after the other.
   A real memory shared with a CPU is slower than either.
+* **So the lead over Vericert is a lead only with a fast memory.** With
+  one port, if a load takes L cycles (computed from the number of loads;
+  Vericert's memory stays on the chip):
+
+  | L | Vericert `-fif-conv` / Ursa, cycles | programs where Ursa needs fewer |
+  |---|---|---|
+  | 1 | 1.67 | 27 of 27 |
+  | 2 | 1.26 | 26 |
+  | 4 | 0.84 | 4 |
+  | 8 | 0.51 | 0 |
+  | 20 | 0.23 | 0 |
+
+  Vericert's theorem also covers its memory. Ursa's assumes one
+  (correctness.md §3b). These programs show the datapath and the
+  scheduling, not a use for a CPU next to the hardware: nothing is left
+  for the CPU to do.
 * Cycles are not time: Ursa does more in a cycle, so its clock is slower.
   The clocks are being measured.
 
