@@ -83,9 +83,9 @@ A reviewer will say these, so the paper should say them first.
   i7-9700K the SHA-3 unit is 3× slower.
 - **Speed close to other HLS.** For the same SHA-3 source, Bambu's circuit
   is 2.3× faster, with 40% of the LUTs. Vericert takes 2.07× the
-  cycles of Ursa, but only if Ursa's memory answers four loads in one
-  cycle, and Ursa needs 4.1× the LUTs. Of the
-  27 PolyBench designs, 6 still don't route.
+  cycles of Ursa and 1.39× the time, but only if Ursa's memory answers four
+  loads in one cycle, and Ursa needs 3.7× the LUTs. Of the 27 PolyBench
+  designs, 5 don't route.
 - **A benefit from upcalls or shared memory**, other than accepting more
   programs. How many more is not measured (below).
 - **A verified system on a board.** The CPU is CompCert's assembly

@@ -1,0 +1,1114 @@
+{
+ "latency": 1,
+ "results": {
+  "2mm": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 33.78,
+    "luts": 22156,
+    "ffs": 2040,
+    "brams": 0,
+    "dsps": 34,
+    "result": 0,
+    "cycles": 108766,
+    "loads": 40514,
+    "stores": 15486,
+    "cycles_1port": 135263
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 51.23,
+    "luts": 5700,
+    "ffs": 2841,
+    "brams": 4,
+    "dsps": 26,
+    "result": 0,
+    "cycles": 212626
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 52.45,
+    "luts": 7452,
+    "ffs": 3512,
+    "brams": 4,
+    "dsps": 26,
+    "result": 0,
+    "cycles": 204531
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 30552
+   }
+  },
+  "3mm": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "synth_error": "nextpnr: timeout",
+    "result": 0,
+    "cycles": 165857,
+    "loads": 65152,
+    "stores": 24276,
+    "cycles_1port": 202721
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 48.69,
+    "luts": 6033,
+    "ffs": 2880,
+    "brams": 6,
+    "dsps": 25,
+    "result": 0,
+    "cycles": 304735
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 49.02,
+    "luts": 8008,
+    "ffs": 3486,
+    "brams": 6,
+    "dsps": 25,
+    "result": 0,
+    "cycles": 295018
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 41792
+   }
+  },
+  "adi": {
+   "gcc": {
+    "result": 1
+   },
+   "ursa-ver": {
+    "synth_error": "nextpnr: timeout",
+    "result": 1,
+    "cycles": 310443,
+    "loads": 117760,
+    "stores": 42160,
+    "cycles_1port": 362283
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 53.74,
+    "luts": 9552,
+    "ffs": 6148,
+    "brams": 4,
+    "dsps": 44,
+    "result": 1,
+    "cycles": 677786
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 50.34,
+    "luts": 13217,
+    "ffs": 8402,
+    "brams": 4,
+    "dsps": 45,
+    "result": 1,
+    "cycles": 662590
+   },
+   "bambu": {
+    "result": 1,
+    "cycles": 95219
+   }
+  },
+  "atas": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 39.85,
+    "luts": 11254,
+    "ffs": 1513,
+    "brams": 0,
+    "dsps": 7,
+    "result": 0,
+    "cycles": 30776,
+    "loads": 9618,
+    "stores": 4910,
+    "cycles_1port": 33968
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 54.83,
+    "luts": 2195,
+    "ffs": 1267,
+    "brams": 4,
+    "dsps": 8,
+    "result": 0,
+    "cycles": 60531
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 59.59,
+    "luts": 2727,
+    "ffs": 1471,
+    "brams": 4,
+    "dsps": 8,
+    "result": 0,
+    "cycles": 59046
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 16279
+   }
+  },
+  "bicg": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 36.33,
+    "luts": 15877,
+    "ffs": 1612,
+    "brams": 0,
+    "dsps": 10,
+    "result": 0,
+    "cycles": 34059,
+    "loads": 9656,
+    "stores": 4948,
+    "cycles_1port": 38847
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 61.81,
+    "luts": 3565,
+    "ffs": 1950,
+    "brams": 4,
+    "dsps": 11,
+    "result": 0,
+    "cycles": 77514
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 50.96,
+    "luts": 4832,
+    "ffs": 2353,
+    "brams": 4,
+    "dsps": 11,
+    "result": 0,
+    "cycles": 68254
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 21880
+   }
+  },
+  "cholesky": {
+   "gcc": {
+    "result": 1
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 23.03,
+    "luts": 30998,
+    "ffs": 2966,
+    "brams": 0,
+    "dsps": 12,
+    "result": 1,
+    "cycles": 398521,
+    "loads": 227220,
+    "stores": 80320,
+    "cycles_1port": 547841
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 41.43,
+    "luts": 4796,
+    "ffs": 2490,
+    "brams": 7,
+    "dsps": 12,
+    "result": 1,
+    "cycles": 958250
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 41.03,
+    "luts": 6827,
+    "ffs": 3431,
+    "brams": 7,
+    "dsps": 12,
+    "result": 1,
+    "cycles": 953649
+   },
+   "bambu": {
+    "result": 1,
+    "cycles": 381623
+   }
+  },
+  "covariance": {
+   "gcc": {
+    "result": 56
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 36.98,
+    "luts": 12821,
+    "ffs": 1609,
+    "brams": 0,
+    "dsps": 30,
+    "result": 56,
+    "cycles": 103864,
+    "loads": 43345,
+    "stores": 16955,
+    "cycles_1port": 130744
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 52.58,
+    "luts": 2293,
+    "ffs": 1504,
+    "brams": 4,
+    "dsps": 11,
+    "result": 56,
+    "cycles": 217602
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 59.72,
+    "luts": 2612,
+    "ffs": 1704,
+    "brams": 4,
+    "dsps": 11,
+    "result": 56,
+    "cycles": 202426
+   },
+   "bambu": {
+    "result": 56,
+    "cycles": 28858
+   }
+  },
+  "doitgen": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 38.12,
+    "luts": 13662,
+    "ffs": 1451,
+    "brams": 0,
+    "dsps": 9,
+    "result": 0,
+    "cycles": 96802,
+    "loads": 36480,
+    "stores": 14544,
+    "cycles_1port": 108322
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 52.64,
+    "luts": 3378,
+    "ffs": 1705,
+    "brams": 3,
+    "dsps": 6,
+    "result": 0,
+    "cycles": 174110
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 49.55,
+    "luts": 4674,
+    "ffs": 2180,
+    "brams": 3,
+    "dsps": 6,
+    "result": 0,
+    "cycles": 169021
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 26080
+   }
+  },
+  "durbin": {
+   "gcc": {
+    "result": 4294967255
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 33.31,
+    "luts": 18924,
+    "ffs": 1979,
+    "brams": 0,
+    "dsps": 15,
+    "result": 4294967255,
+    "cycles": 11439,
+    "loads": 3980,
+    "stores": 1640,
+    "cycles_1port": 12219
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 51.02,
+    "luts": 2995,
+    "ffs": 1636,
+    "brams": 1,
+    "dsps": 12,
+    "result": 4294967255,
+    "cycles": 21350
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 55.12,
+    "luts": 4217,
+    "ffs": 1920,
+    "brams": 1,
+    "dsps": 12,
+    "result": 4294967255,
+    "cycles": 18853
+   },
+   "bambu": {
+    "result": 4294967255,
+    "cycles": 3088
+   }
+  },
+  "fdtd-2d": {
+   "gcc": {
+    "result": 3697
+   },
+   "ursa-ver": {
+    "synth_error": "nextpnr: timeout",
+    "result": 3697,
+    "cycles": 245192,
+    "loads": 126500,
+    "stores": 36440,
+    "cycles_1port": 324252
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 60.69,
+    "luts": 3854,
+    "ffs": 2388,
+    "brams": 4,
+    "dsps": 14,
+    "result": 3697,
+    "cycles": 559996
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 55.4,
+    "luts": 4723,
+    "ffs": 2788,
+    "brams": 4,
+    "dsps": 14,
+    "result": 3697,
+    "cycles": 530661
+   },
+   "bambu": {
+    "result": 3697,
+    "cycles": 108462
+   }
+  },
+  "floyd-warshall": {
+   "gcc": {
+    "result": 16
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 32.06,
+    "luts": 13351,
+    "ffs": 1216,
+    "brams": 0,
+    "dsps": 38,
+    "result": 16,
+    "cycles": 1380479,
+    "loads": 651600,
+    "stores": 220642,
+    "cycles_1port": 1812479
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 59.69,
+    "luts": 3699,
+    "ffs": 1808,
+    "brams": 8,
+    "dsps": 7,
+    "result": 16,
+    "cycles": 3313732
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 60.31,
+    "luts": 6798,
+    "ffs": 2368,
+    "brams": 8,
+    "dsps": 7,
+    "result": 16,
+    "cycles": 3106396
+   },
+   "bambu": {
+    "result": 16,
+    "cycles": 970862
+   }
+  },
+  "gemm": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 35.12,
+    "luts": 15859,
+    "ffs": 1636,
+    "brams": 0,
+    "dsps": 42,
+    "result": 0,
+    "cycles": 124406,
+    "loads": 46002,
+    "stores": 17352,
+    "cycles_1port": 154407
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 59.03,
+    "luts": 4050,
+    "ffs": 2243,
+    "brams": 4,
+    "dsps": 24,
+    "result": 0,
+    "cycles": 247251
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 62.3,
+    "luts": 5302,
+    "ffs": 2584,
+    "brams": 4,
+    "dsps": 24,
+    "result": 0,
+    "cycles": 237951
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 78762
+   }
+  },
+  "gemver": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "synth_error": "nextpnr: timeout",
+    "result": 0,
+    "cycles": 44583,
+    "loads": 17722,
+    "stores": 6762,
+    "cycles_1port": 55785
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 56.41,
+    "luts": 3671,
+    "ffs": 2359,
+    "brams": 4,
+    "dsps": 21,
+    "result": 0,
+    "cycles": 111122
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 52.97,
+    "luts": 4350,
+    "ffs": 2934,
+    "brams": 4,
+    "dsps": 21,
+    "result": 0,
+    "cycles": 101976
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 25158
+   }
+  },
+  "gesummv": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 38.22,
+    "luts": 15949,
+    "ffs": 1739,
+    "brams": 0,
+    "dsps": 22,
+    "result": 0,
+    "cycles": 24549,
+    "loads": 5462,
+    "stores": 3722,
+    "cycles_1port": 28150
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 57.1,
+    "luts": 3842,
+    "ffs": 2236,
+    "brams": 4,
+    "dsps": 17,
+    "result": 0,
+    "cycles": 63779
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 60.45,
+    "luts": 4601,
+    "ffs": 2639,
+    "brams": 4,
+    "dsps": 17,
+    "result": 0,
+    "cycles": 54045
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 15766
+   }
+  },
+  "heat-3d": {
+   "gcc": {
+    "result": 20
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 34.62,
+    "luts": 14214,
+    "ffs": 2349,
+    "brams": 0,
+    "dsps": 23,
+    "result": 20,
+    "cycles": 83442,
+    "loads": 36840,
+    "stores": 7120,
+    "cycles_1port": 103922
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 62.31,
+    "luts": 3167,
+    "ffs": 2033,
+    "brams": 4,
+    "dsps": 8,
+    "result": 20,
+    "cycles": 149470
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 52.29,
+    "luts": 3162,
+    "ffs": 2226,
+    "brams": 4,
+    "dsps": 8,
+    "result": 20,
+    "cycles": 148109
+   },
+   "bambu": {
+    "result": 20,
+    "cycles": 22567
+   }
+  },
+  "jacobi-1d": {
+   "gcc": {
+    "result": 1
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 49.92,
+    "luts": 7061,
+    "ffs": 1224,
+    "brams": 0,
+    "dsps": 0,
+    "result": 1,
+    "cycles": 10343,
+    "loads": 3390,
+    "stores": 2300,
+    "cycles_1port": 12583
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 55.61,
+    "luts": 1388,
+    "ffs": 988,
+    "brams": 1,
+    "dsps": 0,
+    "result": 1,
+    "cycles": 16155
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 54.35,
+    "luts": 1459,
+    "ffs": 1154,
+    "brams": 1,
+    "dsps": 0,
+    "result": 1,
+    "cycles": 14650
+   },
+   "bambu": {
+    "result": 1,
+    "cycles": 2383
+   }
+  },
+  "jacobi-2d": {
+   "gcc": {
+    "result": 162
+   },
+   "ursa-ver": {
+    "seed": 5,
+    "fmax_mhz": 32.04,
+    "luts": 15972,
+    "ffs": 2387,
+    "brams": 0,
+    "dsps": 34,
+    "result": 162,
+    "cycles": 100827,
+    "loads": 40100,
+    "stores": 17480,
+    "cycles_1port": 124347
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 53.95,
+    "luts": 2481,
+    "ffs": 1570,
+    "brams": 4,
+    "dsps": 11,
+    "result": 162,
+    "cycles": 202488
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 51.98,
+    "luts": 2518,
+    "ffs": 1933,
+    "brams": 4,
+    "dsps": 13,
+    "result": 162,
+    "cycles": 185018
+   },
+   "bambu": {
+    "result": 162,
+    "cycles": 18987
+   }
+  },
+  "lu": {
+   "gcc": {
+    "result": 1
+   },
+   "ursa-ver": {
+    "seed": 5,
+    "fmax_mhz": 24.98,
+    "luts": 32442,
+    "ffs": 3255,
+    "brams": 0,
+    "dsps": 3,
+    "result": 1,
+    "cycles": 450010,
+    "loads": 258380,
+    "stores": 90160,
+    "cycles_1port": 619870
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 42.23,
+    "luts": 4721,
+    "ffs": 2417,
+    "brams": 7,
+    "dsps": 9,
+    "result": 1,
+    "cycles": 1093348
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 38.53,
+    "luts": 6441,
+    "ffs": 3206,
+    "brams": 7,
+    "dsps": 9,
+    "result": 1,
+    "cycles": 1085727
+   },
+   "bambu": {
+    "result": 1,
+    "cycles": 445302
+   }
+  },
+  "ludcmp": {
+   "gcc": {
+    "result": 4
+   },
+   "ursa-ver": {
+    "synth_error": "nextpnr: timeout",
+    "result": 4,
+    "cycles": 391822,
+    "loads": 240340,
+    "stores": 70640,
+    "cycles_1port": 543482
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 38.38,
+    "luts": 6651,
+    "ffs": 3390,
+    "brams": 7,
+    "dsps": 15,
+    "result": 4,
+    "cycles": 1022659
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 38.73,
+    "luts": 9097,
+    "ffs": 4854,
+    "brams": 7,
+    "dsps": 15,
+    "result": 4,
+    "cycles": 1011855
+   },
+   "bambu": {
+    "result": 4,
+    "cycles": 368965
+   }
+  },
+  "mvt": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 35.49,
+    "luts": 23462,
+    "ffs": 2032,
+    "brams": 0,
+    "dsps": 6,
+    "result": 0,
+    "cycles": 29696,
+    "loads": 9680,
+    "stores": 4960,
+    "cycles_1port": 36096
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 59.14,
+    "luts": 5562,
+    "ffs": 2700,
+    "brams": 4,
+    "dsps": 9,
+    "result": 0,
+    "cycles": 79719
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 59.38,
+    "luts": 7425,
+    "ffs": 3580,
+    "brams": 4,
+    "dsps": 9,
+    "result": 0,
+    "cycles": 70557
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 17439
+   }
+  },
+  "nussinov": {
+   "gcc": {
+    "result": 28
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 35.44,
+    "luts": 16037,
+    "ffs": 1940,
+    "brams": 0,
+    "dsps": 44,
+    "result": 28,
+    "cycles": 257463,
+    "loads": 118532,
+    "stores": 43190,
+    "cycles_1port": 332924
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 50.91,
+    "luts": 2689,
+    "ffs": 1659,
+    "brams": 8,
+    "dsps": 6,
+    "result": 28,
+    "cycles": 626832
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 59.47,
+    "luts": 4190,
+    "ffs": 2021,
+    "brams": 8,
+    "dsps": 8,
+    "result": 28,
+    "cycles": 598016
+   },
+   "bambu": {
+    "result": 28,
+    "cycles": 157029
+   }
+  },
+  "seidel-2d": {
+   "gcc": {
+    "result": 39
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 41.26,
+    "luts": 9428,
+    "ffs": 1729,
+    "brams": 0,
+    "dsps": 3,
+    "result": 39,
+    "cycles": 114103,
+    "loads": 66580,
+    "stores": 8820,
+    "cycles_1port": 157423
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 60.39,
+    "luts": 1931,
+    "ffs": 1200,
+    "brams": 4,
+    "dsps": 3,
+    "result": 39,
+    "cycles": 377684
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 50.75,
+    "luts": 2234,
+    "ffs": 1403,
+    "brams": 4,
+    "dsps": 3,
+    "result": 39,
+    "cycles": 302420
+   },
+   "bambu": {
+    "result": 39,
+    "cycles": 99268
+   }
+  },
+  "symm": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 34.05,
+    "luts": 21138,
+    "ffs": 2293,
+    "brams": 0,
+    "dsps": 30,
+    "result": 0,
+    "cycles": 65359,
+    "loads": 30902,
+    "stores": 7902,
+    "cycles_1port": 83660
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 56.56,
+    "luts": 4462,
+    "ffs": 2540,
+    "brams": 4,
+    "dsps": 25,
+    "result": 0,
+    "cycles": 154225
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 53.37,
+    "luts": 6005,
+    "ffs": 3162,
+    "brams": 4,
+    "dsps": 25,
+    "result": 0,
+    "cycles": 158194
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 33582
+   }
+  },
+  "syr2k": {
+   "gcc": {
+    "result": 3
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 37.66,
+    "luts": 17278,
+    "ffs": 1857,
+    "brams": 0,
+    "dsps": 37,
+    "result": 3,
+    "cycles": 115556,
+    "loads": 47867,
+    "stores": 11867,
+    "cycles_1port": 143457
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 43.04,
+    "luts": 4322,
+    "ffs": 2362,
+    "brams": 5,
+    "dsps": 21,
+    "result": 3,
+    "cycles": 246427
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 40.5,
+    "luts": 5713,
+    "ffs": 3003,
+    "brams": 5,
+    "dsps": 21,
+    "result": 3,
+    "cycles": 236055
+   },
+   "bambu": {
+    "result": 3,
+    "cycles": 67348
+   }
+  },
+  "syrk": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 39.42,
+    "luts": 12646,
+    "ffs": 1569,
+    "brams": 0,
+    "dsps": 20,
+    "result": 0,
+    "cycles": 83776,
+    "loads": 29267,
+    "stores": 11267,
+    "cycles_1port": 102377
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 50.26,
+    "luts": 3264,
+    "ffs": 1769,
+    "brams": 3,
+    "dsps": 15,
+    "result": 0,
+    "cycles": 178993
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 48.11,
+    "luts": 3985,
+    "ffs": 2196,
+    "brams": 3,
+    "dsps": 15,
+    "result": 0,
+    "cycles": 167340
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 54098
+   }
+  },
+  "trisolv": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 41.99,
+    "luts": 7536,
+    "ffs": 1254,
+    "brams": 0,
+    "dsps": 3,
+    "result": 0,
+    "cycles": 7902,
+    "loads": 2500,
+    "stores": 1760,
+    "cycles_1port": 9502
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 54.51,
+    "luts": 1454,
+    "ffs": 981,
+    "brams": 4,
+    "dsps": 3,
+    "result": 0,
+    "cycles": 19917
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 59.86,
+    "luts": 1800,
+    "ffs": 1299,
+    "brams": 4,
+    "dsps": 3,
+    "result": 0,
+    "cycles": 17690
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 4396
+   }
+  },
+  "trmm": {
+   "gcc": {
+    "result": 0
+   },
+   "ursa-ver": {
+    "seed": 1,
+    "fmax_mhz": 41.75,
+    "luts": 13446,
+    "ffs": 1604,
+    "brams": 0,
+    "dsps": 18,
+    "result": 0,
+    "cycles": 43616,
+    "loads": 18301,
+    "stores": 7111,
+    "cycles_1port": 55016
+   },
+   "vericert": {
+    "seed": 1,
+    "fmax_mhz": 59.87,
+    "luts": 3082,
+    "ffs": 1614,
+    "brams": 2,
+    "dsps": 10,
+    "result": 0,
+    "cycles": 93280
+   },
+   "vericert-ifconv": {
+    "seed": 1,
+    "fmax_mhz": 48.92,
+    "luts": 4113,
+    "ffs": 1960,
+    "brams": 2,
+    "dsps": 10,
+    "result": 0,
+    "cycles": 92810
+   },
+   "bambu": {
+    "result": 0,
+    "cycles": 29812
+   }
+  }
+ }
+}

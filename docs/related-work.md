@@ -252,7 +252,7 @@ Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/ver
   the RTL node, and the registers agree (`docs/correctness.md` §2.3).
 * **What it has that we don't:** the memory is on the chip and in the
   theorem; ours is assumed. The target is a semantics of Verilog. Its
-  circuits for PolyBench are smaller (ours have 4.1× the LUTs, with the bus
+  circuits for PolyBench are smaller (ours have 3.7× the LUTs, with the bus
   wrapper) and all route; 6 of our 27 don't
   ([comparison](../comparison/README.md)).
 * **Difference:** (1) Vericert compiles *whole programs* (main must be

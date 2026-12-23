@@ -199,7 +199,7 @@ The flags above come from that list. The first three are done; the
 fourth is open. In that run, memory latency was also counted one cycle
 later than Bambu counts it.
 
-## Vericert's own benchmarks (2026-12-23, `results/2026-12-23-polybench.json`)
+## Vericert's own benchmarks (2026-12-23, `results/2026-12-23-polybench-port.json`)
 
 Vericert compiles none of the kernels above, so this is the comparison on
 its ground: the 27 PolyBench/C programs that its authors adapted (integers,
@@ -223,33 +223,33 @@ for Bambu, was not run):
 
 | program | Ursa | Ursa, 1 port | Vericert | Vericert `-fif-conv` | Bambu |
 |---|---|---|---|---|---|
-| 2mm | 108,766 | 135,263 | 212,626 (4,083 µs) | 204,531 (3,587 µs) | 30,552 |
-| 3mm | 165,857 | 202,721 | 304,735 (5,955 µs) | 295,018 (5,741 µs) | 41,792 |
-| adi | 310,443 | 362,283 | 677,786 (14,956 µs) | 662,590 (13,162 µs) | 95,219 |
-| atas | 30,776 (756 µs) | 33,968 (835 µs) | 60,531 (1,189 µs) | 59,046 (1,085 µs) | 16,279 |
-| bicg | 34,059 (884 µs) | 38,847 (1,009 µs) | 77,514 (1,390 µs) | 68,254 (1,328 µs) | 21,880 |
-| cholesky | 398,521 (18,197 µs) | 547,841 (25,016 µs) | 958,250 (22,958 µs) | 953,649 (24,841 µs) | 381,623 |
-| covariance | 103,864 (2,952 µs) | 130,744 (3,716 µs) | 217,602 (4,254 µs) | 202,426 (3,340 µs) | 28,858 |
-| doitgen | 96,802 (2,391 µs) | 108,322 (2,675 µs) | 174,110 (3,655 µs) | 169,021 (3,288 µs) | 26,080 |
-| durbin | 11,439 (309 µs) | 12,219 (330 µs) | 21,350 (387 µs) | 18,853 (346 µs) | 3,088 |
-| fdtd-2d | 245,192 | 324,252 | 559,996 (10,465 µs) | 530,661 (9,229 µs) | 108,462 |
-| floyd-warshall | 1,380,479 (38,347 µs) | 1,812,479 (50,347 µs) | 3,313,732 (52,582 µs) | 3,106,396 (52,323 µs) | 970,862 |
-| gemm | 124,406 (3,574 µs) | 154,407 (4,436 µs) | 247,251 (4,450 µs) | 237,951 (4,476 µs) | 78,762 |
-| gemver | 44,583 | 55,785 | 111,122 (1,935 µs) | 101,976 (1,890 µs) | 25,158 |
-| gesummv | 24,549 | 28,150 | 63,779 (1,109 µs) | 54,045 (915 µs) | 15,766 |
-| heat-3d | 83,442 | 103,922 | 149,470 (2,901 µs) | 148,109 (2,829 µs) | 22,567 |
-| jacobi-1d | 10,343 (247 µs) | 12,583 (301 µs) | 16,155 (289 µs) | 14,650 (290 µs) | 2,383 |
-| jacobi-2d | 100,827 | 124,347 | 202,488 (3,262 µs) | 185,018 (3,115 µs) | 18,987 |
-| lu | 450,010 (24,378 µs) | 619,870 (33,579 µs) | 1,093,348 (27,191 µs) | 1,085,727 (26,105 µs) | 445,302 |
-| ludcmp | 391,822 | 543,482 | 1,022,659 (27,395 µs) | 1,011,855 (27,281 µs) | 368,965 |
-| mvt | 29,696 | 36,096 | 79,719 (1,326 µs) | 70,557 (1,104 µs) | 17,439 |
-| nussinov | 257,463 (7,651 µs) | 332,924 (9,894 µs) | 626,832 (11,776 µs) | 598,016 (10,616 µs) | 157,029 |
-| seidel-2d | 114,103 | 157,423 | 377,684 (6,873 µs) | 302,420 (5,458 µs) | 99,268 |
-| symm | 65,359 | 83,660 | 154,225 (2,810 µs) | 158,194 (3,111 µs) | 33,582 |
-| syr2k | 115,556 (3,035 µs) | 143,457 (3,767 µs) | 246,427 (5,643 µs) | 236,055 (5,405 µs) | 67,348 |
-| syrk | 83,776 (2,131 µs) | 102,377 (2,604 µs) | 178,993 (3,883 µs) | 167,340 (3,447 µs) | 54,098 |
-| trisolv | 7,902 (202 µs) | 9,502 (243 µs) | 19,917 (340 µs) | 17,690 (306 µs) | 4,396 |
-| trmm | 43,616 (1,096 µs) | 55,016 (1,383 µs) | 93,280 (1,724 µs) | 92,810 (1,955 µs) | 29,812 |
+| 2mm | 108,766 (3,220 µs) | 135,263 (4,004 µs) | 212,626 (4,150 µs) | 204,531 (3,900 µs) | 30,552 |
+| 3mm | 165,857 | 202,721 | 304,735 (6,259 µs) | 295,018 (6,018 µs) | 41,792 |
+| adi | 310,443 | 362,283 | 677,786 (12,612 µs) | 662,590 (13,162 µs) | 95,219 |
+| atas | 30,776 (772 µs) | 33,968 (852 µs) | 60,531 (1,104 µs) | 59,046 (991 µs) | 16,279 |
+| bicg | 34,059 (937 µs) | 38,847 (1,069 µs) | 77,514 (1,254 µs) | 68,254 (1,339 µs) | 21,880 |
+| cholesky | 398,521 (17,304 µs) | 547,841 (23,788 µs) | 958,250 (23,129 µs) | 953,649 (23,243 µs) | 381,623 |
+| covariance | 103,864 (2,809 µs) | 130,744 (3,536 µs) | 217,602 (4,138 µs) | 202,426 (3,390 µs) | 28,858 |
+| doitgen | 96,802 (2,539 µs) | 108,322 (2,842 µs) | 174,110 (3,308 µs) | 169,021 (3,411 µs) | 26,080 |
+| durbin | 11,439 (343 µs) | 12,219 (367 µs) | 21,350 (418 µs) | 18,853 (342 µs) | 3,088 |
+| fdtd-2d | 245,192 | 324,252 | 559,996 (9,227 µs) | 530,661 (9,579 µs) | 108,462 |
+| floyd-warshall | 1,380,479 (43,059 µs) | 1,812,479 (56,534 µs) | 3,313,732 (55,516 µs) | 3,106,396 (51,507 µs) | 970,862 |
+| gemm | 124,406 (3,542 µs) | 154,407 (4,397 µs) | 247,251 (4,189 µs) | 237,951 (3,819 µs) | 78,762 |
+| gemver | 44,583 | 55,785 | 111,122 (1,970 µs) | 101,976 (1,925 µs) | 25,158 |
+| gesummv | 24,549 (642 µs) | 28,150 (737 µs) | 63,779 (1,117 µs) | 54,045 (894 µs) | 15,766 |
+| heat-3d | 83,442 (2,410 µs) | 103,922 (3,002 µs) | 149,470 (2,399 µs) | 148,109 (2,832 µs) | 22,567 |
+| jacobi-1d | 10,343 (207 µs) | 12,583 (252 µs) | 16,155 (291 µs) | 14,650 (270 µs) | 2,383 |
+| jacobi-2d | 100,827 (3,147 µs) | 124,347 (3,881 µs) | 202,488 (3,753 µs) | 185,018 (3,559 µs) | 18,987 |
+| lu | 450,010 (18,015 µs) | 619,870 (24,815 µs) | 1,093,348 (25,890 µs) | 1,085,727 (28,179 µs) | 445,302 |
+| ludcmp | 391,822 | 543,482 | 1,022,659 (26,646 µs) | 1,011,855 (26,126 µs) | 368,965 |
+| mvt | 29,696 (837 µs) | 36,096 (1,017 µs) | 79,719 (1,348 µs) | 70,557 (1,188 µs) | 17,439 |
+| nussinov | 257,463 (7,265 µs) | 332,924 (9,394 µs) | 626,832 (12,313 µs) | 598,016 (10,056 µs) | 157,029 |
+| seidel-2d | 114,103 (2,765 µs) | 157,423 (3,815 µs) | 377,684 (6,254 µs) | 302,420 (5,959 µs) | 99,268 |
+| symm | 65,359 (1,920 µs) | 83,660 (2,457 µs) | 154,225 (2,727 µs) | 158,194 (2,964 µs) | 33,582 |
+| syr2k | 115,556 (3,068 µs) | 143,457 (3,809 µs) | 246,427 (5,726 µs) | 236,055 (5,829 µs) | 67,348 |
+| syrk | 83,776 (2,125 µs) | 102,377 (2,597 µs) | 178,993 (3,561 µs) | 167,340 (3,478 µs) | 54,098 |
+| trisolv | 7,902 (188 µs) | 9,502 (226 µs) | 19,917 (365 µs) | 17,690 (296 µs) | 4,396 |
+| trmm | 43,616 (1,045 µs) | 55,016 (1,318 µs) | 93,280 (1,558 µs) | 92,810 (1,897 µs) | 29,812 |
 
 * All four configurations give the right result on all 27 programs. The
   result is one number, and for 13 of them it is 0, so this checks little;
@@ -276,40 +276,32 @@ for Bambu, was not run):
   | 8 | 0.51 | 0 |
   | 20 | 0.23 | 0 |
 
-  Vericert's theorem also covers its memory. Ursa's assumes one
-  (correctness.md §3b). These programs show the datapath and the
+  Vericert's theorem also covers its memory. Ursa's is part of the
+  hardware's model, and trusted (correctness.md §3b). These programs show the datapath and the
   scheduling, not a use for a CPU next to the hardware: nothing is left
   for the CPU to do.
 * **Cycles are not time.** Ursa does more in a cycle, so its clock is
-  slower: 35 MHz against Vericert's 51 (geometric means). On the 15
+  slower: 36 MHz against Vericert's 53 (geometric means). On the 22
   programs where both designs were placed and routed, Vericert's best
-  setting takes 1.37× the time of Ursa (1.07 to 1.78), and 1.12×
-  (0.78 to 1.43) if Ursa's memory has one port: Ursa is then slower on 4
-  of the 15.
-* **Ursa's designs are larger**: 4.1× the LUTs, with the bus wrapper, which
+  setting takes 1.39× the time of Ursa (1.00 to 2.15), and 1.13×
+  (0.87 to 1.56) if Ursa's memory has one port: Ursa is then slower on
+  8 of the 22.
+* **Ursa's designs are larger**: 3.7× the LUTs, with the bus wrapper, which
   Vericert's do not have.
-* **12 of Ursa's 27 designs did not route in 30 minutes** (2mm, 3mm, adi,
-  fdtd-2d, gemver, gesummv, heat-3d, jacobi-2d, ludcmp, mvt, seidel-2d,
-  symm). All of Vericert's did, adi with a second run. So the times above
-  are of the programs that suit Ursa better.
-
-  This is not bad luck with the placement. 2mm, 3mm, adi and jacobi-2d were
-  tried again with the proved bus port and six seeds, 12 minutes each, and
-  none routed. gesummv routed with the third seed tried, at 29 MHz. Nor is
-  the FPGA full: gesummv takes 22% of it. The router gets down to some
-  hundreds of conflicts in a few rounds and stays there, so the wires are
+* **5 of Ursa's 27 designs do not route**: 3mm, adi, fdtd-2d, gemver and
+  ludcmp. All of Vericert's do, with the first seed or a later one. For
+  both compilers the first seed of 1, 9, 5, 3, 7, 11 that finishes in 12
+  minutes counts, and these five failed with all six. So the times above are
+  of the programs that suit Ursa better. The FPGA is not full: the wires are
   too dense in places.
 
-  A part of the reason was the port to the CPU, through which every
-  register could be read and written, though these programs use only a few
-  of them that way. Since then the compiler puts only those on it (often 1
-  instead of 20 or 30), and proves that it is enough. Trying the 12 again:
-  - six now route, all with the first seed: 2mm (34 MHz), gesummv (38),
-    heat-3d (35), mvt (35), seidel-2d (41) and symm (34);
-  - six don't: 3mm (three seeds), adi, fdtd-2d, gemver, jacobi-2d and ludcmp
-    (two seeds each, 12 minutes per seed).
-
-  The table and the averages above are from before this change.
+  Before, 12 did not route. Every register of a unit could be read and
+  written through the port to the CPU, though these programs use only a few
+  of them that way. Now the compiler puts only those on it (often 1 instead
+  of 20 or 30), and proves that it is enough. On the 15 programs that routed
+  before, that made the designs smaller (3.7× Vericert's LUTs instead of
+  4.1×) and left the clock about the same (35.8 MHz instead of 34.9). The
+  older numbers are in `results/2026-12-23-polybench.json`.
 
 ## Synthesis
 
