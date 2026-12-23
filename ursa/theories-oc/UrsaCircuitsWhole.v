@@ -611,9 +611,9 @@ Lemma tick_ok_f se d q d' k:
   realizes base (cq_mem q) /\ adapter_ok base (cq_mem q) (adapter base (cq_mem q)) ->
   exists k', ktick_x base designs se k q k' /\ R d' k'.
 Proof.
-  intros T REL [REAL AOK]. destruct (tick_sim_f base opts NOMEM NOFPU designs OKF WF _ _ _ _ _ T REL) as (k' & K & R').
+  intros T REL [REAL AOK]. destruct (tick_sim_f base opts NOMEM NOFPU designs OKF WF _ _ _ _ _ (fun _ => AOK) T REL) as (k' & K & R').
   exists k'. split; auto. inv K. cbn [cq_mem] in *.
-  match goal with E: realizes _ _ -> _ |- _ => rewrite (E REAL AOK) end. eapply ktick_x_koika; eauto.
+  match goal with E: realizes _ _ -> _ |- _ => rewrite (E REAL) end. eapply ktick_x_koika; eauto.
 Qed.
 
 Lemma ans_keeps_f se d q r d' k k':

@@ -175,7 +175,6 @@ Qed.
 Lemma tick_ans_f ty se d q r d1 d2: vtick_qf opts Hu se d q d1 -> vanswer_f opts Hu ty se d q r d2 -> False.
 Proof.
   intros T A. inv T. inv A; auto.
-  match goal with R: _ = _ -> vready _ /\ _, I: Int.unsigned _ = _ |- _ => destruct (R I) end. auto.
 Qed.
 
 Lemma dev_tick_fv wa se1 se2 q1 q2 d d' d2:
@@ -221,7 +220,7 @@ Proof.
     exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2), d2, (get wa).
     split; [|split; [|split; [|split]]].
     + eapply vans_asm_read; eauto. unfold cview. rewrite ARGS.
-      eapply vanswer_f_read; eauto; [|discriminate].
+      eapply vanswer_f_read; eauto; [|discriminate | rewrite <- (vready_inject _ _ _ (DI u)); assumption].
       intros I. match goal with R0: _ = _ -> vready _ /\ _ |- _ => destruct (R0 I) as (RD & XP) end.
       split; [rewrite <- (vready_inject _ _ _ (DI u)); auto|].
       rewrite <- (xposted_inject _ _ _ _ _ (DI u)). auto.
@@ -262,7 +261,7 @@ Proof.
       [exact (DI u) | exact V | eassumption |].
     exists (asm_ret (mmio_write_sig k0) Vundef rs2, m2), (vupd d2 u x2'), (get wa).
     split; [|split; [|split; [|split]]].
-    + eapply vans_asm_write; eauto. unfold cview. rewrite ARGS. eapply vanswer_f_write; eauto.
+    + eapply vans_asm_write; eauto. unfold cview. rewrite ARGS. eapply vanswer_f_write; eauto. rewrite <- (vready_inject _ _ _ (DI u)); assumption.
     + apply gw_acce_refl.
     + reflexivity.
     + intros uu; apply vunit_inject_upd; auto.

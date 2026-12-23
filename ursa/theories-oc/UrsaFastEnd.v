@@ -35,7 +35,7 @@ Require Import UrsaKAsm UrsaKAsmProof UrsaBackOC UrsaFrontOC.
 Require Import HWFast UrsaFastLift UrsaSplitFastproof.
 Require HWAddrproof.
 
-Require Import UrsaAdapter UrsaUnits.
+Require Import UrsaCircuit UrsaAdapter UrsaUnits.
 
 Section FAST.
 
@@ -210,7 +210,7 @@ Theorem ursa_fast_correct_in {AD: Adapter} p asm designs:
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
     forall all, hosts (designs_ok_fast opts) designs all -> mmio_sigs_ok designs asm ->
-    forall base,
+    forall base, (forall m, realizes base m -> adapter_ok base m (adapter base m)) ->
     GS.forward_simulation (cc_front @ cc_unit_world (wt_c @ cc_ready)%cc @ cc_compcert_k base all)
       (reserve_mmio (Clight.semantics1 p1))
       (kproduct_asm base all (Asm.semantics asm)).
@@ -221,7 +221,7 @@ Proof.
         P1 & M1 & M2 & M3 & M4 & M5 & M5' & M5u & M6 & M7 & M8 & M9 & M10 & M11 & M12 & (p13a & p13r & p13s & RA & RR & RS & R) & S & B).
   assert (WT: RTLtyping.wt_program p14).
   { eapply ursa_split_fast_wt; eauto. eapply transf_rtl_backend_wt; eauto. }
-  exists p1. split; auto. intros all [ALLOK ALLWF ALLU] SIGS base.
+  exists p1. split; auto. intros all [ALLOK ALLWF ALLU] SIGS base AOK.
   eapply st_fsim_vcomp.
   { apply reserve_fsim. apply cc_front_mmio_reflect. eapply front_gs_hw; eauto. }
   eapply st_fsim_vcomp.
@@ -252,7 +252,7 @@ Theorem ursa_fast_correct {AD: Adapter} p asm designs:
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
-    forall base,
+    forall base, (forall m, realizes base m -> adapter_ok base m (adapter base m)) ->
     GS.forward_simulation (cc_front @ cc_unit_world (wt_c @ cc_ready)%cc @ cc_compcert_k base designs)
       (reserve_mmio (Clight.semantics1 p1))
       (kproduct_asm base designs (Asm.semantics asm)).
@@ -264,7 +264,7 @@ Proof.
   assert (WT: RTLtyping.wt_program p14).
   { eapply ursa_split_fast_wt; eauto. eapply transf_rtl_backend_wt; eauto. }
   destruct (ursa_split_fast_designs opts p14 tp designs S) as [OKF WF].
-  exists p1. split; auto. intros base.
+  exists p1. split; auto. intros base AOK.
   eapply st_fsim_vcomp.
   { apply reserve_fsim. apply cc_front_mmio_reflect. eapply front_gs_hw; eauto. }
   eapply st_fsim_vcomp.

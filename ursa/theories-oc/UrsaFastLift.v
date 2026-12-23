@@ -69,7 +69,9 @@ Definition xposted (f: function) (x: vunit) : option (memory_chunk * reg * node)
 (** The status read while a store is posted: the adapter performs the
     store, so the reply has the memory after it, and resumes the unit.
     [ty]: reads return a value of the read function's result type. *)
-(** The pseudo-register that index [i] names, if any, is one of those that
+(** As with default units, every access to a unit that runs is refused.
+
+    The pseudo-register that index [i] names, if any, is one of those that
     the unit has wires to the bus for ([HWFast.kd_port]).  Other accesses
     are refused; that the stubs make none is part of the split's proof. *)
 Definition bus_idx (f: function) (i: Z) : Prop := 16 < i -> on_bus opts f (Z.to_pos (i - 16)) = true.
@@ -80,7 +82,7 @@ Inductive vanswer_f (ty: bool) (se: Genv.symtbl) : vdev -> c_query -> c_reply ->
       H u = Some f ->
       (Int.unsigned i = kreg_index KRstatus -> vready (d u) /\ xposted f (d u) = None) ->
       (ty = true -> Val.has_type (vread (d u) (Int.unsigned i)) (proj_xtype (xtype_of_kind k))) ->
-      bus_idx f (Int.unsigned i) ->
+      bus_idx f (Int.unsigned i) -> vready (d u) ->
       vanswer_f ty se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
                      (cr (vread (d u) (Int.unsigned i)) m) d
   | vanswer_f_store d k b sg u i m f ch src s m':
@@ -97,7 +99,7 @@ Inductive vanswer_f (ty: bool) (se: Genv.symtbl) : vdev -> c_query -> c_reply ->
       Genv.find_symbol se (mmio_write_ident k) = Some b ->
       H u = Some f ->
       vwrite f (d u) (Int.unsigned i) v = Some x' ->
-      bus_idx f (Int.unsigned i) ->
+      bus_idx f (Int.unsigned i) -> vready (d u) ->
       vanswer_f ty se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: v :: nil) m)
                      (cr Vundef m) (vupd d u x').
 
@@ -258,26 +260,27 @@ Proof.
 Qed.
 
 Lemma tick_sim_f se d q d' k:
+  (realizes base (cq_mem q) -> adapter_ok base (cq_mem q) (adapter base (cq_mem q))) ->
   vtick_qf opts (units_of designs) se d q d' -> kdev_rel base designs d k ->
   exists k', ktick base designs se k q k' /\ kdev_rel base designs d' k'.
 Proof.
-  intros T R. inv T.
+  intros AOK T R. inv T.
   destruct (units_of_dunit _ _ _ H0) as (kd & D).
   destruct (OKF kd f (dunit_of_in _ _ _ _ D)) as (KD & B & CK).
   assert (W := WF kd f (dunit_of_in _ _ _ _ D)).
   destruct (R u kd f D) as (e & st & KU & E & REL).
   assert (E': exists st' e', unit_enc base f x' st' /\ KoikaUnit.krel kd st' e' /\
-                (realizes base m -> adapter_ok base m (adapter base m) -> existT _ kd e' = kcycu (adapter base m) (k u))).
-  { destruct (classic (realizes base m /\ adapter_ok base m (adapter base m))) as [[REAL ADOK]|NREAL].
+                (realizes base m -> existT _ kd e' = kcycu (adapter base m) (k u))).
+  { destruct (classic (realizes base m)) as [REAL|NREAL].
     - destruct (fast_design_vfast_n opts NOMEM NOFPU f CK base (kd_name kd) B
                   (KoikaUnit.with_ext (adapter base m) st) m (d u) x'
-                  (unit_enc_ext _ _ _ _ _ (proj1 (unit_enc_fast _ _ _ _) E)) REAL ADOK H3) as (s & K & E2).
+                  (unit_enc_ext _ _ _ _ _ (proj1 (unit_enc_fast _ _ _ _) E)) REAL (AOK REAL) H3) as (s & K & E2).
       exists s, (KoikaUnit.kcyc kd (adapter base m) e). split; [apply unit_enc_fast; auto|]. split.
       + eapply KoikaUnit.krel_cycle; [exact W | rewrite KD; exact K | reflexivity | apply krel_ext; exact REL].
-      + intros _ _. rewrite KU. reflexivity.
+      + intros _. rewrite KU. reflexivity.
     - assert (RNG: vranges f x') by (eapply vfast_ranges; eauto; eapply unit_enc_ranges; eauto).
       exists (canon base x'), (KoikaUnit.kenc kd (canon base x')). split; [apply canon_enc; auto|].
-      split; [|intros X Y; exfalso; auto].
+      split; [|contradiction].
       apply KoikaUnit.krel_kenc. intros r. rewrite KD, kw_fast. exact (canon_range base (kd_name kd) f x' r RNG). }
   destruct E' as (st' & e' & E1 & K1 & K2).
   exists (kupd k u (existT _ kd e')). split.
@@ -468,10 +471,14 @@ Variable designs: list (kdesign * RTL.function).
 Hypothesis OKF: designs_ok_fast opts designs.
 Hypothesis WF: designs_wf designs.
 
+(** The memory assumption: the adapter gives the units the bytes of the
+    program's memory ([UrsaAdapter.adapter_ok]). *)
+Hypothesis AOK: forall m, realizes base m -> adapter_ok base m (adapter base m).
+
 Let Hu := units_of designs.
 
 Notation drel := (UrsaKAsmProof.drel base designs).
-Let tick_sim_f := tick_sim_f base opts NOMEM NOFPU designs OKF WF.
+Let tick_sim_f := fun se d q d' k => tick_sim_f base opts NOMEM NOFPU designs OKF WF se d q d' k (AOK (cq_mem q)).
 Let answer_sim_f := answer_sim_f base opts NOMEM NOFPU designs OKF.
 
 Lemma dev_tick_f wa se1 se2 q1 q2 d d' k:
@@ -522,7 +529,7 @@ Proof.
     edestruct (answer_sim_f false se2 d2
                  (cq (Vptr b2 Ptrofs.zero) (mmio_read_sig k0) (Vint u :: Vint i :: nil) m2)
                  (cr (vread (d2 u) (Int.unsigned i)) m2) d2 k) as (k' & KA & KR').
-    { eapply vanswer_f_read; eauto; [|discriminate].
+    { eapply vanswer_f_read; eauto; [|discriminate | rewrite <- (vready_inject _ _ _ (DI u)); assumption].
       intros I. match goal with R0: _ = _ -> vready _ /\ _ |- _ => destruct (R0 I) as (RD & XP) end.
       split; [rewrite <- (vready_inject _ _ _ (DI u)); auto|].
       rewrite <- (xposted_inject _ _ _ _ _ (DI u)). auto. }
@@ -573,7 +580,7 @@ Proof.
     edestruct (answer_sim_f false se2 d2
                  (cq (Vptr b2 Ptrofs.zero) (mmio_write_sig k0) (Vint u :: Vint i :: v2 :: nil) m2)
                  (cr Vundef m2) (vupd d2 u x2') k) as (k' & KA & KR').
-    { eapply vanswer_f_write; eauto. }
+    { eapply vanswer_f_write; eauto. rewrite <- (vready_inject _ _ _ (DI u)); assumption. }
     { exact KR. }
     exists (asm_ret (mmio_write_sig k0) Vundef rs2, m2), k', (get wa).
     split; [|split; [|split; [|split]]].
@@ -597,6 +604,7 @@ Hypothesis NOFPU: o_fports opts = O.
 Variable designs: list (kdesign * RTL.function).
 Hypothesis OKF: designs_ok_fast opts designs.
 Hypothesis WF: designs_wf designs.
+Hypothesis AOK: forall m, realizes base m -> adapter_ok base m (adapter base m).
 
 Variable L1: semantics li_c li_c.
 Variable L2: semantics Asm.li_asm Asm.li_asm.
@@ -613,7 +621,7 @@ Hypothesis ext_mmio_sig: forall se s q kk b,
   (Genv.find_symbol se (mmio_read_ident kk) = Some b -> cq_sg q = mmio_read_sig kk) /\
   (Genv.find_symbol se (mmio_write_ident kk) = Some b -> cq_sg q = mmio_write_sig kk).
 
-Let dev_tick_f := dev_tick_f base opts NOMEM NOFPU designs OKF WF.
+Let dev_tick_f := dev_tick_f base opts NOMEM NOFPU designs OKF WF AOK.
 Let dev_answer_f := dev_answer_f base opts NOMEM NOFPU designs OKF.
 
 (** An instance of [device_lift]. *)

@@ -125,9 +125,19 @@ if [ -f UrsaClock.v ]; then
   check_axioms ursa_free_clock UrsaClock "$work/choice-allowed-axioms.txt"
   fast="$fast; free clock checked"
 fi
-# All of it in one system: netlists with their ports, on their own clock.
+# One theorem of each kind for every setting of the compiler, and the
+# memory assumption of -fhw-fast is not empty.
+if [ -f UrsaTheorem.v ]; then
+  for t in ursa_open ursa_linked ursa_backward ursa_program; do
+    check_axioms "$t" UrsaTheorem "$work/allowed-fast.txt"
+  done
+  check_axioms ursa_circuits UrsaTheorem "$work/choice-allowed-fast.txt"
+  check_axioms memory_assumption_holds UrsaTheorem "$work/choice-allowed-axioms.txt"
+  fast="$fast; theorems for every setting checked"
+fi
+# All of it in one system: netlists with their ports and their clock.
 if [ -f UrsaMain.v ]; then
-  check_axioms ursa_hardware UrsaMain "$work/choice-allowed-axioms.txt"
+  check_axioms ursa_hardware UrsaMain "$work/choice-allowed-fast.txt"
   fast="$fast; ursa_hardware checked"
 fi
 # What the units ask the CPU for.

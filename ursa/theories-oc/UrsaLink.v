@@ -24,7 +24,7 @@ Require Import CallconvBig VCompBig CallConvLibs Composition Invariant.
 Require Clight RTL Asm.
 Require Import KIR HWStub UrsaCompiler UrsaDevice UrsaSplitproof UrsaLayer2 UrsaLayer3.
 Require Import UrsaKAsm UrsaKAsmProof UrsaBackOC UrsaFrontOC UrsaAdapter UrsaUnits.
-Require Import HWFast UrsaFastLift.
+Require Import HWFast UrsaFastLift UrsaCircuit UrsaAdapterRef.
 Require UrsaEnd UrsaFastEnd.
 
 Unset Program Cases.
@@ -278,7 +278,7 @@ Theorem ursa_fast_correct_linked {AD: Adapter} opts p1 p2 asm1 asm2 asm designs1
   exists c1 c2 spec,
     SimplExpr.transl_program p1 = OK c1 /\ SimplExpr.transl_program p2 = OK c2 /\
     HCompBig.compose (reserve_mmio (Clight.semantics1 c1)) (reserve_mmio (Clight.semantics1 c2)) = Some spec /\
-    forall base,
+    forall base, (forall m, realizes base m -> adapter_ok base m (adapter base m)) ->
     GS.forward_simulation (cc_front @ cc_unit_world (wt_c @ cc_ready)%cc @ cc_compcert_k base (designs1 ++ designs2))
       spec (kproduct_asm base (designs1 ++ designs2) (Asm.semantics asm)).
 Proof.
@@ -298,7 +298,14 @@ Proof.
   destruct (UrsaFastEnd.ursa_fast_correct_in opts NOMEM NOFPU _ _ _ T1) as (c1 & C1 & F1).
   destruct (UrsaFastEnd.ursa_fast_correct_in opts NOMEM NOFPU _ _ _ T2) as (c2 & C2 & F2).
   specialize (F1 _ H1 M1). specialize (F2 _ H2 M2).
-  destruct (linked_spec_exists (fun _ => 0) _ _ _ _ _ _ _ LK (F1 _) (F2 _)) as (spec & SP).
+  (* that the sources compose does not depend on the adapter: take the reference one *)
+  assert (SPEC: exists spec, HCompBig.compose (reserve_mmio (Clight.semantics1 c1)) (reserve_mmio (Clight.semantics1 c2)) = Some spec).
+  { destruct (UrsaFastEnd.ursa_fast_correct_in (AD := adapter_ref) opts NOMEM NOFPU _ _ _ T1) as (c1' & C1' & G1).
+    destruct (UrsaFastEnd.ursa_fast_correct_in (AD := adapter_ref) opts NOMEM NOFPU _ _ _ T2) as (c2' & C2' & G2).
+    rewrite C1 in C1'. inv C1'. rewrite C2 in C2'. inv C2'.
+    exact (linked_spec_exists (AD := adapter_ref) (fun _ => 0) _ _ _ _ _ _ _ LK
+             (G1 _ H1 M1 _ (fun m => adapter_ref_ok _ m)) (G2 _ H2 M2 _ (fun m => adapter_ref_ok _ m))). }
+  destruct SPEC as (spec & SP).
   exists c1, c2, spec. split; [exact C1|]. split; [exact C2|]. split; [exact SP|].
-  intros base. eapply linked_fsim; eauto.
+  intros base AOK. eapply linked_fsim; eauto.
 Qed.

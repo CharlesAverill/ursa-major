@@ -63,7 +63,6 @@ Proof. intros B A. inv B. inv A. auto. Qed.
 Lemma busy_ans_f opts H ty se d q r r' d': vbusy H se d q r -> vanswer_f opts H ty se d q r' d' -> False.
 Proof.
   intros B A. inv B. inv A; auto.
-  match goal with R: _ = _ -> vready _ /\ _, I: Int.unsigned _ = _ |- _ => destruct (R I); auto end.
 Qed.
 
 (** ** From the source to the program on this bus *)

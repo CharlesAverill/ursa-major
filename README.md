@@ -4,12 +4,12 @@ A formally-verified heterogeneous C compiler.
 Functions marked with `__attribute((hardware))` are compiled to circuits in [Kôika](https://github.com/mit-plv/koika), and everything else is compiled to x86-64 by [CompCert](https://github.com/AbsInt/CompCert).
 The two sides communicate over MMIO.
 
-[UrsaCircuitsWhole.v](ursa/theories-oc/UrsaCircuitsWhole.v) contains the main theorem: next to its circuits, the compiled program has no behaviors that a well-defined source doesn't, except that it stops if it runs out of addresses.
-It is for sequential one-file programs on x86-64, built atop CompCertOC, on CompCert 3.18, and holds for any delay of the hardware's answers.
+[UrsaMain.v](ursa/theories-oc/UrsaMain.v) contains the main theorem: next to its hardware, any finite run of the compiled program does what a well-defined source does, unless it runs out of addresses.
+The hardware is the generated netlists with their bus ports.
 The source semantics is CompCert C's.
-The bus that connects the CPU to the circuits' ports is trusted, and with `-fhw-fast`, so are the memory and FPU that answer the circuits.
-[UrsaMain.v](ursa/theories-oc/UrsaMain.v) has the same for the generated netlists with their bus ports, which run on their own clock while the CPU executes, for finite runs without `-fhw-fast`.
-[UrsaEnd.v](ursa/theories-oc/UrsaEnd.v) contains the forward simulation that it is built on, for open programs.
+It is for sequential one-file programs on x86-64, built atop CompCertOC, on CompCert 3.18.
+The bus that connects the CPU to those ports is trusted, and with `-fhw-fast`, so are the memory and FPU that answer the circuits.
+[UrsaTheorem.v](ursa/theories-oc/UrsaTheorem.v) contains the theorems that cover infinite runs, open programs, and linked files.
 [correctness.md](docs/correctness.md) describes the proof, its trusted base, and what it doesn't say.
 
 ## Example

@@ -36,20 +36,20 @@ What it should not claim:
 * that a board's memory is coherent.
 * that the program ends if the source does, for `ursa_hardware`: it is about
   what happens in finite runs, and a unit that hangs does not contradict it.
-  (`ursa_circuits_whole` does say it, for units that are clocked while the
+  (`ursa_circuits` does say it, for units that are clocked while the
   CPU waits.)
 
-`ursa_hardware` has the most in one statement, for the default units: from
-CompCert C to the netlists with their ports, on their own clock. No theorem
-covers all of that for `-fhw-fast`, or for linked files. What holds where:
+`ursa_hardware` has the most in one statement, for every setting of the
+compiler: from CompCert C to the netlists with their ports and their clock.
+What holds, each for the default compiler and `-fhw-fast` (which assumes
+a coherent memory and a CompCert-exact FPU):
 
-| | default units | `-fhw-fast` |
-|---|---|---|
-| open programs, forward | `ursa_correct` | `ursa_fast_correct` |
-| two linked files, forward | `ursa_correct_linked` | `ursa_fast_correct_linked` |
-| whole one-file programs, all behaviors, next to the circuits | `ursa_circuits_whole` | `ursa_fast_circuits_whole_flat`, for a coherent memory |
-| the circuits' states are reached by netlists with a bus port | `ursa_ports` | `ursa_fast_ports` |
-| netlists with ports, on their own clock, finite runs | **`ursa_hardware`** | no |
+| | theorem |
+|---|---|
+| netlists with ports, on their own clock (default) or while the CPU waits (`-fhw-fast`), whole one-file programs, finite runs | **`ursa_hardware`** |
+| circuits clocked while the CPU waits, whole one-file programs, all behaviors | `ursa_circuits` |
+| open programs, forward | `ursa_open` |
+| two linked files, forward | `ursa_linked` |
 
 ## Tier 1: best fit
 

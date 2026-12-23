@@ -51,27 +51,11 @@ Require Import UrsaLayout UrsaAdapterRef UrsaFlat UrsaPoll UrsaBus UrsaBusAsm Ur
 Require KoikaUnit UrsaNetlist.
 From Stdlib Require Import Classical.
 
-Require Import UrsaCircuitsWhole.
+Require Import UrsaCircuitsWhole UrsaRuns.
 Require UrsaNoExt.
 From Stdlib Require Import FunctionalExtensionality.
 
 Local Open Scope Z_scope.
-
-(** Which unit an MMIO call is about: the first argument. *)
-Definition arg1 (rs: Asm.regset) (m: mem) : val := List.hd Vundef (asm_args (mmio_read_sig MK_i64) rs m).
-Definition names_unit (q: query Asm.li_asm) (u: int) : Prop := arg1 (fst q) (snd q) = Vint u.
-
-Lemma read_args kk rs m: exists l, asm_args (mmio_read_sig kk) rs m = arg1 rs m :: l.
-Proof.
-  unfold arg1, asm_args, loc_arguments. change Archi.ptr64 with true. cbv iota.
-  destruct kk, Archi.win64; eexists; reflexivity.
-Qed.
-
-Lemma write_args kk rs m: exists l, asm_args (mmio_write_sig kk) rs m = arg1 rs m :: l.
-Proof.
-  unfold arg1, asm_args, loc_arguments. change Archi.ptr64 with true. cbv iota.
-  destruct kk, Archi.win64; eexists; reflexivity.
-Qed.
 
 Section FREE.
 
@@ -93,17 +77,15 @@ Notation L := (Asm.semantics asm se).
 
 Notation P o := (circuits_placed base designs tick2 ans2 asm lib p1 o).
 Notation G o := (circuits_whole base designs tick2 ans2 asm lib p1 o).
+Notation catch_up := (catch_up base designs tick2 p1).
+Notation prun := (prun base designs tick2 ans2 asm lib p1).
+Notation goes_on := (goes_on base designs tick2 ans2 asm lib p1).
 
 (** ** The system *)
 
 (** The CPU; the units as it has last seen them, with the values that
     their registers stand for; the units as they are. *)
 Definition fstate : Type := (Smallstep.state (Asm.semantics asm) * gdev * kdev)%type.
-
-(** Cycles that the CPU learns of when it reads the status. *)
-Inductive catch_up (q: query Asm.li_asm) : gdev -> gdev -> Prop :=
-  | catch_nil g: catch_up q g g
-  | catch_cons g1 g2 g3: gtick_asm base designs tick2 se g1 q g2 -> catch_up q g2 g3 -> catch_up q g1 g3.
 
 Inductive fbusy (b: kdev) : query Asm.li_asm -> reply Asm.li_asm -> Prop :=
   | fbusy_intro b0 rs m v m':
@@ -239,62 +221,7 @@ Proof. intros REL D. destruct (REL _ _ _ D) as (e & st & KU & E & KR). rewrite K
 Lemma dunit_units u kd f: dunit_of designs u = Some (kd, f) -> H u = Some f.
 Proof. unfold dunit_of, units_of. destruct (List.find _ designs) as [[kd' f']|]; intros E; inv E. reflexivity. Qed.
 
-Lemma placed_refl m: placed base m m.
-Proof.
-  constructor.
-  - intros b o NV LV. destruct NV. unfold live in LV. eapply Mem.perm_valid_block; eauto.
-  - intros b1 o1 b2 o2 NV _ LV _. destruct NV. unfold live in LV. eapply Mem.perm_valid_block; eauto.
-Qed.
-
 (** ** Every finite run is one of the system that waits, for some timing *)
-
-Notation gst := (Smallstep.state (Asm.semantics asm) * gdev)%type.
-
-Definition zeros : timing := fun _ => O.
-
-(** From [s1] to [s2], whatever the timing after that is. *)
-Definition prun (s1: gst) (t: trace) (s2: gst) : Prop :=
-  forall o2, exists o1, star (Closed.step (P zeros)) tt (s1, o1) t (s2, o2).
-
-Lemma prun_refl s: prun s E0 s.
-Proof. intros o. exists o. apply star_refl. Qed.
-
-Lemma prun_trans s1 t1 s2 t2 s3: prun s1 t1 s2 -> prun s2 t2 s3 -> prun s1 (t1 ** t2) s3.
-Proof.
-  intros A B o3. destruct (B o3) as (o2 & SB). destruct (A o2) as (o1 & SA). exists o1. eapply star_trans; eauto.
-Qed.
-
-Definition g_mem (s: gst) : mem := asm_mem (snd (fst s)).
-
-Lemma prun_one (s1: gst) t (s2: gst) :
-  (forall o2, exists o1, gstep base designs tick2 ans2 (Asm.semantics asm) se (s1, o1) t (s2, o2)) ->
-  placed base (g_mem s1) (g_mem s2) -> prun s1 t s2.
-Proof.
-  intros ST PL o2. destruct (ST o2) as (o1 & X). exists o1. apply star_one. split; [|exact PL].
-  apply cstep_prog. exact X.
-Qed.
-
-Definition ocons (n: nat) (o: timing) : timing := fun k => match k with O => n | Datatypes.S k => o k end.
-
-Lemma tnext_cons n o: tnext (ocons n o) = o.
-Proof. reflexivity. Qed.
-
-Definition omore (o: timing) : timing := ocons (Datatypes.S (o O)) (tnext o).
-
-Lemma tless_more o: tless (omore o) = o.
-Proof. apply functional_extensionality. intros [|k]; reflexivity. Qed.
-
-Lemma ext_mem s q r s': Smallstep.at_external L s q -> Smallstep.after_external L s r s' ->
-  asm_mem (snd s) = snd q /\ asm_mem (snd s') = snd r.
-Proof. intros A B. split; [eapply at_mem; eauto | eapply after_mem; eauto]. Qed.
-
-Lemma catch_prun s q g g': Smallstep.at_external L s q -> catch_up q g g' -> prun (s, g) E0 (s, g').
-Proof.
-  intros AT C. induction C as [g|g1 g2 g3 T C IH]; [apply prun_refl|].
-  change E0 with (E0 ** E0). eapply prun_trans; [|exact IH]. apply prun_one; [|apply placed_refl].
-  intros o2. exists (ocons O o2).
-  exact (gstep_tick base designs tick2 ans2 (Asm.semantics asm) se s q g1 g2 (ocons O o2) AT eq_refl T).
-Qed.
 
 (** An MMIO call changes the unit that it names, and no other. *)
 Lemma tick_other d k q d' k' u v: gtick_asm base designs tick2 se (d, k) q (d', k') -> names_unit q u -> v <> u -> k' v = k v.
@@ -377,14 +304,6 @@ Notation INV := (ginv base designs tick2 ans2 asm lib p1 zeros).
 Lemma inv_star s t s': star (Closed.step (P zeros)) tt s t s' -> INV s -> INV s'.
 Proof. intros ST I. exact (ginv_star base designs tick2 ans2 asm lib p1 zeros _ (fun m X => X) fans_shrinks ftick_ok fans_keeps _ _ _ ST I). Qed.
 
-(** Where the waiting system, with the CPU going on at once ([zeros]),
-    can go from [s]: on, or it has finished.  This will come from the
-    source program. *)
-Definition goes_on (s: gst) : Prop :=
-  forall s', star (Closed.step (P zeros)) tt (s, zeros) E0 (s', zeros) ->
-    (exists i, Closed.final_state (P zeros) (s', zeros) i) \/
-    (exists t s2, Closed.step (P zeros) tt (s', zeros) t s2).
-
 Lemma ldet: lts_determinate L se.
 Proof. exact (Asm.semantics_determinate asm se). Qed.
 
@@ -417,9 +336,6 @@ Proof.
   destruct (read_args kk rs m) as (l & E). match goal with A: _ = asm_args _ _ _ |- _ => rewrite E in A; inv A end.
   eexists _, kd, f, _. split; [first [reflexivity | eassumption | symmetry; eassumption]|]. eauto.
 Qed.
-
-Lemma kupd_same k u x: kupd k u x u = x.
-Proof. unfold kupd. destruct (Int.eq_dec u u); congruence. Qed.
 
 (** The CPU waits for the status of a unit that is already done: it gets
     there. *)
@@ -507,28 +423,11 @@ Proof.
     split; [subst t; eapply prun_trans; eauto | auto].
 Qed.
 
-(** The timing is part of the state: the steps are the same whichever the
-    run starts with. *)
-Lemma step_any o1 o2 s t s': Closed.step (P o1) tt s t s' -> Closed.step (P o2) tt s t s'.
-Proof.
-  intros [ST PL]. split; [|exact PL]. inversion ST as [x y z ST1 | x q y r z AT EN AF]; subst.
-  - apply cstep_prog. exact ST1.
-  - eapply cstep_env; [exact AT | exact EN | exact AF].
-Qed.
-
-Lemma star_any o1 o2 s t s': star (Closed.step (P o1)) tt s t s' -> star (Closed.step (P o2)) tt s t s'.
-Proof. induction 1; [apply star_refl|]. eapply star_step; [eapply step_any; eassumption | eassumption | assumption]. Qed.
-
 Section SAFE.
 
 Variable src: Closed.semantics.
 Hypothesis SRC: forall o, only_source_unless (no_room base designs tick2 ans2 asm lib p1 o) src (P o).
 Hypothesis SAFE: forall beh, program_behaves src beh -> not_wrong beh.
-
-Lemma init_timing s o1 o2: Closed.initial_state (P o1) (s, o1) -> Closed.initial_state (P o2) (s, o2).
-Proof.
-  intros [(q & Q & (I & E & _)) LAY]. split; [|exact LAY]. exists q. split; [exact Q|]. split; [exact I|]. split; [exact E | reflexivity].
-Qed.
 
 (** A finite run of the units on their own clock. *)
 Theorem free_run s0 t s:
@@ -546,32 +445,10 @@ Proof.
   assert (LAG0: lagged (snd (snd g0)) (snd (snd g0))).
   { intros u kd f D. exists O. split; [reflexivity | intros j J; lia]. }
   destruct (fstar_match _ _ _ ST INV0 LAG0) as (PR & I & LAG). destruct s as [[s g] b]. cbn [fst snd] in *.
-  destruct (PR zeros) as (o1 & RUN). apply (star_any zeros o1) in RUN. pose proof (init_timing _ _ o1 I0) as I1.
-  assert (BEH: forall b0, state_behaves (P o1) ((s, g), zeros) b0 -> program_behaves (P o1) (behavior_app t b0)).
-  { intros b0 SB. eapply program_runs; [exact I1|]. eapply state_behaves_app; [exact RUN | exact SB]. }
-  split; [|split].
-  - destruct (state_behaves_exists (P o1) ((s, g), zeros)) as (b0 & SB).
-    destruct (only_source_safe _ _ _ (SRC o1) SAFE _ (BEH _ SB)) as [B | (t1 & E & _ & b1 & B1 & PF)].
-    + eexists. split; [exact B | exists b0; reflexivity].
-    + exists b1. split; [exact B1|]. destruct PF as (b2 & ->).
-      destruct b0; cbn in E; inv E. exists (behavior_app t0 b2). rewrite <- behavior_app_assoc. reflexivity.
-  - intros r (rr & FI & F).
-    assert (FP: Closed.final_state (P o1) ((s, g), zeros) r) by (exists (rr, g); split; [exact FI | split; [exact F | reflexivity]]).
-    assert (B: program_behaves (P o1) (Terminates t r)).
-    { eapply program_runs; [exact I1|]. eapply state_terminates; [exact RUN | exact FP]. }
-    destruct (only_source_safe _ _ _ (SRC o1) SAFE _ B) as [B1 | (t1 & E & _)]; [exact B1 | discriminate E].
-  - destruct (classic (goes_on (s, g))) as [GO|NG].
-    + destruct (fstep_progress s g b GO I LAG) as [F|X]; auto.
-    + right. right. exists o1. unfold goes_on in NG. apply not_all_ex_not in NG. destruct NG as (s' & N).
-      apply imply_to_and in N. destruct N as [RUN2 N]. apply not_or_and in N. destruct N as [NF NS].
-      assert (GW: program_behaves (P o1) (Goes_wrong t)).
-      { eapply program_runs; [exact I1|]. eapply state_goes_wrong.
-        - eapply star_trans; [exact RUN | exact (star_any zeros o1 _ _ _ RUN2) | symmetry; apply E0_right].
-        - intros t' s2 X. apply NS. exists t', s2. exact (step_any o1 zeros _ _ _ X).
-        - intros r X. apply NF. exists r. exact X. }
-      destruct (only_source_safe _ _ _ (SRC o1) SAFE _ GW) as [B | (t1 & E & NR & _)].
-      * destruct (SAFE _ B).
-      * inv E. exact NR.
+  destruct (safe_run base designs tick2 ans2 asm lib p1 src SRC SAFE g0 t (s, g) I0 PR) as (A & B & C).
+  split; [exact A|]. split.
+  - intros r (rr & FI & F). apply B. exists (rr, g). split; [exact FI | split; [exact F | reflexivity]].
+  - destruct C as [GO | NR]; [|auto]. destruct (fstep_progress s g b GO I LAG) as [F|X]; auto.
 Qed.
 
 End SAFE.

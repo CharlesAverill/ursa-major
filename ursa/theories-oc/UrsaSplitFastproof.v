@@ -551,21 +551,21 @@ Qed.
 
 Lemma exec_read_answer stk sp k idx dst succ rs m d f':
   units u = Some f' -> bus_idx opts f' (Int.unsigned (Int.repr idx)) ->
-  (Int.unsigned (Int.repr idx) = kreg_index KRstatus -> vready (d u) /\ vu_status (d u) <> st_idle) ->
+  vready (d u) -> (Int.unsigned (Int.repr idx) = kreg_index KRstatus -> vu_status (d u) <> st_idle) ->
   Val.has_type (vread (d u) (Int.unsigned (Int.repr idx))) (proj_xtype (xtype_of_kind k)) ->
   Plus TL (Callstate (Stackframe dst tf sp succ rs :: stk)
                      (rd_vf k)
                      (Vint u :: Vint (Int.repr idx) :: nil) m, d) E0
        (State stk tf sp succ (rs # dst <- (vread (d u) (Int.unsigned (Int.repr idx)))) m, d).
 Proof.
-  intros U BI R TY.
+  intros U BI RY R TY.
   destruct (mmio_read_fn k mmio_ok) as (b & FS & TFS & FF).
   eapply plus_left.
   - eapply gpstep_mmio.
     + cbn. econstructor. exact FF.
     + rewrite TFS. eapply mmio_query_read; eauto.
     + rewrite TFS. eapply vanswer_f_read; eauto.
-      intros I. destruct (R I) as (R1 & R2). split; auto.
+      intros I. pose proof (R I) as R2. split; auto.
       unfold xposted. destruct (zeq _ _); [contradiction|auto].
     + constructor.
   - apply star_one. tstep. constructor.
@@ -574,25 +574,25 @@ Qed.
 
 Lemma exec_read stk sp n k idx dst succ rs m d:
   read_at P c n k idx dst succ -> bus_idx opts f (Int.unsigned (Int.repr idx)) ->
-  (Int.unsigned (Int.repr idx) = kreg_index KRstatus -> vready (d u) /\ vu_status (d u) <> st_idle) ->
+  vready (d u) -> (Int.unsigned (Int.repr idx) = kreg_index KRstatus -> vu_status (d u) <> st_idle) ->
   Val.has_type (vread (d u) (Int.unsigned (Int.repr idx))) (proj_xtype (xtype_of_kind k)) ->
   Plus TL (State stk tf sp n rs m, d) E0
        (State stk tf sp succ (((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr idx)))
                                  # dst <- (vread (d u) (Int.unsigned (Int.repr idx)))) m, d).
 Proof.
-  intros R BI ST TY. eapply plus_trans. eapply exec_read_call; eauto.
+  intros R BI RY ST TY. eapply plus_trans. eapply exec_read_call; eauto.
   eapply exec_read_answer; eauto. eapply hd_unit; eauto. reflexivity.
 Qed.
 
 Lemma exec_write stk sp n k idx src succ rs m d x':
   write_at P c n k idx src succ ->
-  src <> sr1 f -> src <> sr2 f -> bus_idx opts f (Int.unsigned (Int.repr idx)) ->
+  src <> sr1 f -> src <> sr2 f -> bus_idx opts f (Int.unsigned (Int.repr idx)) -> vready (d u) ->
   vwrite f (d u) (Int.unsigned (Int.repr idx)) (rs # src) = Some x' ->
   exists rs',
   Plus TL (State stk tf sp n rs m, d) E0 (State stk tf sp succ rs' m, vupd d u x')
   /\ below rs rs'.
 Proof.
-  intros (n1 & n2 & C0 & C1 & C2) S1 S2 BI W.
+  intros (n1 & n2 & C0 & C1 & C2) S1 S2 BI RY W.
   destruct (mmio_write_fn k mmio_ok) as (b & FS & TFS & FF).
   destruct sr_neq as (N12 & N13 & N23 & N17 & N27 & N37).
   eexists. split.
@@ -619,13 +619,13 @@ Proof.
 Qed.
 
 Lemma exec_wconst stk sp n idx v succ rs m d x':
-  wconst_at P c n idx v succ -> bus_idx opts f (Int.unsigned (Int.repr idx)) ->
+  wconst_at P c n idx v succ -> bus_idx opts f (Int.unsigned (Int.repr idx)) -> vready (d u) ->
   vwrite f (d u) (Int.unsigned (Int.repr idx)) (Vlong (Int64.repr v)) = Some x' ->
   exists rs',
   Plus TL (State stk tf sp n rs m, d) E0 (State stk tf sp succ rs' m, vupd d u x')
   /\ below rs rs'.
 Proof.
-  intros (n1 & C0 & WR) BI W.
+  intros (n1 & C0 & WR) BI RY W.
   destruct sr_neq as (N12 & N13 & N23 & N17 & N27 & N37).
   edestruct (exec_write stk sp n1 MK_i64 idx (sr3 f) succ (rs # (sr3 f) <- (Vlong (Int64.repr v))) m d x')
     as (rs' & A & B); auto.
@@ -639,7 +639,7 @@ Qed.
 (** Sequences of register writes and reads. *)
 
 Lemma exec_writes stk sp l n succ rs m d:
-  writes_at P c n l succ -> (forall r, In r l -> on_bus opts f r = true) ->
+  writes_at P c n l succ -> vready (d u) -> (forall r, In r l -> on_bus opts f r = true) ->
   (forall r, In r l -> Ple r mr) ->
   exists rs' d',
      Star TL (State stk tf sp n rs m, d) E0 (State stk tf sp succ rs' m, d')
@@ -649,7 +649,7 @@ Lemma exec_writes stk sp l n succ rs m d:
   /\ (forall r, In r l -> (vu_regs (d' u)) # r = rs # r)
   /\ (forall r, ~ In r l -> (vu_regs (d' u)) # r = (vu_regs (d u)) # r).
 Proof.
-  revert n rs d. induction l as [|r l IH]; intros n rs d W ON B; cbn [writes_at] in W.
+  revert n rs d. induction l as [|r l IH]; intros n rs d W RY ON B; cbn [writes_at] in W.
   - subst. exists rs, d. split. apply star_refl. split. apply below_refl.
     split. apply others_same_refl. repeat split; auto. intros r' [].
   - destruct W as (n' & W1 & W2).
@@ -661,6 +661,7 @@ Proof.
     destruct (IH n' rs1 (vupd d u (mkvunit (vu_status (d u)) (vu_cmd (d u)) (vu_pc (d u)) (vu_ret (d u))
                                           (vu_regs (d u)) # r <- (rs # r))))
       as (rs2 & d2 & S2 & B2 & O2 & ST & CM & PC & RT & IN & OUT); auto with coqlib.
+    { rewrite vupd_same. exact RY. }
     rewrite vupd_same in ST, CM, PC, RT, OUT.
     exists rs2, d2. split. eapply star_trans. apply plus_star; eauto. eauto. reflexivity.
     split. eapply below_trans; eauto.
@@ -677,7 +678,7 @@ Proof.
 Qed.
 
 Lemma exec_reads stk sp l n succ rs m d:
-  reads_at P c n l succ -> (forall r, In r l -> on_bus opts f r = true) ->
+  reads_at P c n l succ -> vready (d u) -> (forall r, In r l -> on_bus opts f r = true) ->
   (forall r, In r l -> Ple r mr) ->
   (forall r, In r l -> Val.has_type (vu_regs (d u)) # r (env r)) ->
   exists rs',
@@ -685,7 +686,7 @@ Lemma exec_reads stk sp l n succ rs m d:
   /\ (forall r, In r l -> rs' # r = (vu_regs (d u)) # r)
   /\ (forall r, ~ In r l -> Ple r mr -> rs' # r = rs # r).
 Proof.
-  revert n rs. induction l as [|r l IH]; intros n rs R ON B TY; cbn [reads_at] in R.
+  revert n rs. induction l as [|r l IH]; intros n rs R RY ON B TY; cbn [reads_at] in R.
   - subst. exists rs. split. apply star_refl. split; intros; [contradiction|auto].
   - destruct R as (n' & R1 & R2).
     assert (Br: Ple r mr) by (apply B; auto with coqlib).
@@ -693,7 +694,7 @@ Proof.
     edestruct (IH n') as (rs2 & S2 & IN & OUT); eauto with coqlib.
     exists rs2. split.
     + eapply star_trans. apply plus_star. eapply exec_read. exact R1.
-      apply bus_pseudo; [apply reg_small; auto | apply ON; auto with coqlib].
+      apply bus_pseudo; [apply reg_small; auto | apply ON; auto with coqlib]. exact RY.
       intros E. rewrite pseudo_index in E by (apply reg_small; auto). unfold kreg_index in E. lia.
       rewrite vread_pseudo by (apply reg_small; auto).
       rewrite exact_kind by (eapply types_exact_reg; eauto; eapply hd_exact; eauto).
@@ -711,16 +712,17 @@ Proof.
 Qed.
 
 Lemma exec_resume stk sp n pc loop rs m d:
-  resume_spec P c n pc loop -> Zpos pc < two_p 62 -> Ple pc (max_pc_function f) ->
+  resume_spec P c n pc loop -> vready (d u) -> Zpos pc < two_p 62 -> Ple pc (max_pc_function f) ->
   exists rs' d',
      Plus TL (State stk tf sp n rs m, d) E0 (State stk tf sp loop rs' m, d')
   /\ below rs rs' /\ others_same d d'
   /\ d' u = mkvunit (vu_status (d u)) cmd_resume pc (vu_ret (d u)) (vu_regs (d u)).
 Proof.
-  intros (n1 & W1 & W2) PCS PCM.
-  edestruct exec_wconst as (rs1 & S1 & B1). eexact W1. apply bus_ctl; cbn; lia.
+  intros (n1 & W1 & W2) RY PCS PCM.
+  edestruct exec_wconst as (rs1 & S1 & B1). eexact W1. apply bus_ctl; cbn; lia. exact RY.
   { apply vwrite_pc. rewrite int64_unsigned_small by lia. unfold Ple in PCM. lia. }
-  edestruct exec_wconst as (rs2 & S2 & B2). eexact W2. apply bus_ctl; cbn; lia.
+  edestruct (exec_wconst stk sp n1 (kreg_index KRcmd) cmd_resume loop rs1 m
+    (vupd d u (mkvunit (vu_status (d u)) (vu_cmd (d u)) (Z.to_pos (Int64.unsigned (Int64.repr (Zpos pc)))) (vu_ret (d u)) (vu_regs (d u))))) as (rs2 & S2 & B2). eexact W2. apply bus_ctl; cbn; lia. { rewrite vupd_same. exact RY. }
   { apply vwrite_cmd. rewrite int64_unsigned_small; unfold cmd_resume; [lia|].
     change (two_p 62) with 4611686018427387904. lia. }
   exists rs2. eexists. split. { eapply plus_trans. exact S1. exact S2. reflexivity. }
@@ -771,12 +773,12 @@ Lemma exec_poll stk sp rs m d:
        (State stk tf sp (sn_isdone sn) (((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRstatus)))) # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))) m, d).
 Proof.
   intros R R'. generalize (exec_read_answer stk sp MK_i64 (kreg_index KRstatus) (sr4 f) (sn_isdone sn) ((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRstatus)))) m d f
-                          (hd_unit _ _ _ _ _ _ _ HW) (bus_ctl (kreg_index KRstatus) ltac:(cbn; lia)) (fun _ => conj R R') ltac:(rewrite vread_status; exact I)).
+                          (hd_unit _ _ _ _ _ _ _ HW) (bus_ctl (kreg_index KRstatus) ltac:(cbn; lia)) R (fun _ => R') ltac:(rewrite vread_status; exact I)).
   rewrite vread_status. auto.
 Qed.
 
 Lemma exec_writeback_pending stk sp n defs succ rs m d:
-  writeback_at P c n defs succ (sn_loop sn) -> (forall r, In r defs -> on_bus opts f r = true) ->
+  writeback_at P c n defs succ (sn_loop sn) -> vready (d u) -> (forall r, In r defs -> on_bus opts f r = true) ->
   (forall r, In r defs -> Ple r mr) -> Zpos succ < two_p 62 -> Ple succ (max_pc_function f) ->
   exists rs' d',
      Plus TL (State stk tf sp n rs m, d) E0 (pending stk sp rs' m, d')
@@ -786,10 +788,10 @@ Lemma exec_writeback_pending stk sp n defs succ rs m d:
   /\ (forall r, In r defs -> (vu_regs (d' u)) # r = rs # r)
   /\ (forall r, ~ In r defs -> (vu_regs (d' u)) # r = (vu_regs (d u)) # r).
 Proof.
-  intros (k & W & R) ON B S SM.
-  destruct (exec_writes stk sp defs n k rs m d W ON B)
+  intros (k & W & R) RY ON B S SM.
+  destruct (exec_writes stk sp defs n k rs m d W RY ON B)
     as (rs1 & d1 & S1 & B1 & O1 & ST1 & CM1 & PC1 & RT1 & IN1 & OUT1).
-  destruct (exec_resume stk sp k succ (sn_loop sn) rs1 m d1 R S SM) as (rs2 & d2 & S2 & B2 & O2 & E2).
+  destruct (exec_resume stk sp k succ (sn_loop sn) rs1 m d1 R ltac:(split; [rewrite ST1; exact (proj1 RY) | rewrite CM1; exact (proj2 RY)]) S SM) as (rs2 & d2 & S2 & B2 & O2 & E2).
   destruct (exec_loop stk sp rs2 m d2) as (rs3 & S3 & B3).
   exists rs3, d2. split.
   { eapply star_plus_trans. exact S1. eapply plus_trans. exact S2. exact S3. reflexivity. reflexivity. }
@@ -838,7 +840,7 @@ Proof.
   assert (R: vready (d u)).
   { split. rewrite ST. unfold st_upcall, st_busy. lia. auto. }
   set (rs1 := ((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRstatus)))) # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))).
-  generalize (exec_read stk sp (sn_upcall sn) MK_i64 (kreg_index KRpc) (sr5 f) (sn_disp sn) rs1 m d UP (bus_ctl (kreg_index KRpc) ltac:(cbn; lia))).
+  generalize (exec_read stk sp (sn_upcall sn) MK_i64 (kreg_index KRpc) (sr5 f) (sn_disp sn) rs1 m d UP (bus_ctl (kreg_index KRpc) ltac:(cbn; lia)) R).
   intros RD. specialize (RD (fun E => ltac:(discriminate E)) ltac:(rewrite vread_pc; exact I)).
   set (rs2 := ((rs1 # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRpc))))
                 # (sr5 f) <- (vread (d u) (Int.unsigned (Int.repr (kreg_index KRpc))))) in RD.
@@ -920,7 +922,7 @@ Proof.
   unfold done_at in DONE.
   destruct (ret_kind (fn_sig f)) as [k|].
   - destruct DONE as (n' & RD & RET).
-    eapply star_trans. apply plus_star. eapply exec_read. exact RD. apply bus_ctl; cbn; lia. intros E; discriminate E.
+    eapply star_trans. apply plus_star. eapply exec_read. exact RD. apply bus_ctl; cbn; lia. exact R. intros E; discriminate E.
     rewrite vread_ret. apply RTY; auto.
     apply star_one. tstep. eapply exec_Ireturn_val. exact RET.
     rewrite (hd_stack _ _ _ _ _ _ _ HW). exact FR.
@@ -1343,7 +1345,8 @@ Proof.
   intros ST CM PC C NU XN TYU.
   destruct (exec_upcall_dispatch id f tf env live upcalls sn HW stk' sp rs' m d pc i ST CM PC C NU XN)
     as (site & rs2 & S2 & B2 & (exec & RD & EX)).
-  destruct (exec_reads id f tf env live upcalls sn HW stk' sp _ site exec rs2 m d RD (fun r IN => service_on _ _ r C NU XN (or_introl (proj1 (proj1 (filter_In _ _ _) IN)))))
+  assert (RYU: vready (d u)) by (split; [rewrite ST; discriminate | exact CM]).
+  destruct (exec_reads id f tf env live upcalls sn HW stk' sp _ site exec rs2 m d RD RYU (fun r IN => service_on _ _ r C NU XN (or_introl (proj1 (proj1 (filter_In _ _ _) IN)))))
     as (rs3 & S3 & IN3 & OUT3).
   intros r IN. apply filter_In in IN as [IN _]. eapply uses_bounded; eauto.
   intros r IN. apply filter_In in IN as [IN _]. auto.
@@ -1363,7 +1366,7 @@ Lemma resume_suffix stk stk' sp n defs s rs rs3 m d2 pc i:
   (forall r, In r defs -> Ple r mr) ->
   f.(fn_code)!pc = Some i -> xneeds opts i = true -> xstore opts i = None -> List.incl defs (service_defs (live_after live pc) i) -> In s (successors_instr i) ->
   match_stackframes stk stk' ->
-  others_ready d2 u -> vu_status (d2 u) <> st_busy ->
+  others_ready d2 u -> vready (d2 u) -> vu_status (d2 u) <> st_busy ->
   (forall r, Regset.In r (L s) -> In r defs -> rs3 # r = rs # r) ->
   (forall r, Regset.In r (L s) -> ~ In r defs -> (vu_regs (d2 u)) # r = rs # r) ->
   (forall r, keeps r -> rs3 # r = rs # r) ->
@@ -1371,8 +1374,8 @@ Lemma resume_suffix stk stk' sp n defs s rs rs3 m d2 pc i:
      Plus TL (State stk' tf sp n rs3 m, d2) E0 s2'
   /\ match_states bf (State stk f sp s rs m) s2'.
 Proof.
-  intros WB B C NU XN SD SUCC MS OR NB IN OUT KP.
-  destruct (exec_writeback_pending id f tf env live upcalls sn HW stk' sp n defs s rs3 m d2 WB (fun r IN => service_on _ _ r C NU XN (or_intror (SD r IN))) B)
+  intros WB B C NU XN SD SUCC MS OR RY NB IN OUT KP.
+  destruct (exec_writeback_pending id f tf env live upcalls sn HW stk' sp n defs s rs3 m d2 WB RY (fun r IN => service_on _ _ r C NU XN (or_intror (SD r IN))) B)
     as (rs4 & d3 & S & B4 & O3 & ST3 & CM3 & PC3 & IN3 & OUT3).
   eapply succ_small; eauto. eapply succ_le; eauto.
   exists (pending id f tf sn stk' sp rs4 m, d3). split; auto.
@@ -1768,13 +1771,13 @@ Proof.
   { intros r IN. unfold on_bus, stub_regs. rewrite (hd_live _ _ _ _ _ _ _ HW).
     match goal with |- context [in_dec peq r ?l0] => destruct (in_dec peq r l0) as [|NI]; [apply orb_true_r|] end.
     exfalso. apply NI. rewrite nodup_regs_in. apply in_or_app. left. apply nodup_regs_in. exact IN. }
-  destruct (exec_writes id f tf env live upcalls sn HW stk' sp l send (sn_start sn) rs m d W entry_on)
+  destruct (exec_writes id f tf env live upcalls sn HW stk' sp l send (sn_start sn) rs m d W (AR u) entry_on)
     as (rs1 & d1 & S1 & B1 & O1 & ST1 & CM1 & PC1 & RT1 & IN1 & OUT1).
   { intros r IN. unfold l in IN. rewrite nodup_regs_in in IN. apply in_app_or in IN.
     destruct IN as [IN|IN]. apply max_reg_function_params; auto.
     apply (hd_live_bounded _ _ _ _ _ _ _ HW). rewrite app_assoc. apply in_or_app. left. exact IN. }
   destruct (exec_wconst id f tf env live upcalls sn HW stk' sp (sn_start sn)
-              (kreg_index KRcmd) cmd_start (sn_loop sn) rs1 m d1 _ STA (bus_ctl f (kreg_index KRcmd) ltac:(cbn; lia)) (vwrite_cmd _ _ (Int64.repr cmd_start) cmd_start_small))
+              (kreg_index KRcmd) cmd_start (sn_loop sn) rs1 m d1 _ STA (bus_ctl f (kreg_index KRcmd) ltac:(cbn; lia)) ltac:(split; [rewrite ST1; exact (proj1 (AR u)) | rewrite CM1; exact (proj2 (AR u))]) (vwrite_cmd _ _ (Int64.repr cmd_start) cmd_start_small))
     as (rs2 & S2 & B2).
   destruct (exec_loop id f tf env live upcalls sn HW stk' sp rs2 m
               (vupd d1 (uid_of id) (mkvunit (vu_status (d1 u)) (Int64.unsigned (Int64.repr cmd_start))

@@ -269,6 +269,26 @@ Proof.
     rewrite KD, K. discriminate.
 Qed.
 
+(** The rule of a fast unit does not abort in a cycle that its
+    specification allows. *)
+Lemma fast_tick_runs {ADP: Adapter} base opts designs se0 d0 d' k0 b sg u i m kd f e:
+  o_memport opts = false -> o_fports opts = O -> designs_ok_fast opts designs ->
+  adapter_ok base m (adapter base m) ->
+  vtick_qf opts (units_of designs) se0 d0 (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) d' ->
+  kdev_rel base designs d0 k0 -> realizes base m -> dunit_of designs u = Some (kd, f) -> k0 u = existT _ kd e ->
+  exists st, krel kd st e /\ kcycle (kreg_width kd) (kd_rule kd) (with_ext (adapter base m) st) <> None.
+Proof.
+  intros NOMEM NOFPU OKF ADOK TK REL REAL D KU. inv TK.
+    match goal with U: units_of _ _ = Some _ |- _ => destruct (units_of_dunit _ _ _ U) as (kd1 & D1); rewrite D in D1; inv D1 end.
+  destruct (OKF _ _ (dunit_of_in _ _ _ _ D)) as (KD & B & CK). destruct (REL _ _ _ D) as (e1 & st & KU1 & E & KR).
+  assert (RD: krel (projT1 (k0 u)) st (projT2 (k0 u))) by (rewrite KU1; exact KR). rewrite KU in RD. cbn [projT1 projT2] in RD.
+  exists st. split; [exact RD|].
+  match goal with V: vfast_of _ ?f1 ?m1 ?x1 ?x2, D0: dunit_of _ _ = Some (?kd, _) |- _ =>
+    destruct (fast_design_vfast_n opts NOMEM NOFPU f1 CK base (kd_name kd) B (with_ext (adapter base m) st) m1 x1 x2
+                (unit_enc_ext _ _ _ _ _ (proj1 (unit_enc_fast _ _ _ _) E)) REAL ADOK V) as (s1 & K & _) end.
+  rewrite KD, K. discriminate.
+Qed.
+
 Theorem ursa_fast_ports {ADP: Adapter} opts p asm designs base lib p1 o s d k o':
   o_memport opts = false -> o_fports opts = O ->
   transf_c_program_hw_fast opts p = OK (asm, designs) ->
@@ -291,13 +311,5 @@ Proof.
   - intros. eapply tick_ok_f; eauto.
   - intros. eapply ans_keeps_f; eauto.
   - intros. eapply init_ok_f; eauto.
-  - intros d0 d' k0 b sg u i m kd f e TK REL [REAL ADOK] D KU. subst H. inv TK.
-    match goal with U: units_of _ _ = Some _ |- _ => destruct (units_of_dunit _ _ _ U) as (kd1 & D1); rewrite D in D1; inv D1 end.
-    destruct (OKF _ _ (dunit_of_in _ _ _ _ D)) as (KD & B & CK). destruct (REL _ _ _ D) as (e1 & st & KU1 & E & KR).
-    assert (RD: krel (projT1 (k0 u)) st (projT2 (k0 u))) by (rewrite KU1; exact KR). rewrite KU in RD. cbn [projT1 projT2] in RD.
-    exists st. split; [exact RD|].
-    match goal with V: vfast_of _ ?f1 ?m1 ?x1 ?x2, D0: dunit_of _ _ = Some (?kd, _) |- _ =>
-      destruct (fast_design_vfast_n opts NOMEM NOFPU f1 CK base (kd_name kd) B (with_ext (adapter base m) st) m1 x1 x2
-                  (unit_enc_ext _ _ _ _ _ (proj1 (unit_enc_fast _ _ _ _) E)) REAL ADOK V) as (s1 & K & _) end.
-    rewrite KD, K. discriminate.
+  - intros d0 d' k0 b sg u i m kd f e TK REL [REAL ADOK] D KU. exact (fast_tick_runs base opts designs _ _ _ _ _ _ _ _ _ _ _ _ NOMEM NOFPU OKF ADOK TK REL REAL D KU).
 Qed.

@@ -248,8 +248,7 @@ End FASTEND.
     A step of the program next to the units is a step of the program next
     to the circuits, whose registers encode the units' values.  In a
     clock cycle, the circuit's new state is that of its Koika rule
-    ([UrsaLayer3.ktick]), if the memory is realized and the adapter is
-    right about it. *)
+    ([UrsaLayer3.ktick]), if the memory is realized. *)
 
 Theorem vstep_circuits {AD: Adapter} base designs L se s d t s' d' k:
   designs_ok designs -> designs_wf designs ->
@@ -272,15 +271,16 @@ Qed.
 Theorem vstep_circuits_fast {AD: Adapter} base opts designs L se s d t s' d' k:
   o_memport opts = false -> o_fports opts = O ->
   designs_ok_fast opts designs -> designs_wf designs ->
+  (forall m, realizes base m -> adapter_ok base m (adapter base m)) ->
   Step (vproduct_asm (vtick_qf opts (units_of designs)) (vanswer_f opts (units_of designs) false) L se) (s, d) t (s', d') ->
   kdev_rel base designs d k ->
   exists k', Step (kproduct_asm base designs L se) (s, k) t (s', k') /\ kdev_rel base designs d' k'.
 Proof.
-  intros NOMEM NOFPU OKD WF ST R. cbn in ST. inv ST.
+  intros NOMEM NOFPU OKD WF AOK ST R. cbn in ST. inv ST.
   - exists k. split; auto. apply kstep_internal; auto.
   - match goal with T: vtick_asm _ _ _ _ _ |- _ => inv T end.
     match goal with T: vtick_qf _ _ _ _ _ _ |- _ =>
-      destruct (tick_sim_f base opts NOMEM NOFPU designs OKD WF _ _ _ _ _ T R) as (k' & KT & R') end.
+      destruct (tick_sim_f base opts NOMEM NOFPU designs OKD WF _ _ _ _ _ (AOK _) T R) as (k' & KT & R') end.
     exists k'. split; auto. eapply kstep_tick; eauto. econstructor; eauto.
   - match goal with T: vans_asm _ _ _ _ _ _ |- _ => inv T end;
     match goal with T: vanswer_f _ _ _ _ _ _ _ _ |- _ =>

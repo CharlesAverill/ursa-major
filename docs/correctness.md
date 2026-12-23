@@ -3,8 +3,47 @@
 This document explains, plainly, *what* we want to prove, *how* the
 semantics of CompCert and Kôika are joined, and *where* each piece of the
 proof lives. Status markers: ✅ proved (Qed), 🟡 in progress, ⬜ not yet stated.
-There are **no admitted lemmas**. The end-to-end theorem `ursa_correct`
-(§3) is proved on CompCertOC, and `dune build` checks its axioms.
+There are **no admitted lemmas**. The end-to-end theorems are proved on
+CompCertOC, and `dune build` checks their axioms.
+
+## 0. The theorems
+
+A setting of the compiler is `fast: option options`: `None` is the default,
+`Some opts` is `-fhw-fast` with its options. `compile fast` is the compiler.
+There is one theorem of each kind, for every setting that is `proved`: all
+but `-fhw-memport` and its FPU ports, which are off unless asked for
+(`UrsaTheorem.v`, `UrsaMain.v`).
+
+| theorem | what it relates | about |
+|---|---|---|
+| **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
+| `ursa_circuits` | CompCert C, and the assembly next to the circuits, clocked while the CPU waits | whole programs, all behaviors |
+| `ursa_program` | the same, next to the units' specification | whole programs, all behaviors |
+| `ursa_open` | Clight, and the assembly next to the circuits | open programs, forward |
+| `ursa_linked` | the same, for two files that are linked | open programs, forward |
+| `ursa_backward` | the assembly next to the units' specification, and Clight | open programs, backward |
+
+`ursa_hardware` is the one to read first. If the source program does not go
+wrong, then after any finite run of the hardware
+
+- the events so far are the source's,
+- if the program has ended, the source ends so,
+- if not, it can go on, and a unit that the CPU waits for can have its clock
+  cycle; or there is no room for a new memory block.
+
+It has two clocks, as the printed wrapper does. Default units run on their
+own, at any moment. Those of `-fhw-fast` read memory in their cycles, and
+have them only while the CPU waits for their status.
+
+**The memory assumption** (`memory_assumption`) is a premise only of
+`-fhw-fast`: what a unit loads are the bytes of a flat memory that holds the
+CPU's, and its floating-point results are CompCert's. There is an adapter for
+which it holds
+(`memory_assumption_holds`), so the theorems are not empty. Default units ask
+the CPU for every access, and their theorems assume nothing about memory.
+
+The sections below are about how these are proved, for each of the two
+compilers first (`ursa_correct`, `ursa_fast_correct`, and so on).
 
 ## 1. The theorem we want
 
@@ -731,9 +770,8 @@ the target:
   the registers (`kcyc_ncyc`), with any of Kôika's optimizers
   (`ncyc_any`).
 * **They run unconditionally.** In a clock cycle a circuit's new state is
-  the one that its gates compute (`ktick_x`). In
-  `kproduct_asm` this holds only if the memory is realized and the
-  adapter is right, and the state is arbitrary otherwise.
+  the one that its gates compute (`ktick_x`). In `kproduct_asm` this holds
+  if the memory is realized, and the state is arbitrary otherwise.
 * **Addresses.** The circuits compute on addresses, so the blocks of a run
   have some (`base`). The initial blocks are apart, and a step that adds
   blocks puts them where no live block is (`circuits_placed`). The theorem
@@ -801,15 +839,17 @@ the target:
   Two facts make it work. A default unit's cycle does not depend on
   memory (`UrsaNoExt.ncyc_noext`), so it commutes with the CPU's steps.
   And the CPU does nothing with a running unit but read its status: the
-  value-level device refuses any other access (`vanswer`), so that the
-  stubs never make one is part of the split's proof. Then the cycles can
+  value-level device refuses any other access (`vanswer`, and `vanswer_f`
+  for `-fhw-fast`), so that the stubs never make one is part of the
+  split's proof. Then the cycles can
   be put off until the CPU sees that the unit is ready (`fstep_match`),
   and the CPU always gets there (`fstep_progress`).
 
   What it leaves out: infinite runs are covered only through their finite
   parts, so nothing is said about a unit whose clock stops for good.
-  `-fhw-fast` units read memory in their cycles, and are not covered. And
-  the CPU still only polls: the compiler makes no code that uses the time.
+  `-fhw-fast` units read memory in their cycles, so they don't run on their
+  own clock, here or on the board. And the CPU still only polls: the
+  compiler makes no code that uses the time.
 * **The bus port is hardware too.** In the system above the CPU acts on
   the circuits' register files (`kget`, `kput`), and a circuit's clock
   ticks when the system says so. The unit that `ursa-hwgen` prints has
@@ -832,14 +872,22 @@ the target:
   (`stub_regs`, `kd_port`). The unit's specification refuses the others
   (`bus_idx` in `vanswer_f`), so the simulation proves that the stub makes
   no such access. Default units have all their registers on it.
-* **All of it in one system.** `ursa_hardware` (`UrsaMain.v`), for the
-  default compiler, is the theorem to read first. Its system has the CPU
-  and the units as they are printed: netlists with their bus port. Any
-  unit can have a clock cycle at any moment, working or not. The CPU
-  reaches a unit only by putting words on its port for a cycle, and reads
-  what the port has latched. The source is CompCert C. The conclusion is
-  that of `ursa_free_clock`: every finite run does what the source does,
-  and does not get stuck but for lack of room.
+* **All of it in one system.** `ursa_hardware` (`UrsaMain.v`), for every
+  setting. Its system (`hardware`) has the CPU and the units as they are
+  printed: netlists with their bus port. The CPU reaches a unit only by
+  putting words on its port for a cycle, and reads what the port has
+  latched. The source is CompCert C.
+  - *Default units* can have a clock cycle at any moment, working or not.
+    The proof goes through `ursa_free_clock`.
+  - *`-fhw-fast` units* can have one while the CPU waits for their status,
+    and the adapter answers from the CPU's memory. When a unit has stopped
+    at a store, the adapter stores, and resumes the unit with two writes on
+    the port. Each step of this system is one of `circuits_placed`, for some
+    timing (`wstep_sim`).
+
+  That the run "can go on" could be true only because the CPU reads BUSY
+  for ever. So the theorem also says that the clock of a unit that the CPU
+  waits for is never held up by the model (`clocked`).
 
   Three things to know about it. A read or a write is a cycle in which the
   unit itself does not run; the wrapper can latch a read while the unit
@@ -1453,7 +1501,8 @@ files above have copies there):
 | `UrsaCircuitsWhole.v` | whole programs next to the circuits: **`ursa_circuits_whole`**, **`ursa_fast_circuits_whole`**, `circuits_have_room` | ✅ no admits, axioms checked by the build |
 | `UrsaNetlist.v` | a clock cycle is what the gates of Kôika's netlist compute: `kcyc_ncyc`, `ncyc_any` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
-| `UrsaMain.v` | the netlists with their ports, on their own clock, next to the CPU: **`ursa_hardware`** (default compiler, finite runs) | ✅ no admits, axioms checked by the build |
+| `UrsaTheorem.v` | one theorem of each kind for every setting: **`ursa_open`**, `ursa_linked`, `ursa_backward`, `ursa_program`, **`ursa_circuits`**; `memory_assumption_holds` | ✅ no admits, axioms checked by the build |
+| `UrsaRuns.v`, `UrsaMain.v` | the netlists with their ports and clock, next to the CPU: **`ursa_hardware`** (every setting, finite runs) | ✅ no admits, axioms checked by the build |
 | `UrsaNoExt.v`, `UrsaClock.v` | units that run on their own clock while the CPU executes: **`ursa_free_clock`** (default compiler, finite runs) | ✅ no admits, axioms checked by the build |
 | `UrsaDeviceLift.v` | lifting any simulation to programs next to devices: **`device_lift`**; `kasm_fsim` and `kasm_fsim_fast` are instances | ✅ no admits |
 | `UrsaBusPort.v`, `UrsaBusNet.v`, `UrsaPorts.v` | the bus port as part of the design, and its netlist: `port_tick`, `port_write`, **`ursa_ports`**, **`ursa_fast_ports`** | ✅ no admits |

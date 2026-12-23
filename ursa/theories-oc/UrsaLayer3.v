@@ -80,7 +80,7 @@ Inductive ktick (se: symtbl) : kdev -> c_query -> kdev -> Prop :=
       dunit_of designs u = Some (kd, f) ->
       Int.unsigned i = kreg_index KRstatus ->
       ~ kready (k u) ->
-      (realizes base m -> adapter_ok base m (adapter base m) -> ku' = kcycu (adapter base m) (k u)) ->
+      (realizes base m -> ku' = kcycu (adapter base m) (k u)) ->
       ktick se k (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m) (kupd k u ku').
 
 (** Reads of registers the unit does not have return anything. *)
@@ -182,7 +182,7 @@ Proof.
   assert (W := WF kd f (dunit_of_in _ _ _ _ D)).
   destruct (R u kd f D) as (e & st & KU & E & REL).
   assert (E': exists st' e', unit_enc base f x' st' /\ KoikaUnit.krel kd st' e' /\
-                (realizes base m -> adapter_ok base m (adapter base m) -> existT _ kd e' = kcycu (adapter base m) (k u))).
+                (realizes base m -> existT _ kd e' = kcycu (adapter base m) (k u))).
   { destruct (classic (realizes base m)) as [REAL|NREAL].
     - destruct (unit_tick base (kd_name kd) f B m (d u) x' _ REAL H3 (unit_enc_ext base f (adapter base m) (d u) st E)) as (s & K & E2).
       exists s, (KoikaUnit.kcyc kd (adapter base m) e). split; [auto|]. split.
