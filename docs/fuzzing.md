@@ -297,7 +297,7 @@ programs run under QEMU. There are fewer configurations than on x86-64.
 |---|---|---|
 | x86-64 | 1743 of 1743 | 1743 of 1743 |
 | AArch64 | 1683 of 1683 | 1683 of 1683 |
-| RV64 | 1683 of 1683 | running |
+| RV64 | 1683 of 1683 | 1683 of 1683 |
 
 The default runs used an earlier compiler: the changes since then concern
 only the optimizations. The first run of the optimizations on RV64 found

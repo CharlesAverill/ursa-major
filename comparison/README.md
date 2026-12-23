@@ -217,37 +217,39 @@ Both compilers run with verified options only. Vericert always schedules;
 `-fhw-fast -fhw-load-ports=4 -fhw-chain=7 -fhw-sched -fhw-narrow` and
 inlining.
 
-Clock cycles of the whole program:
+Clock cycles of the whole program, and the time at the clock that the design
+reaches on a Lattice ECP5 (no time: place and route did not finish in 30
+minutes, or for Bambu, was not run):
 
 | program | Ursa | Ursa, 1 port | Vericert | Vericert `-fif-conv` | Bambu |
 |---|---|---|---|---|---|
-| 2mm | 108,766 | 135,263 | 212,626 | 204,531 | 30,552 |
-| 3mm | 165,857 | 202,721 | 304,735 | 295,018 | 41,792 |
-| adi | 310,443 | 362,283 | 677,786 | 662,590 | 95,219 |
-| atas | 30,776 | 33,968 | 60,531 | 59,046 | 16,279 |
-| bicg | 34,059 | 38,847 | 77,514 | 68,254 | 21,880 |
-| cholesky | 398,521 | 547,841 | 958,250 | 953,649 | 381,623 |
-| covariance | 103,864 | 130,744 | 217,602 | 202,426 | 28,858 |
-| doitgen | 96,802 | 108,322 | 174,110 | 169,021 | 26,080 |
-| durbin | 11,439 | 12,219 | 21,350 | 18,853 | 3,088 |
-| fdtd-2d | 245,192 | 324,252 | 559,996 | 530,661 | 108,462 |
-| floyd-warshall | 1,380,479 | 1,812,479 | 3,313,732 | 3,106,396 | 970,862 |
-| gemm | 124,406 | 154,407 | 247,251 | 237,951 | 78,762 |
-| gemver | 44,583 | 55,785 | 111,122 | 101,976 | 25,158 |
-| gesummv | 24,549 | 28,150 | 63,779 | 54,045 | 15,766 |
-| heat-3d | 83,442 | 103,922 | 149,470 | 148,109 | 22,567 |
-| jacobi-1d | 10,343 | 12,583 | 16,155 | 14,650 | 2,383 |
-| jacobi-2d | 100,827 | 124,347 | 202,488 | 185,018 | 18,987 |
-| lu | 450,010 | 619,870 | 1,093,348 | 1,085,727 | 445,302 |
-| ludcmp | 391,822 | 543,482 | 1,022,659 | 1,011,855 | 368,965 |
-| mvt | 29,696 | 36,096 | 79,719 | 70,557 | 17,439 |
-| nussinov | 257,463 | 332,924 | 626,832 | 598,016 | 157,029 |
-| seidel-2d | 114,103 | 157,423 | 377,684 | 302,420 | 99,268 |
-| symm | 65,359 | 83,660 | 154,225 | 158,194 | 33,582 |
-| syr2k | 115,556 | 143,457 | 246,427 | 236,055 | 67,348 |
-| syrk | 83,776 | 102,377 | 178,993 | 167,340 | 54,098 |
-| trisolv | 7,902 | 9,502 | 19,917 | 17,690 | 4,396 |
-| trmm | 43,616 | 55,016 | 93,280 | 92,810 | 29,812 |
+| 2mm | 108,766 | 135,263 | 212,626 (4,083 µs) | 204,531 (3,587 µs) | 30,552 |
+| 3mm | 165,857 | 202,721 | 304,735 (5,955 µs) | 295,018 (5,741 µs) | 41,792 |
+| adi | 310,443 | 362,283 | 677,786 (14,956 µs) | 662,590 | 95,219 |
+| atas | 30,776 (756 µs) | 33,968 (835 µs) | 60,531 (1,189 µs) | 59,046 (1,085 µs) | 16,279 |
+| bicg | 34,059 (884 µs) | 38,847 (1,009 µs) | 77,514 (1,390 µs) | 68,254 (1,328 µs) | 21,880 |
+| cholesky | 398,521 (18,197 µs) | 547,841 (25,016 µs) | 958,250 (22,958 µs) | 953,649 (24,841 µs) | 381,623 |
+| covariance | 103,864 (2,952 µs) | 130,744 (3,716 µs) | 217,602 (4,254 µs) | 202,426 (3,340 µs) | 28,858 |
+| doitgen | 96,802 (2,391 µs) | 108,322 (2,675 µs) | 174,110 (3,655 µs) | 169,021 (3,288 µs) | 26,080 |
+| durbin | 11,439 (309 µs) | 12,219 (330 µs) | 21,350 (387 µs) | 18,853 (346 µs) | 3,088 |
+| fdtd-2d | 245,192 | 324,252 | 559,996 (10,465 µs) | 530,661 (9,229 µs) | 108,462 |
+| floyd-warshall | 1,380,479 (38,347 µs) | 1,812,479 (50,347 µs) | 3,313,732 (52,582 µs) | 3,106,396 (52,323 µs) | 970,862 |
+| gemm | 124,406 (3,574 µs) | 154,407 (4,436 µs) | 247,251 (4,450 µs) | 237,951 (4,476 µs) | 78,762 |
+| gemver | 44,583 | 55,785 | 111,122 (1,935 µs) | 101,976 (1,890 µs) | 25,158 |
+| gesummv | 24,549 | 28,150 | 63,779 (1,109 µs) | 54,045 (915 µs) | 15,766 |
+| heat-3d | 83,442 | 103,922 | 149,470 (2,901 µs) | 148,109 (2,829 µs) | 22,567 |
+| jacobi-1d | 10,343 (247 µs) | 12,583 (301 µs) | 16,155 (289 µs) | 14,650 (290 µs) | 2,383 |
+| jacobi-2d | 100,827 | 124,347 | 202,488 (3,262 µs) | 185,018 (3,115 µs) | 18,987 |
+| lu | 450,010 (24,378 µs) | 619,870 (33,579 µs) | 1,093,348 (27,191 µs) | 1,085,727 (26,105 µs) | 445,302 |
+| ludcmp | 391,822 | 543,482 | 1,022,659 (27,395 µs) | 1,011,855 (27,281 µs) | 368,965 |
+| mvt | 29,696 | 36,096 | 79,719 (1,326 µs) | 70,557 (1,104 µs) | 17,439 |
+| nussinov | 257,463 (7,651 µs) | 332,924 (9,894 µs) | 626,832 (11,776 µs) | 598,016 (10,616 µs) | 157,029 |
+| seidel-2d | 114,103 | 157,423 | 377,684 (6,873 µs) | 302,420 (5,458 µs) | 99,268 |
+| symm | 65,359 | 83,660 | 154,225 (2,810 µs) | 158,194 (3,111 µs) | 33,582 |
+| syr2k | 115,556 (3,035 µs) | 143,457 (3,767 µs) | 246,427 (5,643 µs) | 236,055 (5,405 µs) | 67,348 |
+| syrk | 83,776 (2,131 µs) | 102,377 (2,604 µs) | 178,993 (3,883 µs) | 167,340 (3,447 µs) | 54,098 |
+| trisolv | 7,902 (202 µs) | 9,502 (243 µs) | 19,917 (340 µs) | 17,690 (306 µs) | 4,396 |
+| trmm | 43,616 (1,096 µs) | 55,016 (1,383 µs) | 93,280 (1,724 µs) | 92,810 (1,955 µs) | 29,812 |
 
 * All four configurations give the right result on all 27 programs. The
   result is one number, and for 13 of them it is 0, so this checks little;
@@ -278,8 +280,17 @@ Clock cycles of the whole program:
   (correctness.md §3b). These programs show the datapath and the
   scheduling, not a use for a CPU next to the hardware: nothing is left
   for the CPU to do.
-* Cycles are not time: Ursa does more in a cycle, so its clock is slower.
-  The clocks are being measured.
+* **Cycles are not time.** Ursa does more in a cycle, so its clock is
+  slower: 35 MHz against Vericert's 51 (geometric means). On the 15
+  programs where both designs were placed and routed, Vericert's best
+  setting takes 1.37× the time of Ursa (1.07 to 1.78), and 1.12×
+  (0.78 to 1.43) if Ursa's memory has one port: Ursa is then slower on 4
+  of the 15.
+* **Ursa's designs are larger**: 4.1× the LUTs, with the bus wrapper, which
+  Vericert's do not have.
+* **12 of Ursa's 27 designs did not route in 30 minutes** (2mm, 3mm, adi, fdtd-2d, gemver, gesummv, heat-3d, jacobi-2d, ludcmp, mvt, seidel-2d, symm).
+  Vericert's failed on 1. So the times above are of the programs that suit
+  Ursa better. The runs used the bus wrapper from before the proved port.
 
 ## Synthesis
 
