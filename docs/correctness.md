@@ -1299,9 +1299,10 @@ about programs of one file.
   loads run in the unit, and the memory adapter does the stores. How
   fast it all is is measured (performance.md).
 * **Nothing about useful overlap.** The units run while the CPU executes
-  its polling loop, which the theorems cover (`ursa_free_clock`; for
-  `-fhw-fast`, only up to the timing of the units' answers). The compiler
-  doesn't give the CPU anything else to do meanwhile.
+  its polling loop, which the theorems cover (`ursa_free_clock`). Those of
+  `-fhw-fast` run only while the CPU waits for a read, in the theorems and
+  on the board. The compiler doesn't give the CPU anything else to do
+  meanwhile.
 * **The forward theorems alone** (`ursa_correct`, `ursa_fast_correct`)
   have a nondeterministic target: it can do what the source does. That
   it can do nothing else is what the backward and whole-program theorems
@@ -1354,13 +1355,16 @@ about programs of one file.
   the unit concurrently with the polling stub is equivalent to ticking
   it during the polls.
   For the default units this equivalence is proved, for finite runs
-  (`ursa_free_clock`, §3b). For `-fhw-fast`, the theorems have a bus that
-  answers BUSY and a stub that polls, but a unit's clock ticks only while
-  a read of its status is pending: the cycles between two reads count at
-  the next one. On hardware they are spread over the instructions of the
-  loop. That is the same unless the unit loads memory that the loop
-  writes, which is only stack space of the stub (the return address,
-  spilled registers).
+  (`ursa_free_clock`, §3b). For `-fhw-fast`, the theorems have a bus on
+  which a unit's clock ticks only while a read of its status is pending.
+  The board wrapper does the same: it holds that read while the unit runs,
+  up to 4096 cycles, and answers BUSY then (`board.ml`). So these units
+  never read memory while the CPU executes instructions, and the
+  theorems' bus is the one that is built. One step is not in the theorems:
+  after a store, they give the CPU the status 0, and it reads again. The
+  wrapper does the store and lets the unit go on under the same read.
+  What a CPU does with a read that takes this long (at 60 MHz, up to 70
+  microseconds, in which it takes no interrupt) is for a board to show.
 * **One thread.** A unit is shared by all the calls of its function, and a
   call is a sequence of bus accesses. The theorems are about sequential
   programs, as CompCert's are: calls of a hardware function from two

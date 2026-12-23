@@ -176,6 +176,19 @@ The time that the CPU takes to print is left out on both sides. So on this
 estimate the calls pay off from about 7 hashes (300 cycles of the unit)
 per call. The programs below stop for the CPU much more often than that.
 
+## Fewer reads of the status (2026-12-23)
+
+The board wrapper holds the CPU's read of the status while a `-fhw-fast`
+unit runs, instead of answering BUSY at once. In Verilator, with a memory
+latency of 2:
+
+| program | status and register reads before | after | unit cycles |
+|---|---|---|---|
+| sha256, 15629 calls | 17,535,738 | 15,629 | +0.06% |
+| aes, 46 calls, 1476 upcalls | 49,022 | 7,732 | +0.5% |
+
+The clock of the SHA-3 unit stays at 59.1 MHz (11,429 LUTs).
+
 ## First results (2026-12-20)
 
 `perf.py run -n 5`, i7-9700K, Cuttlesim; results in
