@@ -340,7 +340,7 @@ Lemma hoist_addr_eval pl a args a' args' b (rs rs': regset):
   hoist_addr pl a args = Some (a', args') -> bases_hold pl (Vptr b Ptrofs.zero) rs' ->
   eval_addressing tge (Vptr b Ptrofs.zero) a' rs'##args' = eval_addressing ge (Vptr b Ptrofs.zero) a rs##args.
 Proof.
-  intros H B.
+  intros H B. assert (P64: Archi.ptr64 = true) by reflexivity.
   unfold hoist_addr in H. destruct a; try discriminate; destruct args; try discriminate;
   match type of H with
   | match gfind ?i _ with _ => _ end = _ =>
@@ -348,12 +348,12 @@ Proof.
       rewrite (B _ _ (gfind_items _ _ _ G)); cbn [ival]; unfold Genv.symbol_address at 1;
       destruct (Genv.find_symbol se i) eqn:F;
       [rewrite eval_aplus | rewrite eval_aplus_undef];
-      unfold eval_addressing, Genv.symbol_address, ge; cbn; rewrite F; auto
+      unfold eval_addressing, Genv.symbol_address, ge; rewrite ?P64; cbn; rewrite F; auto
   | _ =>
       destruct (p_sp pl) as [r|] eqn:P; inv H;
       assert (V: rs'#r = Vptr b Ptrofs.zero)
         by (rewrite (B r (Oaddr_stack Ptrofs.zero)); [reflexivity | unfold items; rewrite P; cbn; auto]);
-      cbn [map]; rewrite V, eval_aplus; unfold eval_addressing; cbn; rewrite ?Ptrofs.add_zero_l; auto
+      cbn [map]; rewrite V, eval_aplus; unfold eval_addressing; rewrite ?P64; cbn; rewrite ?Ptrofs.add_zero_l; auto
   end.
 Qed.
 

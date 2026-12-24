@@ -2,8 +2,8 @@
     hardware passes see them.  See ursa/arch/x86/HWArch.v for what a CPU
     has to provide.
 
-    HWArchproof.v proves it against CompCert's Op.v.  The end-to-end
-    theorems are about x86-64. *)
+    HWArchproof.v proves it against CompCert's Op.v.  The open and
+    whole-program theorems are in UrsaCpuName.v (docs/arm.md). *)
 
 Require Import Coqlib Maps AST Integers Floats Values Op Registers RTL KIR.
 Require Export HWBase.
