@@ -42,9 +42,11 @@ Section RULE.
 
 Variable W: kreg -> nat.
 Variable A: kreg -> rval.
+Variable P: kexpr -> bool.     (**r the requests whose answers the user says are public *)
 
-(** The answer to a request is secret.  A multiplexer with a secret
-    condition gives a secret, unless both sides are the same constant. *)
+(** The answer to a request is secret, if the user does not say that it is
+    public.  A multiplexer with a secret condition gives a secret, unless
+    both sides are the same constant. *)
 Fixpoint aeval (e: kexpr) : aval :=
   match e with
   | KEconst w v => AK (w, mask w v)
@@ -71,7 +73,7 @@ Fixpoint aeval (e: kexpr) : aval :=
           | _, _ => AS
           end
       end
-  | KEext _ _ _ => AS
+  | KEext _ e1 e2 => if P e then match aeval e1, aeval e2 with AS, _ | _, AS => AS | _, _ => AP end else AS
   end.
 
 (** What is known on a path: the outcome of a public condition. *)
@@ -174,6 +176,8 @@ Hypothesis REL: forall r, rrel r.
 Notation E1 := (eval_kexpr W s1).
 Notation E2 := (eval_kexpr W s2).
 
+Hypothesis ANS: forall f e1 e2, P (KEext f e1 e2) = true -> E1 e1 = E2 e1 -> E1 e2 = E2 e2 -> E1 (KEext f e1 e2) = E2 (KEext f e1 e2).
+
 Definition vrel (a: aval) (x y: kval) : Prop :=
   match a with AK v => x = v /\ y = v | AP => x = y | AS => True end.
 
@@ -191,7 +195,9 @@ Proof.
         destruct (Z.eqb (snd (E2 c)) 0); repeat match goal with H: _ /\ _ |- _ => destruct H end; try split; congruence.
     + destruct (aeval e1), (aeval e2); try exact I. destruct (kval_eq v v0); [|exact I]. cbn in *. subst.
       destruct IH1, IH2. destruct (Z.eqb (snd (E1 c)) 0), (Z.eqb (snd (E2 c)) 0); auto.
-  - exact I.
+  - destruct (P (KEext f e1 e2)) eqn:PE; [|exact I]. pose proof (ANS _ _ _ PE) as H. cbn [eval_kexpr] in H.
+    destruct (aeval e1); cbn in IH1; [| |exact I]; (destruct (aeval e2); cbn in IH2; [| |exact I]); cbn;
+      apply H; repeat match goal with H: _ /\ _ |- _ => destruct H end; congruence.
 Qed.
 
 Definition true_fact (x: fact) : Prop :=
@@ -400,8 +406,15 @@ Record service : Type := mkservice {
   u_release: bool              (**r the user says: the operands are public here *)
 }.
 
-(** The services of a unit's upcalls, and whether a call may keep secrets. *)
-Record policy : Type := mkpolicy { y_svcs: list (positive * service); y_keep: bool }.
+(** The services of a unit's upcalls, whether a call may keep secrets, and
+    the loads of public data (a length, a pointer).  The last is an
+    assumption on what is in memory: the theorems ask that these requests
+    get the same answers in both runs ([UrsaCTNet.same_loads]). *)
+Record policy : Type := mkpolicy {
+  y_svcs: list (positive * service);
+  y_keep: bool;
+  y_loads: list (Z * kexpr)    (**r the user says: the answer to this request, made at this node, is public *)
+}.
 
 (** *** The defaults
 
@@ -420,6 +433,25 @@ Definition result_public (u: service) : bool :=
     does for a store that it makes. *)
 Definition handed (y: policy) (u: service) : list positive :=
   u_ops u ++ (if y_keep y then nil else u_saves u).
+
+(** The requests at a point whose answers are public. *)
+Definition said (y: policy) (p: point) (e: kexpr) : bool :=
+  match p_pc p with
+  | Some n => existsb (fun x => Z.eqb (fst x) n && (if kexpr_eq (snd x) e then true else false)) (y_loads y)
+  | None => false
+  end.
+
+Lemma said_in y p e: said y p e = true -> exists n, p_pc p = Some n /\ In (n, e) (y_loads y).
+Proof.
+  unfold said. destruct (p_pc p) as [n|]; [|discriminate]. intros H. apply existsb_exists in H. destruct H as ([m x] & IN & T).
+  cbn [fst snd] in T. apply andb_prop in T. destruct T as [T1 T2]. apply Z.eqb_eq in T1. destruct (kexpr_eq x e); [|discriminate]. subst. eauto.
+Qed.
+
+(** In two states with answers to the requests, those are the same, if the
+    operands are. *)
+Definition agree (W: kreg -> nat) (y: policy) (p: point) (s1 s2: kstate) : Prop :=
+  forall f e1 e2, said y p (KEext f e1 e2) = true -> eval_kexpr W s1 e1 = eval_kexpr W s2 e1 -> eval_kexpr W s1 e2 = eval_kexpr W s2 e2 ->
+  eval_kexpr W s1 (KEext f e1 e2) = eval_kexpr W s2 (KEext f e1 e2).
 
 (** *** *)
 
@@ -498,11 +530,11 @@ Definition covered (p: point) (C: cenv) : list why :=
 
 Definition bad_request (p: point) (q: Z * kexpr * kexpr) : list why :=
   let '(f, e1, e2) := q in
-  (if apub (aeval W (at_point p) e1) then nil else Wrequest p f e1 :: nil) ++
-  (if apub (aeval W (at_point p) e2) then nil else Wrequest p f e2 :: nil).
+  (if apub (aeval W (at_point p) (said y p) e1) then nil else Wrequest p f e1 :: nil) ++
+  (if apub (aeval W (at_point p) (said y p) e2) then nil else Wrequest p f e2 :: nil).
 
 Definition bad_cycle (p: point) : list why :=
-  match aexec W (at_point p) nil (cinit (at_point p)) nil (kd_rule d) with
+  match aexec W (at_point p) (said y p) nil (cinit (at_point p)) nil (kd_rule d) with
   | Stuck r => Wtwice p r :: nil
   | Outs l => flat_map (fun o => covered p (o_c o)) l
   end.
@@ -619,12 +651,12 @@ Lemma ok_parts: flat_map (bad_request p) wires = nil /\ bad_cycle p = nil /\ bad
 Proof. apply app_eq_nil in OK. destruct OK as [? X]. apply app_eq_nil in X. destruct X as [? X]. apply app_eq_nil in X. tauto. Qed.
 
 (** The rule runs, and both runs are at a point of the certificate again. *)
-Lemma point_cycle s1 s2: prel p s1 s2 ->
+Lemma point_cycle s1 s2: prel p s1 s2 -> agree W y p s1 s2 ->
   exists s1' s2' q, kcycle W (kd_rule d) s1 = Some s1' /\ kcycle W (kd_rule d) s2 = Some s2' /\ In q c /\ prel q s1' s2' /\ p_cmd q = cmd_none.
 Proof.
-  intros R. destruct ok_parts as (_ & B & _ & _). unfold bad_cycle in B.
-  destruct (aexec W (at_point p) nil (cinit (at_point p)) nil (kd_rule d)) as [r|l] eqn:X; [discriminate|].
-  destruct (aexec_ok W (at_point p) s1 s2 R _ _ _ _ _ nil nil s1 s2 X (incl_refl _) (incl_refl _) (cinit_rel _ _ _ R) (fun x (H: In x nil) => match H with end))
+  intros R AG. destruct ok_parts as (_ & B & _ & _). unfold bad_cycle in B.
+  destruct (aexec W (at_point p) (said y p) nil (cinit (at_point p)) nil (kd_rule d)) as [r|l] eqn:X; [discriminate|].
+  destruct (aexec_ok W (at_point p) (said y p) s1 s2 R AG _ _ _ _ _ nil nil s1 s2 X (incl_refl _) (incl_refl _) (cinit_rel _ _ _ R) (fun x (H: In x nil) => match H with end))
     as (o & u1 & u2 & t1 & t2 & IN & E1 & E2 & _ & _ & _ & CR & _ & _).
   unfold kcycle. rewrite E1, E2. pose proof (flat_map_nil _ _ B o IN) as CV. cbn beta in CV. unfold covered in CV.
   destruct (o_c o KRcmd) as [k| | |] eqn:Ck; try discriminate. destruct (o_c o KRstatus) as [s| | |] eqn:Cs; try discriminate.
@@ -639,13 +671,13 @@ Proof.
 Qed.
 
 (** The operands of the requests are the same. *)
-Lemma point_requests s1 s2: prel p s1 s2 -> forall f e1 e2, In (f, e1, e2) wires ->
+Lemma point_requests s1 s2: prel p s1 s2 -> agree W y p s1 s2 -> forall f e1 e2, In (f, e1, e2) wires ->
   eval_kexpr W s1 e1 = eval_kexpr W s2 e1 /\ eval_kexpr W s1 e2 = eval_kexpr W s2 e2.
 Proof.
-  intros R f e1 e2 IN. destruct ok_parts as (B & _ & _ & _). pose proof (flat_map_nil _ _ B _ IN) as X.
+  intros R AG f e1 e2 IN. destruct ok_parts as (B & _ & _ & _). pose proof (flat_map_nil _ _ B _ IN) as X.
   cbn [bad_request] in X. apply app_eq_nil in X. destruct X as [X1 X2].
-  pose proof (aeval_ok W (at_point p) s1 s2 R e1) as V1. pose proof (aeval_ok W (at_point p) s1 s2 R e2) as V2.
-  destruct (aeval W (at_point p) e1); try discriminate; destruct (aeval W (at_point p) e2); try discriminate; cbn in V1, V2;
+  pose proof (aeval_ok W (at_point p) (said y p) s1 s2 R AG e1) as V1. pose proof (aeval_ok W (at_point p) (said y p) s1 s2 R AG e2) as V2.
+  destruct (aeval W (at_point p) (said y p) e1); try discriminate; destruct (aeval W (at_point p) (said y p) e2); try discriminate; cbn in V1, V2;
     repeat match goal with H: _ /\ _ |- _ => destruct H end; split; congruence.
 Qed.
 

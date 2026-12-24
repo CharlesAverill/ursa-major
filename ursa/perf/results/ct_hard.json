@@ -1,0 +1,38 @@
+{
+ "aes-bear": {
+  "calls": 1,
+  "cycles": 1237,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000",
+  "loads": 408,
+  "stores": 320,
+  "unit": "br_aes_ct_bitslice_encrypt",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (197 states)"
+ },
+ "x25519-bear": {
+  "calls": 3,
+  "cycles": 855075,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000",
+  "loads": 244265,
+  "stores": 213862,
+  "unit": "api_mul",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (1755 states)"
+ },
+ "x25519-mono": {
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000",
+  "unit": "crypto_x25519",
+  "verdict": "accepted (3922 states)"
+ }
+}

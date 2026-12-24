@@ -1,0 +1,5555 @@
+{
+ "bear/aes_big_encrypt": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 417: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 417: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 416: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 407: the address of a load (4 bytes) depends on a secret: register x31",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 417: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 417: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 383: the address of a load (4 bytes) depends on a secret: register x247",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 417: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 417: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/aes_ct64_encrypt": {
+  "check": {
+   "big": {
+    "msg": "accepted (197 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (197 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (228 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "no leak through the unit (144 states), but constant time only if the software is, which is not checked: the call of br_aes_ct64_bitslice_Sbox",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "accepted (197 states)",
+    "sec": 0.6,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (197 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (574 states)",
+    "sec": 0.9,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (197 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (197 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/aes_ct_ctr_run": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 1034: the address of a load (4 bytes) depends on a secret: register x209",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 1034: the address of a load (4 bytes) depends on a secret: register x209",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 1034: the address of a load (4 bytes) depends on a secret: register x209",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 125 (stopped for the CPU): the call of br_aes_ct_skey_expand gets a secret: register x23",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 1034: the address of a load (4 bytes) depends on a secret: register x209",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 1034: the address of a load (4 bytes) depends on a secret: register x209",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "accepted (281 states), assuming that 2 loads get public data (ctx+248), in states 821, 1040",
+    "sec": 1.3,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "rejected: state 1031: the next state depends on a secret: register x209",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 1034: the address of a load (4 bytes) depends on a secret: register x209",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 1034: the address of a load (4 bytes) depends on a secret: register x209",
+    "sec": 0.4,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/aes_ct_decrypt": {
+  "check": {
+   "big": {
+    "msg": "accepted (228 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (230 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (245 states)",
+    "sec": 0.9,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "no leak through the unit (60 states), but constant time only if the software is, which is not checked: the call of add_round_key, the call of br_aes_ct_bitslice_invSbox, the call of inv_shift_rows",
+    "sec": 0.2,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "accepted (228 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (228 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (749 states)",
+    "sec": 1.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (228 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (230 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/aes_ct_encrypt": {
+  "check": {
+   "big": {
+    "msg": "accepted (197 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (197 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (230 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "no leak through the unit (144 states), but constant time only if the software is, which is not checked: the call of br_aes_ct_bitslice_Sbox",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "accepted (197 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (197 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (574 states)",
+    "sec": 0.9,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (197 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (197 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/aes_ct_keysched": {
+  "check": {
+   "big": {
+    "msg": "accepted (190 states)",
+    "sec": 1.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (189 states)",
+    "sec": 1.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (199 states)",
+    "sec": 1.4,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "rejected: state 58 (stopped for the CPU): the call of sub_word gets a secret: register x5",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "accepted (190 states)",
+    "sec": 1.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (190 states)",
+    "sec": 1.2,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (955 states)",
+    "sec": 1.7,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (190 states)",
+    "sec": 1.2,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (189 states)",
+    "sec": 1.2,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/aes_ct_sbox": {
+  "check": {
+   "big": {
+    "msg": "accepted (33 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (33 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (36 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (33 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (33 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (33 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (152 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (33 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (33 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/aes_keysched": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 77: the address of a load (1 bytes) depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 77: the address of a load (1 bytes) depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 77: the address of a load (1 bytes) depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 25 (stopped for the CPU): the call of SubWord gets a secret: register x5",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 77: the address of a load (1 bytes) depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 77: the address of a load (1 bytes) depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 59: the address of a load (1 bytes) depends on a secret: register x56",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 77: the address of a load (1 bytes) depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 77: the address of a load (1 bytes) depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/aes_small_encrypt": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 241: the address of a load (1 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 241: the address of a load (1 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 241: the address of a load (1 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "no leak through the unit (56 states), but constant time only if the software is, which is not checked: the call of add_round_key, the call of shift_rows, the call of sub_bytes",
+    "sec": 0.1,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "rejected: state 241: the address of a load (1 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 241: the address of a load (1 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 240: the address of a load (1 bytes) depends on a secret: register x51",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 241: the address of a load (1 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 241: the address of a load (1 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/c25519_mul": {
+  "check": {
+   "big": {
+    "msg": "accepted (1755 states)",
+    "sec": 16.4,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
+    "sec": 5.5,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
+    "sec": 5.4,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 232 (stopped for the CPU): the call of cswap gets a secret: register x239",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
+    "sec": 5.3,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
+    "sec": 6.0,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
+    "sec": 8.9,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
+    "sec": 6.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
+    "sec": 6.3,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/ccopy": {
+  "check": {
+   "big": {
+    "msg": "accepted (6 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (6 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (7 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (6 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (6 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (6 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (17 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (6 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (6 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/chacha20_ct": {
+  "check": {
+   "big": {
+    "msg": "accepted (111 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (113 states), but constant time only if the software is, which is not checked: the call of memcpy",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (120 states), but constant time only if the software is, which is not checked: the call of memcpy",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (115 states), but constant time only if the software is, which is not checked: the call of memcpy",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (111 states), but constant time only if the software is, which is not checked: the call of memcpy",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "accepted (111 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (338 states), but constant time only if the software is, which is not checked: the call of memcpy",
+    "sec": 0.4,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "accepted (111 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (113 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/des_ct_block": {
+  "check": {
+   "big": {
+    "msg": "accepted (61 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (61 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (64 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "no leak through the unit (68 states), but constant time only if the software is, which is not checked: the call of br_des_do_IP, the call of br_des_do_invIP",
+    "sec": 0.4,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "accepted (61 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (61 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (328 states)",
+    "sec": 0.6,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (61 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (61 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/des_tab_block": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 114: the address of a load (4 bytes) depends on a secret: register x93",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 114: the address of a load (4 bytes) depends on a secret: register x93",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 129: the address of a load (4 bytes) depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 112: the address of a load (4 bytes) depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 114: the address of a load (4 bytes) depends on a secret: register x93",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 114: the address of a load (4 bytes) depends on a secret: register x93",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 114: the address of a load (4 bytes) depends on a secret: register x35",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 114: the address of a load (4 bytes) depends on a secret: register x93",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 114: the address of a load (4 bytes) depends on a secret: register x93",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/divrem": {
+  "check": {
+   "big": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (9 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (63 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/ghash_ctmul": {
+  "check": {
+   "big": {
+    "msg": "accepted (236 states)",
+    "sec": 0.6,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (235 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset",
+    "sec": 0.6,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (267 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset",
+    "sec": 0.6,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (265 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset",
+    "sec": 0.5,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (233 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset",
+    "sec": 0.6,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "accepted (236 states)",
+    "sec": 0.6,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (462 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset",
+    "sec": 0.8,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "accepted (236 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (240 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/ghash_ctmul32": {
+  "check": {
+   "big": {
+    "msg": "accepted (341 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (340 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset",
+    "sec": 0.7,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (359 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset",
+    "sec": 0.8,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "rejected: state 529 (stopped for the CPU): the call of rev32 gets a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "no leak through the unit (338 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset",
+    "sec": 0.8,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "accepted (341 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (825 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset",
+    "sec": 1.2,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "accepted (341 states)",
+    "sec": 0.9,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (345 states)",
+    "sec": 0.9,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/ghash_ctmul64": {
+  "check": {
+   "big": {
+    "msg": "accepted (105 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (106 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memcpy keeps x3, x15, x255, x575, x239, x303, x167, x135; the call of memset keeps x3, x15, x255, x575, x239, x303, x167, x135",
+    "sec": 0.6,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (114 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memcpy keeps x3, x15, x255, x575, x303, x847, x167, x135; the call of memset keeps x3, x15, x255, x575, x303, x847, x167, x135",
+    "sec": 0.8,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "rejected: state 525 (stopped for the CPU): the call of rev64 gets a secret: register x131",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "no leak through the unit (104 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memcpy keeps x3, x15, x255, x575, x239, x303, x167, x135; the call of memset keeps x3, x15, x255, x575, x239, x303, x167, x135",
+    "sec": 0.6,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "accepted (105 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (643 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memcpy keeps x3, x15, x255, x575, x239, x303, x167, x135; the call of memset keeps x3, x15, x255, x575, x239, x303, x167, x135",
+    "sec": 1.1,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "accepted (105 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (107 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/i15_montymul": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 167: the address of a load (2 bytes) depends on a secret: register x19",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 156 (stopped for the CPU): the call of memset gets a secret: register x139",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 156 (stopped for the CPU): the call of memset gets a secret: register x139",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 101 (stopped for the CPU): the call of memset gets a secret: register x83",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 156 (stopped for the CPU): the call of memset gets a secret: register x139",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 167: the address of a load (2 bytes) depends on a secret: register x19",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "accepted (56 states), assuming that 6 loads get public data (m, x, y, d), in states 42, 62, 77, 157, 167, 182",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "rejected: state 156 (stopped for the CPU): the call of memset gets a secret: register x139",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 167: the address of a load (2 bytes) depends on a secret: register x19",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 167: the next status depends on a secret: register x19",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/i31_add": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 22: the address of a load (4 bytes) depends on a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 22: the address of a load (4 bytes) depends on a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 22: the address of a load (4 bytes) depends on a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 23: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 22: the address of a load (4 bytes) depends on a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 22: the address of a load (4 bytes) depends on a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "accepted (7 states), assuming that 1 load gets public data (a), in state 25",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "rejected: state 19: the next state depends on a secret: register x8",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 22: the address of a load (4 bytes) depends on a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 22: the address of a load (4 bytes) depends on a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/i31_bit_length": {
+  "check": {
+   "big": {
+    "msg": "accepted (11 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (11 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (8 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (10 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (11 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (11 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (83 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (11 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (11 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/i31_decode_mod": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 104: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 104: the next state depends on a secret: register x95",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 109: the address of a load (1 bytes) depends on a secret: register x23",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 102: the address of a load (1 bytes) depends on a secret: register x19",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 104: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 104: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "accepted (27 states), assuming that 8 loads get public data (m), in states 4, 8, 9, 10, 11, 103, 104, 113",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "rejected: state 99: the next state depends on a secret: register x95",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 104: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 104: the next state depends on a secret: register x95",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/i31_iszero": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 12: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 12: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 12: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 12: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 12: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 12: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "accepted (4 states), assuming that 1 load gets public data (x), in state 14",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "rejected: state 9: the next state depends on a secret: register x2",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 12: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 12: the address of a load (4 bytes) depends on a secret: register x7",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/i31_modpow": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 1021: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 61 (stopped for the CPU): the call of memcpy gets a secret: register x29",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 61 (stopped for the CPU): the call of memcpy gets a secret: register x29",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 35 (stopped for the CPU): the call of memcpy gets a secret: register x29",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 61 (stopped for the CPU): the call of memcpy gets a secret: register x29",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 1021: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "accepted (212 states), assuming that 39 loads get public data (m, x, t1, t2), in states 5, 16, 35, 53, 72, 86, 206, 219, 239, 265, 284, 302, 321, 335, 455, 466, 491, 497, 525, 546, 553, 573, 580, 662, 886, 998, 1008, 1012, 1021, 1025",
+    "sec": 1.6,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "rejected: state 61 (stopped for the CPU): the call of memcpy gets a secret: register x29",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 1021: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 1021: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.4,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/i31_montymul": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 205: the address of a load (4 bytes) depends on a secret: register x150",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 193 (stopped for the CPU): the call of memset gets a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 193 (stopped for the CPU): the call of memset gets a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 140 (stopped for the CPU): the call of memset gets a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 193 (stopped for the CPU): the call of memset gets a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 205: the address of a load (4 bytes) depends on a secret: register x150",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "accepted (55 states), assuming that 6 loads get public data (m, x, y, d), in states 41, 60, 74, 194, 205, 218",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "rejected: state 193 (stopped for the CPU): the call of memset gets a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 205: the address of a load (4 bytes) depends on a secret: register x150",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 205: the next status depends on a secret: register x150",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/i31_muladd_small": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 477: the address of a load (4 bytes) depends on a secret: register x367",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 443: the next status depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 443: the address of a load (4 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 185: the address of a load (4 bytes) depends on a secret: register x127",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 443: the address of a load (4 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 477: the address of a load (4 bytes) depends on a secret: register x367",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "accepted (77 states), assuming that 5 loads get public data (m, x), in states 32, 52, 59, 141, 478",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "rejected: state 443: the next status depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 477: the address of a load (4 bytes) depends on a secret: register x367",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 477: the next status depends on a secret: register x367",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/p256_lookup": {
+  "check": {
+   "big": {
+    "msg": "accepted (25 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (28 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memset keeps x1",
+    "sec": 0.4,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (26 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memset keeps x1",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (27 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memset keeps x1",
+    "sec": 0.4,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (27 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memset keeps x1",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "accepted (25 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (47 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memset keeps x1",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "accepted (25 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (26 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/p256_mul": {
+  "check": {
+   "branches1": {
+    "msg": "no leak through the unit (62 states), but constant time only if the software is, which is not checked: the CPU's builtin, the call of memset, the call of p256_add, the call of p256_double; secrets on the CPU's stack: the call of p256_add keeps x55, x11; the call of p256_double keeps x11",
+    "sec": 0.4,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (64 states), but constant time only if the software is, which is not checked: the CPU's builtin, the call of memset, the call of p256_add, the call of p256_double; secrets on the CPU's stack: the call of p256_add keeps x55, x11; the call of p256_double keeps x11",
+    "sec": 0.4,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "rejected: state 36 (stopped for the CPU): the call of br_ccopy gets a secret: register x63",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "no leak through the unit (60 states), but constant time only if the software is, which is not checked: the CPU's builtin, the call of memset, the call of p256_add, the call of p256_double; secrets on the CPU's stack: the call of p256_add keeps x55, x11; the call of p256_double keeps x11",
+    "sec": 0.4,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "no leak through the unit (59 states), but constant time only if the software is, which is not checked: the CPU's builtin, the call of p256_add, the call of p256_double; secrets on the CPU's stack: the call of p256_add keeps x55, x11; the call of p256_double keeps x11",
+    "sec": 0.4,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (145 states), but constant time only if the software is, which is not checked: the CPU's builtin, the call of memset, the call of p256_add, the call of p256_double; secrets on the CPU's stack: the call of p256_add keeps x55, x11; the call of p256_double keeps x11",
+    "sec": 0.4,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "no leak through the unit (59 states), but constant time only if the software is, which is not checked: the CPU's builtin, the call of p256_add, the call of p256_double; secrets on the CPU's stack: the call of p256_add keeps x55, x11; the call of p256_double keeps x11",
+    "sec": 0.4,
+    "verdict": "no leak"
+   },
+   "novol1": {
+    "msg": "no leak through the unit (63 states), but constant time only if the software is, which is not checked: the CPU's builtin, the call of p256_add, the call of p256_double; secrets on the CPU's stack: the call of p256_add keeps x55, x11; the call of p256_double keeps x11",
+    "sec": 0.4,
+    "verdict": "no leak"
+   }
+  }
+ },
+ "bear/poly1305_ctmul": {
+  "check": {
+   "big": {
+    "msg": "accepted (40 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (42 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memcpy keeps x7, x23, x151, x39, x167, x27, x19, x21, x149, x165, x17, x22, x20, x24; the call of memset keeps x7, x23, x151, x39, x167, x27, x19, x21, x149, x165, x17, x22, x20, x24",
+    "sec": 0.2,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (41 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memcpy keeps x7, x23, x151, x39, x167, x27, x139, x19, x149, x17, x22, x18, x20, x24; the call of memset keeps x7, x23, x151, x39, x167, x27, x139, x19, x149, x17, x22, x18, x20, x24",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (42 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memcpy keeps x23, x151, x39, x27, x19, x29, x21, x149, x17, x22, x26, x28, x20, x24; the call of memset keeps x23, x151, x39, x27, x19, x29, x21, x149, x17, x22, x26, x28, x20, x24",
+    "sec": 0.2,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (41 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memcpy keeps x7, x23, x151, x39, x167, x27, x19, x21, x149, x165, x17, x22, x20, x24; the call of memset keeps x7, x23, x151, x39, x167, x27, x19, x21, x149, x165, x17, x22, x20, x24",
+    "sec": 0.2,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "accepted (40 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (126 states), but constant time only if the software is, which is not checked: the call of memcpy, the call of memset; secrets on the CPU's stack: the call of memcpy keeps x7, x23, x151, x39, x167, x27, x19, x21, x149, x165, x17, x22, x20, x24; the call of memset keeps x7, x23, x151, x39, x167, x27, x19, x21, x149, x165, x17, x22, x20, x24",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "accepted (40 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (43 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "bear/poly1305_run": {
+  "check": {
+   "big": {
+    "msg": "no leak through the unit (176 states), but constant time only if the software is, which is not checked: the CPU's call",
+    "sec": 1.1,
+    "verdict": "no leak"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (87 states), but constant time only if the software is, which is not checked: the CPU's call, the call of memset, the call of poly1305_inner",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (94 states), but constant time only if the software is, which is not checked: the CPU's call, the call of memset, the call of poly1305_inner",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (95 states), but constant time only if the software is, which is not checked: the CPU's call, the call of memset, the call of poly1305_inner",
+    "sec": 0.2,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (87 states), but constant time only if the software is, which is not checked: the CPU's call, the call of memset, the call of poly1305_inner",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "no leak through the unit (176 states), but constant time only if the software is, which is not checked: the CPU's call",
+    "sec": 1.0,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (169 states), but constant time only if the software is, which is not checked: the CPU's call, the call of memset, the call of poly1305_inner",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "no leak through the unit (176 states), but constant time only if the software is, which is not checked: the CPU's call",
+    "sec": 1.0,
+    "verdict": "no leak"
+   },
+   "novol1": {
+    "msg": "no leak through the unit (187 states), but constant time only if the software is, which is not checked: the CPU's call",
+    "sec": 1.0,
+    "verdict": "no leak"
+   }
+  }
+ },
+ "bear/rsa_ssl_decrypt": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 87: the next status depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 70: the next status depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 70: the next status depends on a secret: register x27",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 64: the next status depends on a secret: register x27",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 70: the next status depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 87: the next status depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "no leak through the unit (18 states), assuming that 1 load gets public data (sk), in state 89, but constant time only if the software is, which is not checked: the CPU's call",
+    "sec": 0.1,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "rejected: state 66: the next status depends on a secret: register x26",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 87: the next status depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 87: the next status depends on a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "bear/sha256_round": {
+  "check": {
+   "big": {
+    "msg": "accepted (57 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (57 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (72 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "no leak through the unit (73 states), but constant time only if the software is, which is not checked: the call of br_range_dec32be",
+    "sec": 0.2,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "accepted (57 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (57 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (339 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (57 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (57 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "ca/aes_encrypt": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 12618: the address of a load (1 bytes) depends on a secret: register x10239",
+    "sec": 10.2,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 12618: the address of a load (1 bytes) depends on a secret: register x10239",
+    "sec": 8.7,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 12617: the address of a load (1 bytes) depends on a secret: register x3647",
+    "sec": 10.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "no leak through the unit (372 states), but constant time only if the software is, which is not checked: the call of AddRoundKey, the call of MixColumns, the call of ShiftRows, the call of SubBytes",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "rejected: state 12618: the address of a load (1 bytes) depends on a secret: register x10239",
+    "sec": 8.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 12618: the address of a load (1 bytes) depends on a secret: register x10239",
+    "sec": 8.6,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 12617: the address of a load (1 bytes) depends on a secret: register x10239",
+    "sec": 22.0,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 12618: the address of a load (1 bytes) depends on a secret: register x10239",
+    "sec": 8.6,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 12618: the address of a load (1 bytes) depends on a secret: register x10239",
+    "sec": 8.6,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ca/arcfour": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 26: the address of a load (1 bytes) depends on a secret: register x6",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 26: the address of a load (1 bytes) depends on a secret: register x6",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 26: the address of a load (1 bytes) depends on a secret: register x6",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 29: the address of a load (1 bytes) depends on a secret: register x6",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 26: the address of a load (1 bytes) depends on a secret: register x6",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 26: the address of a load (1 bytes) depends on a secret: register x6",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 16: the address of a load (1 bytes) depends on a secret: register x25",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 26: the address of a load (1 bytes) depends on a secret: register x6",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 26: the address of a load (1 bytes) depends on a secret: register x6",
+    "sec": 0.0,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ca/base64_encode": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 103: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 26: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 103: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 113: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 103: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 103: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 24: the address of a load (1 bytes) depends on a secret: register x99",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 103: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 26: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.0,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ca/blowfish_encrypt": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 384: the address of a load (4 bytes) depends on a secret: register x245",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 384: the address of a load (4 bytes) depends on a secret: register x245",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 379: the address of a load (4 bytes) depends on a secret: register x245",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 391: the address of a load (4 bytes) depends on a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 384: the address of a load (4 bytes) depends on a secret: register x245",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 384: the address of a load (4 bytes) depends on a secret: register x245",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 379: the address of a load (4 bytes) depends on a secret: register x245",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 384: the address of a load (4 bytes) depends on a secret: register x245",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 384: the address of a load (4 bytes) depends on a secret: register x245",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ca/des_crypt": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 1060: the address of a load (1 bytes) depends on a secret: register x1317",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 1060: the address of a load (1 bytes) depends on a secret: register x1317",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 1054: the address of a load (1 bytes) depends on a secret: register x171",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 16 (stopped for the CPU): the call of f gets a secret: register x15",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 1060: the address of a load (1 bytes) depends on a secret: register x1317",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 1060: the address of a load (1 bytes) depends on a secret: register x1317",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 1054: the address of a load (1 bytes) depends on a secret: register x1317",
+    "sec": 0.5,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 1060: the address of a load (1 bytes) depends on a secret: register x1317",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 1060: the address of a load (1 bytes) depends on a secret: register x1317",
+    "sec": 0.4,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ca/md5": {
+  "check": {
+   "big": {
+    "msg": "accepted (103 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (103 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (72 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (115 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (103 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (103 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (522 states)",
+    "sec": 0.6,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (103 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (103 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "ca/sha256": {
+  "check": {
+   "big": {
+    "msg": "accepted (43 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (45 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (58 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (55 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (43 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (43 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (132 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (43 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (45 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "dil/caddq": {
+  "check": {
+   "big": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (5 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "dil/decompose": {
+  "check": {
+   "big": {
+    "msg": "accepted (7 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (7 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (10 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (7 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (7 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (17 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (7 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (7 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "dil/invntt": {
+  "check": {
+   "big": {
+    "msg": "accepted (23 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (23 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (21 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "rejected: state 6 (stopped for the CPU): the call of pqcrystals_dilithium3_ref_montgomery_reduce gets a secret: register x27",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "accepted (23 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (23 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (54 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (23 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (23 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "dil/make_hint": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 13: the next status depends on a secret: register x2 (parameter 1's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 13: the next status depends on a secret: register x2 (parameter 1's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 13: the next status depends on a secret: register x2 (parameter 1's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 13: the next status depends on a secret: register x2 (parameter 1's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 13: the next status depends on a secret: register x2 (parameter 1's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 13: the next status depends on a secret: register x2 (parameter 1's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 13: the next state depends on a secret: register x2 (parameter 1's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 13: the next status depends on a secret: register x2 (parameter 1's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 13: the next status depends on a secret: register x2 (parameter 1's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "dil/montgomery_reduce": {
+  "check": {
+   "big": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (7 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "dil/ntt": {
+  "check": {
+   "big": {
+    "msg": "accepted (19 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (18 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (18 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "rejected: state 19 (stopped for the CPU): the call of pqcrystals_dilithium3_ref_montgomery_reduce gets a secret: register x15",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "accepted (19 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (19 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (34 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (19 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (18 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "dil/poly_challenge": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 550: the address of a load (8 bytes) depends on a secret: register x3",
+    "sec": 1.6,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 550: the address of a load (4 bytes) depends on a secret: register x3",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 550: the address of a load (8 bytes) depends on a secret: register x3",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 24: the address of a load (1 bytes) depends on a secret: register x3",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 550: the address of a load (8 bytes) depends on a secret: register x3",
+    "sec": 1.2,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 550: the address of a load (8 bytes) depends on a secret: register x3",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 550: the next state depends on a secret: register x3",
+    "sec": 1.6,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 550: the address of a load (8 bytes) depends on a secret: register x3",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 550: the address of a load (4 bytes) depends on a secret: register x3",
+    "sec": 1.4,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "dil/poly_chknorm": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 14: the next state depends on a secret: register x3",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 14: the next state depends on a secret: register x3",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 14: the address of a load (4 bytes) depends on a secret: register x3",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 14: the next state depends on a secret: register x6",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 14: the next state depends on a secret: register x3",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 14: the next state depends on a secret: register x3",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 6: the next state depends on a secret: register x3",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 14: the next state depends on a secret: register x3",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 14: the next state depends on a secret: register x3",
+    "sec": 0.3,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "dil/power2round": {
+  "check": {
+   "big": {
+    "msg": "accepted (5 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (5 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (5 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (5 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (5 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (5 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (7 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (5 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (5 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "dil/reduce32": {
+  "check": {
+   "big": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "dil/rej_eta": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 24: the next status depends on a secret: register x11",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 24: the next status depends on a secret: register x11",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 24: the next status depends on a secret: register x11",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 26: the next status depends on a secret: register x11",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 24: the next status depends on a secret: register x11",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 24: the next status depends on a secret: register x11",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 20: the next state depends on a secret: register x9",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 24: the next status depends on a secret: register x11",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 24: the next status depends on a secret: register x11",
+    "sec": 0.3,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "dil/use_hint": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 26: the next status depends on a secret: register x1 (parameter 2's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 26: the next status depends on a secret: register x1 (parameter 2's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "rejected: state 11 (stopped for the CPU): the call of pqcrystals_dilithium3_ref_decompose gets a secret: register x3 (parameter 1's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 26: the next status depends on a secret: register x1 (parameter 2's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 26: the next status depends on a secret: register x1 (parameter 2's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 9: the next state depends on a secret: register x1 (parameter 2's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 26: the next status depends on a secret: register x1 (parameter 2's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 26: the next status depends on a secret: register x1 (parameter 2's register)",
+    "sec": 0.0,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "kyber-old/poly_compress": {
+  "check": {
+   "big": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (26 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (52 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber-old/poly_tomsg": {
+  "check": {
+   "big": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (14 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (11 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (13 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (28 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (14 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber-old/polyvec_compress": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 43 (stopped for the CPU): the CPU's op gets a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 43 (stopped for the CPU): the CPU's op gets a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 43 (stopped for the CPU): the CPU's op gets a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 39 (stopped for the CPU): the CPU's op gets a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 43 (stopped for the CPU): the CPU's op gets a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 43 (stopped for the CPU): the CPU's op gets a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 43 (stopped for the CPU): the CPU's op gets a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 43 (stopped for the CPU): the CPU's op gets a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 43 (stopped for the CPU): the CPU's op gets a secret: register x47",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "kyber/barrett_reduce": {
+  "check": {
+   "big": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (9 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/cbd_eta2": {
+  "check": {
+   "big": {
+    "msg": "accepted (9 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (10 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (9 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "no leak through the unit (2 states), but constant time only if the software is, which is not checked: the call of cbd2",
+    "sec": 0.0,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "accepted (9 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (9 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (34 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (9 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (10 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/cmov": {
+  "check": {
+   "big": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (7 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (7 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (13 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/cmov_int16": {
+  "check": {
+   "big": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (12 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (6 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/indcpa_dec": {
+  "check": {
+   "big": {
+    "msg": "accepted (199 states)",
+    "sec": 0.9,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (207 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (188 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "no leak through the unit (38 states), but constant time only if the software is, which is not checked: the call of pqcrystals_kyber768_ref_poly_decompress, the call of pqcrystals_kyber768_ref_poly_invntt_tomont, the call of pqcrystals_kyber768_ref_poly_reduce, the call of pqcrystals_kyber768_ref_poly_sub, the call of pqcrystals_kyber768_ref_poly_tomsg, the call of pqcrystals_kyber768_ref_polyvec_basemul_acc_montgomery, the call of pqcrystals_kyber768_ref_polyvec_decompress, the call of pqcrystals_kyber768_ref_polyvec_frombytes, the call of pqcrystals_kyber768_ref_polyvec_ntt",
+    "sec": 0.2,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "accepted (199 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (199 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (604 states)",
+    "sec": 1.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (199 states)",
+    "sec": 0.8,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (207 states)",
+    "sec": 0.9,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/invntt": {
+  "check": {
+   "big": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (21 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "rejected: state 7 (stopped for the CPU): the call of fqmul gets a secret: register x9",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (64 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/keccakf": {
+  "check": {
+   "big": {
+    "msg": "accepted (102 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (102 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (107 states)",
+    "sec": 0.6,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (102 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (102 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (102 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (480 states)",
+    "sec": 0.6,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (102 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (102 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/montgomery_reduce": {
+  "check": {
+   "big": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (2 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (7 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/ntt": {
+  "check": {
+   "big": {
+    "msg": "accepted (15 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (15 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (14 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "rejected: state 21 (stopped for the CPU): the call of fqmul gets a secret: register x3",
+    "sec": 0.0,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "accepted (15 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (15 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (37 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (15 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (15 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/poly_compress": {
+  "check": {
+   "big": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (26 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (50 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/poly_frommsg": {
+  "check": {
+   "big": {
+    "msg": "accepted (10 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (10 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "rejected: state 6 (stopped for the CPU): the call of pqcrystals_kyber768_ref_cmov_int16 gets a secret: register x11",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "accepted (10 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (10 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (27 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (10 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/poly_tomsg": {
+  "check": {
+   "big": {
+    "msg": "accepted (11 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (13 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (10 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (12 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (11 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (11 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (24 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (11 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (13 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/polyvec_compress": {
+  "check": {
+   "big": {
+    "msg": "accepted (33 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (35 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (31 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (32 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (33 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (33 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (64 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (33 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (35 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "kyber/rej_uniform": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 25: the next status depends on a secret: register x11",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 25: the next status depends on a secret: register x11",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 25: the next status depends on a secret: register x11",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 24: the next status depends on a secret: register x11",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 25: the next status depends on a secret: register x11",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 25: the next status depends on a secret: register x11",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 19: the next state depends on a secret: register x11",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 25: the next status depends on a secret: register x11",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 25: the next status depends on a secret: register x11",
+    "sec": 0.3,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "kyber/verify": {
+  "check": {
+   "big": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (4 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (12 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (3 states)",
+    "sec": 0.0,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "mono/aead_lock": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 5061: the address of a load (1 bytes) depends on a secret: register x2175",
+    "sec": 3.3,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_aead_init_x, the call of crypto_aead_write, the call of crypto_wipe",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_aead_init_x, the call of crypto_aead_write, the call of crypto_wipe",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_aead_init_x, the call of crypto_aead_write, the call of crypto_wipe",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_aead_init_x, the call of crypto_aead_write, the call of crypto_wipe",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_aead_init_x, the call of crypto_aead_write, the call of crypto_wipe",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_aead_init_x, the call of crypto_aead_write, the call of crypto_wipe",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "rejected: state 5061: the address of a load (1 bytes) depends on a secret: register x2175",
+    "sec": 3.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 5061: the address of a load (1 bytes) depends on a secret: register x2175",
+    "sec": 3.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "mono/aead_unlock": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 5226: the address of a load (1 bytes) depends on a secret: register x3071",
+    "sec": 4.0,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_aead_init_x, the call of crypto_aead_read, the call of crypto_wipe; secrets on the CPU's stack: the call of crypto_wipe keeps x11",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_aead_init_x, the call of crypto_aead_read, the call of crypto_wipe; secrets on the CPU's stack: the call of crypto_wipe keeps x11",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_aead_init_x, the call of crypto_aead_read, the call of crypto_wipe; secrets on the CPU's stack: the call of crypto_wipe keeps x11",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_aead_init_x, the call of crypto_aead_read, the call of crypto_wipe; secrets on the CPU's stack: the call of crypto_wipe keeps x11",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_aead_init_x, the call of crypto_aead_read, the call of crypto_wipe; secrets on the CPU's stack: the call of crypto_wipe keeps x11",
+    "sec": 1.6,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (15 states), but constant time only if the software is, which is not checked: the call of crypto_aead_init_x, the call of crypto_aead_read, the call of crypto_wipe; secrets on the CPU's stack: the call of crypto_wipe keeps x11",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "rejected: state 5226: the address of a load (1 bytes) depends on a secret: register x3071",
+    "sec": 3.2,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 5226: the address of a load (1 bytes) depends on a secret: register x3071",
+    "sec": 3.5,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "mono/blake2b": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 18983: the address of a load (8 bytes) depends on a secret: register x10239",
+    "sec": 10.7,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (2 states), but constant time only if the software is, which is not checked: the call of crypto_blake2b_keyed",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (2 states), but constant time only if the software is, which is not checked: the call of crypto_blake2b_keyed",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (2 states), but constant time only if the software is, which is not checked: the call of crypto_blake2b_keyed",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (2 states), but constant time only if the software is, which is not checked: the call of crypto_blake2b_keyed",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "no leak through the unit (2 states), but constant time only if the software is, which is not checked: the call of crypto_blake2b_keyed",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (2 states), but constant time only if the software is, which is not checked: the call of crypto_blake2b_keyed",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "no leak through the unit (2 states), but constant time only if the software is, which is not checked: the call of crypto_blake2b_keyed",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "novol1": {
+    "msg": "no leak through the unit (2 states), but constant time only if the software is, which is not checked: the call of crypto_blake2b_keyed",
+    "sec": 1.5,
+    "verdict": "no leak"
+   }
+  }
+ },
+ "mono/chacha20_djb": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 1086: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 1.9,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 1062: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 1.7,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 1062: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 1.7,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 98 (stopped for the CPU): the call of load32_le_buf gets a secret: register x80",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 1062: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 1.6,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 1062: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 1.7,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 1058: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 1.8,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 1086: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 1.7,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 1086: the address of a load (1 bytes) depends on a secret: register x95",
+    "sec": 1.7,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "mono/chacha20_h": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 564: the address of a load (1 bytes) depends on a secret: register x437",
+    "sec": 1.7,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 556: the address of a load (1 bytes) depends on a secret: register x431",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 556: the address of a load (1 bytes) depends on a secret: register x431",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 21 (stopped for the CPU): the call of load32_le_buf gets a secret: register x25",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 556: the address of a load (1 bytes) depends on a secret: register x431",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 556: the address of a load (1 bytes) depends on a secret: register x431",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 552: the address of a load (1 bytes) depends on a secret: register x431",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 564: the address of a load (1 bytes) depends on a secret: register x437",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 564: the address of a load (1 bytes) depends on a secret: register x437",
+    "sec": 1.5,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "mono/check_equation": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 65899: the address of a load (4 bytes) depends on a secret: register x49151",
+    "sec": 341.5,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 26276: the next status depends on a secret: register x19167",
+    "sec": 21.2,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 26276: the next status depends on a secret: register x7295",
+    "sec": 22.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 149: the next status depends on a secret: register x79",
+    "sec": 1.6,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 26276: the next status depends on a secret: register x19167",
+    "sec": 19.6,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 26276: the next status depends on a secret: register x19167",
+    "sec": 21.5,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 26276: the next state depends on a secret: register x19167",
+    "sec": 22.4,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 27127: the next status depends on a secret: register x15743",
+    "sec": 22.5,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 27127: the next status depends on a secret: register x15743",
+    "sec": 23.4,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "mono/eddsa_mul_add": {
+  "check": {
+   "big": {
+    "msg": "accepted (160 states)",
+    "sec": 1.9,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (45 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of mod_l",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (51 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of mod_l",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (37 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of load32_le_buf, the call of mod_l, the call of multiply",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "there is no parameter r",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "no leak through the unit (45 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of mod_l",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (94 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of mod_l",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "accepted (160 states)",
+    "sec": 1.8,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (159 states)",
+    "sec": 1.9,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "mono/eddsa_reduce": {
+  "check": {
+   "big": {
+    "msg": "accepted (132 states)",
+    "sec": 1.9,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (15 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of mod_l",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (17 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of mod_l",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of load32_le_buf, the call of mod_l",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (15 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of mod_l",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "no leak through the unit (15 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of mod_l",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (25 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of mod_l",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "accepted (132 states)",
+    "sec": 1.7,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (131 states)",
+    "sec": 1.8,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "mono/elligator_map": {
+  "check": {
+   "big": {
+    "msg": "accepted (3463 states)",
+    "sec": 81.3,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "rejected: state 2397 (stopped for the CPU): the call of fe_ccopy gets a secret: register x3",
+    "sec": 3.0,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 2397 (stopped for the CPU): the call of fe_ccopy gets a secret: register x3",
+    "sec": 2.9,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 41 (stopped for the CPU): the call of fe_ccopy gets a secret: register x3",
+    "sec": 1.6,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 2397 (stopped for the CPU): the call of fe_ccopy gets a secret: register x3",
+    "sec": 2.8,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 2397 (stopped for the CPU): the call of fe_ccopy gets a secret: register x3",
+    "sec": 3.2,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 2397 (stopped for the CPU): the call of fe_ccopy gets a secret: register x3",
+    "sec": 4.4,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "no leak through the unit (775 states), but constant time only if the software is, which is not checked: the call of invsqrt",
+    "sec": 11.4,
+    "verdict": "no leak"
+   },
+   "novol1": {
+    "msg": "no leak through the unit (775 states), but constant time only if the software is, which is not checked: the call of invsqrt",
+    "sec": 11.8,
+    "verdict": "no leak"
+   }
+  }
+ },
+ "mono/elligator_rev": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 1409: the address of a load (4 bytes) depends on a secret: register x1023",
+    "sec": 16.6,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 680: the next state depends on a secret: register x543",
+    "sec": 1.7,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 680: the next state depends on a secret: register x95",
+    "sec": 1.7,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 40: the next state depends on a secret: register x47",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 680: the next state depends on a secret: register x543",
+    "sec": 1.6,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 680: the next state depends on a secret: register x543",
+    "sec": 1.8,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 679: the next state depends on a secret: register x543",
+    "sec": 1.8,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 1403: the address of a load (4 bytes) depends on a secret: register x543",
+    "sec": 1.9,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 1403: the address of a load (4 bytes) depends on a secret: register x543",
+    "sec": 2.0,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "mono/fe_cswap": {
+  "check": {
+   "big": {
+    "msg": "accepted (82 states)",
+    "sec": 1.7,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "rejected: state 112 (stopped for the CPU): the CPU's builtin gets a secret: register x1 (parameter 3's register)",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 112 (stopped for the CPU): the CPU's builtin gets a secret: register x1 (parameter 3's register)",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 112 (stopped for the CPU): the CPU's builtin gets a secret: register x1 (parameter 3's register)",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 112 (stopped for the CPU): the CPU's builtin gets a secret: register x1 (parameter 3's register)",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 112 (stopped for the CPU): the CPU's builtin gets a secret: register x1 (parameter 3's register)",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 112 (stopped for the CPU): the CPU's builtin gets a secret: register x1 (parameter 3's register)",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "accepted (82 states)",
+    "sec": 1.5,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (82 states)",
+    "sec": 1.6,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "mono/fe_invert": {
+  "check": {
+   "big": {
+    "msg": "accepted (2799 states)",
+    "sec": 58.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (178 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of invsqrt",
+    "sec": 2.7,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (147 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of invsqrt",
+    "sec": 2.7,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (22 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of fe_mul, the call of fe_sq, the call of invsqrt",
+    "sec": 1.6,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (178 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of invsqrt",
+    "sec": 2.6,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "no leak through the unit (178 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of invsqrt",
+    "sec": 2.7,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (720 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of invsqrt",
+    "sec": 3.6,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "no leak through the unit (177 states), but constant time only if the software is, which is not checked: the call of invsqrt",
+    "sec": 2.7,
+    "verdict": "no leak"
+   },
+   "novol1": {
+    "msg": "no leak through the unit (177 states), but constant time only if the software is, which is not checked: the call of invsqrt",
+    "sec": 2.9,
+    "verdict": "no leak"
+   }
+  }
+ },
+ "mono/fe_mul": {
+  "check": {
+   "big": {
+    "msg": "accepted (75 states)",
+    "sec": 2.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (75 states)",
+    "sec": 1.8,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (63 states)",
+    "sec": 1.9,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (75 states)",
+    "sec": 2.0,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (75 states)",
+    "sec": 1.7,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (75 states)",
+    "sec": 1.8,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (310 states)",
+    "sec": 2.1,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (75 states)",
+    "sec": 1.8,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (75 states)",
+    "sec": 2.0,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "mono/fe_tobytes": {
+  "check": {
+   "big": {
+    "msg": "accepted (130 states)",
+    "sec": 1.7,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (131 states), but constant time only if the software is, which is not checked: the call of crypto_wipe",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (132 states), but constant time only if the software is, which is not checked: the call of crypto_wipe",
+    "sec": 1.6,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "rejected: state 53 (stopped for the CPU): the call of store32_le gets a secret: register x31",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "no leak through the unit (131 states), but constant time only if the software is, which is not checked: the call of crypto_wipe",
+    "sec": 1.6,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "no leak through the unit (131 states), but constant time only if the software is, which is not checked: the call of crypto_wipe",
+    "sec": 1.6,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (181 states), but constant time only if the software is, which is not checked: the call of crypto_wipe",
+    "sec": 1.6,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "accepted (130 states)",
+    "sec": 1.6,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (130 states)",
+    "sec": 1.7,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "mono/frombytes_vartime": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 1331: the address of a load (4 bytes) depends on a secret: register x1279",
+    "sec": 16.9,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 1040: the address of a load (4 bytes) depends on a secret: register x3",
+    "sec": 2.0,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 1040: the address of a load (4 bytes) depends on a secret: register x3",
+    "sec": 1.9,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 15: the next status depends on a secret: register x3",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 1040: the address of a load (4 bytes) depends on a secret: register x3",
+    "sec": 1.9,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 1040: the address of a load (4 bytes) depends on a secret: register x3",
+    "sec": 1.9,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 1039: the next state depends on a secret: register x3",
+    "sec": 2.2,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 1325: the address of a load (4 bytes) depends on a secret: register x3",
+    "sec": 2.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 1325: the address of a load (4 bytes) depends on a secret: register x3",
+    "sec": 2.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "mono/poly1305": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 267: the address of a load (8 bytes) depends on a secret: register x3 (parameter 2's register)",
+    "sec": 1.9,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 450: the next state depends on a secret: register x15",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 450: the address of a load (8 bytes) depends on a secret: register x15",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_poly1305_final, the call of crypto_poly1305_init, the call of crypto_poly1305_update",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "rejected: state 450: the address of a load (8 bytes) depends on a secret: register x15",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 450: the address of a load (8 bytes) depends on a secret: register x15",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 442: the next state depends on a secret: register x15",
+    "sec": 1.6,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 267: the address of a load (8 bytes) depends on a secret: register x3 (parameter 2's register)",
+    "sec": 1.6,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 267: the address of a load (8 bytes) depends on a secret: register x3 (parameter 2's register)",
+    "sec": 1.6,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "mono/scalarbase": {
+  "check": {
+   "big": {
+    "msg": "accepted (6878 states)",
+    "sec": 340.6,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (46 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of fe_invert, the call of fe_isodd, the call of fe_mul, the call of fe_tobytes, the call of ge_scalarmult_base",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (46 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of fe_invert, the call of fe_isodd, the call of fe_mul, the call of fe_tobytes, the call of ge_scalarmult_base",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (46 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of fe_invert, the call of fe_isodd, the call of fe_mul, the call of fe_tobytes, the call of ge_scalarmult_base",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (46 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of fe_invert, the call of fe_isodd, the call of fe_mul, the call of fe_tobytes, the call of ge_scalarmult_base",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "no leak through the unit (46 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of fe_invert, the call of fe_isodd, the call of fe_mul, the call of fe_tobytes, the call of ge_scalarmult_base",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (54 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of fe_invert, the call of fe_isodd, the call of fe_mul, the call of fe_tobytes, the call of ge_scalarmult_base",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "no leak through the unit (45 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of fe_invert, the call of fe_isodd, the call of fe_mul, the call of fe_tobytes, the call of ge_scalarmult_base",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "novol1": {
+    "msg": "no leak through the unit (45 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of fe_invert, the call of fe_isodd, the call of fe_mul, the call of fe_tobytes, the call of ge_scalarmult_base",
+    "sec": 1.5,
+    "verdict": "no leak"
+   }
+  }
+ },
+ "mono/scalarmult": {
+  "check": {
+   "big": {
+    "msg": "accepted (3910 states)",
+    "sec": 97.5,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "rejected: state 4627 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 3.4,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 543 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 3.3,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 35 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 1.6,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 543 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 3.2,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 543 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 3.5,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 543 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 5.0,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "no leak through the unit (1129 states), but constant time only if the software is, which is not checked: the call of fe_invert",
+    "sec": 16.3,
+    "verdict": "no leak"
+   },
+   "novol1": {
+    "msg": "no leak through the unit (1131 states), but constant time only if the software is, which is not checked: the call of fe_invert",
+    "sec": 16.7,
+    "verdict": "no leak"
+   }
+  }
+ },
+ "mono/verify16": {
+  "check": {
+   "big": {
+    "msg": "accepted (19 states)",
+    "sec": 1.6,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (19 states)",
+    "sec": 1.5,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (34 states)",
+    "sec": 1.5,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "rejected: state 1 (stopped for the CPU): the call of neq0 gets a secret: register x1 (parameter 2's register)",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "accepted (19 states)",
+    "sec": 1.4,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (19 states)",
+    "sec": 1.5,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (92 states)",
+    "sec": 1.5,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (19 states)",
+    "sec": 1.5,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (19 states)",
+    "sec": 1.5,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "mono/verify32": {
+  "check": {
+   "big": {
+    "msg": "accepted (35 states)",
+    "sec": 1.7,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (35 states)",
+    "sec": 1.6,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (66 states)",
+    "sec": 1.6,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "rejected: state 1 (stopped for the CPU): the call of neq0 gets a secret: register x1 (parameter 2's register)",
+    "sec": 1.5,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "accepted (35 states)",
+    "sec": 1.5,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (35 states)",
+    "sec": 1.6,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (178 states)",
+    "sec": 1.6,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (35 states)",
+    "sec": 1.5,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (35 states)",
+    "sec": 1.5,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "mono/verify64": {
+  "check": {
+   "big": {
+    "msg": "accepted (67 states)",
+    "sec": 1.8,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (67 states)",
+    "sec": 1.7,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (130 states)",
+    "sec": 1.7,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "rejected: state 1 (stopped for the CPU): the call of neq0 gets a secret: register x3 (parameter 1's register)",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "accepted (67 states)",
+    "sec": 1.6,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (67 states)",
+    "sec": 1.7,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (350 states)",
+    "sec": 1.9,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (67 states)",
+    "sec": 1.6,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (67 states)",
+    "sec": 1.7,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "mono/wipe": {
+  "check": {
+   "big": {
+    "msg": "accepted (5 states)",
+    "sec": 1.6,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (5 states), but constant time only if the software is, which is not checked: the CPU's builtin",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (5 states), but constant time only if the software is, which is not checked: the CPU's builtin",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (5 states), but constant time only if the software is, which is not checked: the CPU's builtin",
+    "sec": 1.6,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (5 states), but constant time only if the software is, which is not checked: the CPU's builtin",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "no leak through the unit (5 states), but constant time only if the software is, which is not checked: the CPU's builtin",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (7 states), but constant time only if the software is, which is not checked: the CPU's builtin",
+    "sec": 1.4,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "accepted (5 states)",
+    "sec": 1.5,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (5 states)",
+    "sec": 1.4,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "mono/x25519": {
+  "check": {
+   "big": {
+    "msg": "accepted (3922 states)",
+    "sec": 96.0,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (21 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of scalarmult",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (22 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of scalarmult",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the call of crypto_eddsa_trim_scalar, the call of crypto_wipe, the call of scalarmult",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (21 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of scalarmult",
+    "sec": 1.4,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "no leak through the unit (21 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of scalarmult",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (30 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of scalarmult",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "no leak through the unit (20 states), but constant time only if the software is, which is not checked: the call of scalarmult",
+    "sec": 1.5,
+    "verdict": "no leak"
+   },
+   "novol1": {
+    "msg": "no leak through the unit (20 states), but constant time only if the software is, which is not checked: the call of scalarmult",
+    "sec": 1.5,
+    "verdict": "no leak"
+   }
+  }
+ },
+ "ossl/aes_encrypt": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 358: the address of a load (4 bytes) depends on a secret: register x127",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 358: the address of a load (4 bytes) depends on a secret: register x127",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 358: the address of a load (4 bytes) depends on a secret: register x127",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 358: the address of a load (4 bytes) depends on a secret: register x63",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 358: the address of a load (4 bytes) depends on a secret: register x127",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 358: the address of a load (4 bytes) depends on a secret: register x127",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "rejected: state 358: the address of a load (4 bytes) depends on a secret: register x127",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 325: the address of a load (4 bytes) depends on a secret: register x107",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 358: the address of a load (4 bytes) depends on a secret: register x127",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 358: the address of a load (4 bytes) depends on a secret: register x127",
+    "sec": 0.2,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ossl/aes_encrypt_ct": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 1239: the address of a load (8 bytes) depends on a secret: register x219",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 113: the next state depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 113: the next state depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 113: the next state depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 113: the next state depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 1239: the address of a load (8 bytes) depends on a secret: register x219",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "accepted (228 states), assuming that 1 load gets public data (key+240), in state 1267",
+    "sec": 0.9,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "rejected: state 112: the next state depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 1239: the address of a load (8 bytes) depends on a secret: register x219",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 1239: the address of a load (8 bytes) depends on a secret: register x219",
+    "sec": 0.4,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ossl/bn_cmp_words": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 19: the address of a load (8 bytes) depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 19: the next status depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 19: the address of a load (8 bytes) depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 19: the address of a load (8 bytes) depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 19: the address of a load (8 bytes) depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 19: the address of a load (8 bytes) depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 19: the next state depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 19: the address of a load (8 bytes) depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 19: the next status depends on a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ossl/bn_consttime_swap": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 16: the address of a load (8 bytes) depends on a secret: register x29",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 94 (stopped for the CPU): the CPU's builtin gets a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 94 (stopped for the CPU): the CPU's builtin gets a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 94 (stopped for the CPU): the CPU's builtin gets a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 94 (stopped for the CPU): the CPU's builtin gets a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 94 (stopped for the CPU): the CPU's builtin gets a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "accepted (36 states), assuming that 5 loads get public data (a, b), in states 3, 8, 32",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "rejected: state 94 (stopped for the CPU): the CPU's builtin gets a secret: register x7",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 16: the address of a load (8 bytes) depends on a secret: register x29",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 16: the address of a load (8 bytes) depends on a secret: register x29",
+    "sec": 0.2,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ossl/bn_div_words": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 63: the next status depends on a secret: register x1 (parameter 3's register)",
+    "sec": 0.6,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 63: the next status depends on a secret: register x1 (parameter 3's register)",
+    "sec": 0.6,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 63: the next status depends on a secret: register x1 (parameter 3's register)",
+    "sec": 0.6,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 63: the next status depends on a secret: register x1 (parameter 3's register)",
+    "sec": 0.6,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 63: the next status depends on a secret: register x1 (parameter 3's register)",
+    "sec": 0.6,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 63: the next status depends on a secret: register x1 (parameter 3's register)",
+    "sec": 0.6,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 61: the next status depends on a secret: register x1 (parameter 3's register)",
+    "sec": 0.6,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 63: the next status depends on a secret: register x1 (parameter 3's register)",
+    "sec": 0.6,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 63: the next status depends on a secret: register x1 (parameter 3's register)",
+    "sec": 0.6,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ossl/bn_mul_add_words": {
+  "check": {
+   "big": {
+    "msg": "accepted (34 states)",
+    "sec": 0.6,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (36 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (29 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (34 states)",
+    "sec": 0.6,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (34 states)",
+    "sec": 0.6,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (34 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (170 states)",
+    "sec": 0.6,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (34 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (36 states)",
+    "sec": 0.7,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "ossl/bn_num_bits_word": {
+  "check": {
+   "big": {
+    "msg": "accepted (5 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (5 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (3 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (5 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (5 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (5 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (58 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (5 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (5 states)",
+    "sec": 0.2,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "ossl/bn_ucmp": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 211: the address of a load (4 bytes) depends on a secret: register x31",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 211: the address of a load (4 bytes) depends on a secret: register x31",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 211: the address of a load (4 bytes) depends on a secret: register x31",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 199: the address of a load (4 bytes) depends on a secret: register x15",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 211: the address of a load (4 bytes) depends on a secret: register x31",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 211: the address of a load (4 bytes) depends on a secret: register x31",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "rejected: state 211: the address of a load (4 bytes) depends on a secret: register x31",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 211: the next state depends on a secret: register x31",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 211: the address of a load (4 bytes) depends on a secret: register x31",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 211: the address of a load (4 bytes) depends on a secret: register x31",
+    "sec": 0.2,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ossl/chacha20": {
+  "check": {
+   "big": {
+    "msg": "accepted (130 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (132 states), but constant time only if the software is, which is not checked: the call of memcpy",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (137 states), but constant time only if the software is, which is not checked: the call of memcpy",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (134 states), but constant time only if the software is, which is not checked: the call of memcpy",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (130 states), but constant time only if the software is, which is not checked: the call of memcpy",
+    "sec": 0.3,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "accepted (130 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (330 states), but constant time only if the software is, which is not checked: the call of memcpy",
+    "sec": 0.4,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "accepted (130 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (132 states)",
+    "sec": 0.3,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "ossl/des_encrypt1": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 903: the address of a load (4 bytes) depends on a secret: register x639",
+    "sec": 0.7,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 903: the address of a load (4 bytes) depends on a secret: register x639",
+    "sec": 0.7,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 919: the address of a load (4 bytes) depends on a secret: register x247",
+    "sec": 0.8,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 939: the address of a load (4 bytes) depends on a secret: register x63",
+    "sec": 0.7,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 903: the address of a load (4 bytes) depends on a secret: register x639",
+    "sec": 0.6,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 903: the address of a load (4 bytes) depends on a secret: register x639",
+    "sec": 0.7,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 903: the address of a load (4 bytes) depends on a secret: register x1471",
+    "sec": 1.8,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 903: the address of a load (4 bytes) depends on a secret: register x639",
+    "sec": 0.7,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 903: the address of a load (4 bytes) depends on a secret: register x639",
+    "sec": 0.7,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ossl/gf2m_mul_1x1": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 124: the address of a load (8 bytes) depends on a secret: register x135",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 124: the address of a load (8 bytes) depends on a secret: register x135",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 124: the address of a load (8 bytes) depends on a secret: register x31",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 143: the address of a load (8 bytes) depends on a secret: register x1 (parameter 4's register)",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 124: the address of a load (8 bytes) depends on a secret: register x135",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 124: the address of a load (8 bytes) depends on a secret: register x135",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 124: the address of a load (8 bytes) depends on a secret: register x135",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 124: the address of a load (8 bytes) depends on a secret: register x135",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 124: the address of a load (8 bytes) depends on a secret: register x135",
+    "sec": 0.3,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ossl/memcmp": {
+  "check": {
+   "big": {
+    "msg": "accepted (3 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "no leak through the unit (8 states), but constant time only if the software is, which is not checked: the CPU's builtin",
+    "sec": 0.1,
+    "verdict": "no leak"
+   },
+   "chain16": {
+    "msg": "no leak through the unit (8 states), but constant time only if the software is, which is not checked: the CPU's builtin",
+    "sec": 0.1,
+    "verdict": "no leak"
+   },
+   "fast": {
+    "msg": "no leak through the unit (8 states), but constant time only if the software is, which is not checked: the CPU's builtin",
+    "sec": 0.1,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "no leak through the unit (8 states), but constant time only if the software is, which is not checked: the CPU's builtin",
+    "sec": 0.1,
+    "verdict": "no leak"
+   },
+   "libc": {
+    "msg": "no leak through the unit (8 states), but constant time only if the software is, which is not checked: the CPU's builtin",
+    "sec": 0.1,
+    "verdict": "no leak"
+   },
+   "nochain": {
+    "msg": "no leak through the unit (14 states), but constant time only if the software is, which is not checked: the CPU's builtin",
+    "sec": 0.1,
+    "verdict": "no leak"
+   },
+   "novol": {
+    "msg": "accepted (3 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (3 states)",
+    "sec": 0.1,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "ossl/mlkem_compress": {
+  "check": {
+   "big": {
+    "msg": "accepted (5 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (5 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (3 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "accepted (5 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "inline": {
+    "msg": "accepted (5 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (5 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (32 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (5 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (5 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "ossl/mlkem_invntt": {
+  "check": {
+   "big": {
+    "msg": "accepted (21 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (22 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (19 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "rejected: state 37 (stopped for the CPU): the call of reduce gets a secret: register x27",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "accepted (21 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (21 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (80 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (21 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (22 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "ossl/mlkem_reduce": {
+  "check": {
+   "big": {
+    "msg": "accepted (3 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "accepted (3 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "chain16": {
+    "msg": "accepted (2 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "fast": {
+    "msg": "rejected: state 3 (stopped for the CPU): the call of reduce_once gets a secret: register x1 (parameter 1's register)",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "accepted (3 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "libc": {
+    "msg": "accepted (3 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "nochain": {
+    "msg": "accepted (16 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "novol": {
+    "msg": "accepted (3 states)",
+    "sec": 0.4,
+    "verdict": "accepted"
+   },
+   "novol1": {
+    "msg": "accepted (3 states)",
+    "sec": 0.5,
+    "verdict": "accepted"
+   }
+  }
+ },
+ "ossl/rc4": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 334: the address of a load (4 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 334: the address of a load (4 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 334: the address of a load (4 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 342: the address of a load (4 bytes) depends on a secret: register x223",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 334: the address of a load (4 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 334: the address of a load (4 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 163: the address of a load (4 bytes) depends on a secret: register x159",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 334: the address of a load (4 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 334: the address of a load (4 bytes) depends on a secret: register x159",
+    "sec": 0.1,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ossl/sm4_encrypt": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 1429: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 1429: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 1434: the address of a load (1 bytes) depends on a secret: register x7",
+    "sec": 0.5,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 1392: the address of a load (1 bytes) depends on a secret: register x15",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 1429: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 1429: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 1415: the address of a load (1 bytes) depends on a secret: register x1207",
+    "sec": 0.7,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 1429: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 1429: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.4,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "ossl/x25519": {
+  "check": {
+   "big": {
+    "msg": "accepted (1949 states)",
+    "sec": 85.2,
+    "verdict": "accepted"
+   },
+   "branches1": {
+    "msg": "rejected: state 200 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 200 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 200 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 200 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 200 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 200 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 200 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 1.4,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 200 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
+    "sec": 1.5,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "tacle/rijndael": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 1891: the address of a load (8 bytes) depends on a secret: register x1823",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 1891: the address of a load (8 bytes) depends on a secret: register x1823",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 1891: the address of a load (4 bytes) depends on a secret: register x1823",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "rejected: state 1891: the address of a load (4 bytes) depends on a secret: register x1823",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "inline": {
+    "msg": "rejected: state 1891: the address of a load (8 bytes) depends on a secret: register x1823",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 1891: the address of a load (8 bytes) depends on a secret: register x1823",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "mem": {
+    "msg": "no load is of the declared memory",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 1891: the next state depends on a secret: register x1823",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 1891: the address of a load (8 bytes) depends on a secret: register x1823",
+    "sec": 0.4,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 1891: the address of a load (8 bytes) depends on a secret: register x1823",
+    "sec": 0.4,
+    "verdict": "rejected"
+   }
+  }
+ },
+ "tiny/aes_ecb": {
+  "check": {
+   "big": {
+    "msg": "rejected: state 228: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "branches1": {
+    "msg": "rejected: state 228: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "chain16": {
+    "msg": "rejected: state 228: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "fast": {
+    "msg": "no leak through the unit (2 states), but constant time only if the software is, which is not checked: the call of Cipher",
+    "sec": 0.2,
+    "verdict": "no leak"
+   },
+   "inline": {
+    "msg": "rejected: state 228: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "libc": {
+    "msg": "rejected: state 228: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.2,
+    "verdict": "rejected"
+   },
+   "nochain": {
+    "msg": "rejected: state 227: the address of a load (1 bytes) depends on a secret: register x203",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "novol": {
+    "msg": "rejected: state 228: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.3,
+    "verdict": "rejected"
+   },
+   "novol1": {
+    "msg": "rejected: state 228: the address of a load (1 bytes) depends on a secret: register x31",
+    "sec": 0.3,
+    "verdict": "rejected"
+   }
+  }
+ }
+}
