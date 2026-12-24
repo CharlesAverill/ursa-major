@@ -39,6 +39,7 @@ type design = {
   params: int list;               (* the registers of the parameters, in order *)
   bases: int list;                (* those that the CPU sets to addresses of the frame and of globals *)
   names: string list;             (* the names of the parameters *)
+  decls: string list;             (* and their declarations, with the types *)
   services: (int * string * int list list * string) list;  (* upcalls: node, kind, registers (PrintKIR.service), callee *)
   rule: S.t;
 }
@@ -50,7 +51,7 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; port = []; upcalls = []; stores = [];
-                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; params = []; bases = []; names = []; services = []; rule = S.List [] } in
+                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; params = []; bases = []; names = []; decls = []; services = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -60,6 +61,7 @@ let parse_design (s: S.t) : design =
           | S.List (S.Atom "port" :: rs) -> d := { !d with port = List.map int_of rs }
           | S.List (S.Atom "params" :: rs) -> d := { !d with params = List.map int_of rs }
           | S.List (S.Atom "param-names" :: l) -> d := { !d with names = List.map atom l }
+          | S.List (S.Atom "param-decls" :: l) -> d := { !d with decls = List.map atom l }
           | S.List (S.Atom "service" :: n :: k :: rest) ->
               let l = List.filter_map (function S.List rs -> Some (List.map int_of rs) | S.Atom _ -> None) rest
               and g = List.filter_map (function S.Atom g -> Some g | S.List _ -> None) rest in
@@ -252,23 +254,6 @@ let rec ext_codes (s: S.t) : int list =
   | S.List (S.Atom "ext" :: f :: l) -> int_of f :: List.concat_map ext_codes l
   | S.List l -> List.concat_map ext_codes l
   | S.Atom _ -> []
-
-(* Does a cycle of the unit never make two loads?  Then the wrapper keeps one
-   answer (Board.top ~single), and still makes one read per request, like
-   UrsaAdapterFsm.step.  Two requests with the same text count as two.
-   The two sides of a condition are not both made, but for a condition that
-   itself loads: KIRopt.gand does not guard with it.  [go s]: at most how
-   many requests a path through [s] makes, 2 for more. *)
-let single_load (rule: S.t) : bool =
-  let rec go (s: S.t) = match s with
-    | S.List [S.Atom ("if" | "mux"); c; a; b] ->
-        let c = go c and a = go a and b = go b in
-        if c = 0 then max a b else 2
-    | S.List (S.Atom "ext" :: _ :: l) -> 1 + sum l
-    | S.List l -> sum l
-    | S.Atom _ -> 0
-  and sum l = min 2 (List.fold_left (fun n e -> n + go e) 0 l) in
-  go rule <= 1
 
 (* A unit whose Verilog, with its board wrapper (board.ml), runs in
    Verilator (URSA_VERILATOR=1, for tests): the same read and write
@@ -783,6 +768,7 @@ let constant_time specs (ds: design list) =
               let chunk = function 1 -> K.Mint8unsigned | 2 -> K.Mint16unsigned | 4 -> K.Mint32 | _ -> K.Mint64 in
               let kd = { (kdesign_of d) with K.kd_stores =
                 List.map (fun (n, z, r, s) -> (pos_of_int n, ((chunk z, pos_of_int r), pos_of_int s))) d.stores } in
+              List.iter print_endline (Ct.describe_public ~names:d.names ~decls:d.decls ~arity:(List.length d.params) sp);
               match Ct.check kd ~pos:pos_of_int ~params:d.params ~names:d.names ~bases:d.bases ~globals:(globals_of d) ~services:d.services sp with
               | Ok m -> Printf.printf "%s: %s\n%!" d.name m
               | Error m -> fail (Printf.sprintf "%s: constant time: rejected: %s" d.name m)) l)
@@ -819,10 +805,10 @@ let () =
           (Cuttlebone.Graphs.graph_of_verilog_package (package ~port d) verilog_package);
       (* the unit with its board wrapper (not for the old memory ports) *)
       if !verilog && d.memport = [] then begin
-        let m = modname d in
+        let m = modname d and kd = kdesign_of d in
         let text = In_channel.with_open_text (Filename.concat !outdir (m ^ ".v")) In_channel.input_all in
         Out_channel.with_open_text (Filename.concat !outdir (m ^ "_top.v")) (fun oc ->
-            output_string oc (Board.top ~reread:!reread ~single:(single_load d.rule) ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg (kdesign_of d))) ~stores:d.stores text))
+            output_string oc (Board.top ~reread:!reread ~single:(K.single_ok kd) ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg kd)) ~stores:d.stores text))
       end)
     designs;
   let verilated =

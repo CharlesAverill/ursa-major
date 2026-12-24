@@ -5,7 +5,8 @@
 # a memory of random timing, and Rocq compares every clock cycle (all the
 # registers of the wrapper, the words of the unit's port, the clock enable,
 # and what is on the memory's bus) with the function that the theorems are
-# about.
+# about.  A wrapper with one answer is also compared with
+# UrsaOneAnswer.step1.
 #
 # usage: board.sh [seeds, default "1 2 3"]
 #   needs iverilog; skipped without it.

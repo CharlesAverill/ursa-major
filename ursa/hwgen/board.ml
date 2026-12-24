@@ -38,8 +38,9 @@
    Trusted: correctness.md section 6.  Tested against the C++ model by
    running programs with it (URSA_VERILATOR, tests/verilog.sh).
 
-   With [single] (hwgen.ml, [single_load]: no cycle has two requests,
-   as mostly with -fhw-load-ports=1), one register holds the
+   With [single] (UrsaOneReq.single_ok: no cycle has two requests, as
+   mostly with -fhw-load-ports=1), it is a transcription of
+   UrsaOneAnswer.step1 (UrsaBoardOne.ursa_board_one): one register holds the
    answer for all the loads, and [lat] and the choice of the request are
    wires: lat[k] is that register if done[k], and else 0, which is what the
    registers lat[k] of the general wrapper hold.  This saves 64 flip-flops

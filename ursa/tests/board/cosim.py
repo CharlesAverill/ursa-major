@@ -6,7 +6,8 @@ cosim.py gen WRAPPER.v SEED HOLD > tb.v     a test bench: a memory that accepts
     It prints the wrapper's registers and wires in every clock cycle.
 cosim.py check WRAPPER.v trace HOLD REREAD > Cosim.v    a Rocq file that
     computes, for every cycle, what UrsaAdapterFsm.step makes of the
-    registers and compares it with those of the next one.  It prints how many
+    registers and compares it with those of the next one; for a wrapper with
+    one answer, also what UrsaOneAnswer.step1 makes.  It prints how many
     cycles differ (0), and how many there were in each state.
 cosim.py same < f.kir > g.kir    each load E becomes E | E, and the one after it
     (E odd ? E : E): the same function, that makes the same request twice or
@@ -42,11 +43,11 @@ FIELDS = '''u.fsm u.was_busy u.cur u.addr u.wdat u.size u.second u.low marv mawv
  u.o_cmd u.status u.pc u.ret u.ctl u.dat u.ce marr mrv mrd mawr mwr mbv (awv&&!bv) aw[18:3] wd (arv&&!rv) ar[18:3]
  u.latch'''.split()
 F0 = len(FIELDS)
+ONE = 'reg[63:0] answer' in top     # (one register for all answers: lat[k] are wires, board.ml, [single])
 
 def gen(seed, hold):
-    row = FIELDS + ['u.x' + x for x in xs] + [t % k for k in range(nq) for t in ('u.q%d[127:64]', 'u.done[%d]', 'u.lat[%d]')]
-    # (one register for all answers: lat[k] are wires, board.ml, [single])
-    zero = 'u.answer=0;' if 'reg[63:0] answer' in top else ''.join('u.lat[%d]=0;' % k for k in range(nq))
+    row = FIELDS + ['u.x' + x for x in xs] + [t % k for k in range(nq) for t in ('u.q%d[127:64]', 'u.done[%d]', 'u.lat[%d]')] + ONE * ['u.answer']
+    zero = 'u.answer=0;' if ONE else ''.join('u.lat[%d]=0;' % k for k in range(nq))
     print('''`timescale 1ns/1ps
 module tb;
 reg CLK=0,RST_N=0; reg[18:0] aw=0,ar=0; reg awv=0,arv=0; reg[63:0] wd=0; wire bv,rv,awr,arr; wire[63:0] rd;
@@ -109,7 +110,7 @@ def check(trace, hold, reread):
     qs = [[r[F0 + len(xs) + 3 * k] for k in range(nq)] for r in rows if r[21]]
     qs = [[a for a in q if a] for q in qs]
     print('   %d requests in the design, %s; clock cycles of the unit by the number of loads in them: %s; with the same address twice: %d' % (
-        nq, 'one answer kept' if 'reg[63:0] answer' in top else 'an answer kept for each',
+        nq, 'one answer kept' if ONE else 'an answer kept for each',
         dict(sorted(collections.Counter(map(len, qs)).items())), sum(len(set(q)) < len(q) for q in qs)), file=sys.stderr)
     if ret != software(): sys.exit('cosim: the unit returns %s, the program %d' % (ret, software()))
     sizes = [int(x) for x in re.findall(r"cur <= 16'd\d+; addr <= q\d+\[127:64\]; size <= 4'd(\d+)", src)] or [int(x) for x in re.findall(r"// a load of (\d) bytes", src)]
@@ -118,6 +119,15 @@ def check(trace, hold, reread):
     L = lambda rs: '[%s]' % ';\n'.join('[' + ';'.join(map(str, r)) + ']' for r in rs)
     x = ' '.join('if Pos.eqb p %s%%positive then g r %d else' % (x, F0 + k) for k, x in enumerate(xs))
     q = F0 + len(xs)
+    one = '''
+From compcert.ursa Require Import UrsaOneAnswer.
+Definition one_of (r: list Z) : sys1 uview := let s := sys_of r in let a := s_r uview s in
+ mksys1 uview (s_u uview s) (mkregs1 (r_fsm a) (r_done a) (g r %d) (r_busy a) (r_cur a) (r_addr a) (r_wdat a) (r_size a) (r_second a) (r_low a) (r_arv a) (r_awv a) (r_wv a)) (s_c uview s) (s_b uview s) (s_m uview s).
+Definition regs1_l (r: regs1) := (o_fsm r, map (o_done r) (seq 0 %d), [o_answer r], o_busy r, Z.of_nat (o_cur r), o_addr r, o_wdat r, o_size r, o_second r, o_low r, (o_arv r, o_awv r, o_wv r)).
+Definition chk1 (r n: list Z) : list bool :=
+ [ dec eqr (regs1_l (s1_r uview (step1 uview (fun _ _ _ u => u) V stores %s %s (inp_of r) (one_of r)))) (regs1_l (s1_r uview (one_of n)));
+   dec eqr (regs_l (s_r uview (full uview V (one_of r)))) (regs_l (s_r uview (sys_of r))) ].''' % (q + 3 * nq, nq, hold, reread) if ONE else '''
+Definition chk1 (r n: list Z) : list bool := nil.'''
     print('''From compcert Require Import Coqlib AST.
 From compcert.ursa Require Import KIR UrsaAdapterData UrsaAdapterFsm.
 Local Open Scope Z_scope. Import ListNotations.
@@ -141,12 +151,13 @@ Definition dec {A} (d: forall x y: A, {x=y}+{x<>y}) (x y: A) : bool := if d x y 
 Definition eqr : forall x y : state * list bool * list Z * bool * Z * Z * Z * Z * bool * Z * (bool*bool*bool), {x=y}+{x<>y}. repeat decide equality. Defined.
 Definition eqc : forall x y : bool*bool*Z*Z, {x=y}+{x<>y}. repeat decide equality. Defined.
 Definition next (r: list Z) := step uview (fun _ _ _ u => u) V stores %s %s (inp_of r) (sys_of r).
+%s
 Definition chk (r u n: list Z) : list bool :=
  let s := sys_of r in let i := inp_of r in let a := s_r uview s in let q := %s in
  [ dec eqr (regs_l (s_r uview (next r))) (regs_l (s_r uview (sys_of n))); dec eqc (creg_l (s_c uview (next r))) (creg_l (s_c uview (sys_of n)));
    Z.eqb (w_ctl uview V q i s) (g r 19); Z.eqb (w_dat uview V stores i s) (g r 20); Bool.eqb (ce uview V q s) (b r 21); Bool.eqb (latch uview V q s) (b r 33);
    Z.eqb (word uview s) (g u 0); Z.eqb (word uview s) (g u 1);
-   Z.eqb (w_wdata (r_addr a) (r_wdat a) (r_second a)) (g u 2); Z.eqb (w_wstrb (r_addr a) (r_size a) (r_second a)) (g u 3) ].
+   Z.eqb (w_wdata (r_addr a) (r_wdat a) (r_second a)) (g u 2); Z.eqb (w_wstrb (r_addr a) (r_size a) (r_second a)) (g u 3) ] ++ chk1 r n.
 Fixpoint go (k: nat) (rs bs: list (list Z)) := match rs, bs with
  | r :: ((n :: _) as rs'), u :: bs' => (if forallb (fun x => x) (chk r u n) then nil else [(k, chk r u n)]) ++ go (S k) rs' bs' | _, _ => nil end.
 Definition bad := go 0 rows buses.
@@ -155,7 +166,7 @@ Eval vm_compute in (List.length rows, map (fun f => List.length (filter (fun r =
   List.length (filter (fun r => b r 21) rows), List.length (filter (fun r => b r 33) rows)).
 Goal List.length bad = O. Proof. vm_compute. reflexivity. Qed.''' % (
         '; '.join('(%s%%positive,(%s,%s%%positive,%s%%positive))' % (n, ch[z], r, s) for n, r, z, s in st),
-        ';'.join(str(256 + z) for z in sizes), L(rows), L(bus), x, q, nq, q, q, nq, nq, hold, reread, reread))
+        ';'.join(str(256 + z) for z in sizes), L(rows), L(bus), x, q, nq, q, q, nq, nq, hold, reread, one, reread))
 
 if sys.argv[1] == 'gen': gen(int(sys.argv[3]), sys.argv[4])
 else: check(sys.argv[3], sys.argv[4], sys.argv[5])

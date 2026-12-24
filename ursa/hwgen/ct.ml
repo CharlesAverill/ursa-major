@@ -239,6 +239,24 @@ let message params upcall_name (y: K.policy) (d: K.kdesign) (e: K.why) =
       else Printf.sprintf "%s: %s gets a secret: %s" (state p) name (describe params (K.KRpseudo r))
   | K.Wstore p -> Printf.sprintf "%s: the address of a store is secret" (state p)
 
+(* The position of a parameter, from 0: given by its name, or from 1. *)
+let position ~names ~arity fn x =
+  let rec index k = function [] -> None | y :: l -> if x = y then Some k else index (k + 1) l in
+  match index 0 names, int_of_string_opt x with
+  | Some k, _ -> k
+  | None, Some k when k >= 1 && k <= arity -> k - 1
+  | _ -> fail (Printf.sprintf "%s: constant time: there is no parameter %s" fn x)
+
+(* What the specification says, for the user to read: the parameters by
+   position, with their declarations in C. *)
+let describe_public ~names ~decls ~arity (sp: spec) =
+  let pub = List.map (position ~names ~arity sp.fn) sp.public in
+  let of_ b = match List.filter (fun k -> List.mem k pub = b) (List.init arity Fun.id) with
+    | [] -> "none"
+    | l -> String.concat ", " (List.map (fun k ->
+        match List.nth_opt decls k with Some d -> Printf.sprintf "%d (%s)" (k + 1) d | None -> string_of_int (k + 1)) l) in
+  [Printf.sprintf "%s: public parameters: %s; secret: %s" sp.fn (of_ true) (of_ false)]
+
 (* [params], [names]: the registers and the names of the parameters;
    [bases]: the registers that the CPU sets to addresses of the stack frame
    and of globals before START; [globals]: of these, those of globals, with
@@ -247,11 +265,7 @@ let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~global
   if not (K.no_fpu d) then fail (Printf.sprintf "%s: constant time: the unit has floating-point operations" sp.fn);
   if not (K.bus_ok d && K.reqs_ok d) then fail (Printf.sprintf "%s: constant time: the design cannot have a bus port" sp.fn);
   let rec index k x = function [] -> None | y :: l -> if x = y then Some k else index (k + 1) x l in
-  let reg x =
-    match index 0 x names, int_of_string_opt x with
-    | Some k, _ -> List.nth params k
-    | None, Some k when k >= 1 && k <= List.length params -> List.nth params (k - 1)
-    | _ -> fail (Printf.sprintf "%s: constant time: there is no parameter %s" sp.fn x) in
+  let position = position ~names ~arity:(List.length params) sp.fn in
   let names_it x (n, kind, _, g) = x = g && g <> "" || x = kind || x = string_of_int n in
   List.iter (fun x -> if not (List.exists (names_it x) services) then
       fail (Printf.sprintf "%s: constant time: there is no upcall %s" sp.fn x)) (sp.result @ sp.release);
@@ -265,14 +279,16 @@ let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~global
           u_result = List.exists (fun x -> names_it x s) sp.result; u_release = List.exists (fun x -> names_it x s) sp.release })
     | _ -> fail (Printf.sprintf "%s: constant time: bad service in the .kir" sp.fn) in
   let y0 = { K.y_svcs = List.map service services; y_keep = sp.keep; y_loads = [] } in
-  let pub = List.map pos (List.map reg sp.public @ bases) in
+  (* UrsaPublic: the registers of these parameters (UrsaStubArgs.public_same) *)
+  let pub = match K.public_regs (List.map pos params) (List.map position sp.public) (List.map pos bases) with
+    | Some l -> l | None -> fail (Printf.sprintf "%s: constant time: bad parameter" sp.fn) in
   let places = params @ List.map (fun (_, r, _) -> r) globals in
   let mem = List.concat_map (fun (x, a, b) ->
       if x <> "" && x.[0] = '&' then
         match List.filter (fun (g, _, _) -> "&" ^ g = x) globals with
         | [] -> fail (Printf.sprintf "%s: constant time: the unit gets no address %s" sp.fn x)
         | l -> List.map (fun (_, r, o) -> (Option.get (index 0 r places), a - o, b - o)) l
-      else [(Option.get (index 0 (reg x) places), a, b)]) sp.mem in
+      else [(position x, a, b)]) sp.mem in
   let declared = if mem = [] then nothing else
     fun (x, o) -> List.exists (fun (q, a, b) -> q = x && Z.leq (Z.of_int a) o && Z.leq o (Z.of_int b)) mem in
   let (c, loads) = certificate d y0 pub (List.map pos places) declared in

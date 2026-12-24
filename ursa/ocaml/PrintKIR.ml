@@ -165,14 +165,14 @@ let regions (d: kdesign) (f: RTL.coq_function) =
       (fr @ roms)
   end
 
-(* The names of the parameters of the C functions, set by the driver. *)
-let param_names : (P.t, P.t list) Hashtbl.t = Hashtbl.create 16
+(* The parameters of the C functions, names and types, set by the driver. *)
+let param_names : (P.t, (P.t * Ctypes.coq_type) list) Hashtbl.t = Hashtbl.create 16
 
 let set_params (p: Csyntax.program) =
   Hashtbl.reset param_names;
   List.iter (fun (id, gd) ->
       match gd with
-      | AST.Gfun (Ctypes.Internal f) -> Hashtbl.replace param_names id (List.map fst f.Csyntax.fn_params)
+      | AST.Gfun (Ctypes.Internal f) -> Hashtbl.replace param_names id f.Csyntax.fn_params
       | _ -> ()) p.Ctypes.prog_defs
 
 (* What the stub does at an upcall, for UrsaCT.service: kind; operands (of a
@@ -209,7 +209,8 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
   regs "params" f.RTL.fn_params;
   (match Hashtbl.find_opt param_names d.kd_name with
    | Some l when List.length l = List.length f.RTL.fn_params ->
-       fprintf oc " (param-names"; List.iter (fun x -> fprintf oc " %S" (extern_atom x)) l; fprintf oc ")\n"
+       fprintf oc " (param-names"; List.iter (fun (x, _) -> fprintf oc " %S" (extern_atom x)) l; fprintf oc ")\n";
+       fprintf oc " (param-decls"; List.iter (fun (x, t) -> fprintf oc " %S" (PrintCsyntax.name_cdecl (extern_atom x) t)) l; fprintf oc ")\n"
    | _ -> ());
   if !Ursaaux.option_hw_fast then regs "bases" (List.map fst (fst (HWFast.prologue_of f)));
   if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport then begin
