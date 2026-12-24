@@ -9,6 +9,8 @@
     ([leak]) is the same in both, for every [n].
 
     So both stop in the same cycle, or neither stops ([ct_same_end]).
+    [ct_calls]: for a sequence of calls from reset, the public inputs of the
+    calls are all that has to be the same.
     Nothing is said of what the CPU does, before START, after DONE, or
     while it serves the unit: after an UPCALL these runs stand still, so
     the theorem covers the cycles up to the first one.  [no_cpu]: there is
@@ -111,10 +113,10 @@ Hypothesis OK: ct_check d c pub = true.
 Definition together (e1 e2: kenv d) : Prop := exists p, In p c /\ prel p (V e1) (V e2).
 
 Lemma tick_together p e1 e2 xt1 xt2: bad_point d c (wires d) p = nil -> prel p (V e1) (V e2) ->
-  together (ncyc d xt1 e1) (ncyc d xt2 e2).
+  exists q, In q c /\ prel q (V (ncyc d xt1 e1)) (V (ncyc d xt2 e2)) /\ p_cmd q = cmd_none.
 Proof.
   intros B P. destruct (ct_points _ _ _ OK) as [WF _].
-  destruct (point_cycle d c p B _ _ (prel_ext p _ _ xt1 xt2 P)) as (s1 & s2 & q & K1 & K2 & IN & R). exists q. split; [exact IN|].
+  destruct (point_cycle d c p B _ _ (prel_ext p _ _ xt1 xt2 P)) as (s1 & s2 & q & K1 & K2 & IN & R & K0). exists q. split; [exact IN|]. split; [|exact K0].
   assert (X: forall xt e s, kcycle W (kd_rule d) (with_ext xt (V e)) = Some s -> krel d s (ncyc d xt e)).
   { intros xt e s K. rewrite <- kcyc_ncyc. eapply krel_cycle; [exact WF | exact K | reflexivity|].
     intros r i M. unfold with_ext. destruct r; try exact (krel_regs e _ _ M). rewrite kmap_ext in M. discriminate. }
@@ -154,7 +156,7 @@ Proof.
     destruct Pk as [-> ->], Ps as [-> ->]. destruct (p_pc p); [destruct Pn as [-> ->] | rewrite Pn]; reflexivity. }
   rewrite <- S. destruct (posted d (V e1 KRcmd) (V e1 KRstatus) (V e1 KRpc)) as [[sz nx]|] eqn:E.
   - apply (store_together p e1 e2 _ B P E).
-  - eapply tick_together; eauto.
+  - destruct (tick_together p e1 e2 xt1 xt2 B P) as (q & IN & R & _). exists q. auto.
 Qed.
 
 Lemma leak_same p e1 e2 xt1 xt2: bad_point d c (wires d) p = nil -> prel p (V e1) (V e2) -> leak d xt1 e1 = leak d xt2 e2.
@@ -223,3 +225,88 @@ Proof.
   intros OK N e K S xs n NZ. destruct (run_together d c pub OK e e xs xs) with (n := n) as (p & _ & IN & P); [constructor; auto|].
   unfold no_cpu in N. rewrite forallb_forall in N. specialize (N p (IN NZ)). destruct (P KRstatus) as [X _]. intros E. rewrite E in X. cbn [at_point] in N. rewrite <- X in N. discriminate.
 Qed.
+
+(** ** A sequence of calls
+
+    [started] asks that the last call has left the same [status] and [pc]
+    in both units.  From reset, this is so by itself: whether and where a
+    call ends depends on the public inputs of the calls only. *)
+
+Section CALLS.
+
+Variable d: kdesign.
+Variable c: list point.
+Variable pub: list positive.
+Hypothesis OK: ct_check d c pub = true.
+Notation V := (regs_of d).
+
+(** The CPU writes any pseudo-registers with any values, and then START. *)
+Definition start (e: kenv d) (ws: list (positive * Z)) : kenv d :=
+  kput d (fold_left (fun e w => kput d e (kreg_index (KRpseudo (fst w))) (snd w)) ws e) (kreg_index KRcmd) cmd_start.
+
+(** The call ends in cycle [n]: the first one at whose beginning the unit is
+    DONE, after START. *)
+Definition ends (xs: nat -> Z -> Z -> Z -> Z) (e: kenv d) (n: nat) : Prop :=
+  n <> O /\ V (nrun d xs e n) KRstatus = st_done /\ forall m, m <> O -> (m < n)%nat -> V (nrun d xs e m) KRstatus <> st_done.
+
+(** [e] is a unit after calls with these public inputs (a value for each
+    register of [pub], the last call first), and any others. *)
+Inductive after : list (positive -> Z) -> kenv d -> Prop :=
+  | after_reset: after nil (kreset d)
+  | after_call h e ws v xs n:
+      after h e -> (forall r, In r pub -> V (start e ws) (KRpseudo r) = v r) ->
+      ends xs (start e ws) n -> after (v :: h) (nrun d xs (start e ws) n).
+
+Lemma put_pseudo e p z r: match r with KRpseudo _ => False | _ => True end -> V (kput d e (kreg_index (KRpseudo p)) z) r = V e r.
+Proof.
+  intros H. pose proof (krel_put d _ _ (kreg_index (KRpseudo p)) z (krel_regs d e)) as R. rewrite (regs_krel d _ _ r R), kwrite_idx.
+  assert (K: kreg_of_widx (kreg_index (KRpseudo p)) = Some (KRpseudo p)).
+  { unfold kreg_of_widx, kreg_of_idx. unfold kreg_index.
+    repeat match goal with |- context [Z.eq_dec ?a ?b] => destruct (Z.eq_dec a b); [lia|] end.
+    destruct (Z_lt_dec 16 (16 + Zpos p)); [|lia]. do 2 f_equal. lia. }
+  rewrite K. unfold kset. destruct (kreg_eq r (KRpseudo p)) as [->|]; [contradiction|]. unfold regs_of. destruct (kmap d r); reflexivity.
+Qed.
+
+Lemma start_ctl e ws: V (start e ws) KRcmd = cmd_start /\ V (start e ws) KRstatus = V e KRstatus /\ V (start e ws) KRpc = V e KRpc.
+Proof.
+  unfold start. rewrite !(regs_put d _ KRcmd) by auto.
+  repeat match goal with |- context [kreg_eq ?a ?b] => destruct (kreg_eq a b); [try discriminate | try congruence] end.
+  split; [reflexivity|]. revert e. induction ws as [|w ws IH]; intros e; cbn [fold_left]; [auto|].
+  destruct (IH (kput d e (kreg_index (KRpseudo (fst w))) (snd w))) as [-> ->]. rewrite !put_pseudo by exact I. auto.
+Qed.
+
+Lemma start_started e1 e2 ws1 ws2: V e1 KRstatus <> st_busy -> V e1 KRstatus = V e2 KRstatus -> V e1 KRpc = V e2 KRpc ->
+  (forall r, In r pub -> V (start e1 ws1) (KRpseudo r) = V (start e2 ws2) (KRpseudo r)) -> started d pub (start e1 ws1) (start e2 ws2).
+Proof.
+  intros N S P R. destruct (start_ctl e1 ws1) as (A1 & A2 & A3), (start_ctl e2 ws2) as (B1 & B2 & B3). constructor; auto; congruence.
+Qed.
+
+(** What the calls leave in [status] and [pc]. *)
+Lemma after_same h e1: after h e1 -> forall e2, after h e2 ->
+  V e1 KRstatus <> st_busy /\ V e1 KRstatus = V e2 KRstatus /\ V e1 KRpc = V e2 KRpc.
+Proof.
+  induction 1 as [|h e1 ws1 v xs1 n1 A1 IH R1 (Z1 & D1 & M1)]; intros e2' A2.
+  - inversion A2; subst. split; [|auto]. unfold regs_of. destruct (ctl_mapped d KRstatus I) as [i M]. rewrite M.
+    unfold kreset, kenc. rewrite getenv_create, bz_kbits, (kreg_at_map d _ _ M). cbn [kinit]. rewrite Z.mod_0_l by (apply Z.pow_nonzero; lia). discriminate.
+  - inversion A2 as [|h' e2 ws2 v' xs2 n2 A2' R2 (Z2 & D2 & M2)]; subst. destruct (IH e2 A2') as (N & S & P).
+    assert (ST: started d pub (start e1 ws1) (start e2 ws2)) by (apply start_started; auto; intros r IN; rewrite R1, R2; auto).
+    pose proof (ct_same_end d c pub OK _ _ ST xs1 xs2) as E.
+    assert (n1 = n2) as <-.
+    { destruct (Nat.lt_trichotomy n1 n2) as [L|[L|L]]; [|exact L|].
+      - exfalso. apply (M2 n1 Z1 L). apply (E n1). exact D1.
+      - exfalso. apply (M1 n2 Z2 L). apply (E n2). exact D2. }
+    rewrite D1, D2. split; [discriminate|]. split; [reflexivity|].
+    exact (f_equal l_pc (ct_sound d c pub OK _ _ ST xs1 xs2 n1)).
+Qed.
+
+(** Two units after calls with the same public inputs are called again,
+    with the same public inputs: what can be seen of the call is the same.
+    Nothing is assumed of the secrets of any call, nor of the registers. *)
+Theorem ct_calls h e1 e2 ws1 ws2: after h e1 -> after h e2 ->
+  (forall r, In r pub -> V (start e1 ws1) (KRpseudo r) = V (start e2 ws2) (KRpseudo r)) ->
+  forall xs1 xs2 n, leak d (xs1 n) (nrun d xs1 (start e1 ws1) n) = leak d (xs2 n) (nrun d xs2 (start e2 ws2) n).
+Proof.
+  intros A1 A2 R. destruct (after_same h e1 A1 e2 A2) as (N & S & P). apply (ct_sound d c pub OK). apply start_started; auto.
+Qed.
+
+End CALLS.

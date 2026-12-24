@@ -421,9 +421,11 @@ Definition find_point (cmd status pc: Z) : option point :=
 Definition missing (pub: kreg -> bool) (q: point) : list kreg :=
   filter (fun r => negb (pub r)) ((if p_ret q then KRret :: nil else nil) ++ map (fun x => KRpseudo (fst x)) (PTree.elements (p_regs q))).
 
+(** (Every cycle leaves no command.) *)
 Definition covered (p: point) (C: cenv) : list why :=
   match C KRcmd, C KRstatus, C KRpc with
   | CK k, CK s, CK n =>
+      if negb (Z.eqb k cmd_none) then Wcontrol p KRcmd :: nil else
       match find_point k s n with
       | Some q => map (Wreg p n) (missing (fun r => cpub (C r)) q)
       | None => Wpoint p k s n :: nil
@@ -525,7 +527,7 @@ Proof. apply app_eq_nil in OK. destruct OK as [? X]. apply app_eq_nil in X. taut
 
 (** The rule runs, and both runs are at a point of the certificate again. *)
 Lemma point_cycle s1 s2: prel p s1 s2 ->
-  exists s1' s2' q, kcycle W (kd_rule d) s1 = Some s1' /\ kcycle W (kd_rule d) s2 = Some s2' /\ In q c /\ prel q s1' s2'.
+  exists s1' s2' q, kcycle W (kd_rule d) s1 = Some s1' /\ kcycle W (kd_rule d) s2 = Some s2' /\ In q c /\ prel q s1' s2' /\ p_cmd q = cmd_none.
 Proof.
   intros R. destruct ok_parts as (_ & B & _). unfold bad_cycle in B.
   destruct (aexec W (at_point p) nil (cinit (at_point p)) nil (kd_rule d)) as [r|l] eqn:X; [discriminate|].
@@ -533,8 +535,10 @@ Proof.
     as (o & u1 & u2 & t1 & t2 & IN & E1 & E2 & _ & _ & _ & CR & _ & _).
   unfold kcycle. rewrite E1, E2. pose proof (flat_map_nil _ _ B o IN) as CV. cbn beta in CV. unfold covered in CV.
   destruct (o_c o KRcmd) as [k| | |] eqn:Ck; try discriminate. destruct (o_c o KRstatus) as [s| | |] eqn:Cs; try discriminate.
-  destruct (o_c o KRpc) as [n| | |] eqn:Cn; try discriminate. destruct (find_point k s n) as [q|] eqn:F; [|discriminate].
+  destruct (o_c o KRpc) as [n| | |] eqn:Cn; try discriminate. destruct (Z.eqb_spec k cmd_none) as [K0|]; [|discriminate]. cbn [negb] in CV.
+  destruct (find_point k s n) as [q|] eqn:F; [|discriminate].
   apply map_eq_nil in CV. exists t1, t2, q. repeat (split; [solve [auto | apply (find_point_in _ _ _ _ F)]|]).
+  split; [|rewrite (proj1 (proj2 (find_point_in _ _ _ _ F))); exact K0].
   pose proof (CR KRcmd) as Rk. pose proof (CR KRstatus) as Rs. pose proof (CR KRpc) as Rn. unfold half in Rk, Rs, Rn.
   rewrite Ck in Rk. rewrite Cs in Rs. rewrite Cn in Rn.
   eapply to_point; [exact F | exact CV | tauto | tauto | tauto |].
