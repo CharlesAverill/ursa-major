@@ -15,7 +15,7 @@ It has one CPU, one thread, and one unit for each hardware function.
 
 | part | what it is |
 |---|---|
-| CPU | a state of CompCert's x86-64 assembly semantics: registers that hold CompCert values, and memory made of blocks |
+| CPU | a state of CompCert's assembly semantics, of x86-64 or AArch64 ([arm.md](arm.md)): registers that hold CompCert values, and memory made of blocks |
 | units | for each unit, the registers of its netlist, with those of its bus port (`pdev`) |
 | record | for the proofs only: each unit's registers when the CPU last dealt with it, as bits and as the values that they stand for (`gdev`) |
 

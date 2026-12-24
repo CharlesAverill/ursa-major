@@ -15,7 +15,7 @@ these. [models.md](models.md) says which system each theorem is about.
 
 1. **One theorem for correctness and timing of generated hardware.**
    `ursa_board_ct` ([UrsaBoardCT.v](../ursa/theories-oc/UrsaBoardCT.v)): the
-   compiled x86-64 program, next to its units' netlists, their wrappers and
+   compiled program (x86-64 or AArch64), next to its units' netlists, their wrappers and
    one flat memory, does what the CompCert C source does; and in the same
    system each call of an accepted unit looks the same on the bus in every
    clock cycle, whatever its secrets, and whatever ran before. It joins
@@ -84,7 +84,8 @@ A reviewer will say these, so the paper should say them first.
   | the same, with calls to the CPU | yes | one estimate: pays off from about 7 hashes per call. A unit that returns at each checkpoint was not compared |
   | `-fhw-memport` | no | faster than the others, and still behind software |
 
-  The A53 is not the CPU of the theorems, which is x86-64. Against an
+  The theorems hold for AArch64, the A53's instruction set, but its caches
+  and memory order are not in them ([arm.md](arm.md)). Against an
   i7-9700K the SHA-3 unit is 3× slower.
 - **Speed close to other HLS.** For the same SHA-3 source, Bambu's circuit
   is 2.3× faster, with 40% of the LUTs. Vericert takes 2.07× the
@@ -95,7 +96,9 @@ A reviewer will say these, so the paper should say them first.
   programs (counted below).
 - **A verified system on a board.** The CPU is CompCert's assembly
   semantics. The bus, the memory system, the FPU and the Verilog printer are
-  trusted, and the boards have ARM or RISC-V cores.
+  trusted. The boards have ARM or RISC-V cores: the theorems cover AArch64,
+  but the compiler that is installed for it is not yet the one that they are
+  about ([arm.md](arm.md)). For RISC-V there is no end-to-end theorem.
 - **Overlap, on-chip memory or pipelines.** While a unit runs, the CPU only
   polls. No verified unit has a memory of its own, or a pipeline.
 
@@ -122,7 +125,7 @@ timing must not depend on secrets, and not speed.
 | What does an HLS compiler do with a call to `printf`? | It refuses the program. Here the CPU does the call. All 1573 functions of the corpus compile; Vericert takes 118, though most of what it refuses is addresses and operations, not calls |
 | Isn't constant-time hardware known? | Yes: Iodine and Xenon check a similar property on Verilog, an HLS compiler of 2018 enforces one, and Parfait and Granite prove one for a processor with its program ([related-work.md](related-work.md)). New, as far as we found, is a proved checker on the output of a proved compiler, for a circuit that is proved correct against the same C |
 | Is it fast? | Mostly not. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 1.6×, also when it calls the CPU between long computations, and by 1.2× when it loads its data. Units that stream a buffer lose. Bambu's circuit for the chain is 2.3× faster than ours ([performance.md](performance.md)) |
-| Why x86-64? | That is where CompCertOC's back end is. The CPU is a parameter of the open theorem and of the whole-program circuit theorem (`ursa_open_cpu`, `ursa_circuits_cpu`), with x86-64 as the instance. An AArch64 instance needs an open version of CompCert's AArch64 back end, which we have not built. The theorems with the bus port are for x86-64 only |
+| Which CPUs? | x86-64 and AArch64. We ported CompCert's AArch64 back end to CompCertOC's open simulations, and all the theorems hold for both, `ursa_board_ct` included ([arm.md](arm.md)). The default compiler, for x86-64, is extracted from the proof. The one that is installed for AArch64 is not yet. RV64 is supported without an end-to-end theorem |
 
 Other uses of the same theorems, none of them built: running a function in
 both software and hardware and comparing, where a difference means a fault and

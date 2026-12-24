@@ -28,11 +28,12 @@ Two precise points:
   designed to show that progression (§6), so it is informative also where
   the hypothesis fails.
 
-**The evaluation and the theorems are about different CPUs.** The boards
-below have ARM or RISC-V cores, and the end-to-end theorems are for x86-64.
-So what is measured on a board, or estimated for one, says something about
-the generated circuits and their interface, and nothing about a verified
-system: no platform here has both.
+**The evaluation and the theorems are about different compilers.** The boards
+below have ARM or RISC-V cores. The end-to-end theorems are for x86-64 and
+AArch64, but the compiler that is installed for AArch64 is not yet the one
+that they are about ([arm.md](arm.md)). So what is measured on a board, or
+estimated for one, says something about the generated circuits and their
+interface, and nothing about a verified system.
 
 ## 2. Boards
 
@@ -40,9 +41,9 @@ Ursa Major's split happens at CompCert's RTL. That is after instruction
 selection, so the operations a unit has to implement are those of the CPU
 (`ursa/arch/<cpu>/HWArch.v`), but before register allocation. The CPU side
 can be any CompCert target for which that file is written, with the plain
-CompCert build (`compcert/`). The end-to-end theorems are for x86-64 only; for
-AArch64 and RV64 the units and the split are proved, and the CPU's back
-end next to them is not ([correctness.md](correctness.md)). A board needs: a hard CPU
+CompCert build (`compcert/`). The end-to-end theorems are for x86-64 and AArch64, on CompCertOC; for RV64
+the units and the split are proved, and the CPU's back end next to them is
+not ([correctness.md](correctness.md)). A board needs: a hard CPU
 that CompCert targets, FPGA fabric on the same chip (MMIO latency of tens
 of cycles, not the ≈1 µs of PCIe), Linux or bare-metal support, and a way
 to measure power.

@@ -28,21 +28,54 @@ Axioms: those of x86-64, except that `Archi.win64` is replaced by two
 parameters of CompCert for AArch64: `Archi.abi` (the standard ABI or Apple's)
 and `Asmgen.symbol_is_aligned` (an oracle, for addressing modes).
 
-## The assembly semantics (`compcertoc/aarch64/Asm.v`)
+## The assembly semantics
 
-CompCert's, with the changes that `x86/Asm.v` has:
+A reader has to believe `compcertoc/aarch64/Asm.v`. The instructions, the
+registers and what each instruction computes are CompCert's
+(`compcert/aarch64/Asm.v`), except for the points below. `diff` shows them,
+and nothing else.
 
-* a module is entered with the registers and the memory, at a function's
-  symbol, with `SP` and `X30` defined;
-* `Pret` returns to the environment if `SP` points to a block that was there
-  at the entry, and is a jump otherwise;
-* `Pfreeframe` frees from the offset of `SP`, and frees nothing if the frame
-  is empty;
-* `semantics_determinate`.
+1. **The two parts of a symbol's address.** `adrp` gives the high part, and
+   `add` or an addressing mode adds the low 12 bits. CompCert has two unknown
+   functions, `symbol_high` and `symbol_low`, and an axiom that they add up to
+   the address. Here they are defined, behind an opaque proof that such
+   functions exist, so again only the sum is known, and the axiom is gone. In
+   both, this says that the assembler and the linker compute the parts of
+   `sym+ofs` right, and that the symbol is within 4 GB. That is trusted. A
+   scaled load also needs an aligned low part, which neither semantics
+   checks. The compiler uses that mode only for symbols that
+   `symbol_is_aligned` accepts.
+2. **Return** (`Pret`). In CompCert it is a jump to the register, and the
+   program ends when the PC is null. Here a module can be called by code
+   outside it, so the semantics must say when it returns to that code: when
+   `SP` is back in a block that was there at the call. The registers and the
+   memory are the same as after the jump, and the caller gets them as they
+   are. In a whole program the caller also requires a null PC and the result
+   in `X0`, as CompCert does (`finish_asm`). `Pret` with an `SP` that is not
+   a pointer gets stuck, and in CompCert it doesn't. Compiled code never gets
+   there: that is part of what is proved, since a stuck state is a behavior
+   that goes wrong.
+3. **Freeing a frame** (`Pfreeframe`). CompCert frees bytes 0 to `sz` of the
+   block that `SP` points to. Here they are counted from `SP`'s offset, which
+   is 0 in compiled code, and an empty frame is not freed, which changes
+   nothing: there is no byte to free. On the machine it is an addition to
+   `SP` in both.
+4. **Calls out of the program.** In CompCert, a step runs a library function
+   by its specification. Here only the runtime functions and builtins are
+   such steps. A call of an external function (`EF_external`) hands the
+   registers and the memory to the environment, and gets them back. The
+   units answer their MMIO functions there. In whole programs the environment
+   does for library functions what CompCert's step does: the result in its
+   register, the caller-save registers undefined, a jump to `X30`
+   (`env_asm`).
+5. **Entry.** A module is entered at a function of its own, with any
+   registers in which `SP` and `X30` are defined. A whole program starts as in
+   CompCert (null `X30`), except that `SP` points to an empty block instead
+   of being null (`start_asm`), because of point 2.
 
-CompCert has `symbol_low` and `symbol_high` (the two parts of a symbol's
-address) as parameters, with an axiom about their sum. Here they are defined,
-opaquely, so nothing more is known of them.
+Points 2 to 5 are the changes that CompCertO made to `x86/Asm.v`, word for
+word where the CPUs agree. `Asmgen.v` is CompCert's, up to the names of two
+variables.
 
 ## Files
 

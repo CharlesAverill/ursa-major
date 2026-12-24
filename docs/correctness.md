@@ -93,10 +93,12 @@ memory a cycle is only known to do what the unit's specification says.
 **The CPU.** `cpu` (`UrsaCpu.v`) lists what these two theorems need of a CPU:
 a correct back end from RTL, an open and deterministic assembly semantics, and
 how a call, its arguments and its return look there. x86-64 and AArch64 are
-instances (`ursa/arch/<cpu>/UrsaCpuName.v`, [arm.md](arm.md)). For AArch64 the
-compiler of the theorem is not extracted yet: the one that is installed is
-built on plain CompCert. The other theorems of this section hold for AArch64
-too (`dune build @aarch64-proof`).
+instances (`ursa/arch/<cpu>/UrsaCpuName.v`, [arm.md](arm.md)). The other
+theorems of this section, with the bus port, the wrappers and constant time,
+are proved for both too (`dune build` for x86-64, `dune build @aarch64-proof`).
+The default compiler is extracted from the proof for x86-64. **The compiler
+that `dune build @aarch64` installs is not yet the one of the theorems**: it is
+the same passes on plain CompCert.
 
 The sections below are about how these are proved, for each of the two
 compilers first (`ursa_correct`, `ursa_fast_correct`, and so on).
@@ -106,7 +108,7 @@ compilers first (`ursa_correct`, `ursa_fast_correct`, and so on).
 Let `p` be a C program in which some functions are marked
 `__attribute((hardware))`. Ursa Major produces
 
-* `asm` — the software: CompCert x86-64 assembly in which each hardware
+* `asm` — the software: CompCert assembly (x86-64 or AArch64) in which each hardware
   function `f` has been replaced by a **stub**;
 * `D = [d_f ...]` — one **hardware unit** per hardware function (a KIR
   design, compiled by Kôika to circuits).
@@ -552,7 +554,7 @@ In words: the C program (after `SimplExpr`, with direct calls to the
 MMIO functions reserved) is simulated by the compiled assembly program
 running next to the generated **Kôika circuits**. An MMIO call of the
 assembly program, a call to `__ursa_mmio_*` with its arguments where the
-x86-64 calling convention puts them, is answered by the circuits: one
+calling convention puts them, is answered by the circuits: one
 Kôika `interp_cycle` per clock tick, and bus reads and writes of their
 registers. Pointers cross the bus as concrete addresses `base b + ofs` of
 the assembly program's memory. The theorem holds for every `base`.
@@ -726,7 +728,7 @@ holds because `tp` passes Allocation.
   normalize the small-integer results of calls to code compiled by other
   compilers.
 * **The other build.** `dist-3.18` is plain CompCert 3.18 with the same
-  Ursa Major passes (`ursa/theories`), for CPUs other than x86-64. The
+  Ursa Major passes (`ursa/theories`), for AArch64 and RV64. The
   end-to-end theorems are not about it; what is proved there is the split
   at the RTL level (`ursa_split_koika_correct`).
 * **AArch64 and RISC-V** (`dune build @aarch64 @riscv64`; `dist-aarch64`,
@@ -737,10 +739,11 @@ holds because `tp` passes Allocation.
   `Op.v`, and `ursa_split_koika_correct` holds for both CPUs: the split
   at the RTL level, down to the Kôika circuits, for the default units. On
   RISC-V it assumes `Archi.ptr64 = true`, since CompCert treats RV32 and
-  RV64 in one development. The rest is not proved for these CPUs: the
-  step from RTL to assembly, which would need CompCertOC's back end for
-  them, and `-fhw-fast`, whose proofs are in `ursa/theories-oc`. The
-  evidence there is testing ([fuzzing.md](fuzzing.md)).
+  RV64 in one development. For these two builds nothing more is
+  proved: not the step from RTL to assembly, nor `-fhw-fast`. The evidence
+  there is testing ([fuzzing.md](fuzzing.md)). For AArch64, both are proved
+  on CompCertOC ([arm.md](arm.md)), from which this compiler is not extracted
+  yet.
 * **`realizes`** (§2b.2): a tick of a circuit is specified only in
   memories where `base` keeps valid pointers non-null and distinct. This
   holds in every run whose allocations are apart (`UrsaLayout.v`).
@@ -1617,7 +1620,7 @@ files above have copies there):
 | `UrsaReqs.v`, `UrsaBoardFacts.v`, `UrsaBoard.v` | the CPU next to the wrappers around the netlists, and one flat memory: **`ursa_board`** | ✅ no admits, axioms checked by the build |
 | `UrsaDecode.v`, `UrsaWords.v` | the CPU and the netlists, without recorded values: **`ursa_words`** | ✅ no admits, axioms checked by the build |
 | `UrsaOpen.v` | open programs next to the circuits, every behavior: **`ursa_open_backward`** | ✅ no admits, axioms checked by the build |
-| `UrsaCpuFront.v`, `UrsaCpu.v`, `UrsaCpuWhole.v` | what the proof needs of a CPU, and x86-64 as an instance: **`ursa_open_cpu`**, **`ursa_circuits_cpu`** | ✅ no admits, axioms checked by the build |
+| `UrsaCpuFront.v`, `UrsaCpu.v`, `UrsaCpuWhole.v` | what the proof needs of a CPU; x86-64 and AArch64 are instances (`UrsaCpuName.v`): **`ursa_open_cpu`**, **`ursa_circuits_cpu`** | ✅ no admits, axioms checked by the build |
 | `UrsaCT.v`, `UrsaCTNet.v`, `UrsaCTPort.v`, `UrsaCTStart.v` | timing that does not depend on secrets: **`ct_run`**, **`ct_calls`**, `ct_wrapper`, `ct_start` | ✅ no admits, axioms checked by the build |
 | `UrsaBoardCT.v` | correctness and constant time of the same system: **`ursa_board_ct`**, `ursa_boards_ct` | ✅ no admits, axioms checked by the build |
 | `UrsaErase.v`, `UrsaBoardErase.v` | what a call leaves in the unit's registers: **`ursa_board_erase`** | ✅ no admits, axioms checked by the build |
