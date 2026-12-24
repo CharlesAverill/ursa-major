@@ -25,6 +25,9 @@ but `-fhw-memport` and its FPU ports, which are off unless asked for
 | `ursa_program` | the same, next to the units' specification | whole programs, all behaviors |
 | `ursa_timing` | the assembly next to the units' specification, for any two delays of the hardware | whole programs, all behaviors |
 | `ursa_open` | Clight, and the assembly next to the circuits | open programs, forward |
+| `ursa_open_backward` | the assembly next to the circuits, and Clight | open programs, backward |
+| `ursa_open_cpu`, `ursa_circuits_cpu` | the same, and whole programs, for any back end that fits `cpu` | any CPU |
+| `ct_run`, `ct_calls` | two runs of one unit's netlist with different secrets ([constant-time.md](constant-time.md)) | timing |
 | `ursa_linked` | the same, for two files that are linked | open programs, forward |
 | `ursa_backward` | the assembly next to the units' specification, and Clight | open programs, backward |
 
@@ -67,6 +70,24 @@ That a board's memory system does this is trusted (§6).
 systems of the proof relate to it. In whole programs, library functions don't
 call back into the program (`qsort` with a hardware comparator); `ursa_open`
 covers that.
+
+**Callbacks.** `ursa_open_backward` (`UrsaOpen.v`) says that whatever the
+assembly program and its circuits do, the source does, unless it goes wrong,
+in an environment that can call back into the program at any depth and use the
+units. It is about a module, not a whole program: in the whole-program
+theorems a library function returns without calling back. The units are
+clocked while the CPU waits, and their bus port is not in it. A clock cycle is
+the netlist's if the memory's blocks have addresses that are apart
+(`open_net`). They are, if the program is called and returned to in such
+memories and allocates where there is room (`placed_run_net`). In another
+memory a cycle is only known to do what the unit's specification says.
+
+**The CPU.** `cpu` (`UrsaCpu.v`) lists what these two theorems need of a CPU:
+a correct back end from RTL, an open and deterministic assembly semantics, and
+how a call, its arguments and its return look there. x86-64 is an instance.
+For AArch64, CompCertOC has no open back end. That is the main missing piece,
+an estimated 3000 to 4000 lines; the RTL part must also be rebuilt for its
+operations. The theorems with the bus port are for x86-64 only.
 
 The sections below are about how these are proved, for each of the two
 compilers first (`ursa_correct`, `ursa_fast_correct`, and so on).
@@ -1586,6 +1607,9 @@ files above have copies there):
 | `UrsaTheorem.v` | one theorem of each kind for every setting: **`ursa_open`**, `ursa_linked`, `ursa_backward`, `ursa_program`, **`ursa_circuits`**; `flat_memory_answers` | ✅ no admits, axioms checked by the build |
 | `UrsaReqs.v`, `UrsaBoardFacts.v`, `UrsaBoard.v` | the CPU next to the wrappers around the netlists, and one flat memory: **`ursa_board`** | ✅ no admits, axioms checked by the build |
 | `UrsaDecode.v`, `UrsaWords.v` | the CPU and the netlists, without recorded values: **`ursa_words`** | ✅ no admits, axioms checked by the build |
+| `UrsaOpen.v` | open programs next to the circuits, every behavior: **`ursa_open_backward`** | ✅ no admits, axioms checked by the build |
+| `UrsaCpuFront.v`, `UrsaCpu.v`, `UrsaCpuWhole.v` | what the proof needs of a CPU, and x86-64 as an instance: **`ursa_open_cpu`**, **`ursa_circuits_cpu`** | ✅ no admits, axioms checked by the build |
+| `UrsaCT.v`, `UrsaCTNet.v`, `UrsaCTPort.v` | timing that does not depend on secrets: **`ct_run`**, **`ct_calls`**, `ct_wrapper` | ✅ no admits, axioms checked by the build |
 | `UrsaOneMemory.v` | the hardware with one flat memory for the CPU and the units: **`ursa_one_memory`** | ✅ no admits, axioms checked by the build |
 | `UrsaRuns.v`, `UrsaMain.v` | the netlists with their ports and clock, next to the CPU: **`ursa_hardware`** (every setting, finite runs), **`ursa_hardware_endless`** (infinite runs, fair clocks) | ✅ no admits, axioms checked by the build |
 | `UrsaNoExt.v`, `UrsaClock.v` | units that run on their own clock while the CPU executes: **`ursa_free_clock`** (default compiler, finite runs) | ✅ no admits, axioms checked by the build |

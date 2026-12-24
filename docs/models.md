@@ -133,9 +133,10 @@ about whole programs of one file.
 | `product` (as `vproduct_t`, `vproduct_f`) | [UrsaDevice.v](../ursa/theories-oc/UrsaDevice.v), [UrsaFastLift.v](../ursa/theories-oc/UrsaFastLift.v) | `gproduct` without the condition that the CPU waits in a polling loop. The source side of `device_lift` |
 | `vproduct_asm` | [UrsaValues.v](../ursa/theories-oc/UrsaValues.v) | `ursa_backward` and `ursa_program`: assembly next to units on values. Deterministic, so the simulation can be turned around |
 | `vproduct`, `cproduct`, `kproduct` | [ursa/theories](../ursa/theories) | the split on plain CompCert, for AArch64 and RV64, with values, KIR and Kôika circuits. RTL, not assembly |
+| `gopen` | [UrsaOpen.v](../ursa/theories-oc/UrsaOpen.v) | `ursa_open_backward`: every behavior of an open program next to the circuits, with recorded values |
 
 What the open theorems have that `hardware` doesn't: other files, and an
 environment that calls back into the program. In `hardware` a library
 function returns without calling back, so `qsort` with a comparator in
-hardware is covered by `ursa_open` and not by `ursa_hardware`. Recursion is
-covered by both.
+hardware is covered by `ursa_open_backward` and not by `ursa_hardware`.
+Recursion is covered by both.

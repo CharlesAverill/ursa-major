@@ -159,6 +159,15 @@ if [ -f UrsaCTNet.v ]; then
   check_axioms ct_wrapper UrsaCTPort "$src/ursa/build/allowed-axioms.txt"
   fast="$fast; constant time checked"
 fi
+# Open programs, every behavior; and any CPU.
+if [ -f UrsaCpuWhole.v ]; then
+  check_axioms ursa_open_backward UrsaOpen "$work/allowed-fast.txt"
+  check_axioms ursa_open_cpu UrsaCpu "$work/allowed-fast.txt"
+  check_axioms ursa_open_x86 UrsaCpu "$work/allowed-fast.txt"
+  check_axioms ursa_circuits_cpu UrsaCpuWhole "$work/allowed-fast.txt"
+  check_axioms ursa_circuits_x86 UrsaCpuWhole "$work/allowed-fast.txt"
+  fast="$fast; open programs and any CPU checked"
+fi
 # What the units ask the CPU for.
 if [ -f UrsaNative.v ]; then
   check_axioms unit_upcall UrsaNative "$src/ursa/build/allowed-axioms.txt"
