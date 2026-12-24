@@ -16,7 +16,7 @@ but `-fhw-memport` and its FPU ports, which are off unless asked for
 
 | theorem | what it relates | about |
 |---|---|---|
-| **`ursa_words`** | CompCert C, and the assembly next to the printed netlists, with nothing else in the state: reads decode bits | whole programs, finite runs, and infinite ones with fair clocks |
+| **`ursa_words`** | CompCert C, and the assembly next to the printed netlists, without recorded values in the state: reads decode bits, and a strategy says which words are addresses | whole programs, finite runs, and infinite ones with fair clocks |
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
 | **`ursa_board`** | CompCert C, and the assembly next to the netlists in their wrappers, with one flat memory behind a bus that takes any time (`-fhw-fast`, no floating point) | whole programs, finite runs |

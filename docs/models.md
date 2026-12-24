@@ -22,7 +22,7 @@ It has one CPU, one thread, and one unit for each hardware function.
 The record is not hardware. CompCert's assembly semantics works on values
 and a circuit on bits, and the bits of a pointer are also those of an
 integer. `words` ([UrsaWords.v](../ursa/theories-oc/UrsaWords.v)) is the same
-system without it: the CPU and the netlists, and nothing else. A read decodes
+system without it: its state is the CPU and the netlists. A read decodes
 the latched bits, and a strategy says of a 64-bit word whether it is a number
 or an address, and of which block. `ursa_words` says of it what
 `ursa_hardware` and `ursa_hardware_endless` say of `hardware`.
