@@ -8,7 +8,7 @@ So nearly any C function can be marked: [evaluation.md](docs/evaluation.md) coun
 
 There is a proof that the program still does what its source does, down to the circuit's netlist.
 A circuit has no cache or branch predictor, so its timing can be proved too.
-[constant-time.md](docs/constant-time.md) describes a check that a circuit's timing doesn't depend on its secrets, for circuits that don't call the CPU.
+[constant-time.md](docs/constant-time.md) describes a check that a circuit's timing doesn't depend on its secrets, for circuits that don't call the CPU. [docs/threat-model.md](docs/threat-model.md) says against whom.
 Few functions get faster: [performance.md](docs/performance.md).
 
 [UrsaWords.v](ursa/theories-oc/UrsaWords.v) contains the main theorem: next to its hardware, the compiled program does what a well-defined source does, unless it runs out of addresses.

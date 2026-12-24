@@ -1609,7 +1609,9 @@ files above have copies there):
 | `UrsaDecode.v`, `UrsaWords.v` | the CPU and the netlists, without recorded values: **`ursa_words`** | ✅ no admits, axioms checked by the build |
 | `UrsaOpen.v` | open programs next to the circuits, every behavior: **`ursa_open_backward`** | ✅ no admits, axioms checked by the build |
 | `UrsaCpuFront.v`, `UrsaCpu.v`, `UrsaCpuWhole.v` | what the proof needs of a CPU, and x86-64 as an instance: **`ursa_open_cpu`**, **`ursa_circuits_cpu`** | ✅ no admits, axioms checked by the build |
-| `UrsaCT.v`, `UrsaCTNet.v`, `UrsaCTPort.v` | timing that does not depend on secrets: **`ct_run`**, **`ct_calls`**, `ct_wrapper` | ✅ no admits, axioms checked by the build |
+| `UrsaCT.v`, `UrsaCTNet.v`, `UrsaCTPort.v`, `UrsaCTStart.v` | timing that does not depend on secrets: **`ct_run`**, **`ct_calls`**, `ct_wrapper`, `ct_start` | ✅ no admits, axioms checked by the build |
+| `UrsaBoardCT.v` | correctness and constant time of the same system: **`ursa_board_ct`**, `ursa_boards_ct` | ✅ no admits, axioms checked by the build |
+| `UrsaErase.v`, `UrsaBoardErase.v` | what a call leaves in the unit's registers: **`ursa_board_erase`** | ✅ no admits, axioms checked by the build |
 | `UrsaOneMemory.v` | the hardware with one flat memory for the CPU and the units: **`ursa_one_memory`** | ✅ no admits, axioms checked by the build |
 | `UrsaRuns.v`, `UrsaMain.v` | the netlists with their ports and clock, next to the CPU: **`ursa_hardware`** (every setting, finite runs), **`ursa_hardware_endless`** (infinite runs, fair clocks) | ✅ no admits, axioms checked by the build |
 | `UrsaNoExt.v`, `UrsaClock.v` | units that run on their own clock while the CPU executes: **`ursa_free_clock`** (default compiler, finite runs) | ✅ no admits, axioms checked by the build |

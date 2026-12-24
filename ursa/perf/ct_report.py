@@ -5,7 +5,7 @@ import ct_study as s
 
 ASIS = ["inline", "fast", "chain16", "branches1", "nochain"]     # flags only
 SOURCE = ["libc", "novol", "novol1", "big"]                      # and small changes of the source
-ORDER = {"accepted": 0, "no leak": 1, "rejected": 2, "error": 3, "timeout": 3}
+ORDER = {"accepted": 0, "assumed": 0, "no leak": 1, "rejected": 2, "error": 3, "timeout": 3}
 
 
 def pick(x, sets):
@@ -17,7 +17,7 @@ def stage(x):
     """The first stage at which the unit is accepted, or the last verdict."""
     for name, sets in (("flags", ASIS), ("source", SOURCE), ("mem", ["mem"])):
         k = pick(x, sets)
-        if k and x[k]["verdict"] == "accepted":
+        if k and x[k]["verdict"] in ("accepted", "assumed"):
             return name, k
     k = pick(x, SOURCE + ASIS + ["mem"])
     return x[k]["verdict"], k

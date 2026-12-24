@@ -151,10 +151,13 @@ Record same_timing (i1 i2: inputs) : Prop := {
   st_ix1: in_ok i1; st_ix2: in_ok i2
 }.
 
-(** The registers of the wrapper: equal, but for the data in transit. *)
+(** The registers of the wrapper: equal, but for the data in transit, and
+    for what is left of an earlier transfer. *)
+Definition live (r: regs) : bool := negb (isst (r_fsm r) IDLE) || r_arv r || r_awv r || r_wv r.
 Record same_regs (r1 r2: regs) : Prop := {
   sr_fsm: r_fsm r1 = r_fsm r2; sr_done: r_done r1 = r_done r2; sr_busy: r_busy r1 = r_busy r2;
-  sr_cur: r_cur r1 = r_cur r2; sr_addr: r_addr r1 = r_addr r2; sr_size: r_size r1 = r_size r2; sr_second: r_second r1 = r_second r2;
+  sr_cur: r_fsm r1 = READ -> r_cur r1 = r_cur r2;
+  sr_addr: live r1 = true -> r_addr r1 = r_addr r2 /\ r_size r1 = r_size r2 /\ r_second r1 = r_second r2;
   sr_arv: r_arv r1 = r_arv r2; sr_awv: r_awv r1 = r_awv r2; sr_wv: r_wv r1 = r_wv r2
 }.
 
@@ -242,7 +245,7 @@ Lemma ctl_same s1 s2: same s1 s2 ->
   (r_fsm (s_r _ s1) = IDLE -> UrsaAdapterFsm.posted _ vw s1 = UrsaAdapterFsm.posted _ vw s2 /\ needed _ vw s1 = needed _ vw s2 /\
      v_status (vw (s_u _ s1)) = v_status (vw (s_u _ s2))).
 Proof.
-  intros [(p & e1 & e2 & B & P & _ & UN) [F D BY _ _ _ _ _ _ _] C _ _ _].
+  intros [(p & e1 & e2 & B & P & _ & UN) [F D BY _ _ _ _ _] C _ _ _].
   assert (I: r_fsm (s_r _ s1) = IDLE -> v_cmd (vw (s_u _ s1)) = v_cmd (vw (s_u _ s2)) /\ v_status (vw (s_u _ s1)) = v_status (vw (s_u _ s2)) /\
              v_pc (vw (s_u _ s1)) = v_pc (vw (s_u _ s2)) /\ v_reqs (vw (s_u _ s1)) = v_reqs (vw (s_u _ s2))).
   { intros E. rewrite E in UN. destruct UN. eapply view_same; eauto. }
@@ -438,9 +441,11 @@ Proof.
   assert (B3': isS (sl_w (s_b _ s1)) = isS (sl_w (s_b _ s2))) by (destruct (sl_w (s_b _ s1)), (sl_w (s_b _ s2)); auto; discriminate).
   assert (RV: rvalid _ i1 s1 = rvalid _ i2 s2) by (unfold rvalid; rewrite T2, B1; reflexivity).
   assert (BV: bvalid _ i1 s1 = bvalid _ i2 s2) by (unfold bvalid; rewrite T5, B2, B3'; reflexivity).
-  assert (AG: again _ s1 = again _ s2) by (unfold again; rewrite (sr_addr _ _ SR), (sr_size _ _ SR), (sr_second _ _ SR); reflexivity).
-  cbn [cy step s_r]. unfold regs_next. rewrite (no_wr i1 s1 W1), (no_wr i2 s2 W2), <- RV, <- BV, <- AG, <- RN, <- T1, <- T3, <- T4.
-  destruct SR as [F D BY CU AD SZ SE AR AW WV]. rewrite <- F.
+  assert (AG: r_fsm (s_r _ s1) <> IDLE -> again _ s1 = again _ s2).
+  { intros N. destruct (sr_addr _ _ SR) as (E1 & E2 & E3); [|unfold again; rewrite E1, E2, E3; reflexivity].
+    unfold live, isst. destruct (state_eq _ IDLE); [contradiction | reflexivity]. }
+  cbn [cy step s_r]. unfold regs_next. rewrite (no_wr i1 s1 W1), (no_wr i2 s2 W2), <- RV, <- BV, <- RN, <- T1, <- T3, <- T4.
+  destruct SR as [F D BY CU AD AR AW WV]. rewrite <- F.
   destruct (r_fsm (s_r _ s1)) eqn:FS.
   - destruct (ID eq_refl) as (<- & <- & <-). destruct (UrsaAdapterFsm.posted _ vw s1) eqn:PO.
     + destruct UN as [R1 R2]. destruct (view_same p _ _ _ _ B P R1 R2) as (_ & _ & VP & _).
@@ -450,23 +455,32 @@ Proof.
       { cbn [uview_of v_ret]. rewrite (stB_regs _ e1 KRret R1 eq_refl), (stB_regs _ e2 KRret R2 eq_refl).
         assert (UD: exists x, stored e1 = Some x) by exact (posted_stored s1 p e1 e2 B P BC R1 PO).
         destruct UD as [x X]. exact (proj1 (store_together d y c p e1 e2 x B P X)). }
-      rewrite AD', SZ'. constructor; flds; auto.
-    + destruct (run _ vw reread s1); [|constructor; congruence].
-      destruct (needed _ vw s1) as [[[k n] a]|]; constructor; flds; auto.
-  - destruct (rvalid _ i1 s1); [destruct (again _ s1)|]; constructor; flds; try congruence; rewrite ?AR, ?D, ?CU; reflexivity.
-  - destruct (bvalid _ i1 s1); [destruct (again _ s1)|]; constructor; flds; try congruence; rewrite ?AW, ?WV; reflexivity.
-  - constructor; flds; auto.
-  - constructor; flds; auto.
+      rewrite AD', SZ'. constructor; flds; auto. discriminate.
+    + destruct (run _ vw reread s1); [|constructor; auto; congruence].
+      destruct (needed _ vw s1) as [[[k n] a]|]; constructor; flds; auto; try discriminate.
+      unfold live. flds. intros LV. apply AD. unfold live. rewrite FS. exact LV.
+  - rewrite <- (AG ltac:(discriminate)). destruct (AD ltac:(unfold live; rewrite FS; reflexivity)) as (A1 & A2 & A3). specialize (CU eq_refl).
+    destruct (rvalid _ i1 s1); [destruct (again _ s1)|]; constructor; flds; auto; rewrite ?AR, ?D, ?CU; auto; discriminate.
+  - rewrite <- (AG ltac:(discriminate)). destruct (AD ltac:(unfold live; rewrite FS; reflexivity)) as (A1 & A2 & A3).
+    destruct (bvalid _ i1 s1); [destruct (again _ s1)|]; constructor; flds; auto; rewrite ?AW, ?WV; auto; discriminate.
+  - destruct (AD ltac:(unfold live; rewrite FS; reflexivity)) as (A1 & A2 & A3). constructor; flds; auto; discriminate.
+  - destruct (AD ltac:(unfold live; rewrite FS; reflexivity)) as (A1 & A2 & A3). constructor; flds; auto; discriminate.
 Qed.
 
 Lemma bus_step i1 i2 s1 s2: same s1 s2 -> same_timing i1 i2 -> same_slave (s_b _ (cy i1 s1)) (s_b _ (cy i2 s2)).
 Proof.
-  intros [_ SR _ (B1 & B2 & B3) _ _] [T1 T2 T3 T4 T5 _ _ _ _ _ _]. destruct SR as [F D BY CU AD SZ SE AR AW WV].
+  intros [_ SR _ (B1 & B2 & B3) _ _] [T1 T2 T3 T4 T5 _ _ _ _ _ _]. destruct SR as [F D BY CU AD AR AW WV].
   assert (B3': isS (sl_w (s_b _ s1)) = isS (sl_w (s_b _ s2))) by (destruct (sl_w (s_b _ s1)), (sl_w (s_b _ s2)); auto; discriminate).
   assert (RD: rdone _ i1 s1 = rdone _ i2 s2) by (unfold rdone, rvalid; rewrite T2, B1, F; reflexivity).
   assert (BD: bdone _ i1 s1 = bdone _ i2 s2) by (unfold bdone, bvalid; rewrite T5, B2, B3', F; reflexivity).
-  unfold same_slave. cbn [cy step s_b]. unfold slave_next, word. rewrite RD, BD, T1, T3, T4, AR, AW, WV, AD, SZ, SE, B1, B2. cbn [sl_rd sl_aw sl_w].
-  repeat (split; [reflexivity|]). destruct (r_wv (s_r _ s2) && i_wready i2); [reflexivity|]. destruct (bdone _ i2 s2); [reflexivity | exact B3].
+  unfold same_slave. cbn [cy step s_b]. unfold slave_next, word. rewrite RD, BD, T1, T3, T4, B1, B2. cbn [sl_rd sl_aw sl_w].
+  assert (LV: r_arv (s_r _ s1) = true \/ r_awv (s_r _ s1) = true \/ r_wv (s_r _ s1) = true -> live (s_r _ s1) = true).
+  { unfold live. intros [-> |[-> | ->]]; rewrite ?orb_true_r; reflexivity. }
+  rewrite <- AR, <- AW, <- WV.
+  split; [destruct (r_arv (s_r _ s1)); [destruct (AD (LV ltac:(auto))) as (-> & _ & ->)|]; reflexivity|].
+  split; [destruct (r_awv (s_r _ s1)); [destruct (AD (LV ltac:(auto))) as (-> & _ & ->)|]; reflexivity|].
+  destruct (r_wv (s_r _ s1)); cbn [andb]; [destruct (i_wready i2); [destruct (AD (LV ltac:(auto))) as (-> & -> & ->); reflexivity|]|];
+    (destruct (bdone _ i2 s2); [reflexivity | exact B3]).
 Qed.
 
 Lemma cpu_step i1 i2 s1 s2: same s1 s2 -> same_timing i1 i2 -> s_c _ (cy i1 s1) = s_c _ (cy i2 s2).
@@ -539,6 +553,21 @@ Proof.
   intros BY S0. exfalso. apply (BU BY). rewrite (proj1 (P KRstatus)). exact S0.
 Qed.
 
+(** What can be seen of it. *)
+Lemma same_seen s1 s2: same s1 s2 -> seen d s1 reread = seen d s2 reread.
+Proof.
+  intros SM. destruct (ctl_same _ _ SM) as (_ & _ & CE & _). pose proof (sm_status _ _ SM) as L. pose proof (sm_cpu _ _ SM) as C.
+  destruct (sm_regs _ _ SM) as [F D BY CU AD AR AW WV].
+  assert (LV: r_arv (s_r _ s1) = true \/ r_awv (s_r _ s1) = true \/ r_wv (s_r _ s1) = true -> live (s_r _ s1) = true).
+  { unfold live. intros [-> |[-> | ->]]; rewrite ?orb_true_r; reflexivity. }
+  unfold seen, word. rewrite CE, <- F, <- AR, <- AW, <- WV, <- C. f_equal.
+  - destruct (r_arv (s_r _ s1)); [destruct (AD (LV ltac:(auto))) as (-> & _ & ->)|]; reflexivity.
+  - destruct (r_awv (s_r _ s1)); [destruct (AD (LV ltac:(auto))) as (-> & _ & ->)|]; reflexivity.
+  - destruct (r_wv (s_r _ s1)); [destruct (AD (LV ltac:(auto))) as (-> & -> & ->)|]; reflexivity.
+  - destruct (c_reading (s_c _ s1)) eqn:RE; [|reflexivity]. destruct (Z.eqb_spec (c_idx (s_c _ s1)) (kreg_index KRstatus)) as [J|]; [|reflexivity].
+    cbn [andb]. rewrite (L eq_refl J). reflexivity.
+Qed.
+
 (** Two runs of the wrapper, on any memories, whose bus has the same
     timing: what can be seen of a clock cycle is the same. *)
 Theorem ct_wrapper s1 s2 inp1 inp2: wrapped s1 s2 -> (forall n, same_timing (inp1 n) (inp2 n)) ->
@@ -546,15 +575,8 @@ Theorem ct_wrapper s1 s2 inp1 inp2: wrapped s1 s2 -> (forall n, same_timing (inp
   let st2 := steps U (ucyc_of d) vw (kd_stores d) hold reread inp2 s2 in
   forall n, (forall m, (m < n)%nat -> same_data (st1 m) (st2 m)) -> seen d (st1 n) reread = seen d (st2 n) reread.
 Proof.
-  intros WR T st1' st2' n SD.
-  assert (SM: same (st1' n) (st2' n)).
-  { induction n as [|n IH]; [exact (wrapped_same _ _ WR)|]. exact (same_step _ _ _ _ (IH (fun m L => SD m (Nat.lt_lt_succ_r _ _ L))) (T n) (SD n (Nat.lt_succ_diag_r n))). }
-  set (st1 := st1' n) in *. set (st2 := st2' n) in *.
-  destruct (ctl_same _ _ SM) as (_ & _ & CE & _). pose proof (sm_status _ _ SM) as L. pose proof (sm_cpu _ _ SM) as C.
-  destruct (sm_regs _ _ SM) as [F D BY CU AD SZ SE AR AW WV].
-  unfold seen, word. rewrite CE, F, AR, AW, WV, AD, SZ, SE. rewrite <- C. f_equal.
-  destruct (c_reading (s_c _ st1)) eqn:RE; [|reflexivity]. destruct (Z.eqb_spec (c_idx (s_c _ st1)) (kreg_index KRstatus)) as [J|]; [|reflexivity].
-  cbn [andb]. rewrite (L eq_refl J). reflexivity.
+  intros WR T st1 st2 n SD. apply same_seen.
+  induction n as [|n IH]; [exact (wrapped_same _ _ WR)|]. exact (same_step _ _ _ _ (IH (fun m L => SD m (Nat.lt_lt_succ_r _ _ L))) (T n) (SD n (Nat.lt_succ_diag_r n))).
 Qed.
 
 End DESIGN.

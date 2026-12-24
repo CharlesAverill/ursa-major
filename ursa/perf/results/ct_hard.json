@@ -12,7 +12,8 @@
    "right",
    "right"
   ],
-  "verdict": "accepted (197 states)"
+  "verdict": "accepted (197 states)",
+  "yosys": "-6 $0\\status[1:0]\n    41/41: $0\\cmd[1:0]\n\n4.4.8. Executing PROC_DLATCH pass (convert process syncs to latches).\nterminate called after throwing an instance of 'std::bad_alloc'\n  what():  std::bad_alloc\n"
  },
  "mlkem-dec": {
   "calls": 3,
@@ -28,7 +29,8 @@
    "right",
    "right"
   ],
-  "verdict": "accepted (199 states)"
+  "verdict": "accepted (199 states)",
+  "yosys": "-6 $0\\status[1:0]\n    26/26: $0\\cmd[1:0]\n\n4.4.8. Executing PROC_DLATCH pass (convert process syncs to latches).\nterminate called after throwing an instance of 'std::bad_alloc'\n  what():  std::bad_alloc\n"
  },
  "x25519-bear": {
   "calls": 3,

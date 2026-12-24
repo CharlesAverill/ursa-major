@@ -92,7 +92,7 @@ Fixpoint chain0 (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (sme
   | Ireturn o =>
       let e := match o with Some r => subst env (rd r) | None => KEconst 64 0 end in
       (* [pc] names the return, as in the one-step unit *)
-      (flush0 env (KAseq (goto pcw n) (KAseq (KAwrite KRret e) (set_status st_done))), nil)
+      (flush0 (last_env opts f None env) (KAseq (goto pcw n) (KAseq (KAwrite KRret e) (set_status st_done))), nil)
   | Istore ch a args src s =>
       match mem_addr opts a args with
       | Some ea =>

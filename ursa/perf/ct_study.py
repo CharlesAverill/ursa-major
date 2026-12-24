@@ -129,8 +129,7 @@ def sh(cmd, cwd, timeout=TIMEOUT, env=None, mem_gb=5):
         return p.returncode, out.decode(errors="replace")
     except subprocess.TimeoutExpired:
         os.killpg(p.pid, signal.SIGKILL)
-        p.communicate()
-        return "timeout", ""
+        return "timeout", p.communicate()[0].decode(errors="replace")
 
 
 def source(c, main, setting):
@@ -166,7 +165,7 @@ def check(c, setting, work):
         r.update(verdict="error", msg=out.strip()[-400:])
     else:
         r["msg"] = m.group(1)[:600]
-        r["verdict"] = "accepted" if m.group(1).startswith("accepted") else "no leak" if m.group(1).startswith("no leak") else "rejected"
+        r["verdict"] = "assumed" if "under an assumption" in m.group(1) else "accepted" if m.group(1).startswith("accepted") else "no leak" if m.group(1).startswith("no leak") else "rejected"
         if (rc == 0) != (r["verdict"] != "rejected"):
             r = dict(r, verdict="error", msg="exit code %s: %s" % (rc, m.group(1)))
     return r
@@ -224,11 +223,11 @@ def sample(c, setting, runs, work):
     elif os.path.exists(os.path.join(LIBS, c["root"] + ".a")):
         what += [os.path.join(LIBS, c["root"] + ".a")]
     what += ["-Wl,-z,muldefs"]
-    rc, out = sh(command(c, setting, what), work, env=env)
+    rc, out = sh(command(c, setting, what), work, env=env, timeout=1800)
     if rc != 0:
-        return {"error": "build: " + out.strip()[-400:] if rc != "timeout" else "build: timeout"}
-    rc, out = sh(["./t"], work, timeout=600)
-    ls = [l.split()[1:] for l in out.splitlines() if l.startswith("CT ")]
+        return {"error": "build: " + (out.strip()[-400:] if rc != "timeout" else "timeout")}
+    rc, out = sh(["./t"], work, timeout=900)      # what it has done by then is kept
+    ls = [l.split()[1:] for l in out.splitlines() if l.startswith("CT ") and len(l.split()) == 7]
     if not ls:
         return {"error": "run: %s %s" % (rc, out[-200:])}
     cyc = [int(l[0]) for l in ls]
@@ -245,7 +244,7 @@ def best(c, res):
     """The setting whose verdict is reported: the first that accepts, or else
     the first without a leak, or else `inline`."""
     vs = res.get(c["name"], {}).get("check", {})
-    for want in ("accepted", "no leak"):
+    for want in ("accepted", "assumed", "no leak"):
         for s in SETTINGS:
             if vs.get(s, {}).get("verdict") == want:
                 return s

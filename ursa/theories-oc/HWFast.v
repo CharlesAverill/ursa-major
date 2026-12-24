@@ -55,8 +55,9 @@ Record options : Type := mkoptions {
   o_sports: nat;     (**r store ports (stores per cycle); >= 1 with [o_memport] *)
   o_partition: nat;  (**r frames of up to this many slots become registers (0: off) *)
   o_hwinline: bool;  (**r callees are inlined into hardware functions (HWInline) *)
-  o_ext: bool        (**r loads and floating-point operations are requests to the adapter,
+  o_ext: bool;       (**r loads and floating-point operations are requests to the adapter,
                           answered within the cycle ([KEext]) *)
+  o_erase: bool      (**r the unit clears its registers when a call ends *)
 }.
 
 (** * Memory port registers *)
@@ -570,6 +571,14 @@ Definition slot_write (env: PTree.t kexpr) (fp: fpart) (x: Z + kexpr) (v: kexpr)
             (List.seq 0 (Nat.pow 2 (fpp_bits fp))) env)
   end.
 
+(** What the last cycle of a call writes to the pseudo-registers.  Nobody
+    reads them after it ([UrsaXtick.xtick_return]).  With [o_erase], 0, so
+    that nothing of the call is left there; without, as in other cycles. *)
+Definition last_env (p: option fpart) (env: PTree.t kexpr) : PTree.t kexpr :=
+  if o_erase opts
+  then List.fold_left (fun t r => PTree.set r (KEconst 64 0) t) (used_regs f ++ part_regs p) (PTree.empty _)
+  else env.
+
 (** [chain fuel first env cd nb smem pend key n]: the rest of a block,
     from [n].  [env] maps the registers written so far in this cycle to
     their new value (expressions over the registers at the beginning of
@@ -668,7 +677,7 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
       | nil =>
           let e := match o with Some r => subst env (rd r) | None => KEconst 64 0 end in
           (* [pc] names the return, as in the one-step unit *)
-          (flush env (KAseq (goto n) (KAseq (KAwrite KRret e) (set_status st_done))), nil, key)
+          (flush (last_env part env) (KAseq (goto n) (KAseq (KAwrite KRret e) (set_status st_done))), nil, key)
       | _ => stop
       end
   | Istore ch a args src s =>

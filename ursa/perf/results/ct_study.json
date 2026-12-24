@@ -46,6 +46,28 @@
     "sec": 0.1,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     153,
+     153
+    ],
+    "exit": 0,
+    "loads": [
+     220
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     16
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/aes_ct64_encrypt": {
@@ -95,6 +117,28 @@
     "sec": 0.7,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     917,
+     917
+    ],
+    "exit": 0,
+    "loads": [
+     408
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     320
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/aes_ct_ctr_run": {
@@ -132,7 +176,7 @@
    "mem": {
     "msg": "accepted (281 states), assuming that 2 loads get public data (ctx+248), in states 821, 1040",
     "sec": 1.1,
-    "verdict": "accepted"
+    "verdict": "assumed"
    },
    "nochain": {
     "msg": "rejected: state 1031: the next state depends on a secret: register x209",
@@ -148,6 +192,28 @@
     "msg": "rejected: state 1034: the address of a load (4 bytes) depends on a secret: register x209",
     "sec": 0.4,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     2285,
+     2285
+    ],
+    "exit": 0,
+    "loads": [
+     802
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     822
+    ],
+    "traces": 1
    }
   }
  },
@@ -198,6 +264,28 @@
     "sec": 0.8,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1414,
+     1414
+    ],
+    "exit": 0,
+    "loads": [
+     548
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     480
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/aes_ct_encrypt": {
@@ -246,6 +334,28 @@
     "msg": "accepted (197 states)",
     "sec": 0.7,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     917,
+     917
+    ],
+    "exit": 0,
+    "loads": [
+     408
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     320
+    ],
+    "traces": 1
    }
   }
  },
@@ -296,6 +406,28 @@
     "sec": 1.2,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1445,
+     1445
+    ],
+    "exit": 0,
+    "loads": [
+     486
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     556
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/aes_ct_sbox": {
@@ -344,6 +476,28 @@
     "msg": "accepted (33 states)",
     "sec": 0.2,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     25,
+     25
+    ],
+    "exit": 0,
+    "loads": [
+     8
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     8
+    ],
+    "traces": 1
    }
   }
  },
@@ -394,6 +548,28 @@
     "sec": 0.1,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 395,
+    "calls": 400,
+    "cycles": [
+     217,
+     217
+    ],
+    "exit": 0,
+    "loads": [
+     146
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     44
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/aes_small_encrypt": {
@@ -442,6 +618,28 @@
     "msg": "rejected: state 241: the address of a load (1 bytes) depends on a secret: register x159",
     "sec": 0.1,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     1700,
+     1700
+    ],
+    "exit": 0,
+    "loads": [
+     836
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     632
+    ],
+    "traces": 1
    }
   }
  },
@@ -492,6 +690,28 @@
     "sec": 6.3,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     640380,
+     640380
+    ],
+    "exit": 0,
+    "loads": [
+     244017
+    ],
+    "setting": "inline",
+    "stops": [
+     10
+    ],
+    "stores": [
+     213542
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/ccopy": {
@@ -540,6 +760,28 @@
     "msg": "accepted (6 states)",
     "sec": 0.1,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     122,
+     122
+    ],
+    "exit": 0,
+    "loads": [
+     80
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     40
+    ],
+    "traces": 1
    }
   }
  },
@@ -590,6 +832,28 @@
     "sec": 0.4,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1407,
+     1407
+    ],
+    "exit": 0,
+    "loads": [
+     593
+    ],
+    "setting": "inline",
+    "stops": [
+     6
+    ],
+    "stores": [
+     465
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/des_ct_block": {
@@ -638,6 +902,28 @@
     "msg": "accepted (61 states)",
     "sec": 0.5,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     167,
+     167
+    ],
+    "exit": 0,
+    "loads": [
+     108
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     13
+    ],
+    "traces": 1
    }
   }
  },
@@ -688,6 +974,28 @@
     "sec": 0.1,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     151,
+     151
+    ],
+    "exit": 0,
+    "loads": [
+     172
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     13
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/divrem": {
@@ -736,6 +1044,28 @@
     "msg": "accepted (12 states)",
     "sec": 0.1,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     52,
+     52
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     1
+    ],
+    "traces": 1
    }
   }
  },
@@ -786,6 +1116,28 @@
     "sec": 0.7,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     557,
+     557
+    ],
+    "exit": 0,
+    "loads": [
+     252
+    ],
+    "setting": "inline",
+    "stops": [
+     5
+    ],
+    "stores": [
+     192
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/ghash_ctmul32": {
@@ -834,6 +1186,28 @@
     "msg": "accepted (345 states)",
     "sec": 0.9,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     825,
+     825
+    ],
+    "exit": 0,
+    "loads": [
+     318
+    ],
+    "setting": "inline",
+    "stops": [
+     5
+    ],
+    "stores": [
+     268
+    ],
+    "traces": 1
    }
   }
  },
@@ -884,6 +1258,28 @@
     "sec": 0.8,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     136,
+     136
+    ],
+    "exit": 0,
+    "loads": [
+     80
+    ],
+    "setting": "inline",
+    "stops": [
+     2
+    ],
+    "stores": [
+     16
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/i15_montymul": {
@@ -921,7 +1317,7 @@
    "mem": {
     "msg": "accepted (56 states), assuming that 6 loads get public data (m, x, y, d), in states 42, 62, 77, 157, 167, 182",
     "sec": 0.2,
-    "verdict": "accepted"
+    "verdict": "assumed"
    },
    "nochain": {
     "msg": "rejected: state 156 (stopped for the CPU): the call of memset gets a secret: register x139",
@@ -937,6 +1333,28 @@
     "msg": "rejected: state 167: the next status depends on a secret: register x19",
     "sec": 0.1,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1507,
+     1507
+    ],
+    "exit": 0,
+    "loads": [
+     989
+    ],
+    "setting": "inline",
+    "stops": [
+     1
+    ],
+    "stores": [
+     342
+    ],
+    "traces": 1
    }
   }
  },
@@ -975,7 +1393,7 @@
    "mem": {
     "msg": "accepted (7 states), assuming that 1 load gets public data (a), in state 25",
     "sec": 0.1,
-    "verdict": "accepted"
+    "verdict": "assumed"
    },
    "nochain": {
     "msg": "rejected: state 19: the next state depends on a secret: register x8",
@@ -991,6 +1409,28 @@
     "msg": "rejected: state 22: the address of a load (4 bytes) depends on a secret: register x15",
     "sec": 0.1,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     30,
+     30
+    ],
+    "exit": 0,
+    "loads": [
+     19
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     9
+    ],
+    "traces": 1
    }
   }
  },
@@ -1041,6 +1481,28 @@
     "sec": 0.1,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     24,
+     24
+    ],
+    "exit": 0,
+    "loads": [
+     9
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/i31_decode_mod": {
@@ -1078,7 +1540,7 @@
    "mem": {
     "msg": "accepted (27 states), assuming that 8 loads get public data (m), in states 4, 8, 9, 10, 11, 103, 104, 113",
     "sec": 0.1,
-    "verdict": "accepted"
+    "verdict": "assumed"
    },
    "nochain": {
     "msg": "rejected: state 99: the next state depends on a secret: register x95",
@@ -1094,6 +1556,28 @@
     "msg": "rejected: state 104: the next state depends on a secret: register x95",
     "sec": 0.1,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     189,
+     189
+    ],
+    "exit": 0,
+    "loads": [
+     75
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     10
+    ],
+    "traces": 1
    }
   }
  },
@@ -1132,7 +1616,7 @@
    "mem": {
     "msg": "accepted (4 states), assuming that 1 load gets public data (x), in state 14",
     "sec": 0.1,
-    "verdict": "accepted"
+    "verdict": "assumed"
    },
    "nochain": {
     "msg": "rejected: state 9: the next state depends on a secret: register x2",
@@ -1148,6 +1632,28 @@
     "msg": "rejected: state 12: the address of a load (4 bytes) depends on a secret: register x7",
     "sec": 0.1,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     12,
+     12
+    ],
+    "exit": 0,
+    "loads": [
+     10
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
    }
   }
  },
@@ -1186,7 +1692,7 @@
    "mem": {
     "msg": "accepted (212 states), assuming that 39 loads get public data (m, x, t1, t2), in states 5, 16, 35, 53, 72, 86, 206, 219, 239, 265, 284, 302, 321, 335, 455, 466, 491, 497, 525, 546, 553, 573, 580, 662, 886, 998, 1008, 1012, 1021, 1025",
     "sec": 1.5,
-    "verdict": "accepted"
+    "verdict": "assumed"
    },
    "nochain": {
     "msg": "rejected: state 61 (stopped for the CPU): the call of memcpy gets a secret: register x29",
@@ -1202,6 +1708,28 @@
     "msg": "rejected: state 1021: the address of a load (1 bytes) depends on a secret: register x31",
     "sec": 0.4,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     2046,
+     2046
+    ],
+    "exit": 0,
+    "loads": [
+     1298
+    ],
+    "setting": "inline",
+    "stops": [
+     51
+    ],
+    "stores": [
+     642
+    ],
+    "traces": 1
    }
   }
  },
@@ -1240,7 +1768,7 @@
    "mem": {
     "msg": "accepted (55 states), assuming that 6 loads get public data (m, x, y, d), in states 41, 60, 74, 194, 205, 218",
     "sec": 0.2,
-    "verdict": "accepted"
+    "verdict": "assumed"
    },
    "nochain": {
     "msg": "rejected: state 193 (stopped for the CPU): the call of memset gets a secret: register x15",
@@ -1256,6 +1784,28 @@
     "msg": "rejected: state 205: the next status depends on a secret: register x150",
     "sec": 0.1,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     478,
+     478
+    ],
+    "exit": 0,
+    "loads": [
+     309
+    ],
+    "setting": "inline",
+    "stops": [
+     1
+    ],
+    "stores": [
+     110
+    ],
+    "traces": 1
    }
   }
  },
@@ -1294,7 +1844,7 @@
    "mem": {
     "msg": "accepted (77 states), assuming that 5 loads get public data (m, x), in states 32, 52, 59, 141, 478",
     "sec": 0.3,
-    "verdict": "accepted"
+    "verdict": "assumed"
    },
    "nochain": {
     "msg": "rejected: state 443: the next status depends on a secret: register x159",
@@ -1310,6 +1860,28 @@
     "msg": "rejected: state 477: the next status depends on a secret: register x367",
     "sec": 0.1,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     155,
+     155
+    ],
+    "exit": 0,
+    "loads": [
+     63
+    ],
+    "setting": "inline",
+    "stops": [
+     1
+    ],
+    "stores": [
+     29
+    ],
+    "traces": 1
    }
   }
  },
@@ -1360,6 +1932,28 @@
     "sec": 0.4,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1092,
+     1092
+    ],
+    "exit": 0,
+    "loads": [
+     540
+    ],
+    "setting": "inline",
+    "stops": [
+     4
+    ],
+    "stores": [
+     271
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/p256_mul": {
@@ -1408,6 +2002,28 @@
     "msg": "no leak through the unit (63 states), but constant time only if the software is, which is not checked: the CPU's builtin, the call of p256_add, the call of p256_double; secrets on the CPU's stack: the call of p256_add keeps x55, x11; the call of p256_double keeps x11",
     "sec": 0.4,
     "verdict": "no leak"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     10472,
+     10472
+    ],
+    "exit": 0,
+    "loads": [
+     6920
+    ],
+    "setting": "inline",
+    "stops": [
+     46
+    ],
+    "stores": [
+     3456
+    ],
+    "traces": 1
    }
   }
  },
@@ -1458,6 +2074,28 @@
     "sec": 0.2,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     61,
+     61
+    ],
+    "exit": 0,
+    "loads": [
+     30
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     5
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/poly1305_run": {
@@ -1506,6 +2144,28 @@
     "msg": "no leak through the unit (187 states), but constant time only if the software is, which is not checked: the CPU's call",
     "sec": 1.0,
     "verdict": "no leak"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     100,
+     100
+    ],
+    "exit": 0,
+    "loads": [
+     30
+    ],
+    "setting": "inline",
+    "stops": [
+     7
+    ],
+    "stores": [
+     28
+    ],
+    "traces": 1
    }
   }
  },
@@ -1561,6 +2221,28 @@
     "sec": 0.1,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     86,
+     86
+    ],
+    "exit": 0,
+    "loads": [
+     81
+    ],
+    "setting": "inline",
+    "stops": [
+     2
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   }
   }
  },
  "bear/sha256_round": {
@@ -1609,6 +2291,28 @@
     "msg": "accepted (57 states)",
     "sec": 0.3,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     406,
+     406
+    ],
+    "exit": 0,
+    "loads": [
+     400
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     72
+    ],
+    "traces": 1
    }
   }
  },
@@ -1659,6 +2363,28 @@
     "sec": 8.6,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     1313,
+     1313
+    ],
+    "exit": 0,
+    "loads": [
+     524
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     500
+    ],
+    "traces": 1
+   }
   }
  },
  "ca/arcfour": {
@@ -1707,6 +2433,28 @@
     "msg": "rejected: state 26: the address of a load (1 bytes) depends on a secret: register x6",
     "sec": 0.0,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 394,
+    "calls": 400,
+    "cycles": [
+     242,
+     242
+    ],
+    "exit": 0,
+    "loads": [
+     96
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     72
+    ],
+    "traces": 1
    }
   }
  },
@@ -1757,6 +2505,28 @@
     "sec": 0.0,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 394,
+    "calls": 400,
+    "cycles": [
+     184,
+     184
+    ],
+    "exit": 0,
+    "loads": [
+     100
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     40
+    ],
+    "traces": 1
+   }
   }
  },
  "ca/blowfish_encrypt": {
@@ -1805,6 +2575,28 @@
     "msg": "rejected: state 384: the address of a load (4 bytes) depends on a secret: register x245",
     "sec": 0.1,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     78,
+     78
+    ],
+    "exit": 0,
+    "loads": [
+     90
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     8
+    ],
+    "traces": 1
    }
   }
  },
@@ -1855,6 +2647,28 @@
     "sec": 0.4,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     740,
+     740
+    ],
+    "exit": 0,
+    "loads": [
+     262
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     216
+    ],
+    "traces": 1
+   }
   }
  },
  "ca/md5": {
@@ -1903,6 +2717,28 @@
     "msg": "accepted (103 states)",
     "sec": 0.4,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     158,
+     158
+    ],
+    "exit": 0,
+    "loads": [
+     88
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     20
+    ],
+    "traces": 1
    }
   }
  },
@@ -1953,6 +2789,28 @@
     "sec": 0.1,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     406,
+     406
+    ],
+    "exit": 0,
+    "loads": [
+     400
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     72
+    ],
+    "traces": 1
+   }
   }
  },
  "dil/caddq": {
@@ -2001,6 +2859,28 @@
     "msg": "accepted (2 states)",
     "sec": 0.0,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     2,
+     2
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
    }
   }
  },
@@ -2051,6 +2931,28 @@
     "sec": 0.0,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     6,
+     6
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     1
+    ],
+    "traces": 1
+   }
   }
  },
  "dil/invntt": {
@@ -2099,6 +3001,28 @@
     "msg": "accepted (23 states)",
     "sec": 0.1,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     11529,
+     11529
+    ],
+    "exit": 0,
+    "loads": [
+     3583
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     3328
+    ],
+    "traces": 1
    }
   }
  },
@@ -2149,6 +3073,28 @@
     "sec": 0.0,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     2,
+     3
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 2
+   }
   }
  },
  "dil/montgomery_reduce": {
@@ -2197,6 +3143,28 @@
     "msg": "accepted (3 states)",
     "sec": 0.0,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     3,
+     3
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
    }
   }
  },
@@ -2247,6 +3215,28 @@
     "sec": 0.1,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     8457,
+     8457
+    ],
+    "exit": 0,
+    "loads": [
+     3327
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     2048
+    ],
+    "traces": 1
+   }
   }
  },
  "dil/poly_challenge": {
@@ -2295,6 +3285,30 @@
     "msg": "rejected: state 550: the address of a load (4 bytes) depends on a secret: register x3",
     "sec": 1.4,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 395,
+    "calls": 400,
+    "cycles": [
+     1469,
+     1484
+    ],
+    "exit": 0,
+    "loads": [
+     270,
+     271,
+     272
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     593
+    ],
+    "traces": 388
    }
   }
  },
@@ -2345,6 +3359,30 @@
     "sec": 0.3,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 117,
+    "calls": 400,
+    "cycles": [
+     8,
+     514
+    ],
+    "exit": 0,
+    "loads": [
+     3,
+     4,
+     5
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 117
+   }
   }
  },
  "dil/power2round": {
@@ -2393,6 +3431,28 @@
     "msg": "accepted (5 states)",
     "sec": 0.0,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     4,
+     4
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     1
+    ],
+    "traces": 1
    }
   }
  },
@@ -2443,6 +3503,28 @@
     "sec": 0.0,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     2,
+     2
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   }
   }
  },
  "dil/rej_eta": {
@@ -2491,6 +3573,32 @@
     "msg": "rejected: state 24: the next status depends on a secret: register x11",
     "sec": 0.3,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 395,
+    "calls": 400,
+    "cycles": [
+     456,
+     900
+    ],
+    "exit": 0,
+    "loads": [
+     128,
+     199,
+     203
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0,
+     222,
+     225
+    ],
+    "traces": 395
    }
   }
  },
@@ -2541,6 +3649,28 @@
     "sec": 0.0,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     4,
+     5
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 2
+   }
   }
  },
  "kyber-old/poly_compress": {
@@ -2589,6 +3719,28 @@
     "msg": "accepted (24 states)",
     "sec": 0.1,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1666,
+     1666
+    ],
+    "exit": 0,
+    "loads": [
+     512
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     384
+    ],
+    "traces": 1
    }
   }
  },
@@ -2639,6 +3791,28 @@
     "sec": 0.1,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1602,
+     1602
+    ],
+    "exit": 0,
+    "loads": [
+     512
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     288
+    ],
+    "traces": 1
+   }
   }
  },
  "kyber-old/polyvec_compress": {
@@ -2687,6 +3861,28 @@
     "msg": "rejected: state 43 (stopped for the CPU): the CPU's op gets a secret: register x47",
     "sec": 0.1,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     10370,
+     10370
+    ],
+    "exit": 0,
+    "loads": [
+     1536
+    ],
+    "setting": "inline",
+    "stops": [
+     768
+    ],
+    "stores": [
+     3264
+    ],
+    "traces": 1
    }
   }
  },
@@ -2737,6 +3933,28 @@
     "sec": 0.0,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     3,
+     3
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   }
   }
  },
  "kyber/cbd_eta2": {
@@ -2785,6 +4003,28 @@
     "msg": "accepted (10 states)",
     "sec": 0.0,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     833,
+     833
+    ],
+    "exit": 0,
+    "loads": [
+     128
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     256
+    ],
+    "traces": 1
    }
   }
  },
@@ -2835,6 +4075,28 @@
     "sec": 0.0,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     98,
+     98
+    ],
+    "exit": 0,
+    "loads": [
+     64
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     32
+    ],
+    "traces": 1
+   }
   }
  },
  "kyber/cmov_int16": {
@@ -2883,6 +4145,28 @@
     "msg": "accepted (6 states)",
     "sec": 0.0,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     5,
+     5
+    ],
+    "exit": 0,
+    "loads": [
+     1
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     1
+    ],
+    "traces": 1
    }
   }
  },
@@ -2933,6 +4217,28 @@
     "sec": 0.9,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     56925,
+     56925
+    ],
+    "exit": 0,
+    "loads": [
+     21116
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     14752
+    ],
+    "traces": 1
+   }
   }
  },
  "kyber/invntt": {
@@ -2981,6 +4287,28 @@
     "msg": "accepted (24 states)",
     "sec": 0.1,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     11016,
+     11016
+    ],
+    "exit": 0,
+    "loads": [
+     3071
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     2944
+    ],
+    "traces": 1
    }
   }
  },
@@ -3031,6 +4359,28 @@
     "sec": 0.4,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     208,
+     208
+    ],
+    "exit": 0,
+    "loads": [
+     49
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     25
+    ],
+    "traces": 1
+   }
   }
  },
  "kyber/montgomery_reduce": {
@@ -3079,6 +4429,28 @@
     "msg": "accepted (3 states)",
     "sec": 0.0,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     3,
+     3
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
    }
   }
  },
@@ -3129,6 +4501,28 @@
     "sec": 0.1,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     7304,
+     7304
+    ],
+    "exit": 0,
+    "loads": [
+     2815
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     1792
+    ],
+    "traces": 1
+   }
   }
  },
  "kyber/poly_compress": {
@@ -3177,6 +4571,28 @@
     "msg": "accepted (24 states)",
     "sec": 0.1,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1666,
+     1666
+    ],
+    "exit": 0,
+    "loads": [
+     512
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     384
+    ],
+    "traces": 1
    }
   }
  },
@@ -3227,6 +4643,28 @@
     "sec": 0.1,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1538,
+     1538
+    ],
+    "exit": 0,
+    "loads": [
+     512
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     512
+    ],
+    "traces": 1
+   }
   }
  },
  "kyber/poly_tomsg": {
@@ -3275,6 +4713,28 @@
     "msg": "accepted (13 states)",
     "sec": 0.1,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1346,
+     1346
+    ],
+    "exit": 0,
+    "loads": [
+     512
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     288
+    ],
+    "traces": 1
    }
   }
  },
@@ -3325,6 +4785,28 @@
     "sec": 0.1,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     9602,
+     9602
+    ],
+    "exit": 0,
+    "loads": [
+     1536
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     3264
+    ],
+    "traces": 1
+   }
   }
  },
  "kyber/rej_uniform": {
@@ -3373,6 +4855,32 @@
     "msg": "rejected: state 25: the next status depends on a secret: register x11",
     "sec": 0.3,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 395,
+    "calls": 400,
+    "cycles": [
+     506,
+     921
+    ],
+    "exit": 0,
+    "loads": [
+     384,
+     438,
+     441
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0,
+     249,
+     254
+    ],
+    "traces": 395
    }
   }
  },
@@ -3423,6 +4931,28 @@
     "sec": 0.0,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     66,
+     66
+    ],
+    "exit": 0,
+    "loads": [
+     128
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   }
   }
  },
  "mono/aead_lock": {
@@ -3471,6 +5001,28 @@
     "msg": "rejected: state 5061: the address of a load (1 bytes) depends on a secret: register x2175",
     "sec": 3.1,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     8,
+     8
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     3
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
    }
   }
  },
@@ -3521,6 +5073,28 @@
     "sec": 3.5,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     8,
+     8
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     3
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   }
   }
  },
  "mono/blake2b": {
@@ -3569,6 +5143,11 @@
     "msg": "no leak through the unit (2 states), but constant time only if the software is, which is not checked: the call of crypto_blake2b_keyed",
     "sec": 1.5,
     "verdict": "no leak"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "run: 0 "
    }
   }
  },
@@ -3624,6 +5203,28 @@
     "sec": 1.7,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1053,
+     1053
+    ],
+    "exit": 0,
+    "loads": [
+     377
+    ],
+    "setting": "inline",
+    "stops": [
+     3
+    ],
+    "stores": [
+     280
+    ],
+    "traces": 1
+   }
   }
  },
  "mono/chacha20_h": {
@@ -3661,7 +5262,7 @@
    "mem": {
     "msg": "accepted (112 states), assuming that 1 load gets public data (&chacha20_constant), in state 567",
     "sec": 1.6,
-    "verdict": "accepted"
+    "verdict": "assumed"
    },
    "nochain": {
     "msg": "rejected: state 552: the address of a load (1 bytes) depends on a secret: register x431",
@@ -3677,6 +5278,28 @@
     "msg": "rejected: state 564: the address of a load (1 bytes) depends on a secret: register x437",
     "sec": 1.5,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     279,
+     279
+    ],
+    "exit": 0,
+    "loads": [
+     89
+    ],
+    "setting": "inline",
+    "stops": [
+     1
+    ],
+    "stores": [
+     64
+    ],
+    "traces": 1
    }
   }
  },
@@ -3727,6 +5350,11 @@
     "sec": 23.4,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "build: cc1plus: out of memory allocating 4771176 bytes after a total of 1614516224 bytes\nccomp: error: g++ (hardware simulator) command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
+   }
   }
  },
  "mono/eddsa_mul_add": {
@@ -3752,9 +5380,9 @@
     "verdict": "no leak"
    },
    "inline": {
-    "msg": "there is no parameter r",
-    "sec": 1.4,
-    "verdict": "rejected"
+    "msg": "no leak through the unit (45 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of mod_l",
+    "sec": 1.5,
+    "verdict": "no leak"
    },
    "libc": {
     "msg": "no leak through the unit (45 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of mod_l",
@@ -3775,6 +5403,28 @@
     "msg": "accepted (159 states)",
     "sec": 1.9,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     458,
+     458
+    ],
+    "exit": 0,
+    "loads": [
+     288
+    ],
+    "setting": "inline",
+    "stops": [
+     4
+    ],
+    "stores": [
+     104
+    ],
+    "traces": 1
    }
   }
  },
@@ -3825,6 +5475,28 @@
     "sec": 1.8,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     70,
+     70
+    ],
+    "exit": 0,
+    "loads": [
+     64
+    ],
+    "setting": "inline",
+    "stops": [
+     2
+    ],
+    "stores": [
+     16
+    ],
+    "traces": 1
+   }
   }
  },
  "mono/elligator_map": {
@@ -3873,6 +5545,28 @@
     "msg": "no leak through the unit (775 states), but constant time only if the software is, which is not checked: the call of invsqrt",
     "sec": 11.8,
     "verdict": "no leak"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     694,
+     694
+    ],
+    "exit": 0,
+    "loads": [
+     220
+    ],
+    "setting": "inline",
+    "stops": [
+     8
+    ],
+    "stores": [
+     120
+    ],
+    "traces": 1
    }
   }
  },
@@ -3923,6 +5617,31 @@
     "sec": 2.0,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 2,
+    "calls": 400,
+    "cycles": [
+     146,
+     272
+    ],
+    "exit": 0,
+    "loads": [
+     72,
+     103
+    ],
+    "setting": "inline",
+    "stops": [
+     4,
+     8
+    ],
+    "stores": [
+     30,
+     61
+    ],
+    "traces": 2
+   }
   }
  },
  "mono/fe_cswap": {
@@ -3971,6 +5690,28 @@
     "msg": "accepted (82 states)",
     "sec": 1.6,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     84,
+     84
+    ],
+    "exit": 0,
+    "loads": [
+     30
+    ],
+    "setting": "inline",
+    "stops": [
+     11
+    ],
+    "stores": [
+     20
+    ],
+    "traces": 1
    }
   }
  },
@@ -4021,6 +5762,28 @@
     "sec": 2.9,
     "verdict": "no leak"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     144,
+     144
+    ],
+    "exit": 0,
+    "loads": [
+     30
+    ],
+    "setting": "inline",
+    "stops": [
+     2
+    ],
+    "stores": [
+     30
+    ],
+    "traces": 1
+   }
   }
  },
  "mono/fe_mul": {
@@ -4069,6 +5832,28 @@
     "msg": "accepted (75 states)",
     "sec": 2.0,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     65,
+     65
+    ],
+    "exit": 0,
+    "loads": [
+     20
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     10
+    ],
+    "traces": 1
    }
   }
  },
@@ -4119,6 +5904,28 @@
     "sec": 1.7,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     162,
+     162
+    ],
+    "exit": 0,
+    "loads": [
+     41
+    ],
+    "setting": "inline",
+    "stops": [
+     1
+    ],
+    "stores": [
+     62
+    ],
+    "traces": 1
+   }
   }
  },
  "mono/frombytes_vartime": {
@@ -4167,6 +5974,33 @@
     "msg": "rejected: state 1325: the address of a load (4 bytes) depends on a secret: register x3",
     "sec": 2.1,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 3,
+    "calls": 400,
+    "cycles": [
+     283,
+     442
+    ],
+    "exit": 0,
+    "loads": [
+     111,
+     152,
+     162
+    ],
+    "setting": "inline",
+    "stops": [
+     1,
+     2
+    ],
+    "stores": [
+     70,
+     90,
+     100
+    ],
+    "traces": 3
    }
   }
  },
@@ -4217,6 +6051,28 @@
     "sec": 1.6,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     191,
+     191
+    ],
+    "exit": 0,
+    "loads": [
+     155
+    ],
+    "setting": "inline",
+    "stops": [
+     1
+    ],
+    "stores": [
+     31
+    ],
+    "traces": 1
+   }
   }
  },
  "mono/scalarbase": {
@@ -4265,6 +6121,28 @@
     "msg": "no leak through the unit (45 states), but constant time only if the software is, which is not checked: the call of crypto_wipe, the call of fe_invert, the call of fe_isodd, the call of fe_mul, the call of fe_tobytes, the call of ge_scalarmult_base",
     "sec": 1.5,
     "verdict": "no leak"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     25,
+     25
+    ],
+    "exit": 0,
+    "loads": [
+     1
+    ],
+    "setting": "inline",
+    "stops": [
+     10
+    ],
+    "stores": [
+     1
+    ],
+    "traces": 1
    }
   }
  },
@@ -4315,6 +6193,28 @@
     "sec": 16.7,
     "verdict": "no leak"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     179471,
+     179471
+    ],
+    "exit": 0,
+    "loads": [
+     74267
+    ],
+    "setting": "inline",
+    "stops": [
+     521
+    ],
+    "stores": [
+     45960
+    ],
+    "traces": 1
+   }
   }
  },
  "mono/verify16": {
@@ -4363,6 +6263,28 @@
     "msg": "accepted (19 states)",
     "sec": 1.5,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     19,
+     19
+    ],
+    "exit": 0,
+    "loads": [
+     32
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
    }
   }
  },
@@ -4413,6 +6335,28 @@
     "sec": 1.5,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     35,
+     35
+    ],
+    "exit": 0,
+    "loads": [
+     64
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   }
   }
  },
  "mono/verify64": {
@@ -4461,6 +6405,28 @@
     "msg": "accepted (67 states)",
     "sec": 1.7,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     67,
+     67
+    ],
+    "exit": 0,
+    "loads": [
+     128
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
    }
   }
  },
@@ -4511,6 +6477,28 @@
     "sec": 1.4,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     202,
+     202
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     100
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   }
   }
  },
  "mono/x25519": {
@@ -4559,6 +6547,28 @@
     "msg": "no leak through the unit (20 states), but constant time only if the software is, which is not checked: the call of scalarmult",
     "sec": 1.5,
     "verdict": "no leak"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     107,
+     107
+    ],
+    "exit": 0,
+    "loads": [
+     34
+    ],
+    "setting": "inline",
+    "stops": [
+     2
+    ],
+    "stores": [
+     34
+    ],
+    "traces": 1
    }
   }
  },
@@ -4614,6 +6624,28 @@
     "sec": 0.2,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     147,
+     147
+    ],
+    "exit": 0,
+    "loads": [
+     221
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     16
+    ],
+    "traces": 1
+   }
   }
  },
  "ossl/aes_encrypt_ct": {
@@ -4651,7 +6683,7 @@
    "mem": {
     "msg": "accepted (228 states), assuming that 1 load gets public data (key+240), in state 1267",
     "sec": 0.7,
-    "verdict": "accepted"
+    "verdict": "assumed"
    },
    "nochain": {
     "msg": "rejected: state 112: the next state depends on a secret: register x7",
@@ -4667,6 +6699,28 @@
     "msg": "rejected: state 1239: the address of a load (8 bytes) depends on a secret: register x219",
     "sec": 0.4,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     729,
+     729
+    ],
+    "exit": 0,
+    "loads": [
+     361
+    ],
+    "setting": "inline",
+    "stops": [
+     61
+    ],
+    "stores": [
+     216
+    ],
+    "traces": 1
    }
   }
  },
@@ -4717,6 +6771,11 @@
     "sec": 0.2,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
+   }
   }
  },
  "ossl/bn_consttime_swap": {
@@ -4754,7 +6813,7 @@
    "mem": {
     "msg": "accepted (36 states), assuming that 5 loads get public data (a, b), in states 3, 8, 32",
     "sec": 0.2,
-    "verdict": "accepted"
+    "verdict": "assumed"
    },
    "nochain": {
     "msg": "rejected: state 94 (stopped for the CPU): the CPU's builtin gets a secret: register x7",
@@ -4770,6 +6829,11 @@
     "msg": "rejected: state 16: the address of a load (8 bytes) depends on a secret: register x29",
     "sec": 0.2,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
   }
  },
@@ -4820,6 +6884,11 @@
     "sec": 0.6,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
+   }
   }
  },
  "ossl/bn_mul_add_words": {
@@ -4869,6 +6938,11 @@
     "sec": 0.7,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
+   }
   }
  },
  "ossl/bn_num_bits_word": {
@@ -4917,6 +6991,11 @@
     "msg": "accepted (5 states)",
     "sec": 0.2,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
   }
  },
@@ -4972,6 +7051,11 @@
     "sec": 0.2,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
+   }
   }
  },
  "ossl/chacha20": {
@@ -5020,6 +7104,28 @@
     "msg": "accepted (132 states)",
     "sec": 0.3,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1400,
+     1400
+    ],
+    "exit": 0,
+    "loads": [
+     598
+    ],
+    "setting": "inline",
+    "stops": [
+     2
+    ],
+    "stores": [
+     470
+    ],
+    "traces": 1
    }
   }
  },
@@ -5070,6 +7176,28 @@
     "sec": 0.7,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     109,
+     109
+    ],
+    "exit": 0,
+    "loads": [
+     162
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     2
+    ],
+    "traces": 1
+   }
   }
  },
  "ossl/gf2m_mul_1x1": {
@@ -5118,6 +7246,11 @@
     "msg": "rejected: state 124: the address of a load (8 bytes) depends on a secret: register x135",
     "sec": 0.3,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
   }
  },
@@ -5168,6 +7301,28 @@
     "sec": 0.1,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     130,
+     130
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     64
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   }
   }
  },
  "ossl/mlkem_compress": {
@@ -5216,6 +7371,11 @@
     "msg": "accepted (5 states)",
     "sec": 0.5,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
   }
  },
@@ -5266,6 +7426,11 @@
     "sec": 0.5,
     "verdict": "accepted"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
+   }
   }
  },
  "ossl/mlkem_reduce": {
@@ -5314,6 +7479,11 @@
     "msg": "accepted (3 states)",
     "sec": 0.5,
     "verdict": "accepted"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
   }
  },
@@ -5364,6 +7534,28 @@
     "sec": 0.1,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 394,
+    "calls": 400,
+    "cycles": [
+     250,
+     250
+    ],
+    "exit": 0,
+    "loads": [
+     98
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     74
+    ],
+    "traces": 1
+   }
   }
  },
  "ossl/sm4_encrypt": {
@@ -5413,6 +7605,28 @@
     "sec": 0.4,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     145,
+     145
+    ],
+    "exit": 0,
+    "loads": [
+     176
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     16
+    ],
+    "traces": 1
+   }
   }
  },
  "ossl/x25519": {
@@ -5461,6 +7675,11 @@
     "msg": "rejected: state 200 (stopped for the CPU): the call of fe_cswap gets a secret: register x15",
     "sec": 1.5,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
   }
  },
@@ -5516,6 +7735,28 @@
     "sec": 0.4,
     "verdict": "rejected"
    }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     230,
+     230
+    ],
+    "exit": 0,
+    "loads": [
+     218
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     48
+    ],
+    "traces": 1
+   }
   }
  },
  "tiny/aes_ecb": {
@@ -5564,6 +7805,28 @@
     "msg": "rejected: state 228: the address of a load (1 bytes) depends on a secret: register x31",
     "sec": 0.3,
     "verdict": "rejected"
+   }
+  },
+  "sample": {
+   "inline (no erasing)": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     2486,
+     2486
+    ],
+    "exit": 0,
+    "loads": [
+     1116
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     600
+    ],
+    "traces": 1
    }
   }
  }

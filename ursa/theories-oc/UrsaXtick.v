@@ -62,9 +62,11 @@ Inductive xtick (opts: options) (f: function) (m: mem) : vunit -> vunit -> Prop 
       x.(vu_status) = st_busy -> f.(fn_code)!(x.(vu_pc)) = Some (Ijumptable r tbl) ->
       x.(vu_regs)#r = Vint n -> list_nth_z tbl (Int.unsigned n) = Some s ->
       xtick opts f m x (mkvunit st_busy x.(vu_cmd) s x.(vu_ret) x.(vu_regs))
+  (* what the registers hold after a call is not said: the unit can clear
+     them ([HWFast.last_env]) *)
   | xtick_return x o:
       x.(vu_status) = st_busy -> f.(fn_code)!(x.(vu_pc)) = Some (Ireturn o) ->
-      xtick opts f m x (mkvunit st_done x.(vu_cmd) x.(vu_pc) (regmap_optget o Vundef x.(vu_regs)) x.(vu_regs)).
+      xtick opts f m x (mkvunit st_done x.(vu_cmd) x.(vu_pc) (regmap_optget o Vundef x.(vu_regs)) (Regmap.init Vundef)).
 
 Lemma xtick_ranges opts f m x x':
   stub_bounds_ok f = true -> xtick opts f m x x' -> vranges f x -> vranges f x'.
