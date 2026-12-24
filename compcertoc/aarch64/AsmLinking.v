@@ -206,8 +206,8 @@ Section ASM_LINKING.
       destruct live; constructor; auto.
     Qed.
 
-    Lemma exec_load_support nb chunk m a rs rd rs' m' live:
-      exec_load se chunk m a rs rd = Next' rs' m' live ->
+    Lemma exec_load_support nb chunk tr m a rs rd rs' m' live:
+      exec_load se chunk tr a rd rs m = Next' rs' m' live ->
       Mem.sup_include nb (Mem.support m) ->
       Mem.sup_include nb (Mem.support m').
     Proof.
@@ -215,28 +215,25 @@ Section ASM_LINKING.
       intro. inv H. auto.
     Qed.
 
-    Lemma exec_load_live chunk m a rs rd rs' m' live live':
-      exec_load se chunk m a rs rd = Next' rs' m' live' ->
+    Lemma exec_load_live chunk tr m a rs rd rs' m' live live':
+      exec_load se chunk tr a rd rs m = Next' rs' m' live' ->
       option_le Bool.le live (Some live').
     Proof.
       unfold exec_load. destruct Mem.loadv; inversion 1.
       destruct live; constructor; auto.
     Qed.
 
-    Lemma exec_store_support nb chunk m a rs rd lr rs' m' live:
-      exec_store se chunk m a rs rd lr = Next' rs' m' live ->
+    Lemma exec_store_support nb chunk m a v rs rs' m' live:
+      exec_store se chunk a v rs m = Next' rs' m' live ->
       Mem.sup_include nb (Mem.support m) ->
       Mem.sup_include nb (Mem.support m').
     Proof.
-      unfold exec_store, Mem.storev.
-      destruct eval_addrmode; try discriminate.
-      destruct zle; [|discriminate].
-      destruct Mem.store eqn:Hm'; inversion 1; clear H; subst.
-      apply Mem.support_store in Hm'. rewrite Hm'. auto.
+      unfold exec_store. destruct Mem.storev eqn:Hm'; inversion 1; clear H; subst.
+      apply Mem.support_storev in Hm'. rewrite <- Hm'. auto.
     Qed.
 
-    Lemma exec_store_live chunk m a rs r1 rd rs' m' live live':
-      exec_store se chunk m a rs r1 rd = Next' rs' m' live' ->
+    Lemma exec_store_live chunk m a v rs rs' m' live live':
+      exec_store se chunk a v rs m = Next' rs' m' live' ->
       option_le Bool.le live (Some live').
     Proof.
       unfold exec_store. destruct Mem.storev; inversion 1.
@@ -273,7 +270,7 @@ Section ASM_LINKING.
         exec_instr init_sup se f instr rs m = Next' rs' m' live' /\
         match_liveness nb rs'#SP live live' /\
         Mem.sup_include nb (Mem.support m') /\
-        option_le Bool.le (inner_sp init_sup (rs' RSP)) (Some live').
+        option_le Bool.le (inner_sp init_sup rs'#SP) (Some live').
     Proof.
       intros Hnb Hm H.
       destruct instr; cbn in H |- *;
@@ -286,7 +283,7 @@ Section ASM_LINKING.
       eauto 10 using match_liveness_refl, liveness_top.
       - (* Pret *)
         rewrite Pregmap.gso by congruence.
-        pose proof (match_inner_sp nb (rs # RSP) Hnb).
+        pose proof (match_inner_sp nb (rs#SP) Hnb).
         rewrite Heqo in H. inv H. exists y.
         intuition auto. constructor. reflexivity.
       - (* Pallocframe *)
@@ -297,7 +294,7 @@ Section ASM_LINKING.
         eexists. intuition (eauto using liveness_top; extlia).
       - (* Pfreeframe *)
         assert (Mem.support m' = Mem.support m). {
-          unfold free' in Heqo1. destruct zlt; try congruence.
+          match goal with F: free' _ _ _ _ = Some _ |- _ => unfold free' in F end. destruct zlt; try congruence.
           eapply Mem.support_free; eauto.
         }
         rewrite H.
@@ -332,9 +329,9 @@ Section ASM_LINKING.
           edestruct find_funct_ptr_linkorder as (fd & Hfd & Hlo); eauto.
           destruct ef; try contradiction; inv Hlo; auto.
         }
-        replace (Pregmap.set _ _ _ RSP) with rs#SP
-          by (unfold loc_external_result, Conventions1.loc_result; change Archi.ptr64 with true; cbv iota; unfold Conventions1.loc_result_64; destruct (proj_sig_res (ef_sig ef)); reflexivity).
-        pose proof (match_inner_sp nb (rs RSP) Hnb) as NB. rewrite ISP in NB. inv NB.
+        replace (Pregmap.set _ _ _ SP) with rs#SP
+          by (unfold loc_external_result, Conventions1.loc_result; destruct (proj_sig_res (ef_sig ef)); reflexivity).
+        pose proof (match_inner_sp nb rs#SP Hnb) as NB. rewrite ISP in NB. inv NB.
         eexists. intuition eauto using exec_step_external, Some_le_def.
         apply Events.external_call_support in CALL. eauto.
     Qed.
@@ -431,7 +428,7 @@ Section ASM_LINKING.
         destruct s'0 as [nb' s'], H6 as [Hae Hnb']. inv Hae.
         exploit (match_inner_sp nb qi (rs' SP));
           eauto using match_stack_support; intro Hisp.
-        assert (exists live, inner_sp nb (rs' RSP) = Some live) as [live' Hlive']. {
+        assert (exists live, inner_sp nb rs'#SP = Some live) as [live' Hlive']. {
           destruct Hisp; try congruence; eauto.
         }
         eexists (se, _), (nb, _). repeat apply conj; auto.
@@ -467,10 +464,10 @@ Section ASM_LINKING.
         }
         inv H5.
         * constructor; eauto using Mem.sup_include_trans.
-          exploit (match_inner_sp nb bk (rs RSP)); eauto using match_stack_support. intro.
+          exploit (match_inner_sp nb bk rs#SP); eauto using match_stack_support. intro.
           destruct H; inv H9. inv H8. destruct y; congruence.
         * constructor; eauto using Mem.sup_include_trans.
-          exploit (match_inner_sp nb bk (rs RSP)); eauto using match_stack_support. intro.
+          exploit (match_inner_sp nb bk rs#SP); eauto using match_stack_support. intro.
           destruct H; inv H9. destruct H1; congruence.
     - apply well_founded_ltof.
   Qed.

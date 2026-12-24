@@ -395,6 +395,8 @@ Proof.
         let H := fresh in
         destruct x eqn:H;
         try apply Mem.support_free in H;
+        try apply Mem.support_store in H;
+        try (destruct zle; [apply Mem.support_store in H | discriminate H]);
         try apply Mem.support_storev in H;
         try apply Mem.support_alloc in H
     end;
@@ -402,7 +404,7 @@ Proof.
   try (replace (Mem.support m) with (Mem.support m') by congruence); eauto.
   - replace (Mem.support m') with (Mem.sup_incr (Mem.support m)) by congruence.
     eauto.
-  - destruct zlt.
-    + apply Mem.support_free in H1. rewrite <- H1. subst. eauto.
-    + inv H1. eauto.
+  - match goal with F: (if zlt _ _ then _ else _) = Some _ |- _ => destruct zlt end.
+    + match goal with F: Mem.free _ _ _ _ = Some _ |- _ => apply Mem.support_free in F; rewrite <- F end. subst. eauto.
+    + congruence.
 Qed.

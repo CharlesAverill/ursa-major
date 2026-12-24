@@ -1196,7 +1196,8 @@ Local Opaque mreg_type.
     eapply existsb_exists. exists r0. split. auto. eauto. congruence.
   }
   rewrite sep_swap in SEP.
-  exploit (IHl (pos1 + sz) rs1 m1); eauto. intros. rewrite RSS. eauto. right. auto.
+  assert (RSS1: forall r0, In r0 l -> rs0 r0 = rs1 r0) by (intros r0 I0; rewrite RSS by (right; exact I0); auto).
+  exploit (IHl (pos1 + sz) rs1 m1); eauto.
   intros (rs2 & m2 & A & B & C & D & E & F & G).
   exists rs2, m2.
   split. eapply star_left; eauto. constructor. exact STORE. auto. traceEq.
@@ -1204,8 +1205,8 @@ Local Opaque mreg_type.
   split. intros. apply C. unfold store_stack in STORE; eapply Mem.perm_store_1; eauto using Mem.storev_store.
   split.  eauto. split. 
   assert (agree_unused_rs rs1 rs). unfold rs1.
-  eapply agree_unused_rs_undef_regs; eauto. red. intros. eauto.
-  eapply  destroyed_by_setstack_caller_save.
+  apply (agree_unused_rs_undef_regs rs (destroyed_by_setstack ty) rs).
+  red. intros. eauto. eapply destroyed_by_setstack_caller_save.
   red. intros. rewrite E; eauto. split.
   erewrite Mem.support_storev. 2: eauto. auto.
   eapply Mem.unchanged_on_trans; eauto. eapply Mem.store_unchanged_on.
@@ -2548,7 +2549,7 @@ Proof.
     econstructor. eexact STORE. eauto.
   econstructor. eauto. eauto. eauto. eauto.
   apply agree_regs_set_slot. apply agree_regs_undef_regs. auto.
-  eapply agree_unused_rs_undef_regs; eauto.
+  eapply agree_unused_rs_undef_regs with (regs := destroyed_by_setstack ty); eauto.
   apply destroyed_by_setstack_caller_save.
   apply agree_locs_set_slot. apply agree_locs_undef_locs. auto. apply destroyed_by_setstack_caller_save. auto.
   eauto. eauto. auto.

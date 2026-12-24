@@ -329,15 +329,16 @@ Proof.
   - inv F'. econstructor; eauto; try (red; intros; congruence);
       try (erewrite <- Mem.support_free; eauto).
     + red. intros. eauto with mem.
-    + red. intros. intro. eapply Mem.perm_free_inv in H; eauto.
-      destruct H; try congruence. destruct H. subst. extlia.
+    + red. intros. intro.
+      match goal with P: Mem.perm m _ _ _ _ |- _ =>
+        eapply Mem.perm_free_inv in P; eauto; destruct P as [[-> P]|]; [extlia | congruence] end.
 Qed.
 
 Lemma support_free' m b lo hi m':
   free' m b lo hi = Some m' -> Mem.support m' = Mem.support m.
 Proof.
   unfold free'. destruct zlt; intros F.
-  - symmetry. eapply Mem.support_free; eauto.
+  - eapply Mem.support_free; eauto.
   - congruence.
 Qed.
 

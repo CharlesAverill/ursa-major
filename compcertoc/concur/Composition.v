@@ -556,7 +556,7 @@ Qed.
 Lemma inject_list_in {A: Type}:
   forall (l : list A)
     (map1 map2: A -> val) j, (forall a, In a l -> Val.inject j (map1 a) (map2 a)) ->
-                                    Val.inject_list j map1##l  map2##l.
+                                    Val.inject_list j (map map1 l) (map map2 l).
 Proof.
   induction l; intros.
   - constructor.
@@ -576,7 +576,7 @@ Proof.
     set (ls3 := make_locset mrs3 m4 sp4).
     generalize (loc_arguments_always_one sg). intro Hone.
     generalize (loc_arguments_norepet sg). intro Hnorepet.
-    assert (exists ls2, (fun p : rpair loc => Locmap.getpair p ls2) ## (loc_arguments sg) = args /\
+    assert (exists ls2, map (fun p : rpair loc => Locmap.getpair p ls2) (loc_arguments sg) = args /\
                        forall l : loc,  loc_external sg l  -> Val.inject f (ls2 l) (ls3 l)).
       { generalize dependent args.
         induction loc_arguments; cbn; intros.
@@ -617,7 +617,7 @@ Proof.
       {
         intros. inv H16. apply tailcall_possible_reg in H. inv H. eauto.
         exploit H13; eauto. intros [v4 Hl]. exists v4. split. eauto.
-        specialize (Hargsinj (S Outgoing ofs ty)). exploit Hargsinj; eauto. constructor. eauto.
+        specialize (Hargsinj (Locations.S Outgoing ofs ty)). exploit Hargsinj; eauto. constructor. eauto.
         unfold ls3. simpl. rewrite <- H0. setoid_rewrite Hl. eauto.
       }
       econstructor; eauto. subst tvf. inv H8; try congruence.
@@ -636,7 +636,7 @@ Proof.
     exists (CAnew.cajw (injpw j' m1' m4' Hm') sg rs4).
     repeat apply conj; eauto.
     + simpl. constructor; eauto.
-    + assert (exists m4'_, args_removed sg (rs4 RSP) m4' m4'_).
+    + assert (exists m4'_, args_removed sg (rs4 SP) m4' m4'_).
       {
         destruct H18 as [A [B C]].
         destruct (Z_gt_dec (size_arguments sg) 0).

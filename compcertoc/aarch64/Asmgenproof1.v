@@ -1901,7 +1901,7 @@ Proof.
   assert (exists tm', free' tm stk (Ptrofs.unsigned soff) (Ptrofs.unsigned soff + f.(fn_stacksize)) = Some tm' /\ Mem.extends m' tm')
     as (tm' & FREE' & MEXT').
   { unfold free'. destruct zlt.
-    exploit Mem.free_parallel_extends; eauto. intros (tm' & FREE' & MEXT'); eauto.
+    eapply Mem.free_parallel_extends; eauto.
     exists tm; split; auto. eapply Mem.free_left_extends; eauto. }
   unfold make_epilogue. 
   exploit (loadptr_correct XSP (fn_retaddr_ofs f)).

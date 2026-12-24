@@ -227,7 +227,7 @@ BACKEND=\
   ConstpropOp.v Constprop.v ConstpropOpproof.v \
   CSEdomain.v CombineOp.v CSE.v CombineOpproof.v \
   NeedDomain.v NeedOp.v Deadcode.v \
-  Machregs.v Locations.v Conventions1.v Conventions.v LTL.v \
+  Machregs.v Locations.v Conventions1.v Conventions.v Conventions2.v LTL.v \
   Allocation.v Allocproof.v \
   Tunneling.v \
   Linear.v Lineartyping.v \
@@ -236,7 +236,7 @@ BACKEND=\
   Debugvar.v Debugvarproof.v \
   Mach.v \
   Bounds.v Stacklayout.v Stacking.v \
-  Asm.v Asmgen.v Asmgenproof0.v Asmgenproof1.v Asmgenproof.v \
+  Asm.v PregClass.v Asmgen.v Asmgenproof0.v Asmgenproof1.v Asmgenproof.v \
   Asmrel.v AsmLinking.v \
 
 # C front-end modules (in cfrontend/)

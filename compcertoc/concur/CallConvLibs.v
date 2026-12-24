@@ -7,7 +7,7 @@ Require Import Maps Stacklayout.
 
 Require Import CallconvBig CallConvAlgebra VCompBig.
 Require Import Injp Ext.
-Require Import StackingproofC CallConv.
+Require Import StackingproofC CallConv PregClass Conventions2.
 Import GS.
 
 Section TRANS.
@@ -167,234 +167,6 @@ Proof.
 Qed.
 
 (**  Prove that the locations  [loc_arguments sg] is norepet *)
-Lemma notin_loc_arguments_win64_y : forall l x y1 y2 t,
-    y1 < y2 ->
-    ~ In (One (S Outgoing y1 t)) (loc_arguments_win64 l x y2).
-Proof.
-  induction l; intros.
-  - simpl. auto.
-  - simpl. repeat destr.
-    + intros [A|B]. inv A. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. extlia. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. extlia. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. extlia. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. extlia. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. extlia. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. extlia. eapply IHl. 2: eauto. lia.
-Qed.
-
-Lemma notin_loc_arguments_win64_x_int : forall tys r1 r2 ireg y,
-    list_nth_z int_param_regs_win64 r1 = Some ireg ->
-    r1 < r2 ->
-    ~ In (One (R ireg)) (loc_arguments_win64 tys r2 y).
-Proof.
-  induction tys; intros.
-  - simpl. auto.
-  - cbn -[list_nth_z]. repeat destr.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-Qed.
-
-Lemma notin_loc_arguments_win64_x_float : forall tys r1 r2 ireg y,
-    list_nth_z float_param_regs_win64 r1 = Some ireg ->
-    r1 < r2 ->
-    ~ In (One (R ireg)) (loc_arguments_win64 tys r2 y).
-Proof.
-    induction tys; intros.
-  - simpl. auto.
-  - cbn -[list_nth_z]. repeat destr.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-Qed.
-
-Lemma notin_loc_arguments_elf64_y : forall l x y z1 z2 t,
-    z1 < z2 ->
-    ~ In (One (S Outgoing z1 t)) (loc_arguments_elf64 l x y z2).
-Proof.
-  induction l; intros.
-  - simpl. auto.
-  - simpl. repeat destr.
-    + intros [A|B]. inv A. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. extlia. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. extlia. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. extlia. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. extlia. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. extlia. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. eapply IHl. 2: eauto. lia.
-    + intros [A|B]. inv A. extlia. eapply IHl. 2: eauto. lia.
-Qed.
-
-Lemma notin_loc_arguments_elf64_x_int : forall tys r1 r2 ireg y z,
-    list_nth_z int_param_regs_elf64 r1 = Some ireg ->
-    r1 < r2 ->
-    ~ In (One (R ireg)) (loc_arguments_elf64 tys r2 y z).
-Proof.
-  induction tys; intros.
-  - simpl. auto.
-  - cbn -[list_nth_z]. repeat destr.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-Qed.
-
-Lemma notin_loc_arguments_elf64_y_float : forall tys r1 r2 ireg x z,
-    list_nth_z float_param_regs_elf64 r1 = Some ireg ->
-    r1 < r2 ->
-    ~ In (One (R ireg)) (loc_arguments_elf64 tys x r2 z).
-Proof.
-   induction tys; intros.
-  - simpl. auto.
-  - cbn -[list_nth_z]. repeat destr.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A. simpl in *.
-       repeat destr_in H; repeat destr_in Heqo; extlia.
-       eapply IHtys. 3: eauto. eauto. lia.
-    ++ intros [A|B]. inv A.
-       eapply IHtys. 3: eauto. eauto. lia.
-Qed.
-
-Lemma loc_arguments_norepet sg:
-  list_norepet (loc_arguments sg).
-Proof.
-  unfold loc_arguments. replace Archi.ptr64 with true by reflexivity.
-  destruct Archi.win64.
-* cut (forall x y, list_norepet (loc_arguments_win64 (proj_sig_args sg) x y)).
-  - eauto.
-  - induction (proj_sig_args sg); cbn -[list_nth_z].
-    + constructor.
-    + intros x y.
-      destruct a, (list_nth_z) eqn: Hz;
-        cbn; constructor; eauto;
-        try (apply notin_loc_arguments_win64_y; lia);
-        try (eapply notin_loc_arguments_win64_x_int; try apply Hz; lia);
-      try (eapply notin_loc_arguments_win64_x_float; try apply Hz; lia).
-* cut (forall x y z, list_norepet (loc_arguments_elf64 (proj_sig_args sg) x y z)).
-  - intros. apply (H 0 0 0).
-  - induction (proj_sig_args sg); cbn -[list_nth_z].
-    + constructor.
-    + intros x y z.
-      destruct a, list_nth_z eqn: Hz; cbn; constructor; eauto;
-        try (apply notin_loc_arguments_elf64_y; lia);
-        try (eapply notin_loc_arguments_elf64_x_int; try apply Hz; lia);
-      try (eapply notin_loc_arguments_elf64_y_float; try apply Hz; lia).
-Qed.
-
 Lemma CL_trans_ext : cctrans (cc_c_locset @ locset_ext) (c_ext @ cc_c_locset).
 Proof.
   constructor.
@@ -406,7 +178,7 @@ Proof.
     + constructor; eauto. constructor. constructor.
     + generalize (loc_arguments_always_one sg). intro Hone.
       generalize (loc_arguments_norepet sg). intro Hnorepet.
-      assert (exists rs1, (fun p : rpair loc => Locmap.getpair p rs1) ## (loc_arguments sg) = vargs1 /\
+      assert (exists rs1, map (fun p : rpair loc => Locmap.getpair p rs1) (loc_arguments sg) = vargs1 /\
                        forall l : loc, loc_external sg l -> Val.inject inject_id (rs1 l) (rs l)).
       { generalize dependent vargs1.
         induction loc_arguments; cbn; intros.
@@ -520,7 +292,7 @@ Proof.
     exists (se2,(sg,(sg, (extw m1 m2 Hm)))). repeat apply conj; simpl; eauto.
     + generalize (loc_arguments_always_one sg). intro Hone.
       generalize (loc_arguments_norepet sg). intro Hnorepet.
-      assert (exists rs1, (fun p : rpair loc => Locmap.getpair p rs1) ## (loc_arguments sg) = vargs1 /\
+      assert (exists rs1, map (fun p : rpair loc => Locmap.getpair p rs1) (loc_arguments sg) = vargs1 /\
                        forall l : loc, loc_external sg l -> Val.inject inject_id (rs1 l) (rs l)).
       { generalize dependent vargs1.
         induction loc_arguments; cbn; intros.
@@ -572,7 +344,7 @@ Proof.
     + constructor; eauto. constructor; eauto. constructor; eauto.
     + generalize (loc_arguments_always_one sg). intro Hone.
       generalize (loc_arguments_norepet sg). intro Hnorepet.
-      assert (exists rs1, (fun p : rpair loc => Locmap.getpair p rs1) ## (loc_arguments sg) = vargs1 /\
+      assert (exists rs1, map (fun p : rpair loc => Locmap.getpair p rs1) (loc_arguments sg) = vargs1 /\
                        forall l : loc, loc_external sg l -> Val.inject f (rs1 l) (rs l)).
       { generalize dependent vargs1.
         induction loc_arguments; cbn; intros.
@@ -696,7 +468,7 @@ Proof.
     exists (se1,(sg,(sg,(injpw f m0 m3 Hm0)))). repeat apply conj; simpl; eauto.
     + generalize (loc_arguments_always_one sg). intro Hone.
       generalize (loc_arguments_norepet sg). intro Hnorepet.
-      assert (exists rs1, (fun p : rpair loc => Locmap.getpair p rs1) ## (loc_arguments sg) = vargs1 /\
+      assert (exists rs1, map (fun p : rpair loc => Locmap.getpair p rs1) (loc_arguments sg) = vargs1 /\
                        forall l : loc, loc_external sg l -> Val.inject f (rs1 l) (rs l)).
       { generalize dependent vargs1.
         induction loc_arguments; cbn; intros.
@@ -738,72 +510,6 @@ Qed.
 
 (** Lemmas about MA cc_mach_asm *)
 
-Inductive preg_class :=
-  | prc_pc
-  | prc_sp
-  | prc_ra 
-  | prc_preg_of (r : mreg)
-  | prc_other.
-
-Inductive preg_classify_spec : preg_class -> preg -> Prop :=
-  | prc_pc_spec : preg_classify_spec prc_pc PC
-  | prc_sp_spec : preg_classify_spec prc_sp SP
-  | prc_ra_spec : preg_classify_spec prc_ra RA
-  | prc_preg_spec m : preg_classify_spec (prc_preg_of m) (preg_of m)
-  | prc_other_spec r : preg_classify_spec prc_other r.
-
-Definition preg_classify r :=
-  match r with
-    | PC => prc_pc
-    | SP => prc_sp
-    | RA => prc_ra
-    | RAX => prc_preg_of AX
-    | RBX => prc_preg_of BX
-    | RCX => prc_preg_of CX
-    | RDX => prc_preg_of DX
-    | RSI => prc_preg_of SI
-    | RDI => prc_preg_of DI
-    | RBP => prc_preg_of BP
-    | R8 => prc_preg_of Machregs.R8
-    | R9 => prc_preg_of Machregs.R9
-    | R10 => prc_preg_of Machregs.R10
-    | R11 => prc_preg_of Machregs.R11
-    | R12 => prc_preg_of Machregs.R12
-    | R13 => prc_preg_of Machregs.R13
-    | R14 => prc_preg_of Machregs.R14
-    | R15 => prc_preg_of Machregs.R15
-    | XMM0 => prc_preg_of X0
-    | XMM1 => prc_preg_of X1
-    | XMM2 => prc_preg_of X2
-    | XMM3 => prc_preg_of X3
-    | XMM4 => prc_preg_of X4
-    | XMM5 => prc_preg_of X5
-    | XMM6 => prc_preg_of X6
-    | XMM7 => prc_preg_of X7
-    | XMM8 => prc_preg_of X8
-    | XMM9 => prc_preg_of X9
-    | XMM10 => prc_preg_of X10
-    | XMM11 => prc_preg_of X11
-    | XMM12 => prc_preg_of X12
-    | XMM13 => prc_preg_of X13
-    | XMM14 => prc_preg_of X14
-    | XMM15 => prc_preg_of X15
-    | ST0 => prc_preg_of FP0
-    | CR _ => prc_other
-  end.
-
-Lemma preg_classify_preg m:
-  preg_classify (preg_of m) = prc_preg_of m.
-Proof.
-  destruct m; auto.
-Qed.
-
-Lemma preg_classify_cases r:
-  preg_classify_spec (preg_classify r) r.
-Proof.
-  destruct r as [ | [ ] | [ ] | | | ]; constructor.
-Qed.
-
 Lemma inject_noundef_eq_trans: forall v1 v2 v1' v2' j,
     v1 = v2 -> v1 <> Vundef ->
     Val.inject j v1 v1' -> Val.inject j v2 v2' ->
@@ -833,7 +539,7 @@ Proof.
     + constructor; eauto. constructor. constructor; eauto.
     + exists (rs2, m1). split.
       replace vf1 with rs2 # PC by reflexivity.
-      replace sp1 with rs2 # RSP by reflexivity.
+      replace sp1 with rs2 # SP by reflexivity.
       replace ra1 with rs2 # RA by reflexivity.
       econstructor; eauto.
       unfold rs2. simpl. inv H3. inv H15; try congruence.
@@ -873,7 +579,7 @@ Proof.
       inv H5. congruence. intros. rewrite H7. eauto.
       econstructor; eauto.
       generalize (H8 PC). intro. inv H9; congruence.
-      generalize (H8 RSP). intro. inv H5. inv H9; try congruence. constructor.
+      generalize (H8 SP). intro. inv H5. inv H9; try congruence. constructor.
       eapply Mem.valid_block_inject_2; eauto.
       generalize (H8 RA). intro. inv H9; congruence.
     + intros r1 r2 [a b] AC1 Hr. simpl in AC1. destruct AC1.
@@ -920,12 +626,12 @@ Proof.
     exists (se2,(injpw f m1 m2 Hm,(rs3,Mem.support m2))).
     repeat apply conj; eauto.
     + constructor; eauto. constructor; eauto. constructor.
-    + exists (mq rs3#PC rs3#RSP rs3#RA (fun m => rs3 (preg_of m)) m2). split.
+    + exists (mq rs3#PC rs3#SP rs3#RA (fun m => rs3 (preg_of m)) m2). split.
       econstructor; eauto. inv H3. congruence. simpl.
       intros. rewrite H5. eauto. constructor.
       econstructor.
       generalize (H6 PC). intro. inv H7; congruence.
-      generalize (H6 RSP). intro. inv H3. inv H7; try congruence. constructor.
+      generalize (H6 SP). intro. inv H3. inv H7; try congruence. constructor.
       eapply Mem.valid_block_inject_2; eauto.
       generalize (H6 RA). intro. inv H7; congruence. reflexivity.
     + intros. destruct wp1 as [wp1 a]. simpl in a, wp1.
@@ -972,7 +678,7 @@ Proof.
     + constructor; eauto. constructor; eauto. constructor; eauto.
          + exists (rs2, m1). split.
       replace vf1 with rs2 # PC by reflexivity.
-      replace sp1 with rs2 # RSP by reflexivity.
+      replace sp1 with rs2 # SP by reflexivity.
       replace ra1 with rs2 # RA by reflexivity.
       econstructor; eauto. 
       unfold rs2. simpl. inv H21. inv H7; try congruence.
@@ -1022,7 +728,7 @@ Proof.
     + constructor; eauto. constructor. constructor; eauto.
     + exists (rs2, m1). split.
       replace vf1 with rs2 # PC by reflexivity.
-      replace sp1 with rs2 # RSP by reflexivity.
+      replace sp1 with rs2 # SP by reflexivity.
       replace ra1 with rs2 # RA by reflexivity.
       econstructor; eauto.
       unfold rs2. simpl. inv H0. rewrite <- H3 in H12. inv H12; try congruence.
@@ -1064,7 +770,7 @@ Proof.
       inv H2. congruence. intros. rewrite H4. eauto. constructor.
       econstructor; eauto.
       generalize (H5 PC). intro. inv H6; congruence.
-      generalize (H5 RSP). intro. inv H2. inv H6; try congruence. constructor.
+      generalize (H5 SP). intro. inv H2. inv H6; try congruence. constructor.
       rewrite <- H7 in H2. inv H2. inv H10. erewrite <- Mem.mext_sup; eauto.
       generalize (H5 RA). intro. inv H6; congruence.
     + intros r1 r2 [a b] AC1 Hr. simpl in AC1. destruct AC1.
@@ -1112,12 +818,12 @@ Proof.
     exists (se2,(extw m1 m2 Hm0,(rs3,Mem.support m2))).
     repeat apply conj; eauto.
     + constructor; eauto. constructor; eauto. constructor.
-    + exists (mq rs3#PC rs3#RSP rs3#RA (fun m => rs3 (preg_of m)) m2). split.
+    + exists (mq rs3#PC rs3#SP rs3#RA (fun m => rs3 (preg_of m)) m2). split.
       econstructor; eauto. inv H0. congruence. simpl.
       intros. rewrite H2. eauto. constructor.
       econstructor.
       generalize (H3 PC). intro. inv H4; congruence.
-      generalize (H3 RSP). intro. inv H0. inv H4; try congruence. constructor.
+      generalize (H3 SP). intro. inv H0. inv H4; try congruence. constructor.
       erewrite <- Mem.mext_sup; eauto. inv H8. congruence.
       generalize (H3 RA). intro. inv H4; congruence. reflexivity.
     + intros. destruct wp1 as [wp1 a]. simpl in a, wp1.
@@ -1165,7 +871,7 @@ Proof.
     + constructor; eauto. constructor; eauto. constructor; eauto.
     + exists (rs2, m1). split.
       replace vf1 with rs2 # PC by reflexivity.
-      replace sp1 with rs2 # RSP by reflexivity.
+      replace sp1 with rs2 # SP by reflexivity.
       replace ra1 with rs2 # RA by reflexivity.
       econstructor; eauto. 
       unfold rs2. simpl. inv H18. rewrite <- H8 in H4. inv H4; try congruence.

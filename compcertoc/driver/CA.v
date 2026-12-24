@@ -25,7 +25,7 @@ Record cc_ca_world :=
 Definition make_locset_rs (rs: regset) (m:mem) (sp: val) (l:loc):=
   match l with
     |R r => rs (preg_of r)
-    |S Outgoing ofs ty =>
+    |Locations.S Outgoing ofs ty =>
       let v := load_stack m sp ty (Ptrofs.repr (Stacklayout.fe_ofs_arg + 4 * ofs)) in Val.maketotal v
     |_ => Vundef
   end.
@@ -252,7 +252,7 @@ Proof.
         + eapply mi_perm_inv; eauto.
     }
     exists (cajw (injpw j m tm Htm) sg rs).
-    assert (ARGS_OUT_OF_REACH: forall (b : block) (ofs : Z), loc_init_args (size_arguments sg) (rs RSP) b ofs -> loc_out_of_reach j m b ofs).
+    assert (ARGS_OUT_OF_REACH: forall (b : block) (ofs : Z), loc_init_args (size_arguments sg) (rs SP) b ofs -> loc_out_of_reach j m b ofs).
     {
       intros. inv H10. subst sp. rewrite <- H1 in H11. inv H11.
         eapply Mem.perm_free_2 in H3 as NOPERM; eauto.
@@ -297,14 +297,14 @@ Proof.
         instantiate (1:= injpw j' m' tm'0 INJ').
         -- constructor; eauto.
            ++ apply Mem.ro_unchanged_memval_bytes. apply Mem.ro_unchanged_memval_bytes in H27.
-              red. intros. destruct (loc_init_args_dec (size_arguments sg) (rs RSP) b ofs).
+              red. intros. destruct (loc_init_args_dec (size_arguments sg) (rs SP) b ofs).
               rewrite <- H1 in l. inv l.
               exfalso.
               eapply Mem.perm_free_2 in FREE'; eauto.
               eapply Mem.free_unchanged_on with
-                (P:= not_init_args (size_arguments sg) (rs RSP)) in FREE' as UNC1.
+                (P:= not_init_args (size_arguments sg) (rs SP)) in FREE' as UNC1.
               2: {intros. intros. intro. apply H14. rewrite <- H1. constructor. eauto. }
-              eapply Mem.free_unchanged_on with (P:= not_init_args (size_arguments sg) (rs RSP)) in H3 as UNC2.
+              eapply Mem.free_unchanged_on with (P:= not_init_args (size_arguments sg) (rs SP)) in H3 as UNC2.
               2: {intros. intros. intro. apply H14. rewrite <- H1. constructor. eauto. }
               eapply Mem.valid_block_free_2 in H10; eauto.
               inv UNC2. rewrite <- unchanged_on_perm in H12; eauto.
@@ -510,7 +510,7 @@ Proof.
                inversion H35. apply unchanged_on_support0.
                erewrite  Mem.support_free; eauto.
               }
-              eapply Mem.free_unchanged_on with (P:= not_init_args (size_arguments sg) (rs RSP))
+              eapply Mem.free_unchanged_on with (P:= not_init_args (size_arguments sg) (rs SP))
                 in H0 as UNCF.
               2: {intros. intros. intro. apply H20. unfold tsp0 in *. rewrite <- H. constructor. eauto. }
               assert (NOWRITtm0 : ~ Mem.perm tm0 b ofs Max Writable).
