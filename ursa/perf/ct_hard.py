@@ -4,9 +4,12 @@
 clock cycles, and the clock and area on an ECP5-85k.
 
   ct_hard.py run NAME...      verdict, vectors, cycles
+  ct_hard.py sample NAME...   400 calls with random secrets: are the traces equal?
+  ct_hard.py cycles NAME...   the Verilog in Verilator: vectors, cycles with memory latency
   ct_hard.py pnr NAME...      Yosys, then nextpnr with each seed (12 minutes)
 
-NAME: x25519-mono, x25519-bear, aes-bear, mlkem-dec.  The environment is that
+NAME: x25519-mono, x25519-bear, aes-bear, mlkem-dec; and with changed
+sources aes-fit and x25519-fit (FIT below).  The environment is that
 of ct_study.py; pnr needs OSS_CAD.  The setting is `big` of ct_study.py, or
 HARD_FLAGS after it.
 """
@@ -69,6 +72,31 @@ KEM = """int main(void) {
   return bad;
 }
 """
+
+
+def aes_scalars(root):
+    """BearSSL's br_aes_ct_bitslice_encrypt with the state q[8] in eight
+    variables, and one copy of the round: the last one leaves out
+    mix_columns by a test of the (public) round number.  The bodies of the
+    functions are those of the source; only q[i] becomes q_i, and
+    shift_rows' loop over the words is unrolled."""
+    def body(f, name):
+        m = re.search(r"^%s\(.*?\)\n\{\n(.*?)^\}" % name, open(os.path.join(root, "src/symcipher", f)).read(), re.M | re.S)
+        return re.sub(r"\bq\[(\d)\]", r"q_\1", m.group(1))
+    rows = re.search(r"for \(.*?\) \{\n(.*?)^\t\}", body("aes_ct_enc.c", "shift_rows"), re.M | re.S).group(1)
+    rows = "".join("{" + rows.replace("q[i]", "q_%d" % i) + "}\n" for i in range(8))
+    words = lambda s: "".join("  " + s % ((i,) * s.count("%d")) + "\n" for i in range(8))
+    return ("void fit_aes_encrypt(unsigned num_rounds, const uint32_t *skey, uint32_t *q) {\n  unsigned u;\n" + words("uint32_t q_%d = q[%d];")
+            + words("q_%d ^= skey[%d];") + "  for (u = 1; u <= num_rounds; u++) {\n{" + body("aes_ct.c", "br_aes_ct_bitslice_Sbox") + "}\n" + rows
+            + "if (u < num_rounds) {" + body("aes_ct_enc.c", "mix_columns") + "}\n" + words("q_%d ^= skey[(u << 3) + %d];") + "  }\n" + words("q[%d] = q_%d;") + "}\n")
+
+
+# Changed sources: the name, what it replaces, the new function, its public
+# parameters, and its text (from the directory of the sources)
+FIT = {
+    "aes-fit": ("aes-bear", "fit_aes_encrypt", "num_rounds,skey,q", aes_scalars),
+    "x25519-fit": ("x25519-mono", "fit_x25519", "1,2,3", lambda root: open(os.path.join(s.HERE, "ct_fit/x25519.c")).read()),
+}
 NAMES = {
     "x25519-mono": ("mono/x25519", x25519("crypto_x25519(r, k, u)")),
     # BearSSL: the scalar is big-endian, and the result replaces the point
@@ -86,9 +114,23 @@ def put(name, **kw):
     print(name, kw, flush=True)
 
 
-def build(name, verilog):
-    case, main = NAMES[name]
+def case_of(name):
+    old, fn, pub, text = FIT.get(name, (name, None, None, None))
+    case, main = NAMES[old]
     c = next(c for c in s.CASES if c["name"] == case)
+    if text:                                # a file after the sources with the new function, called in place of the old one
+        root = s.ROOTS[c["root"]][0]
+        os.makedirs(WORK, exist_ok=True)
+        f = os.path.join(os.path.abspath(WORK), name + ".c")
+        open(f, "w").write(text(root))
+        main = main.replace(c["fn"] + "(", fn + "(")
+        c = dict(c, name="fit/" + name, fn=fn, pub=pub, call=c["call"].replace(c["fn"] + "(", fn + "("), srcs=list(c["srcs"]) + [f],
+                 flags=list(c["flags"]) + ["-I" + os.path.dirname(os.path.join(root, c["srcs"][-1]))])
+    return c, main
+
+
+def build(name, verilog):
+    c, main = case_of(name)
     w = os.path.join(WORK, name + ("-v" if verilog else ""))
     os.makedirs(w, exist_ok=True)
     open(w + "/t.c", "w").write(s.source(c, HEX + main, "big"))
@@ -111,6 +153,31 @@ def run(name):
     u = json.load(open(w + "/stats.json"))["units"][0]
     put(name, vectors=out.split(), exit=rc, calls=u["starts"], upcalls=u["upcalls"], cycles=(u["cycles"] - u["mem_stall_cycles"]) // u["starts"],
         loads=u["mem_loads"] // u["starts"], stores=u["mem_stores"] // u["starts"])
+
+
+def sample(name):
+    """400 calls with random secrets, as ct_study.py sample."""
+    c, _ = case_of(name)
+    s.SETTINGS["fit"] = " ".join([s.SETTINGS["big"]] + EXTRA)
+    put(name, sample=s.sample(c, "fit", int(os.environ.get("HARD_RUNS", 400)), os.path.join(WORK, name + "-s")))
+
+
+def cycles(name):
+    """The generated Verilog in Verilator: the vectors, and clock cycles per
+    call with the stalls of the memory, for latencies of 2, 10 and 20."""
+    c, w, cmd = build(name, True)
+    root = subprocess.run(["verilator", "--getenv", "VERILATOR_ROOT"], capture_output=True, text=True, check=True).stdout.strip()
+    env = dict(os.environ, CPATH="%s/include:%s/include/vltstd" % (root, root), URSA_VERILATOR=os.path.join(s.HERE, "../board/ursa_fpu_sim.v"))
+    libs = [f for f in [os.path.join(s.LIBS, c["root"] + ".a")] if os.path.exists(f)]
+    rc, out = s.sh(cmd + ["t.c", "-o", "t"] + libs + ["-Wl,-z,muldefs"], w, env=env, timeout=1800)
+    if rc != 0:
+        return put(name, error=out[-300:])
+    res = {}
+    for lat in (2, 10, 20):
+        rc, out = s.sh(["./t"], w, env=dict(env, URSA_MEM_LATENCY=str(lat), URSA_STATS=w + "/stats.json"), timeout=3000)
+        u = json.load(open(w + "/stats.json"))["units"][0]
+        res[str(lat)] = {"vectors": out.split(), "cycles": u["cycles"] // u["starts"]}
+    put(name, verilog=res)
 
 
 def pnr(name):
@@ -137,7 +204,7 @@ def route(name, w, oss):
     for seed in SEEDS:
         try:
             p = subprocess.run([oss + "nextpnr-ecp5", "--85k", "--package", "CABGA381", "--out-of-context", "--json", w + "/syn.json", "--router", "router2",
-                                "--freq", "100", "--timing-allow-fail", "--seed", str(seed)], capture_output=True, text=True, timeout=720).stderr
+                                "--router2-alt-weights", "--freq", "100", "--timing-allow-fail", "--seed", str(seed)], capture_output=True, text=True, timeout=720).stderr
             mhz = re.findall(r"Max frequency for clock.*?: *([\d.]+) MHz", p)
             seeds[seed] = {"mhz": float(mhz[-1]) if mhz else None, "area": re.findall(r"Total (?:LUT4s|DFFs): *\d+", p),
                            "dsp": re.findall(r"MULT18X18D: *\d+", p), "error": re.findall(r"ERROR: .*", p)[:1]}
@@ -150,4 +217,4 @@ def route(name, w, oss):
 
 if __name__ == "__main__":
     for x in sys.argv[2:]:
-        {"run": run, "pnr": pnr}[sys.argv[1]](x)
+        {"run": run, "sample": sample, "cycles": cycles, "pnr": pnr}[sys.argv[1]](x)

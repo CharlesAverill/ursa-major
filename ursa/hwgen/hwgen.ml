@@ -253,6 +253,23 @@ let rec ext_codes (s: S.t) : int list =
   | S.List l -> List.concat_map ext_codes l
   | S.Atom _ -> []
 
+(* Does a cycle of the unit never make two loads?  Then the wrapper keeps one
+   answer (Board.top ~single), and still makes one read per request, like
+   UrsaAdapterFsm.step.  Two requests with the same text count as two.
+   The two sides of a condition are not both made, but for a condition that
+   itself loads: KIRopt.gand does not guard with it.  [go s]: at most how
+   many requests a path through [s] makes, 2 for more. *)
+let single_load (rule: S.t) : bool =
+  let rec go (s: S.t) = match s with
+    | S.List [S.Atom ("if" | "mux"); c; a; b] ->
+        let c = go c and a = go a and b = go b in
+        if c = 0 then max a b else 2
+    | S.List (S.Atom "ext" :: _ :: l) -> 1 + sum l
+    | S.List l -> sum l
+    | S.Atom _ -> 0
+  and sum l = min 2 (List.fold_left (fun n e -> n + go e) 0 l) in
+  go rule <= 1
+
 (* A unit whose Verilog, with its board wrapper (board.ml), runs in
    Verilator (URSA_VERILATOR=1, for tests): the same read and write
    functions as the C++ model, as AXI transactions; the memory answers from
@@ -805,7 +822,7 @@ let () =
         let m = modname d in
         let text = In_channel.with_open_text (Filename.concat !outdir (m ^ ".v")) In_channel.input_all in
         Out_channel.with_open_text (Filename.concat !outdir (m ^ "_top.v")) (fun oc ->
-            output_string oc (Board.top ~reread:!reread ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg (kdesign_of d))) ~stores:d.stores text))
+            output_string oc (Board.top ~reread:!reread ~single:(single_load d.rule) ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg (kdesign_of d))) ~stores:d.stores text))
       end)
     designs;
   let verilated =

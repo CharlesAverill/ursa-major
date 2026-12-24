@@ -1,10 +1,22 @@
+/* Loads of all sizes, unaligned, and stores; a load in each arm of a
+   condition; with SAME, a loaded value that is used twice and once more
+   under a condition that depends on it.  cosim.py has the same function in
+   Python. */
 #include <stdio.h>
 #include <string.h>
 #include "ursa.h"
 HARDWARE long f(char *p, long n) {
-  long s = 0;
+  long s = 0, t = 0;
   for (long i = 0; i < n; i++) {
+    if (i & 1) t = *(int *)(p + i + 5); else t = *(short *)(p + i + 1);
+    s ^= t;
     s += *(long *)(p + i) + *(short *)(p + 2 * i + 1) + *(int *)(p + 3 * i) + p[i];
+#ifdef SAME
+    long x = *(long *)(p + 8 * i + 3);
+    s += x; t ^= x;
+    if (x & 1) t += x;
+    s += t;
+#endif
     *(long *)(p + 40 + 9 * i) = s; *(short *)(p + 7 * i + 3) = i; *(int *)(p + 5 * i + 2) = s; p[i] = 3;
   }
   return s;
