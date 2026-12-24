@@ -209,7 +209,7 @@ def netlist(d, top):
             continue
         seen.add(m)
         for x in INST.findall(mods[m]):
-            if x in KEYWORDS:
+            if x in KEYWORDS or x.startswith("end"):
                 continue
             if x in mods:
                 todo.append(x)
@@ -267,6 +267,8 @@ def bambu_run(srcs, top, flags, d, timeout):
         r.update(verdict="timeout")
     else:
         k, w = reason(o + "\n" + e)
+        if k == "other" and isinstance(rc, int) and rc < 0:
+            k, w = "tool crash", f"signal {-rc}"
         r.update(verdict="refused", cls=k, why=w)
     return r
 
@@ -350,7 +352,8 @@ def slices(srcs, fn):
 
 def common(c, r):
     """What the program itself needs from any compiler."""
-    return ["-fcommon"] if "-fcommon" in c.unit(r["program"], r["file"]).cmd else []
+    return (["-Wno-implicit-function-declaration", "-Wno-int-conversion", "-Wno-incompatible-function-pointer-types"] +
+            (["-fcommon"] if "-fcommon" in c.unit(r["program"], r["file"]).cmd else []))
 
 
 def accept_bambu(c, r, work, timeout, keep=False):
@@ -423,13 +426,19 @@ def accept_bambu(c, r, work, timeout, keep=False):
 
 
 def accept_ursa(c, r, work):
+    """Two tries, as Bambu gets more than one: with inlining, and without."""
+    x = ursa_try(c, r, work, URSA_FLAGS)
+    return x if x["verdict"] == "accepted" else dict(ursa_try(c, r, work, URSA_FLAGS[:1]), first=x)
+
+
+def ursa_try(c, r, work, flags):
     """The compiler and ursa-hwgen, up to the Verilog of the unit."""
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
     try:
         u = c.unit(r["program"], r["file"])
         env, out = dict(u.env), os.path.join(work, "out.s")
-        f = ["-fhardware-functions=" + r["function"]] + URSA_FLAGS
+        f = ["-fhardware-functions=" + r["function"]] + flags
         if "CCOMP_GCC" in env:
             env["CCOMP_ARGS"] = " ".join(["-stdlib", fb.STDLIB] + f)
             cmd = u.cmd + ["-S", u.src]
@@ -1066,7 +1075,7 @@ def refusal(f):
         return "timeout"
     t = b["tries"][-1] if b["tries"] else {"cls": "other", "why": b.get("why", "")}
     k, why = t.get("cls"), str(t.get("why", ""))
-    if k == "recursion" or k == "tool crash" and "Segmentation fault" in why:
+    if k == "recursion" or k == "tool crash" and "Segmentation fault" in why and "recursion" in clo:
         return "recursion" if "recursion" in clo else "function pointer" if "indirect" in clo else "crash"
     if k == "missing function":
         return "library function: " + ("input, output, system" if any(fb.lib_class(x) == "system" for x in t["why"]) else
