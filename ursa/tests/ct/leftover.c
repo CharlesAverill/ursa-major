@@ -9,7 +9,7 @@ uint64_t leftover(uint32_t n)
   uint32_t bound;
   uint64_t s = 1;
   if (n != 0) bound = n;
-  for (uint32_t i = 0; i < bound; i++) s = s * 3 + 1;
+  for (uint32_t i = 0; i < (bound & 255); i++) s = s * 3 + 1;
   return s;
 }
 
