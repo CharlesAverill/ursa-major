@@ -24,6 +24,7 @@ Require KoikaUnit.
 Import KoikaUnit.
 From Stdlib Require Import Classical ClassicalEpsilon.
 Require Import UrsaNetlist UrsaWords.
+Require Import Conventions2.
 Import ListNotations.
 
 Local Open Scope Z_scope.

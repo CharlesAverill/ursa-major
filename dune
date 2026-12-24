@@ -67,9 +67,9 @@
  (name aarch64)
  (deps dist-aarch64))
 
-; The open theorems for AArch64 (`dune build @aarch64-proof`; not part of
-; the default build): CompCertOC with its AArch64 back end, and Ursa Major's
-; theories up to ursa/arch/aarch64/UrsaCpuName.v.
+; The theorems for AArch64 (`dune build @aarch64-proof`; not part of the
+; default build): CompCertOC with its AArch64 back end, and Ursa Major's
+; theories on it.
 (rule
  (targets compcertoc-aarch64.proved)
  (deps

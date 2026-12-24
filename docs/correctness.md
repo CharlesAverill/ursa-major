@@ -95,7 +95,8 @@ a correct back end from RTL, an open and deterministic assembly semantics, and
 how a call, its arguments and its return look there. x86-64 and AArch64 are
 instances (`ursa/arch/<cpu>/UrsaCpuName.v`, [arm.md](arm.md)). For AArch64 the
 compiler of the theorem is not extracted yet: the one that is installed is
-built on plain CompCert. The theorems with the bus port are for x86-64 only.
+built on plain CompCert. The other theorems of this section hold for AArch64
+too (`dune build @aarch64-proof`).
 
 The sections below are about how these are proved, for each of the two
 compilers first (`ursa_correct`, `ursa_fast_correct`, and so on).

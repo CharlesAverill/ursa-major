@@ -30,8 +30,8 @@ The gaps left, easiest to hardest (2026-12-22):
 
 CPUs: AArch64 and RV64 work (`dune build @aarch64 @riscv64`, `ursa/arch`),
 proved at the RTL level down to the circuits, for the default units
-(correctness.md §3.5). AArch64 has the open theorem and the whole-program theorem on
-CompCertOC ([arm.md](arm.md)); its compiler is not extracted from there yet.
+(correctness.md §3.5). The theorems on CompCertOC hold for AArch64 too ([arm.md](arm.md)); its
+compiler is not extracted from there yet.
 RV64 has no CompCertOC back end.
 
 From an outside review of the design (2026-12-22):

@@ -15,8 +15,7 @@ stamp=$(pwd)/$1
 src=$(cd ../.. && pwd)
 koika=$(realpath koika/coq)             # the vendored Koika, compiled by dune
 # With a second argument, aarch64: the same for CompCertOC configured for
-# AArch64, in its own work tree, up to the theorems about any CPU
-# (UrsaCpuName.v).  Its files are compcertoc/aarch64 and ursa/arch/aarch64.
+# AArch64, in its own work tree.  Its files are compcertoc/aarch64 and ursa/arch/aarch64.
 target=${2:-x86_64}
 case "$target" in
   x86_64)  arch=x86;     archdirs="x86_64 x86"; work=$src/_build/ursa-compcertoc
@@ -68,9 +67,7 @@ cd "$work/ursa/theories-oc"
 } >_CoqProject.new
 cmp -s _CoqProject.new _CoqProject || { mv _CoqProject.new _CoqProject; rocq makefile -f _CoqProject -o Makefile.ursa >>"$log" 2>&1; }
 rm -f _CoqProject.new
-# For AArch64, only what the theorems about any CPU need.
-goal=; [ "$arch" = x86 ] || goal=UrsaCpuName.vo
-make -f Makefile.ursa -j"$jobs" $goal >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
+make -f Makefile.ursa -j"$jobs" >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 
 # 4. The end-to-end theorem may only depend on the allowed axioms: CompCert's
 #    and CompCertO's parameters (implemented in OCaml) and classical axioms.
@@ -92,9 +89,18 @@ if [ "$arch" = aarch64 ]; then
   # (instead of Archi.win64), and an oracle about the alignment of symbols.
   { cat "$src/ursa/build/allowed-axioms.txt"
     printf 'Archi.abi\nAsmgen.symbol_is_aligned\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed.txt"
-  check_axioms ursa_open_aarch64 UrsaCpuName "$work/allowed.txt"
-  check_axioms ursa_circuits_aarch64 UrsaCpuName "$work/allowed.txt"
-  echo "CompCertOC for AArch64 checked: ursa_open_aarch64, ursa_circuits_aarch64 (log: $log)" >"$stamp"
+  # and choice, for the theorems that say that every program has a behavior.
+  { cat "$work/allowed.txt"; echo ClassicalEpsilon.constructive_indefinite_description; } | sort >"$work/choice.txt"
+  for t in ursa_open_aarch64 ursa_circuits_aarch64; do check_axioms "$t" UrsaCpuName "$work/allowed.txt"; done
+  for t in ursa_open ursa_linked ursa_backward ursa_program; do check_axioms "$t" UrsaTheorem "$work/allowed.txt"; done
+  for t in ursa_circuits ursa_timing; do check_axioms "$t" UrsaTheorem "$work/choice.txt"; done
+  check_axioms ursa_hardware UrsaMain "$work/choice.txt"
+  check_axioms ursa_words UrsaWords "$work/choice.txt"
+  check_axioms ursa_board UrsaBoard "$work/choice.txt"
+  check_axioms ursa_one_memory UrsaOneMemory "$work/choice.txt"
+  check_axioms ursa_board_ct UrsaBoardCT "$work/choice.txt"
+  check_axioms ursa_board_erase UrsaBoardErase "$work/choice.txt"
+  echo "CompCertOC and the theorems checked for AArch64 (log: $log)" >"$stamp"
   exit 0
 fi
 check_axioms ursa_correct UrsaEnd "$src/ursa/build/allowed-axioms.txt"

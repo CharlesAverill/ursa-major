@@ -46,14 +46,14 @@ Definition names_unit (q: query Asm.li_asm) (u: int) : Prop := arg1 (fst q) (snd
 
 Lemma read_args kk rs m: exists l, asm_args (mmio_read_sig kk) rs m = arg1 rs m :: l.
 Proof.
-  unfold arg1, asm_args, loc_arguments; loc_arguments_abi.
-  destruct kk; eexists; reflexivity.
+  unfold arg1, asm_args, loc_arguments; loc_arguments_abi;
+    destruct kk; eexists; reflexivity.
 Qed.
 
 Lemma write_args kk rs m: exists l, asm_args (mmio_write_sig kk) rs m = arg1 rs m :: l.
 Proof.
-  unfold arg1, asm_args, loc_arguments; loc_arguments_abi.
-  destruct kk; eexists; reflexivity.
+  unfold arg1, asm_args, loc_arguments; loc_arguments_abi;
+    destruct kk; eexists; reflexivity.
 Qed.
 
 
