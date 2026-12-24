@@ -27,7 +27,8 @@ fi
 status=0
 sh ./run-unit.sh || status=1
 sh ./run-multi.sh || status=1
-# Constant time: the verdicts are for the units of one CPU's compiler.
-[ "$cpu" != aarch64 ] || sh ./run-ct.sh || status=1
+# Constant time.  One test gives the size of a unit, which depends on the
+# CPU's operations: 24 states here, 16 on x86-64.
+[ "$cpu" != aarch64 ] || URSA_CT_STATES=24 sh ./run-ct.sh || status=1
 sh ./run-fuzz.sh --smoke || status=1
 exit $status

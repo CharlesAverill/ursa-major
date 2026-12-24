@@ -58,7 +58,7 @@ expect "address of a load" ct/cswap.c cswap:public=1,3 -fhw-fast
 # The last cycle of a call clears the registers.
 expect "accepted (10 states); it clears its registers" ct/cswap.c cswap:public=1,2,3 -fhw-fast
 sample 1 cswap.c cswap p p 9 s
-expect "accepted (16 states); it clears its registers" unit/sha3chain.c sha3_chain:public=n,h $sha3
+expect "accepted (${URSA_CT_STATES:-16} states); it clears its registers" unit/sha3chain.c sha3_chain:public=n,h $sha3
 expect "accepted (10 states); its registers keep" ct/cswap.c cswap:public=1,2,3 -fhw-fast -fno-hw-erase
 # One instruction in each step, loads and stores by the CPU: the addresses are
 # public, and what is loaded and stored is not.
