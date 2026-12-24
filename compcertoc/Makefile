@@ -206,7 +206,7 @@ CKLR=\
   Mapsrel.v \
   Valuesrel.v Builtinsrel.v Eventsrel.v \
   Coprel.v Clightrel.v \
-  Registersrel.v RTLrel.v \
+  Registersrel.v Oprel.v RTLrel.v \
 
 #  VAInject.v VAExtends.v 
 # Back-end modules (in backend/, $(ARCH)/)
