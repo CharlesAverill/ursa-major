@@ -111,6 +111,7 @@ A reviewer will say these, so the paper should say them first.
 | what holds | theorem |
 |---|---|
 | the CPU, the netlists in their wrappers and one flat memory: correct, and accepted units have the same bus trace for all secrets; `-fhw-fast`, no floating point, finite runs | **`ursa_board_ct`** |
+| the same system, infinite runs if the bus answers and the clocks go on: a unit that never ends, where the source does, is ruled out | `ursa_board_endless`, `ursa_board_runs` |
 | the CPU and the netlists with ports and clock, reads decode bits, whole one-file programs | **`ursa_words`** |
 | the same with recorded values, finite runs | **`ursa_hardware`** |
 | the same, infinite runs with fair clocks | **`ursa_hardware_endless`** |

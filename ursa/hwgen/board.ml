@@ -18,7 +18,7 @@
    and proved (UrsaBusNet, UrsaPorts).  This file gives it the two words of
    the bus in each cycle.
 
-   A unit that uses the memory (or an FPU) runs only while the CPU waits for
+   A unit made with -fhw-fast (or that uses the memory or an FPU) runs only while the CPU waits for
    its status: the wrapper holds that read until the unit stops, or for
    [hold] clock cycles, and answers BUSY then.  It first finishes the loads
    of the cycle it is in, and a store, so that these are within one read:
@@ -62,7 +62,7 @@ let bus_ctl = 512 and bus_dat = 513
 
 (* [stores]: node, size, register, next node; [rd]: the register that
    latches what the CPU reads (UrsaBusPort.rdreg) *)
-let top ?(reread=true) ?(single=false) ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : string =
+let top ?(reread=true) ?(single=false) ~fast ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : string =
   let lines = String.split_on_char '\n' text in
   let reqs = ref [] in
   let body = Buffer.create 65536 in
@@ -131,7 +131,7 @@ let top ?(reread=true) ?(single=false) ~name ~pcw ~rd ~(stores: (int * int * int
   p "\n\t// CPU side: one write and one read at a time.  A read is latched by the\n\t// circuit, and given to the CPU in the next cycle.\n";
   p "\treg[2:0] fsm;\n\tlocalparam IDLE = 3'd0, READ = 3'd1, WRITE = 3'd2, FPU = 3'd3, NEXT = 3'd4, RESUME = 3'd5;\n";
   p "\twire wr = s_awvalid && s_wvalid && !s_bvalid && fsm == IDLE;\n\tassign s_awready = wr;\n\tassign s_wready = wr;\n\tassign s_bresp = 2'b00;\n";
-  let waits = nq > 0 || stores <> [] in
+  let waits = fast || nq > 0 || stores <> [] in
   p "\treg reading, waiting;\n\treg[15:0] ridx, held;\n\tassign s_arready = !s_rvalid && !reading && !waiting;\n\treg fault;   // the memory has answered with an error\n\tassign s_rresp = {fault, 1'b0};\n\twire[63:0] rdata;\n";
   p "\talways @(posedge CLK)\n\t\tif (!RST_N) begin\n\t\t\ts_bvalid <= 1'b0;\n\t\t\ts_rvalid <= 1'b0;\n\t\t\treading <= 1'b0;\n\t\t\twaiting <= 1'b0;\n\t\t\tridx <= 16'd0;\n\t\t\theld <= 16'd0;\n\t\tend else begin\n";
   p "\t\t\tif (wr) s_bvalid <= 1'b1; else if (s_bready) s_bvalid <= 1'b0;\n\t\t\tif (s_arvalid && s_arready) begin\n\t\t\t\tridx <= s_araddr[18:3];\n\t\t\t\twaiting <= 1'b1;\n\t\t\t\theld <= 16'd%d;\n\t\t\tend else if (latch) waiting <= 1'b0;\n\t\t\telse if (held != 16'd0) held <= held - 16'd1;\n\t\t\treading <= latch;\n\t\t\tif (reading) begin\n\t\t\t\ts_rvalid <= 1'b1;\n\t\t\t\ts_rdata <= rdata;\n\t\t\tend else if (s_rready) s_rvalid <= 1'b0;\n\t\tend\n\n" (if waits then hold else 0);

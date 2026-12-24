@@ -37,6 +37,7 @@ type design = {
   storeports: int list list;      (* extra store ports: req addr data size (HWFast.sport_of 1, 2, ...) *)        (* FPU ports: req op a b res resp (HWFast.fport_of 0, 1, ...) *)
   regions: (string * int * int * int) list;  (* on-chip memories: kind (frame|rom), base register, offset, size *)       (* extra load ports: req addr size data resp (HWFast.lport_of 1, 2, ...) *)
   params: int list;               (* the registers of the parameters, in order *)
+  fast: bool;                     (* made with -fhw-fast *)
   bases: int list;                (* those that the CPU sets to addresses of the frame and of globals *)
   names: string list;             (* the names of the parameters *)
   services: (int * string * int list list * string) list;  (* upcalls: node, kind, registers (PrintKIR.service), callee *)
@@ -50,7 +51,7 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; port = []; upcalls = []; stores = [];
-                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; params = []; bases = []; names = []; services = []; rule = S.List [] } in
+                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; params = []; fast = false; bases = []; names = []; services = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -64,7 +65,7 @@ let parse_design (s: S.t) : design =
               let l = List.filter_map (function S.List rs -> Some (List.map int_of rs) | S.Atom _ -> None) rest
               and g = List.filter_map (function S.Atom g -> Some g | S.List _ -> None) rest in
               d := { !d with services = (int_of n, atom k, l, String.concat "" g) :: !d.services }
-          | S.List (S.Atom "bases" :: rs) -> d := { !d with bases = List.map int_of rs }
+          | S.List (S.Atom "bases" :: rs) -> d := { !d with fast = true; bases = List.map int_of rs }
           | S.List (S.Atom "upcalls" :: rs) -> d := { !d with upcalls = List.map int_of rs }
           | S.List [S.Atom "store"; n; z; r; s] ->
               d := { !d with stores = (int_of n, int_of z, int_of r, int_of s) :: !d.stores }
@@ -822,7 +823,7 @@ let () =
         let m = modname d in
         let text = In_channel.with_open_text (Filename.concat !outdir (m ^ ".v")) In_channel.input_all in
         Out_channel.with_open_text (Filename.concat !outdir (m ^ "_top.v")) (fun oc ->
-            output_string oc (Board.top ~reread:!reread ~single:(single_load d.rule) ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg (kdesign_of d))) ~stores:d.stores text))
+            output_string oc (Board.top ~reread:!reread ~fast:d.fast ~single:(single_load d.rule) ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg (kdesign_of d))) ~stores:d.stores text))
       end)
     designs;
   let verilated =

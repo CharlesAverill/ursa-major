@@ -1523,9 +1523,9 @@ about programs of one file.
   wrappers, and one flat memory of bytes behind the wrappers. In every
   finite run the events are the source's, and each wrapper can always have
   its next clock cycle; for infinite runs see `ursa_board_endless`. Both are
-  about units with loads or stores. (The wrapper of another one lets it run all the
-  time and answers BUSY at once, which `board` does not have.) They are about the wrapper that
-  `ursa-hwgen` prints, which answers the CPU's read after each store of a
+  about the wrapper that `ursa-hwgen` prints for every `-fhw-fast` unit, also one
+  without loads or stores (until 2026-12-24 such a unit ran all the time, which
+  `board` does not have). It is the one which answers the CPU's read after each store of a
   unit. With `-no-reread` the unit goes on under the same read, which saves a
   read per store: for that, the theorems end at the single store
   (`unit_stores`). What is left to trust in `board.ml`: that the Verilog it prints is that
