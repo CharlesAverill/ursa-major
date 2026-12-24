@@ -14,10 +14,25 @@ set -eu
 stamp=$(pwd)/$1
 src=$(cd ../.. && pwd)
 koika=$(realpath koika/coq)             # the vendored Koika, compiled by dune
-work=$src/_build/ursa-compcertoc
+# With a second argument, aarch64: the same for CompCertOC configured for
+# AArch64, in its own work tree, up to the theorems about any CPU
+# (UrsaCpuName.v).  Its files are compcertoc/aarch64 and ursa/arch/aarch64.
+target=${2:-x86_64}
+case "$target" in
+  x86_64)  arch=x86;     archdirs="x86_64 x86"; work=$src/_build/ursa-compcertoc
+           config=$src/ursa/build/compcertoc-Makefile.config ;;
+  aarch64) arch=aarch64; archdirs=aarch64;      work=$src/_build/ursa-compcertoc-aarch64
+           config=$src/ursa/build/compcertoc-aarch64-Makefile.config ;;
+  *) echo "unknown target $target"; exit 1 ;;
+esac
 mkdir -p "$work"
 # Files deleted from the source are deleted here too (sync-tree.sh).
 sh "$src/ursa/build/sync-tree.sh" "$src" "$work" compcertoc ursa/theories-oc
+if [ "$arch" != x86 ]; then
+  # theories-oc has the files of x86-64.
+  sh "$src/ursa/build/sync-tree.sh" "$src" "$work" ursa/arch
+  cp -p "$work/ursa/arch/$arch"/*.v "$work/ursa/theories-oc/"
+fi
 log=$work/build.log
 : >"$log"
 jobs=${URSA_JOBS:-4}
@@ -30,9 +45,8 @@ make -j"$jobs" >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 # 2. CompCertOC
 cd "$work/compcertoc"
 # CompCertOC's configure predates Rocq 9 and OCaml 5; checking the proofs
-# needs only the x86_64-linux configuration, which is fixed here.
-cmp -s "$src/ursa/build/compcertoc-Makefile.config" Makefile.config ||
-  cp "$src/ursa/build/compcertoc-Makefile.config" Makefile.config
+# needs only a fixed configuration.
+cmp -s "$config" Makefile.config || cp "$config" Makefile.config
 if [ ! -f .depend ] || [ -n "$(find . -name '*.v' -newer .depend | head -1)" ]; then
   make depend >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 fi
@@ -41,7 +55,7 @@ make -j"$jobs" proof >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 # 3. Ursa Major's theories on top of CompCertO (and the vendored Koika)
 cd "$work/ursa/theories-oc"
 {
-  for d in lib common x86_64 x86 backend cfrontend driver cparser cklr close concur export; do
+  for d in lib common $archdirs backend cfrontend driver cparser cklr close concur export; do
     echo "-R ../../compcertoc/$d compcert.$d"
   done
   echo "-R ../../compcertoc/coqrel coqrel"
@@ -54,7 +68,9 @@ cd "$work/ursa/theories-oc"
 } >_CoqProject.new
 cmp -s _CoqProject.new _CoqProject || { mv _CoqProject.new _CoqProject; rocq makefile -f _CoqProject -o Makefile.ursa >>"$log" 2>&1; }
 rm -f _CoqProject.new
-make -f Makefile.ursa -j"$jobs" >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
+# For AArch64, only what the theorems about any CPU need.
+goal=; [ "$arch" = x86 ] || goal=UrsaCpuName.vo
+make -f Makefile.ursa -j"$jobs" $goal >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 
 # 4. The end-to-end theorem may only depend on the allowed axioms: CompCert's
 #    and CompCertO's parameters (implemented in OCaml) and classical axioms.
@@ -71,6 +87,16 @@ check_axioms() {
   extra=$(comm -23 "$work/AxiomCheck.$1" "$3")
   [ -z "$extra" ] || { echo "$1 depends on unexpected axioms: $extra"; exit 1; }
 }
+if [ "$arch" = aarch64 ]; then
+  # Also CompCert's own parameters for AArch64: the variant of the ABI
+  # (instead of Archi.win64), and an oracle about the alignment of symbols.
+  { cat "$src/ursa/build/allowed-axioms.txt"
+    printf 'Archi.abi\nAsmgen.symbol_is_aligned\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed.txt"
+  check_axioms ursa_open_aarch64 UrsaCpuName "$work/allowed.txt"
+  check_axioms ursa_circuits_aarch64 UrsaCpuName "$work/allowed.txt"
+  echo "CompCertOC for AArch64 checked: ursa_open_aarch64, ursa_circuits_aarch64 (log: $log)" >"$stamp"
+  exit 0
+fi
 check_axioms ursa_correct UrsaEnd "$src/ursa/build/allowed-axioms.txt"
 # -fhw-fast: the same axioms, plus the OCaml oracles of the passes on
 # hardware functions, whose answers are checked (any answer is sound).

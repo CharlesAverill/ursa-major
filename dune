@@ -67,6 +67,26 @@
  (name aarch64)
  (deps dist-aarch64))
 
+; The open theorems for AArch64 (`dune build @aarch64-proof`; not part of
+; the default build): CompCertOC with its AArch64 back end, and Ursa Major's
+; theories up to ursa/arch/aarch64/UrsaCpuName.v.
+(rule
+ (targets compcertoc-aarch64.proved)
+ (deps
+  ursa/build/sync-tree.sh
+  ursa/build/allowed-axioms.txt
+  ursa/build/compcertoc-aarch64-Makefile.config
+  (glob_files_rec koika/coq/*.vo)
+  (source_tree compcertoc)
+  (source_tree ursa/theories-oc)
+  (source_tree ursa/arch))
+ (action
+  (run sh %{dep:ursa/build/build-compcertoc.sh} compcertoc-aarch64.proved aarch64)))
+
+(alias
+ (name aarch64-proof)
+ (deps compcertoc-aarch64.proved))
+
 ; The same for RISC-V, 64 bits, with a cross toolchain (`dune build @riscv64`; not
 ; part of the default build).  `dune build @test-riscv64` runs its tests,
 ; under QEMU's user emulation on another CPU.
@@ -121,4 +141,6 @@
    (diff ursa/arch/x86/HWArchaddr.v ursa/theories-oc/HWArchaddr.v)
    (diff ursa/arch/x86/UrsaCpuName.v ursa/theories-oc/UrsaCpuName.v)
    (diff ursa/theories/HWBase.v ursa/theories-oc/HWBase.v)
+   (diff ursa/theories/HWDatapath.v ursa/theories-oc/HWDatapath.v)
+   (diff ursa/theories/RTLtoKIRproof.v ursa/theories-oc/RTLtoKIRproof.v)
    (diff ursa/theories/RTLtoKIR.v ursa/theories-oc/RTLtoKIR.v))))

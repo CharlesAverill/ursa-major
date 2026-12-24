@@ -373,7 +373,7 @@ Fixpoint set_res (res: builtin_res preg) (v: val) (rs: regset) : regset :=
   | BR_splitlong hi lo => set_res lo (Val.loword v) (set_res hi (Val.hiword v) rs)
   end.
 
-(** The two functions below axiomatize how the linker processes
+(** The two functions below stand for how the linker processes
   symbolic references [symbol + offset].  It computes the
   difference between the address and the PC, and splits it into:
   - 12 low bits usable as an offset in an addressing mode;
@@ -385,12 +385,25 @@ Fixpoint set_res (res: builtin_res preg) (v: val) (rs: regset) : regset :=
   - a low part, usable as an offset in an addressing mode;
   - a high part, usable as argument to the ADRP instruction. *)
 
-Parameter symbol_low: Genv.symtbl -> ident -> ptrofs -> val.
-Parameter symbol_high: Genv.symtbl -> ident -> ptrofs -> val.
+(** CompCert has these as parameters, with an axiom.  Here they are two
+  functions of which nothing else is known: the lemma is opaque. *)
 
-Axiom symbol_high_low:
+Lemma symbol_split:
+  { hl: (Genv.symtbl -> ident -> ptrofs -> val) * (Genv.symtbl -> ident -> ptrofs -> val)
+  | forall ge id ofs, Val.addl (fst hl ge id ofs) (snd hl ge id ofs) = Genv.symbol_address ge id ofs }.
+Proof.
+  exists (fun ge id ofs => Genv.symbol_address ge id ofs, fun _ _ _ => Vlong Int64.zero).
+  intros. unfold Genv.symbol_address. cbn. destruct (Genv.find_symbol ge id); auto.
+  cbn. rewrite Ptrofs.add_zero. auto.
+Qed.
+
+Definition symbol_high : Genv.symtbl -> ident -> ptrofs -> val := fst (proj1_sig symbol_split).
+Definition symbol_low : Genv.symtbl -> ident -> ptrofs -> val := snd (proj1_sig symbol_split).
+
+Lemma symbol_high_low:
   forall (ge: Genv.symtbl) (id: ident) (ofs: ptrofs),
   Val.addl (symbol_high ge id ofs) (symbol_low ge id ofs) = Genv.symbol_address ge id ofs.
+Proof. exact (proj2_sig symbol_split). Qed.
 
 Section RELSEM.
 
