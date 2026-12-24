@@ -101,7 +101,10 @@ if [ "$arch" = aarch64 ]; then
   check_axioms ursa_board_ct UrsaBoardCT "$work/choice.txt"
   check_axioms ursa_board_erase UrsaBoardErase "$work/choice.txt"
   check_axioms ursa_board_one UrsaBoardOne "$work/choice.txt"
+  check_axioms ursa_board_one_endless UrsaBoardOneEndless "$work/choice.txt"
   check_axioms ursa_board_words UrsaBoardArgs "$work/choice.txt"
+  for t in ursa_board_endless ursa_board_runs ursa_board_ends fair_signals; do check_axioms "$t" UrsaBoardEndless "$work/choice.txt"; done
+  for t in room_in_use board_has_room circuits_have_room_in_use; do check_axioms "$t" UrsaRoom "$work/choice.txt"; done
   echo "CompCertOC and the theorems checked for AArch64 (log: $log)" >"$stamp"
   exit 0
 fi
@@ -190,6 +193,7 @@ if [ -f UrsaBoardOne.v ]; then
   check_axioms single_sound UrsaOneReq "$src/ursa/build/allowed-axioms.txt"
   check_axioms one_same UrsaOneAnswer "$src/ursa/build/allowed-axioms.txt"
   check_axioms ursa_board_one UrsaBoardOne "$work/choice-allowed-fast.txt"
+  check_axioms ursa_board_one_endless UrsaBoardOneEndless "$work/choice-allowed-fast.txt"
   check_axioms init_one UrsaBoardOne "$src/ursa/build/allowed-axioms.txt"
   fast="$fast; wrapper with one answer checked"
 fi
@@ -207,6 +211,16 @@ if [ -f UrsaCTNet.v ]; then
   check_axioms public_same UrsaStubArgs "$src/ursa/build/allowed-axioms.txt"
   check_axioms split_stubs UrsaStubArgs "$src/ursa/build/allowed-axioms.txt"
   fast="$fast; constant time checked"
+fi
+# The board: infinite runs, and addresses for the blocks of a run.
+if [ -f UrsaBoardEndless.v ]; then
+  for t in ursa_board_endless ursa_board_runs ursa_board_ends fair_signals; do
+    check_axioms "$t" UrsaBoardEndless "$work/choice-allowed-fast.txt"
+  done
+  for t in room_in_use board_has_room circuits_have_room_in_use; do
+    check_axioms "$t" UrsaRoom "$work/choice-allowed-fast.txt"
+  done
+  fast="$fast; infinite runs of the board checked"
 fi
 # Open programs, every behavior; and any CPU.
 if [ -f UrsaCpuWhole.v ]; then
