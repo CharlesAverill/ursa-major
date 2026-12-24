@@ -5,7 +5,9 @@
     while loads are made, and makes the posted stores.
 
     [ct_wrapper]: two such systems start with units that have just got
-    START ([started]); their memories differ in any way.  If the bus is
+    START, or RESUME after an upcall ([stage]); their memories differ in any
+    way.  So it covers the clock cycles from there to the next stop for the
+    CPU.  If the bus is
     ready and answers in the same clock cycles in both ([same_timing]: its
     timing does not depend on data), and the CPU only reads the status,
     then in every clock cycle the wires of the bus but for the data, the
@@ -163,9 +165,10 @@ Definition same_slave (b1 b2: slave) : Prop :=
 Section DESIGN.
 
 Variable d: kdesign.
+Variable y: policy.
 Variable c: list point.
 Variable pub: list positive.
-Hypothesis OK: ct_check d c pub = true.
+Hypothesis OK: ct_check d y c pub = true.
 Hypothesis BO: bus_ok d = true.
 Hypothesis RO: reqs_ok d = true.
 Hypothesis NF: no_fpu d = true.
@@ -182,7 +185,7 @@ Definition stored (e: kenv d) : option (Z * positive) := posted d (V e KRcmd) (V
 (** The units are at the same point; if the machine makes a store, it is one
     with a posted store, and in [RESUME] the next node is written. *)
 Definition units (f: state) (busy: bool) (u1 u2: U) : Prop :=
-  exists p e1 e2, bad_point d c (wires d) p = nil /\ prel p (V e1) (V e2) /\
+  exists p e1 e2, bad_point d y c (wires d) p = nil /\ prel p (V e1) (V e2) /\
     (busy = true -> p_status p = st_idle -> p_cmd p = cmd_none) /\
     match f with
     | IDLE | READ => port_rel d u1 e1 /\ port_rel d u2 e2
@@ -208,7 +211,7 @@ Proof.
   destruct (kmap d r) eqn:K; [reflexivity | destruct (kmap_mapped d r M K)].
 Qed.
 
-Lemma view_same p u1 u2 e1 e2: bad_point d c (wires d) p = nil -> prel p (V e1) (V e2) -> port_rel d u1 e1 -> port_rel d u2 e2 ->
+Lemma view_same p u1 u2 e1 e2: bad_point d y c (wires d) p = nil -> prel p (V e1) (V e2) -> port_rel d u1 e1 -> port_rel d u2 e2 ->
   v_cmd (vw u1) = v_cmd (vw u2) /\ v_status (vw u1) = v_status (vw u2) /\ v_pc (vw u1) = v_pc (vw u2) /\ v_reqs (vw u1) = v_reqs (vw u2).
 Proof.
   intros B P R1 R2. pose proof (P KRcmd) as Pk. pose proof (P KRstatus) as Ps. pose proof (P KRpc) as Pn. unfold rrel in *. cbn [at_point] in *.
@@ -218,7 +221,7 @@ Proof.
   destruct (gate_ok d RO NF _ _ _ IN L) as (_ & WF & H & _).
   rewrite (noext_eval (kreg_width d) _ (stB d u1) (V e1) a (fun r M => stB_regs u1 e1 r R1 M) WF H).
   rewrite (noext_eval (kreg_width d) _ (stB d u2) (V e2) a (fun r M => stB_regs u2 e2 r R2 M) WF H).
-  destruct (point_requests d c p B _ _ P f a b (load_wire d _ IN L)) as [-> _]. reflexivity.
+  destruct (point_requests d y c p B _ _ P f a b (load_wire d _ IN L)) as [-> _]. reflexivity.
 Qed.
 
 (** The control signals. *)
@@ -240,10 +243,10 @@ Qed.
 
 (** *** One clock cycle *)
 
-Lemma point_runs p xt1 xt2 e1 e2: bad_point d c (wires d) p = nil -> prel p (V e1) (V e2) ->
+Lemma point_runs p xt1 xt2 e1 e2: bad_point d y c (wires d) p = nil -> prel p (V e1) (V e2) ->
   kcycle (kreg_width d) (kd_rule d) (with_ext xt1 (V e1)) <> None /\ kcycle (kreg_width d) (kd_rule d) (with_ext xt2 (V e2)) <> None.
 Proof.
-  intros B P. destruct (point_cycle d c p B _ _ (prel_ext p _ _ xt1 xt2 P)) as (x1 & x2 & q & K1 & K2 & _). rewrite K1, K2. split; discriminate.
+  intros B P. destruct (point_cycle d y c p B _ _ (prel_ext p _ _ xt1 xt2 P)) as (x1 & x2 & q & K1 & K2 & _). rewrite K1, K2. split; discriminate.
 Qed.
 
 Lemma ctl_on r: r = KRpc \/ r = KRcmd -> idx_on d (kreg_index r).
@@ -322,7 +325,7 @@ Proof.
   intros SM T. destruct (ctl_same s1 s2 SM) as (_ & RN & CE & ID). destruct SM as [(p & e1 & e2 & B & P & BC & UN) SR SC SB IX _].
   destruct T as [_ _ _ _ _ W1 W2 _ _ I1 I2]. pose proof (sr_fsm _ _ SR) as F.
   assert (IX2: ix (c_idx (s_c _ s2))) by (rewrite <- SC; exact IX).
-  assert (OKP: forall q, In q c -> bad_point d c (wires d) q = nil) by (intros q IN; apply (proj2 (ct_points _ _ _ OK)); auto).
+  assert (OKP: forall q, In q c -> bad_point d y c (wires d) q = nil) by (intros q IN; apply (proj2 (ct_points _ _ _ _ OK)); auto).
   change (s_u _ (cy i1 s1)) with (u' i1 s1). change (s_u _ (cy i2 s2)) with (u' i2 s2).
   change (s_r _ (cy i1 s1)) with (regs_next _ vw (kd_stores d) reread i1 s1).
   unfold regs_next. rewrite (no_wr i1 s1 W1).
@@ -331,7 +334,7 @@ Proof.
     destruct UN as [R1 R2]. destruct (ID eq_refl) as (PO & NE & ST). clear ID.
     destruct (ce _ vw reread s1) eqn:C.
     + (* the unit has a clock cycle *)
-      destruct (tick_together d c pub OK p e1 e2 (given _ vw s1) (given _ vw s2) B P) as (q & IN & Q & Q0).
+      destruct (tick_together d y c pub OK p e1 e2 (given _ vw s1) (given _ vw s2) B P) as (q & IN & Q & Q0).
       destruct (point_runs p (given _ vw s1) (given _ vw s2) e1 e2 B P) as [K1 K2].
       assert (X: UrsaAdapterFsm.posted _ vw s1 = false /\ run _ vw reread s1 = true /\ needed _ vw s1 = None).
       { unfold ce in C. rewrite !andb_true_iff in C. destruct C as [[[_ C1] C2] C3]. apply negb_true_iff in C2.
@@ -348,7 +351,7 @@ Proof.
         unfold UrsaAdapterFsm.posted in PS. apply andb_prop in PS. destruct PS as [BY Z0]. apply Z.eqb_eq in Z0. cbn [uview_of v_status] in Z0.
         rewrite (stB_regs _ e1 KRstatus R1 eq_refl) in Z0. pose proof (P KRcmd) as Pk. pose proof (P KRstatus) as Ps. unfold rrel in Pk, Ps. cbn [at_point] in Pk, Ps.
         assert (S0: p_status p = st_idle) by (rewrite <- (proj1 Ps); exact Z0). pose proof (BC BY S0) as K0.
-        destruct (point_store d c p B _ _ P K0 S0) as (n & sz & nx & Q & PP & _). exists (sz, nx). unfold stored.
+        destruct (point_store d y c p B _ _ P K0 S0) as (n & sz & nx & Q & PP & _). exists (sz, nx). unfold stored.
         pose proof (P KRpc) as Pn. unfold rrel in Pn. cbn [at_point] in Pn. rewrite Q in Pn. rewrite (proj1 Pk), (proj1 Ps), (proj1 Pn), K0, S0. exact PP.
       * assert (ST': forall f, f = IDLE \/ f = READ -> units f (r_busy (s_r _ s1)) (u' i1 s1) (u' i2 s2)).
         { intros f [->| ->]; exists p, e1, e2; (split; [exact B|]); (split; [exact P|]); (split; [exact BC|]); auto. }
@@ -380,14 +383,14 @@ Proof.
     unfold w_dat in Y1, Y2. rewrite FS, SN in Y1. rewrite <- F, SN2 in Y2. auto.
   - (* RESUME *)
     destruct UN as (x & X0 & R1 & R2).
-    destruct (store_together d c p e1 e2 x B P X0) as (_ & q & IN & Q).
+    destruct (store_together d y c p e1 e2 x B P X0) as (_ & q & IN & Q).
     pose proof (one_writes i1 s1 _ W1 IX R1 KRcmd (or_intror eq_refl) FS) as Y1.
     pose proof (one_writes i2 s2 _ W2 IX2 R2 KRcmd (or_intror eq_refl) (eq_sym F)) as Y2.
     unfold w_dat in Y1, Y2. rewrite FS in Y1. rewrite <- F in Y2.
     exists q. eexists. eexists. split; [apply OKP, IN|]. split; [exact Q|]. split; [discriminate|]. cbn [r_fsm]. auto.
 Qed.
 
-Lemma posted_stored s1 p e1 e2: bad_point d c (wires d) p = nil -> prel p (V e1) (V e2) ->
+Lemma posted_stored s1 p e1 e2: bad_point d y c (wires d) p = nil -> prel p (V e1) (V e2) ->
   (r_busy (s_r _ s1) = true -> p_status p = st_idle -> p_cmd p = cmd_none) ->
   port_rel d (s_u _ s1) e1 -> UrsaAdapterFsm.posted _ vw s1 = true -> exists x, stored e1 = Some x.
 Proof.
@@ -395,7 +398,7 @@ Proof.
   unfold UrsaAdapterFsm.posted in PS. apply andb_prop in PS. destruct PS as [BY Z0]. apply Z.eqb_eq in Z0. cbn [uview_of v_status] in Z0.
   rewrite (stB_regs _ e1 KRstatus R1 eq_refl) in Z0. pose proof (P KRcmd) as Pk. pose proof (P KRstatus) as Ps. unfold rrel in Pk, Ps. cbn [at_point] in Pk, Ps.
   assert (S0: p_status p = st_idle) by (rewrite <- (proj1 Ps); exact Z0). pose proof (BC BY S0) as K0.
-  destruct (point_store d c p B _ _ P K0 S0) as (n & sz & nx & Q & PP & _). exists (sz, nx). unfold stored.
+  destruct (point_store d y c p B _ _ P K0 S0) as (n & sz & nx & Q & PP & _). exists (sz, nx). unfold stored.
   pose proof (P KRpc) as Pn. unfold rrel in Pn. cbn [at_point] in Pn. rewrite Q in Pn. rewrite (proj1 Pk), (proj1 Ps), (proj1 Pn), K0, S0. exact PP.
 Qed.
 
@@ -419,7 +422,7 @@ Proof.
       assert (AD': v_ret (vw (s_u _ s1)) = v_ret (vw (s_u _ s2))).
       { cbn [uview_of v_ret]. rewrite (stB_regs _ e1 KRret R1 eq_refl), (stB_regs _ e2 KRret R2 eq_refl).
         assert (UD: exists x, stored e1 = Some x) by exact (posted_stored s1 p e1 e2 B P BC R1 PO).
-        destruct UD as [x X]. exact (proj1 (store_together d c p e1 e2 x B P X)). }
+        destruct UD as [x X]. exact (proj1 (store_together d y c p e1 e2 x B P X)). }
       rewrite AD', SZ'. constructor; flds; auto.
     + destruct (run _ vw reread s1); [|constructor; congruence].
       destruct (needed _ vw s1) as [[[k n] a]|]; constructor; flds; auto.
@@ -482,9 +485,15 @@ Qed.
 
 (** ** The theorem *)
 
-(** The units have just got START, and the machines make no transfer. *)
+(** The units are at the same step of two runs of [UrsaCTNet.ct_run]: they
+    have just got START, or RESUME after an upcall. *)
+Definition stage (e1 e2: kenv d) : Prop :=
+  exists xs1 xs2 f1 f2 N, started d pub (f1 O) (f2 O) /\ is_run d y xs1 f1 N /\ is_run d y xs2 f2 N /\ same_service d y f1 f2 N /\
+    e1 = f1 N /\ e2 = f2 N.
+
+(** So they are, and the machines make no transfer. *)
 Record wrapped (s1 s2: sys U) : Prop := {
-  wr_units: exists e1 e2, port_rel d (s_u _ s1) e1 /\ port_rel d (s_u _ s2) e2 /\ started d pub e1 e2 /\
+  wr_units: exists e1 e2, port_rel d (s_u _ s1) e1 /\ port_rel d (s_u _ s2) e2 /\ stage e1 e2 /\
               (r_busy (s_r _ s1) = true -> V e1 KRstatus <> st_idle);   (**r the last cycle was no store's *)
   wr_fsm: r_fsm (s_r _ s1) = IDLE;
   wr_regs: same_regs (s_r _ s1) (s_r _ s2);
@@ -497,8 +506,9 @@ Record wrapped (s1 s2: sys U) : Prop := {
 Lemma wrapped_same s1 s2: wrapped s1 s2 -> same s1 s2.
 Proof.
   intros [(e1 & e2 & R1 & R2 & ST & BU) F SR SC RE SB IX]. constructor; auto; [|congruence]. rewrite F.
-  destruct (started_at d pub e1 e2 ST) as (p & IN & P). exists p, e1, e2.
-  split; [apply (proj2 (ct_points _ _ _ OK)); auto|]. split; [exact P|]. split; [|auto].
+  destruct ST as (xs1 & xs2 & f1 & f2 & N & ST & Q1 & Q2 & SS & -> & ->).
+  destruct (run_together d y c pub OK xs1 xs2 f1 f2 N ST Q1 Q2 SS N (le_n _)) as (p & IN & _ & P). exists p, (f1 N), (f2 N).
+  split; [apply (proj2 (ct_points _ _ _ _ OK)); auto|]. split; [exact P|]. split; [|auto].
   intros BY S0. exfalso. apply (BU BY). rewrite (proj1 (P KRstatus)). exact S0.
 Qed.
 

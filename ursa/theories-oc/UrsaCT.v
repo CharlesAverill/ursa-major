@@ -379,10 +379,69 @@ Definition at_point (p: point) : kreg -> rval := fun r =>
 (** Two states at the same point. *)
 Definition prel (p: point) (s1 s2: kstate) : Prop := forall r, rrel (at_point p) s1 s2 r.
 
+(** ** What the CPU does for a unit
+
+    A unit that stops with status UPCALL has an instruction that the CPU
+    executes: the stub (HWStub) reads its operands from the unit's
+    registers, executes it, writes its results back, and resumes the unit
+    at a successor.  Around a call it also keeps the registers that are
+    live after it, since the call can use the unit again. *)
+
+Inductive ukind : Type := Uop | Uload | Ustore | Ucond | Ucall | Ubuiltin.
+
+Record service : Type := mkservice {
+  u_kind: ukind;
+  u_ops: list positive;        (**r operands; of a store, those of its address *)
+  u_data: list positive;       (**r the data of a store *)
+  u_saves: list positive;      (**r kept around a call, and written back *)
+  u_defs: list positive;       (**r results *)
+  u_succs: list positive;      (**r where the unit can go on *)
+  u_result: bool;              (**r the user says: the results are public *)
+  u_release: bool              (**r the user says: the operands are public here *)
+}.
+
+(** The services of a unit's upcalls, and whether a call may keep secrets. *)
+Record policy : Type := mkpolicy { y_svcs: list (positive * service); y_keep: bool }.
+
+(** *** The defaults
+
+    These two definitions decide what is a secret between a unit and the
+    CPU; the rest follows them. *)
+
+(** What the CPU writes back is secret, unless the user says that it is
+    public.  The result of an operation is a function of its operands (and
+    of the addresses of the frame and of globals), which are public. *)
+Definition result_public (u: service) : bool :=
+  match u_kind u with Uop => true | _ => u_result u end.
+
+(** What the software sees of the unit, so that it has to be public: the
+    operands, and what a call keeps, if the user does not allow secrets
+    there.  Not the data of a store: it is moved to memory, as the adapter
+    does for a store that it makes. *)
+Definition handed (y: policy) (u: service) : list positive :=
+  u_ops u ++ (if y_keep y then nil else u_saves u).
+
+(** *** *)
+
+Definition is_call (u: service) : bool := match u_kind u with Ucall => true | _ => false end.
+Definition mem (r: positive) (l: list positive) : bool := if in_dec peq r l then true else false.
+
+(** The service leaves this register as it is.  During a call the unit can
+    be used by other calls: only what the stub keeps is the same after. *)
+Definition preserved (u: service) (r: positive) : bool :=
+  negb (mem r (u_defs u)) && (negb (is_call u) || mem r (u_saves u)).
+
 Section DESIGN.
 
 Variable d: kdesign.
+Variable y: policy.
 Notation W := (kreg_width d).
+
+(** The upcall at which a unit has stopped. *)
+Definition called (cmd status pc: Z) : option service :=
+  if Z.eqb cmd cmd_none && Z.eqb status st_upcall then
+    option_map snd (find (fun p => Z.eqb (Zpos (fst p)) pc) (y_svcs y))
+  else None.
 
 (** The requests that the gates of the unit compute: code and operands. *)
 Definition wires : list (Z * kexpr * kexpr) := exts_a (orule W (kd_rule d)).
@@ -406,7 +465,9 @@ Inductive why : Type :=
   | Wcontrol (p: point) (r: kreg)        (**r the next [cmd], [status] or [pc] is secret *)
   | Wpoint (p: point) (cmd status pc: Z) (**r no such point in the certificate *)
   | Wreg (p: point) (pc: Z) (r: kreg)    (**r public at the next point, but secret here *)
-  | Wstore (p: point).                   (**r the address of a posted store is secret; or no store is there *)
+  | Wstore (p: point)                    (**r the address of a posted store is secret; or no store is there *)
+  | Wservice (p: point)                  (**r nothing is known of the upcall *)
+  | Wgives (p: point) (r: positive).     (**r an operand of an upcall, or a register that it keeps, is secret *)
 
 Variable c: list point.
 
@@ -465,8 +526,40 @@ Definition bad_store (p: point) : list why :=
     end
   else nil.
 
+(** The status when the unit is resumed: after a call, DONE is possible, of
+    another call that the unit has served. *)
+Definition statuses (u: service) : list Z := st_upcall :: (if is_call u then st_done :: nil else nil).
+
+(** Registers that are public at the stop, and after the service. *)
+Definition public_stop (p: point) (u: service) (r: positive) : bool :=
+  match at_point p (KRpseudo r) with RS => u_release u && mem r (u_ops u) | _ => true end.
+Definition public_after (p: point) (u: service) (r: kreg) : bool :=
+  match r with
+  | KRpseudo x => if mem x (u_defs u) then result_public u else preserved u x && public_stop p u x
+  | _ => false
+  end.
+
+Definition bad_upcall (p: point) : list why :=
+  if Z.eqb (p_cmd p) cmd_none && Z.eqb (p_status p) st_upcall then
+    match p_pc p with
+    | None => Wservice p :: nil
+    | Some n =>
+        match called (p_cmd p) (p_status p) n with
+        | None => Wservice p :: nil
+        | Some u =>
+            map (Wgives p) (filter (fun r => negb (public_stop p u r)) (handed y u)) ++
+            flat_map (fun m => flat_map (fun s =>
+              let n' := mask (W KRpc) (Zpos m) in
+              match find_point cmd_resume s n' with
+              | Some q => map (Wreg p n') (missing (public_after p u) q)
+              | None => Wpoint p cmd_resume s n' :: nil
+              end) (statuses u)) (u_succs u)
+        end
+    end
+  else nil.
+
 Definition bad_point (w: list (Z * kexpr * kexpr)) (p: point) : list why :=
-  flat_map (bad_request p) w ++ bad_cycle p ++ bad_store p.
+  flat_map (bad_request p) w ++ bad_cycle p ++ bad_store p ++ bad_upcall p.
 
 (** The CPU has written START to a unit that is not BUSY. *)
 Definition start_points (pub: list positive) : list point :=
@@ -522,14 +615,14 @@ Section POINT.
 Variable p: point.
 Hypothesis OK: bad_point wires p = nil.
 
-Lemma ok_parts: flat_map (bad_request p) wires = nil /\ bad_cycle p = nil /\ bad_store p = nil.
-Proof. apply app_eq_nil in OK. destruct OK as [? X]. apply app_eq_nil in X. tauto. Qed.
+Lemma ok_parts: flat_map (bad_request p) wires = nil /\ bad_cycle p = nil /\ bad_store p = nil /\ bad_upcall p = nil.
+Proof. apply app_eq_nil in OK. destruct OK as [? X]. apply app_eq_nil in X. destruct X as [? X]. apply app_eq_nil in X. tauto. Qed.
 
 (** The rule runs, and both runs are at a point of the certificate again. *)
 Lemma point_cycle s1 s2: prel p s1 s2 ->
   exists s1' s2' q, kcycle W (kd_rule d) s1 = Some s1' /\ kcycle W (kd_rule d) s2 = Some s2' /\ In q c /\ prel q s1' s2' /\ p_cmd q = cmd_none.
 Proof.
-  intros R. destruct ok_parts as (_ & B & _). unfold bad_cycle in B.
+  intros R. destruct ok_parts as (_ & B & _ & _). unfold bad_cycle in B.
   destruct (aexec W (at_point p) nil (cinit (at_point p)) nil (kd_rule d)) as [r|l] eqn:X; [discriminate|].
   destruct (aexec_ok W (at_point p) s1 s2 R _ _ _ _ _ nil nil s1 s2 X (incl_refl _) (incl_refl _) (cinit_rel _ _ _ R) (fun x (H: In x nil) => match H with end))
     as (o & u1 & u2 & t1 & t2 & IN & E1 & E2 & _ & _ & _ & CR & _ & _).
@@ -549,7 +642,7 @@ Qed.
 Lemma point_requests s1 s2: prel p s1 s2 -> forall f e1 e2, In (f, e1, e2) wires ->
   eval_kexpr W s1 e1 = eval_kexpr W s2 e1 /\ eval_kexpr W s1 e2 = eval_kexpr W s2 e2.
 Proof.
-  intros R f e1 e2 IN. destruct ok_parts as (B & _ & _). pose proof (flat_map_nil _ _ B _ IN) as X.
+  intros R f e1 e2 IN. destruct ok_parts as (B & _ & _ & _). pose proof (flat_map_nil _ _ B _ IN) as X.
   cbn [bad_request] in X. apply app_eq_nil in X. destruct X as [X1 X2].
   pose proof (aeval_ok W (at_point p) s1 s2 R e1) as V1. pose proof (aeval_ok W (at_point p) s1 s2 R e2) as V2.
   destruct (aeval W (at_point p) e1); try discriminate; destruct (aeval W (at_point p) e2); try discriminate; cbn in V1, V2;
@@ -563,7 +656,7 @@ Lemma point_store s1 s2: prel p s1 s2 -> p_cmd p = cmd_none -> p_status p = st_i
     exists q, In q c /\ p_cmd q = cmd_resume /\ p_status q = st_idle /\ p_pc q = Some (mask (W KRpc) (Zpos nx)) /\
       forall r, match r with KRret | KRpseudo _ => at_point q r <> RS -> at_point p r <> RS | _ => True end.
 Proof.
-  intros R K S. destruct ok_parts as (_ & _ & B). unfold bad_store in B. rewrite K, S in B. rewrite !Z.eqb_refl in B. cbn [andb] in B.
+  intros R K S. destruct ok_parts as (_ & _ & B & _). unfold bad_store in B. rewrite K, S in B. rewrite !Z.eqb_refl in B. cbn [andb] in B.
   destruct (p_pc p) as [n|]; [|discriminate].
   destruct (posted cmd_none st_idle n) as [[sz nx]|] eqn:P; [|discriminate]. apply app_eq_nil in B. destruct B as [B1 B2].
   destruct (p_ret p) eqn:PR; [|discriminate]. exists n, sz, nx. split; [reflexivity|]. split; [exact P|].
@@ -575,6 +668,40 @@ Proof.
     specialize (X eq_refl). destruct (at_point p KRret); congruence.
   - assert (X := missing_none _ _ (KRpseudo r) B2). cbn beta iota in X. cbn [at_point] in N. destruct (PTree.get r (p_regs q)); [|congruence].
     specialize (X ltac:(congruence)). destruct (at_point p (KRpseudo r)); congruence.
+Qed.
+
+Lemma mem_in r l: mem r l = true <-> In r l.
+Proof. unfold mem. destruct (in_dec peq r l); split; auto; discriminate. Qed.
+
+(** A point with an upcall: what the software sees is the same, and after
+    the service both runs are at a point again. *)
+Lemma point_upcall s1 s2: prel p s1 s2 -> p_cmd p = cmd_none -> p_status p = st_upcall ->
+  exists n u, p_pc p = Some n /\ called cmd_none st_upcall n = Some u /\
+    ((u_release u = true -> forall r, In r (u_ops u) -> s1 (KRpseudo r) = s2 (KRpseudo r)) ->
+     (forall r, In r (handed y u) -> s1 (KRpseudo r) = s2 (KRpseudo r)) /\
+     forall m s t1 t2, In m (u_succs u) -> In s (statuses u) ->
+       t1 KRcmd = cmd_resume /\ t2 KRcmd = cmd_resume -> t1 KRstatus = s /\ t2 KRstatus = s ->
+       t1 KRpc = mask (W KRpc) (Zpos m) /\ t2 KRpc = mask (W KRpc) (Zpos m) ->
+       (forall r, preserved u r = true -> t1 (KRpseudo r) = s1 (KRpseudo r) /\ t2 (KRpseudo r) = s2 (KRpseudo r)) ->
+       (result_public u = true -> forall r, In r (u_defs u) -> t1 (KRpseudo r) = t2 (KRpseudo r)) ->
+       exists q, In q c /\ prel q t1 t2).
+Proof.
+  intros R K S. destruct ok_parts as (_ & _ & _ & B). unfold bad_upcall in B. rewrite K, S in B. rewrite !Z.eqb_refl in B. cbn [andb] in B.
+  destruct (p_pc p) as [n|]; [|discriminate]. destruct (called cmd_none st_upcall n) as [u|] eqn:CU; [|discriminate].
+  exists n, u. split; [reflexivity|]. split; [exact CU|]. intros RL. apply app_eq_nil in B. destruct B as [B1 B2].
+  assert (PS: forall r, public_stop p u r = true -> s1 (KRpseudo r) = s2 (KRpseudo r)).
+  { intros r H. unfold public_stop in H. pose proof (R (KRpseudo r)) as X. unfold rrel in X.
+    destruct (at_point p (KRpseudo r)); [destruct X; congruence | exact X|]. apply andb_prop in H. destruct H as [H1 H2]. apply RL; [exact H1 | apply mem_in; exact H2]. }
+  split.
+  - intros r IN. apply PS. destruct (public_stop p u r) eqn:E; [reflexivity|]. exfalso.
+    apply map_eq_nil in B1. assert (X: In r (filter (fun r => negb (public_stop p u r)) (handed y u))) by (apply filter_In; rewrite E; auto).
+    rewrite B1 in X. exact X.
+  - intros m s t1 t2 IM IS Tk Ts Tn KP DP. pose proof (flat_map_nil _ _ (flat_map_nil _ _ B2 m IM) s IS) as X. cbv beta zeta in X.
+    destruct (find_point cmd_resume s (mask (W KRpc) (Zpos m))) as [q|] eqn:F; [|discriminate]. apply map_eq_nil in X.
+    exists q. split; [apply (find_point_in _ _ _ _ F)|]. eapply to_point; [exact F | exact X | exact Tk | exact Ts | exact Tn|].
+    intros r H. destruct r as [| | | |x|]; try discriminate. cbn [public_after] in H. destruct (mem x (u_defs u)) eqn:MD.
+    + apply DP; [exact H | apply mem_in; exact MD].
+    + apply andb_prop in H. destruct H as [H1 H2]. destruct (KP x H1) as [-> ->]. apply PS, H2.
 Qed.
 
 End POINT.

@@ -153,6 +153,7 @@ if [ -f UrsaMain.v ]; then
 fi
 # Constant time.
 if [ -f UrsaCTNet.v ]; then
+  check_axioms ct_run UrsaCTNet "$src/ursa/build/allowed-axioms.txt"
   check_axioms ct_sound UrsaCTNet "$src/ursa/build/allowed-axioms.txt"
   check_axioms ct_calls UrsaCTNet "$src/ursa/build/allowed-axioms.txt"
   check_axioms ct_wrapper UrsaCTPort "$src/ursa/build/allowed-axioms.txt"
