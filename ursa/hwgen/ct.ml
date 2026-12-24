@@ -191,6 +191,8 @@ let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~servic
   | e :: _ -> let name p r = (upcall_name p, match service_at p with Some u -> not (List.mem r u.K.u_ops) | None -> false) in
       Error (message params name d e)
   | [] when not (K.ct_check d y c pub) -> Error "not accepted"
+  (* UrsaCTStart: what earlier calls have left in status and pc has no effect *)
+  | [] when not (K.start_ok d) -> Error "the first clock cycle after START depends on what was before"
   | [] ->
       let kept = List.filter_map (fun p ->
           match service_at p with

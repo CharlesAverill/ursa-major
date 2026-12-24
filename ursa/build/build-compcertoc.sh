@@ -157,6 +157,9 @@ if [ -f UrsaCTNet.v ]; then
   check_axioms ct_sound UrsaCTNet "$src/ursa/build/allowed-axioms.txt"
   check_axioms ct_calls UrsaCTNet "$src/ursa/build/allowed-axioms.txt"
   check_axioms ct_wrapper UrsaCTPort "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ct_start UrsaCTStart "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ursa_board_ct UrsaBoardCT "$work/choice-allowed-fast.txt"
+  check_axioms ursa_boards_ct UrsaBoardCT "$work/choice-allowed-fast.txt"
   fast="$fast; constant time checked"
 fi
 # Open programs, every behavior; and any CPU.
