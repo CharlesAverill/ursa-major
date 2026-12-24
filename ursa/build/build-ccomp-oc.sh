@@ -16,12 +16,25 @@ hwgen=$(realpath "$2")
 dest=$(pwd)/$3
 src=$(cd ../.. && pwd)
 koika=$(realpath koika/coq)
-work=$src/_build/ursa-compcertoc
+# With a fourth argument, aarch64: the same for AArch64, with a cross
+# toolchain (URSA_TOOLPREFIX_AARCH64, by default aarch64-linux-gnu-).
+case "${4:-x86_64}" in
+  x86_64)  arch=x86; work=$src/_build/ursa-compcertoc; prefix= ;;
+  aarch64) arch=aarch64; work=$src/_build/ursa-compcertoc-aarch64
+           prefix=${URSA_TOOLPREFIX_AARCH64:-aarch64-linux-gnu-}
+           command -v "${prefix}gcc" >/dev/null && command -v "${prefix}g++" >/dev/null || {
+             echo "aarch64: ${prefix}gcc and ${prefix}g++ are needed (Debian/Ubuntu: g++-aarch64-linux-gnu)"; exit 1; } ;;
+  *) echo "unknown target $4"; exit 1 ;;
+esac
 # The proofs rule has synced compcertoc and ursa/theories-oc only if a
 # file it depends on changed: sync again, with Ursa Major's OCaml glue and
 # header.  Files deleted from the source are deleted here too.
 sh "$src/ursa/build/sync-tree.sh" "$src" "$work" compcertoc ursa/theories-oc
 sh "$src/ursa/build/sync-tree.sh" "$src" "$work" ursa/ocaml ursa/include ursa/arch
+if [ "$arch" != x86 ]; then
+  # theories-oc has the files of x86-64 (as in build-compcertoc.sh).
+  cp -p "$work/ursa/arch/$arch"/*.v "$work/ursa/theories-oc/"
+fi
 log=$work/ccomp.log
 : >"$log"
 jobs=${URSA_JOBS:-4}
@@ -31,6 +44,16 @@ cd "$work/compcertoc"
 # needs the location of the Menhir runtime library.
 menhir=$(ocamlfind query menhirLib 2>/dev/null || true)
 [ -n "$menhir" ] || menhir=$(dirname "$(command -v menhir)")/../lib/menhirLib
+# Makefile.config names the default toolchain; another one is given here.
+make() {
+  if [ -z "$prefix" ]; then command make "$@"; else
+    command make CC="${prefix}gcc" CASM="${prefix}gcc" CASMRUNTIME="${prefix}gcc -c" CLINKER="${prefix}gcc" \
+      CPREPRO="${prefix}gcc" ARCHIVER="${prefix}ar rcs" "$@"; fi
+}
+# The configuration and the runtime of another toolchain must not stay.
+if [ "$prefix" != "$(cat .ursa-prefix 2>/dev/null)" ]; then
+  rm -f compcert.ini runtime/*.o runtime/*.a; echo "$prefix" >.ursa-prefix
+fi
 inc="-R $work/ursa/theories-oc compcert.ursa -Q $koika Koika"
 # CompCertOC's extraction/STAMP depends only on CompCertOC's own .vo files:
 # extract again whenever Ursa Major's theories are newer.
@@ -42,7 +65,7 @@ make URSA_COQINCLUDES="$inc" extraction >>"$log" 2>&1 || { tail -40 "$log"; exit
 sh "$src/ursa/build/clean-extraction.sh" extraction
 # OCaml dependencies may change with the sources: recompute them.
 rm -f .depend.extr
-make -j"$jobs" MENHIR_DIR="$menhir" URSA_OCAMLDIRS="../ursa/ocaml ../ursa/arch/x86" ccomp >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
+make -j"$jobs" MENHIR_DIR="$menhir" URSA_OCAMLDIRS="../ursa/ocaml ../ursa/arch/$arch" ccomp >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 make runtime >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 
 rm -rf "$dest"

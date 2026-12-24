@@ -51,17 +51,27 @@
  (action
   (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist-3.18)))
 
-; The same for AArch64, with a cross toolchain (`dune build @aarch64`; not
-; part of the default build).  `dune build @test-aarch64` runs its tests,
-; under QEMU's user emulation on another CPU.
+; The compiler for AArch64, with a cross toolchain (`dune build @aarch64`; not
+; part of the default build): extracted from CompCertOC, like the default
+; one.  `dune build @test-aarch64` runs its tests, under QEMU's user
+; emulation on another CPU.
 (rule
  (targets
   (dir dist-aarch64))
  (deps
   (env_var URSA_TOOLPREFIX_AARCH64)
-  (alias compcert-sources))
+  ursa/build/build-ccomp-oc.sh
+  ursa/build/sync-tree.sh
+  ursa/build/clean-extraction.sh
+  compcertoc-aarch64.proved
+  (glob_files_rec koika/coq/*.vo)
+  (source_tree compcertoc)
+  (source_tree ursa/theories-oc)
+  (source_tree ursa/ocaml)
+  (source_tree ursa/arch)
+  (source_tree ursa/include))
  (action
-  (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist-aarch64 aarch64-linux)))
+  (run sh %{dep:ursa/build/build-ccomp-oc.sh} compcertoc-aarch64.proved %{exe:ursa/hwgen/hwgen.exe} dist-aarch64 aarch64)))
 
 (alias
  (name aarch64)
@@ -87,7 +97,7 @@
  (name aarch64-proof)
  (deps compcertoc-aarch64.proved))
 
-; The same for RISC-V, 64 bits, with a cross toolchain (`dune build @riscv64`; not
+; Plain CompCert for RISC-V, 64 bits, with a cross toolchain (`dune build @riscv64`; not
 ; part of the default build).  `dune build @test-riscv64` runs its tests,
 ; under QEMU's user emulation on another CPU.
 (rule
