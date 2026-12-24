@@ -1482,7 +1482,12 @@ about programs of one file.
   (`unit_stores`). What is left to trust in `board.ml`: that the Verilog it prints is that
   machine. This is tested: `ursa/tests/board.sh` compares all its registers
   and outputs with the machine of the proofs, computed by Rocq, in every
-  clock cycle of a unit with loads and stores of all sizes. Not in the
+  clock cycle of a unit with loads and stores of all sizes. If no cycle of a
+  unit makes loads from two addresses (`-fhw-load-ports=1`), the wrapper keeps
+  one answer instead of one per load of the program; what the proofs call
+  `r_lat k` is then that answer if `done[k]`, and else 0. That there is only
+  one is decided by `single_load` in `hwgen.ml`, which is not proved.
+  `board.sh` compares this wrapper too. Not in the
   model: floating point; errors from the memory (the unit stops for good,
   and the CPU's reads get SLVERR); the slave side's response channels.
   *Tested*: `ursa/tests/verilog.sh` runs programs with the

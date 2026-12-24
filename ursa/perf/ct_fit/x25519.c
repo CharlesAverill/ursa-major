@@ -92,7 +92,7 @@ void fit_x25519(u8 out[32], const u8 scalar[32], const u8 point[32])
 		if (IS_MUL(op)) {
 			for (k = 0; k <= 10; k++) {              /* fe_mul, t9 first; the products of a turn are added in the next */
 				i64 even = (p0 + p2) + (p4 + p6) + p8, odd = (p1 + p3) + (p5 + p7) + p9;
-				i32 w = g0 * 19;
+				i32 w = (g0 << 4) + ((g0 << 1) + g0);  /* 19 g0 */
 				t9 = t8; t8 = t7; t7 = t6; t6 = t5; t5 = t4; t4 = t3; t3 = t2; t2 = t1; t1 = t0;
 				t0 = even + (odd << (~k & 1));   /* t8, t6, ...: twice the odd limbs of f */
 				p0 = f0 * (i64)g0; p1 = f1 * (i64)g1; p2 = f2 * (i64)g2; p3 = f3 * (i64)g3; p4 = f4 * (i64)g4;
@@ -104,7 +104,7 @@ void fit_x25519(u8 out[32], const u8 scalar[32], const u8 point[32])
 				t0 = t2 + c; t1 = t3; t2 = t4; t3 = t5; t4 = t6; t5 = t7; t6 = t8; t7 = t9;
 				t8 = (u & L26) - H26; t9 = (v & L25) - H25;
 			}
-			u = t0 + c * 18 + H26;                   /* from t9 to t0 it is 19 c */
+			u = t0 + ((c << 4) + (c << 1)) + H26;    /* from t9 to t0 it is 19 c */
 			t0 = (u & L26) - H26; t1 += u >> 26;
 		} else {
 			i32 m = IS_SUB(op) ? -1 : 0;             /* fe_add, fe_sub */

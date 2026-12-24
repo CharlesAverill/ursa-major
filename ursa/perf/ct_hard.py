@@ -5,6 +5,7 @@ clock cycles, and the clock and area on an ECP5-85k.
 
   ct_hard.py run NAME...      verdict, vectors, cycles
   ct_hard.py sample NAME...   400 calls with random secrets: are the traces equal?
+  ct_hard.py cycles NAME...   the Verilog in Verilator: vectors, cycles with memory latency
   ct_hard.py pnr NAME...      Yosys, then nextpnr with each seed (12 minutes)
 
 NAME: x25519-mono, x25519-bear, aes-bear, mlkem-dec; and with changed
@@ -161,6 +162,24 @@ def sample(name):
     put(name, sample=s.sample(c, "fit", int(os.environ.get("HARD_RUNS", 400)), os.path.join(WORK, name + "-s")))
 
 
+def cycles(name):
+    """The generated Verilog in Verilator: the vectors, and clock cycles per
+    call with the stalls of the memory, for latencies of 2, 10 and 20."""
+    c, w, cmd = build(name, True)
+    root = subprocess.run(["verilator", "--getenv", "VERILATOR_ROOT"], capture_output=True, text=True, check=True).stdout.strip()
+    env = dict(os.environ, CPATH="%s/include:%s/include/vltstd" % (root, root), URSA_VERILATOR=os.path.join(s.HERE, "../board/ursa_fpu_sim.v"))
+    libs = [f for f in [os.path.join(s.LIBS, c["root"] + ".a")] if os.path.exists(f)]
+    rc, out = s.sh(cmd + ["t.c", "-o", "t"] + libs + ["-Wl,-z,muldefs"], w, env=env, timeout=1800)
+    if rc != 0:
+        return put(name, error=out[-300:])
+    res = {}
+    for lat in (2, 10, 20):
+        rc, out = s.sh(["./t"], w, env=dict(env, URSA_MEM_LATENCY=str(lat), URSA_STATS=w + "/stats.json"), timeout=3000)
+        u = json.load(open(w + "/stats.json"))["units"][0]
+        res[str(lat)] = {"vectors": out.split(), "cycles": u["cycles"] // u["starts"]}
+    put(name, verilog=res)
+
+
 def pnr(name):
     c, w, cmd = build(name, True)
     oss = os.environ["OSS_CAD"] + "/bin/"
@@ -198,4 +217,4 @@ def route(name, w, oss):
 
 if __name__ == "__main__":
     for x in sys.argv[2:]:
-        {"run": run, "sample": sample, "pnr": pnr}[sys.argv[1]](x)
+        {"run": run, "sample": sample, "cycles": cycles, "pnr": pnr}[sys.argv[1]](x)
