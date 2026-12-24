@@ -70,6 +70,26 @@
     "mhz": 29.41
    }
   },
+  "sample": {
+   "addresses": 1,
+   "calls": 400,
+   "cycles": [
+    1720,
+    1720
+   ],
+   "exit": 0,
+   "loads": [
+    408
+   ],
+   "setting": "fit",
+   "stops": [
+    0
+   ],
+   "stores": [
+    320
+   ],
+   "traces": 1
+  },
   "stores": 320,
   "unit": "br_aes_ct_bitslice_encrypt",
   "upcalls": 0,
@@ -78,6 +98,29 @@
    "right"
   ],
   "verdict": "accepted (282 states); it clears its registers at the end",
+  "verilog": {
+   "10": {
+    "cycles": 13516,
+    "vectors": [
+     "right",
+     "right"
+    ]
+   },
+   "2": {
+    "cycles": 7692,
+    "vectors": [
+     "right",
+     "right"
+    ]
+   },
+   "20": {
+    "cycles": 20796,
+    "vectors": [
+     "right",
+     "right"
+    ]
+   }
+  },
   "yosys": {
    "CCU2C": 2013,
    "LUT4": 26110,

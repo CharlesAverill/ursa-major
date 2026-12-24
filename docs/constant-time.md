@@ -436,6 +436,11 @@ verdicts and vectors above are for the changed code.
 | ML-KEM-768 decryption | 22,584, 1,490 (`-fhw-chain=8`) | seeds 1 and 9 do not route in 12 minutes; nor seed 1 with `-fhw-chain=4 -fhw-branches=1` (21,388) |
 | X25519, Monocypher and BearSSL | not finished | 4.6 and 1.5 MB of Verilog, field multiplication inlined at every call |
 
+The AES unit that routed is accepted (282 states, clears its registers), with
+right vectors and equal traces in 400 runs. It takes 7,692, 13,516 and 20,796
+cycles at L = 2, 10, 20, with 408 loads and 320 stores: 0.26, 0.46 and 0.71 ms,
+600 to 1,700 times slower than the software.
+
 All with `-fhw-load-ports=1 -fhw-erase`. The other seeds were not tried.
 They are about a third of the device, and `x25519-fit` is larger and routes,
 so what is hard is the wiring and not the number of LUTs.
