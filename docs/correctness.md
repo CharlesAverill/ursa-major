@@ -1456,6 +1456,17 @@ Remaining obligations on this side:
   are about this netlist (`UrsaNetlist.v`, §3b). Its Verilog printer and
   the Cuttlesim C++ backend are *not* verified: they are in the trusted
   base, like CompCert's assembler and linker.
+  *This has mattered once* (2026-12-24). `-fhw-simp` turned `x * -1` into
+  `(x << 64) - x`. In KIR and in Kôika a shift of a 64-bit value by 64 is 0
+  (`UrsaBits.bz_lsl`), so the rewriting was correct, and proved, and the
+  Verilog gives 0 too. But Cuttlesim prints `<<` on a `uint64_t`, where a shift
+  by 64 is undefined in C++, and gives `x` on x86. So the *simulated* unit was
+  wrong and no theorem was false: they are about the netlist, and say nothing
+  about the C++. **A run in the simulator tests an unproved translation of the
+  design**, not the proved circuit. `KIRsimp` no longer writes such shifts, but
+  the proof does not forbid them, and Cuttlesim still has the defect, so
+  another pass could meet it. The Verilog printer is a different one; it is
+  tested by `tests/verilog.sh`, not proved.
 
 ## 5a. Linking
 
