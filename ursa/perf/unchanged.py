@@ -475,6 +475,576 @@ def cmd_accept(args, out):
           collections.Counter(ucache.d[key(r)]["verdict"] for r in fs))
 
 
+# ------------------------------------------------------------------ meaning
+
+NAME = r'@(?:"[^"]*"|[-\w.$]+)'
+
+
+class Module:
+    """What each function of an LLVM module (clang -O0, then mem2reg and
+    instcombine) does with global variables. Names of internal symbols get the
+    file as a prefix."""
+
+    def __init__(self, text, tag):
+        self.fun, self.glob, self.tag = {}, {}, tag
+        self.internal = {m.group(1) for m in re.finditer(rf"^({NAME}) = (?:internal|private) ", text, re.M)}
+        self.internal |= {m.group(1) for m in re.finditer(rf"^define internal .*?({NAME})\(", text, re.M)}
+        ro = {}                              # function -> parameters that it only reads
+        for m in re.finditer(rf"^define .*?({NAME})\((.*)\)[^()]*\{{$", text, re.M):
+            ro[m.group(1)] = [bool(re.search(r"\b(readonly|readnone)\b", a)) for a in self.args(m.group(2))]
+        for m in re.finditer(rf"^({NAME}) = (.*)$", text, re.M):
+            t = m.group(2)
+            kind = re.search(r"\b(constant|global)\b", t)
+            if kind:
+                self.glob[self.q(m.group(1))] = {
+                    "const": kind.group(1) == "constant", "extern": bool(re.match(r"external ", t)),
+                    "refs": {self.q(x) for x in re.findall(NAME, t)}}
+        for m in re.finditer(rf"^define .*?({NAME})\(.*?\{{\n(.*?)^\}}", text, re.M | re.S):
+            self.fun[self.q(m.group(1))] = self.body(m.group(2), ro)
+
+    def q(self, n):
+        return (self.tag + ":" if n in self.internal else "") + n[1:].strip('"')
+
+    @staticmethod
+    def args(t):
+        out, d, cur = [], 0, ""
+        for ch in t:
+            d += (ch in "([{<") - (ch in ")]}>")
+            if ch == "," and d == 0:
+                out.append(cur)
+                cur = ""
+            else:
+                cur += ch
+        return out + ([cur] if cur.strip() else [])
+
+    def body(self, text, ro):
+        rd, wr, refs, taint = set(), set(), set(), {}
+        lines = [x.split(", !")[0].strip() for x in text.splitlines()]
+        flags = {"indirect": False, "volatile": False}
+
+        def gl(t):
+            g = {self.q(x) for x in re.findall(NAME, t)}
+            for v in re.findall(r"%[\w.]+", t):
+                g |= taint.get(v, set())
+            return g
+        while True:
+            before = sum(map(len, taint.values()))
+            for x in lines:
+                m = re.match(r"(%[\w.]+) = (.*)", x)
+                dst, op = (m.group(1), m.group(2)) if m else (None, x)
+                w = op.split(" ")[0]
+                if w in ("tail", "musttail", "notail"):
+                    op = op.split(" ", 1)[1]
+                    w = "call"
+                refs |= {self.q(y) for y in re.findall(NAME, op)}
+                if " volatile " in " " + op and w in ("load", "store"):
+                    flags["volatile"] = True
+                if w == "load":
+                    rd |= gl(op)
+                elif w == "store":
+                    a = self.args(op)
+                    wr |= gl(a[1])
+                    if gl(a[0]):
+                        rd |= gl(a[0])
+                        wr |= gl(a[0])
+                elif w in ("getelementptr", "phi", "select", "bitcast", "freeze"):
+                    if dst:
+                        taint.setdefault(dst, set()).update(gl(op))
+                elif w == "icmp":
+                    pass
+                elif w == "call":
+                    c = re.search(rf"({NAME}|%[\w.]+)\((.*)\)", op)
+                    if not c:
+                        continue
+                    f = c.group(1)
+                    if f.startswith("%"):
+                        flags["indirect"] = True
+                    for i, y in enumerate(self.args(c.group(2))):
+                        g = gl(y)
+                        copy = re.match(r"@llvm\.mem(cpy|move)", f)
+                        if not (copy and i == 0 or f.startswith("@llvm.memset")):
+                            rd |= g
+                        if not (copy and i == 1 or f in ro and i < len(ro[f]) and ro[f][i] or "readonly" in y
+                                or f[1:] in ("strlen", "strcmp", "memcmp", "puts")
+                                or f[1:] in ("strcpy", "memcpy", "strcat") and i == 1):
+                            wr |= g
+                else:
+                    rd |= gl(op)
+                    wr |= gl(op)
+            if sum(map(len, taint.values())) == before:
+                break
+        return {"rd": rd, "wr": wr, "refs": refs, **flags}
+
+
+def modules(c, r, files, work):
+    """The LLVM modules of some files of a program."""
+    fun, glob = {}, {}
+    for i, f in enumerate(files):
+        src = c.preprocessed(r, f, work, f"m{i}")
+        ll = src[:-2] + ".ll"
+        rc, o, e = fb.sh(["clang-16", "-w", "-m64", "-O1", "-Xclang", "-disable-llvm-passes", "-fno-builtin", "-Wno-implicit-function-declaration", "-S",
+                          "-emit-llvm", src, "-o", ll], work, 120, bambu_env())
+        if rc != 0:
+            raise RuntimeError("clang: " + e[-200:])
+        rc, o, e = fb.sh(["opt-16", "-S", "-passes=function(mem2reg,instcombine),cgscc(function-attrs)", ll, "-o", ll],
+                         work, 120, bambu_env())
+        if rc != 0:
+            raise RuntimeError("opt: " + e[-200:])
+        m = Module(open(ll).read(), f)
+        fun.update(m.fun)
+        for g, v in m.glob.items():
+            if g not in glob or glob[g]["extern"]:
+                glob[g] = v
+    return fun, glob
+
+
+def reach(fun, glob, roots, without=()):
+    seen, todo = set(), [x for x in roots]
+    while todo:
+        x = todo.pop()
+        if x in seen or x in without:
+            continue
+        seen.add(x)
+        if x in fun:
+            todo += fun[x]["refs"]
+        elif x in glob:
+            todo += glob[x]["refs"]
+    return seen
+
+
+def meaning(mods, r, b):
+    """What is different in a mixed program."""
+    fun, glob = mods
+    t = b["tries"][-1]
+    me = next((n for n in (r["file"] + ":" + r["function"], r["function"]) if n in fun), None)
+    if me is None:
+        return {"error": "not in the LLVM module"}
+    mine = reach(fun, glob, [me])
+    whole = "main" in fun
+    other = reach(fun, glob, ["main"], {me}) if whole else set(fun) - mine
+    cf, of = [fun[x] for x in mine if x in fun], [fun[x] for x in other if x in fun]
+    rd, wr = set().union(*[f["rd"] for f in cf]), set().union(*[f["wr"] for f in cf])
+    ord_, owr = set().union(*[f["rd"] for f in of] or [set()]), set().union(*[f["wr"] for f in of] or [set()])
+    # what a used table points to can be read and written through it
+    shared = sorted(g for g in rd | wr if g in glob and not glob[g]["const"]
+                    and (glob[g]["extern"] or g in rd and g in owr or g in wr and g in ord_
+                         or not whole and g in wr and ":" not in g))
+    libs = r["closure"]["left"].get("libs", [])
+    sysl = [f for f in libs if fb.lib_class(f) == "system"]
+    out = {"globals": shared, "indirect": any(f["indirect"] for f in cf), "volatile": any(f["volatile"] for f in cf),
+           "dropped": sorted(set(t.get("sim_ops", [])) | set(sysl)),
+           "heap": any(f in ("internal_malloc", "internal_free", "internal_calloc", "internal_realloc")
+                       for f in t.get("functions", []))}
+    return out
+
+
+def cmd_meaning(args, out):
+    c = Corpus(args.work)
+    rows = {key(r): r for r in c.fs}
+    acc = [f for f in out["accept"]["functions"] if f["bambu"]["verdict"] == "accepted"]
+    groups = collections.defaultdict(list)
+    for f in acc:
+        r = rows[key(f)]
+        if r["program"].startswith("openssl/"):
+            groups[r["program"], tuple(f["bambu"]["files"])].append((f, r))
+        else:
+            groups[r["program"], tuple(os.path.relpath(s, fb.corpus.CORPORA) for s in fb.fuzz.sources(program(r)))].append((f, r))
+
+    def one(g):
+        (prog, files), fs = g
+        w = os.path.join(args.work, "tmp", "m" + hashlib.sha256(repr(g[0]).encode()).hexdigest()[:16])
+        os.makedirs(w, exist_ok=True)
+        try:
+            mods = modules(c, fs[0][1], files, w)
+            for f, r in fs:
+                f["meaning"] = meaning(mods, r, f["bambu"])
+        except RuntimeError as e:
+            for f, r in fs:
+                f["meaning"] = {"error": str(e)}
+        finally:
+            shutil.rmtree(w, ignore_errors=True)
+    with cf.ThreadPoolExecutor(args.j) as pool:
+        list(pool.map(one, groups.items()))
+    k = collections.Counter()
+    for f in acc:
+        m = f["meaning"]
+        k["error" if "error" in m else tuple(x for x in ("dropped", "heap", "globals", "indirect") if m[x])] += 1
+    print(k)
+
+
+# ---------------------------------------------------------------------- run
+
+SHIM = r"""
+/* Written by unchanged.py. The program calls SHIM; some of the calls go to
+   the C function and to the circuit, from the same memory, and are compared. */
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+typedef unsigned long W;
+extern char __data_start[], _end[];
+extern void *__libc_stack_end;
+struct st { W n, depth, checked, bad; FILE *log; char *a[6]; };
+static struct st *S;                    /* outside of the memory that is compared */
+static char *arena;                     /* arena[0..7]: bytes used */
+#define ARENA (256ul << 20)
+static void init(void) {
+  if (S) return;
+  S = mmap(0, 4096, 3, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+  arena = mmap(0, ARENA, 3, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+  *(W *)arena = 64;
+  S->log = fopen(LOG, "w");
+}
+void *unchanged_malloc(W n) { init(); W *u = (W *)arena; W p = *u; *u = (p + n + 16 + 15) & ~15ul;
+  if (*u > ARENA) { *u = p; return 0; } *(W *)(arena + p) = n; return arena + p + 16; }
+void unchanged_free(void *p) { }
+void *unchanged_calloc(W n, W k) { void *p = unchanged_malloc(n * k); if (p) memset(p, 0, n * k); return p; }
+void *unchanged_realloc(void *q, W n) { void *p = unchanged_malloc(n); if (p && q) { W o = *(W *)((char *)q - 16);
+  memcpy(p, q, o < n ? o : n); } return p; }
+struct reg { char *p; W n; };
+static void regions(char *sp, struct reg *r) {
+  r[0].p = __data_start; r[0].n = _end - __data_start;
+  r[1].p = arena; r[1].n = *(W *)arena;
+  r[2].p = sp; r[2].n = (char *)__libc_stack_end - sp;
+  if (sp > (char *)__libc_stack_end || r[2].n > (64ul << 20)) r[2].n = 0;
+}
+static char *room(int i, W n) { S->a[i] = mmap(0, n + 1, 3, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); return S->a[i]; }
+static W on(W n) { return n <= 8 || (n <= 65536 && (n & (n - 1)) == 0); }
+RET unchanged_shim(PARAMS) __asm__(SHIMNAME);      /* the names may be libc's */
+extern RET unchanged_sw(PARAMS) __asm__(SW);
+#ifdef STATICCIRC
+extern RET unchanged_static(PARAMS) __asm__(STATICCIRC);
+#endif
+RET __attribute__((noinline)) unchanged_shim(PARAMS) {
+  typedef RET F(PARAMS);
+  static F *circ;
+  init();
+  if (S->depth) { return unchanged_sw(ARGS); }
+  S->n++;
+  if (!on(S->n)) { return unchanged_sw(ARGS); }
+#ifdef STATICCIRC
+  circ = unchanged_static;
+#else
+  if (!circ) circ = (F *)dlsym(RTLD_NEXT, CIRC);
+  if (!circ) { fprintf(S->log, "nocircuit\n"); fclose(S->log); _exit(99); }
+#endif
+  S->depth = 1; S->checked++;
+#ifdef WHOLE
+  SET(r2) circ(ARGS);
+  S->depth = 0; fprintf(S->log, "call %lu ran\n", S->n); fflush(S->log);
+  return RVAL(r2);
+#else
+  char *sp = (char *)__builtin_frame_address(0) + 16;
+  struct reg r0[3], r1[3]; int i; W j;
+  regions(sp, r0);
+  for (i = 0; i < 3; i++) memcpy(room(i, r0[i].n), r0[i].p, r0[i].n);
+  SET(r1v) unchanged_sw(ARGS);
+  regions(sp, r1);
+  for (i = 0; i < 3; i++) memcpy(room(3 + i, r1[i].n), r1[i].p, r1[i].n);
+  if (r1[1].n > r0[1].n) memset(r1[1].p + r0[1].n, 0, r1[1].n - r0[1].n);
+  for (i = 0; i < 3; i++) memcpy(r0[i].p, S->a[i], r0[i].n);
+  fprintf(S->log, "call %lu", S->n); fflush(S->log);
+  SET(r2v) circ(ARGS);
+  int bad = 0;
+#ifndef ISVOID
+  RET x1 = r1v, x2 = r2v;               /* the bits; a structure can't be here */
+  if (memcmp(&x1, &x2, sizeof x1)) { W b1 = 0, b2 = 0; memcpy(&b1, &x1, sizeof x1); memcpy(&b2, &x2, sizeof x2);
+    fprintf(S->log, " result %lx not %lx", b2, b1); bad = 1; }
+#endif
+  for (i = 0; i < 3; i++) {
+    W cnt = 0, first = 0;
+    for (j = 0; j < r1[i].n; j++) if (r1[i].p[j] != S->a[3 + i][j]) { if (!cnt) first = j; cnt++; }
+    if (cnt) { W b1 = 0, b2 = 0, k = first & ~7ul; if (k + 8 <= r1[i].n) { memcpy(&b1, S->a[3 + i] + k, 8); memcpy(&b2, r1[i].p + k, 8); }
+      fprintf(S->log, " memory%d+%lx(%lu bytes) %lx not %lx", i, k, cnt, b2, b1); bad = 1; }
+    memcpy(r1[i].p, S->a[3 + i], r1[i].n);
+    munmap(S->a[i], r0[i].n + 1); munmap(S->a[3 + i], r1[i].n + 1);
+  }
+  S->bad += bad; S->depth = 0;
+  fprintf(S->log, bad ? " BAD\n" : " ok\n"); fflush(S->log);
+  return RVAL(r1v);
+#endif
+}
+"""
+
+
+def scalar(dq):
+    """The type of the same size and class, without the program's names."""
+    t = re.sub(r"\b(const|volatile|restrict)\b", "", dq).strip()
+    if "*" in t or "[" in t:
+        return "unsigned long"
+    if t.startswith("enum "):
+        return "int"
+    if re.fullmatch(r"(_Bool|float|double|((un)?signed )?(char|short|int|long|long long)|unsigned|void)", t):
+        return t
+    return None
+
+
+def program(r):
+    """Two programs are called crypto/md5."""
+    return next(p for p in fb.corpus.programs() if p.name == r["program"]
+                and r["file"] in [os.path.relpath(s, fb.corpus.CORPORA) for s in fb.fuzz.sources(p)])
+
+
+def split_program(c, r, work, hw):
+    """The program with calls of the function going to the shim: C files, and
+    the names (shim, software, hardware copy)."""
+    fn = r["function"]
+    p = program(r)
+    files = [os.path.relpath(s, fb.corpus.CORPORA) for s in fb.fuzz.sources(p)]
+    out, info = [], None
+    for i, f in enumerate(files):
+        src = c.preprocessed(r, f, work, f"t{i}")
+        toks = fb.TOKEN.findall(open(src).read())
+        toks = [t if t not in fb.HEAP else "unchanged_" + t for t in toks]
+        if f == r["file"]:
+            depth, start, items = 0, 0, []
+            for k, t in enumerate(toks):
+                if len(t) == 1 and t in "({[":
+                    depth += 1
+                elif len(t) == 1 and t in ")}]":
+                    depth -= 1
+                if depth == 0 and (t == ";" or t == "}"):
+                    items.append((start, k + 1))
+                    start = k + 1
+            defs = []
+            for a, b in items:
+                it = [t for t in toks[a:b] if not t.isspace()]
+                if it and it[-1] == "}" and fn in it and "{" in it and it[0] != "typedef":
+                    j = it.index("{")
+                    if fn in it[:j] and it[it.index(fn) + 1] == "(" and it[j - 1] == ")" and "=" not in it[:it.index(fn)]:
+                        defs.append((a, b))
+            if len(defs) != 1:
+                raise RuntimeError("definition not found")
+            a, b = defs[0]
+            body = toks[a:b]
+            brace = body.index("{")
+            if "static" in body[brace:]:
+                raise RuntimeError("static local variable")
+            static = any(fn in toks[x:y] and "static" in toks[x:y][:toks[x:y].index(fn)] for x, y in items
+                         if fn in toks[x:y] and "{" not in toks[x:y][:toks[x:y].index(fn)])
+            shim = fn + "__shim" if static else fn
+            drop = ("static", "inline", "__inline", "__inline__", "extern")
+
+            def ren(ts, new, strip=False):
+                return [new if t == fn else t for t in ts if not (strip and t in drop)]
+            head = [" "] + ren(body[:brace], shim, True) + [";\n"]
+            text = []
+            for x, y in items + [(items[-1][1], len(toks))]:
+                ts = toks[x:y]
+                if (x, y) == (a, b):
+                    text += head + ren(body[:brace], fn + "__sw", True) + ren(body[brace:], fn + "__sw")
+                    if hw:
+                        text += ["\n"] + ren(body[:brace], fn + "__hw", True) + ren(body[brace:], fn + "__hw")
+                elif fn in ts and "{" not in ts and "typedef" not in ts:   # a prototype
+                    text += ren(ts, shim, "(" in ts[ts.index(fn):])
+                else:
+                    text += ren(ts, shim)
+            open(src, "w").write("".join(text))
+            info = (shim, fn + "__sw", fn + "__hw")
+        else:
+            open(src, "w").write("".join(toks))
+        out.append((src, f == r["file"]))
+    return p, out, info
+
+
+def build_program(c, r, work, tool, whole, circ):
+    os.makedirs(work, exist_ok=True)
+    p, files, (shim, sw, hwn) = split_program(c, r, work, tool == "ursa")
+    src = next(f for f, own in files if own)
+    probe = os.path.join(work, "probe.c")
+    ret, params = signature(c.preprocessed(r, r["file"], work, "sig"), r["function"], work)
+    text = open(os.path.join(work, "fsig.c")).read()
+    open(probe, "w").write(text + (f"\nextern {ret} unchanged_probe;\n" if ret != "void" else ""))
+    rt = "void"
+    if ret != "void":
+        rc, o, _ = fb.sh(["clang-16", "-fsyntax-only", "-w", "-Xclang", "-ast-dump=json", "-Xclang",
+                          "-ast-dump-filter=unchanged_probe", probe], work, 60, bambu_env())
+        t = json.JSONDecoder().raw_decode(o, o.index("{"))[0]["type"]
+        rt = scalar(t.get("desugaredQualType", t["qualType"]))
+
+    def enum(q):                          # a typedef of an anonymous enum
+        f = os.path.join(work, "isenum.c")
+        open(f, "w").write(text + f"\n_Static_assert(__builtin_classify_type(*({q} *)0) == 3 && sizeof({q}) == 4, \"\");\n")
+        return "int" if fb.sh(["clang-16", "-fsyntax-only", "-w", f], work, 60, bambu_env())[0] == 0 else None
+    ts = [scalar(dq) or enum(q) for q, dq in params]
+    if rt is None or None in ts:
+        raise RuntimeError("structure by value")
+    defs = {"RET": rt, "SHIMNAME": f'"{shim}"', "SW": f'"{sw}"', "LOG": '"' + os.path.join(work, "calls.log") + '"',
+            "PARAMS": ", ".join(f"{t} p{i}" for i, t in enumerate(ts)) or "void",
+            "ARGS": ", ".join(f"p{i}" for i in range(len(ts))), "CIRC": f'"{circ}"',
+            "SET(x)": "" if rt == "void" else "RET x =", "RVAL(x)": "" if rt == "void" else "x"}
+    if rt == "void":
+        defs["ISVOID"] = "1"
+    if whole:
+        defs["WHOLE"] = "1"
+    if tool == "ursa":
+        defs["STATICCIRC"] = f'"{hwn}"'
+    sc = os.path.join(work, "shim.c")
+    open(sc, "w").write("".join(f"#define {k} {v}\n" for k, v in defs.items()) + SHIM)
+    objs = [os.path.join(work, "shim.o")]
+
+    def must(cmd, env=None):
+        rc, o, e = fb.sh(cmd, work, 300, env)
+        if rc != 0:
+            raise RuntimeError(f"build: {os.path.basename(cmd[0])}: " + (o + e).strip()[-300:])
+    must(["gcc", "-O1", "-fno-omit-frame-pointer", "-fno-optimize-sibling-calls", "-w", "-c", sc, "-o", objs[0]])
+    cf = [x for x in p.cflags if x.startswith("-f")]
+    for f, own in files:
+        hw = ["-fhardware-functions=" + hwn] + URSA_FLAGS if own and tool == "ursa" else ["-fno-hardware"]
+        s = f[:-2] + ".s"
+        must([fb.CCOMP, "-stdlib", fb.STDLIB] + cf + hw + ["-S", f, "-o", s])
+        must(["gcc", "-c", s, "-o", f[:-2] + ".o"])
+        objs.append(f[:-2] + ".o")
+    if tool == "ursa":                                   # the model's own state stays out of the comparison
+        d = src[:-2] + ".ursa"
+        must(["g++", "-std=c++17", "-O1", "-w", "-shared", "-fPIC", "-DNEEDS_BOOST_MULTIPRECISION", "-I", d,
+              os.path.join(d, "ursa_sim.cpp"), "-o", os.path.join(work, "libsim.so")])
+        objs += [os.path.join(work, "libsim.so"), "-Wl,-rpath," + work]
+    exe = os.path.join(work, "prog")
+    must(["gcc"] + objs + ["-o", exe, "-L" + fb.STDLIB, "-lcompcert", "-ldl"] + p.ldflags)
+    return p, exe
+
+
+def reference(c, r, work):
+    p = program(r)
+    os.makedirs(work, exist_ok=True)
+    rc, o, e = fb.sh(fb.fuzz.ccomp_cmd(p, ["-fno-hardware"]) + fb.fuzz.sources(p) + ["-o", "prog"] + p.ldflags, work)
+    if rc != 0:
+        raise RuntimeError(e[-300:])
+    r, o, _ = fb.execute(p, work, None)
+    return [r, o]
+
+
+def calls_of(work):
+    f = os.path.join(work, "calls.log")
+    lines = open(f).read().splitlines() if os.path.exists(f) else []
+    return {"calls": sum(x.startswith("call") for x in lines), "ok": sum(x.endswith((" ok", " ran")) for x in lines),
+            "bad": [x[:400] for x in lines if x.endswith("BAD")][:4], "n_bad": sum(x.endswith("BAD") for x in lines),
+            "open": [x for x in lines[-1:] if x.startswith("call") and not x.endswith((" ok", " ran", "BAD"))]}
+
+
+def run_ursa(c, r, work, whole, ref):
+    shutil.rmtree(work, ignore_errors=True)
+    try:
+        p, exe = build_program(c, r, work, "ursa", whole, "")
+        stats = os.path.join(work, "stats.json")
+        rc, o, _ = fb.execute(p, work, dict(os.environ, URSA_STATS=stats))
+        x = {"rc": rc, "output_ok": [rc, o] == ref, **calls_of(work)}
+        if os.path.exists(stats):
+            u = json.load(open(stats))["units"][0]
+            x.update({k: u[k] for k in ("starts", "upcalls", "cycles")})
+        return x
+    except (RuntimeError, ValueError) as e:
+        return {"error": str(e)[:400]}
+    finally:
+        if not os.environ.get("KEEP"):
+            shutil.rmtree(work, ignore_errors=True)
+
+
+def config(c, r, b, work):
+    """Sources, top and flags of the try that worked."""
+    os.makedirs(work, exist_ok=True)
+    how = b["how"].split("+")
+    srcs = [c.preprocessed(r, f, work, i) for i, f in enumerate(b["files"])]
+    first, top, flags = srcs[0], r["function"], list(BAMBU2 if "O1" in how else BAMBU)
+    if "slice" in how:
+        used, new = {top}, []
+        for s in srcs:
+            new.append(s[:-2] + "s.c")
+            used |= slice_file(s, used, new[-1])
+        srcs = new
+    if "wrapper" in how:
+        w = wrapper(first, top, work)
+        open(srcs[0], "a").write(w["text"])
+        top = TOP
+    if any(MATH.fullmatch(f) for f in r["closure"]["left"].get("libs", [])):
+        flags.append("-lm")
+    return srcs, top, flags
+
+
+def run_bambu(c, r, b, work, whole, ref, timeout):
+    shutil.rmtree(work, ignore_errors=True)
+    os.makedirs(work)
+    x = {}
+    try:
+        srcs, top, flags = config(c, r, b, os.path.join(work, "k"))
+        p, exe = build_program(c, r, os.path.join(work, "p"), "bambu", whole, top)
+        out = os.path.join(work, "out")
+        os.makedirs(out)
+        cmd = (["bambu"] + srcs + ["--top-fname=" + top] + flags +
+               ["--simulate", "--simulator=VERILATOR", "--generate-tb=" + exe, "--tb-memory-mapping=SHARED",
+                "--accept-nonzero-return", "--max-sim-cycles=20000000"] + ["--tb-arg=" + a for a in p.args])
+        rc, o, e = fb.sh(cmd, out, timeout, bambu_env(), mem_gb=6)
+        x = {"rc": rc, **calls_of(os.path.join(work, "p"))}
+        t = os.path.join(out, "bambu_time_simulation.txt")
+        if os.path.exists(t):
+            cs = re.findall(r"(\d+)\|(\d+)", open(t).read())
+            x["cycles"] = sum(int(b_) - int(a_) for a_, b_ in cs) // 2
+            x["starts"] = len(cs)
+        logs = [os.path.join(d, f) for d, _, fs in os.walk(out) for f in fs if f.endswith(".log")]
+        tb = "".join(open(f, errors="replace").read() for f in logs if f.endswith("prog.log") or "testbench.log" in f)
+        x["output_ok"] = bool(ref[1].strip()) and ref[1].strip() in tb or None if not ref[1].strip() else ref[1].strip() in tb
+        if rc != 0 or x["open"] or not x["calls"]:
+            x["log"] = ANSI.sub("", (o + e + tb)).strip()[-600:]
+        return x
+    except (RuntimeError, ValueError) as e:
+        return dict(x, error=str(e)[:400])
+    finally:
+        if not os.environ.get("KEEP"):
+            shutil.rmtree(work, ignore_errors=True)
+
+
+def cmd_run(args, out):
+    """Every function with calls goes through Ursa Major; of those that Bambu
+    accepts, --sample in a random order go through Bambu too."""
+    c = Corpus(args.work)
+    tag = hashlib.sha256((repr((BAMBU, BAMBU2, SHIM)) + fb.sha(fb.CCOMP)).encode()).hexdigest()[:8]
+    cu = fb.Cache(os.path.join(args.work, f"run-ursa-{tag}.jsonl"))
+    cb = fb.Cache(os.path.join(args.work, f"run-bambu-{tag}.jsonl"))
+    refs = {}
+    rows = {key(r): r for r in c.fs}
+    fs = [f for f in out["accept"]["functions"] if not f["program"].startswith("openssl/")]   # already shuffled
+
+    def ref(r):
+        k = "ref|" + r["program"] + "|" + program(r).repo
+        if k not in refs:
+            refs[k] = cu.get(k, lambda: reference(c, r, wd("ref", k)))
+        return refs[k]
+
+    def wd(*k):
+        return os.path.join(args.work, "tmp", "r" + hashlib.sha256(repr(k).encode()).hexdigest()[:16])
+
+    def whole(f):
+        return any(fb.lib_class(x) == "system" for x in f["libs"])
+
+    def ursa(f):
+        r = rows[key(f)]
+        try:
+            f["ursa_run"] = cu.get(key(f), lambda: run_ursa(c, r, wd("u", key(f)), whole(f), ref(r)))
+        except RuntimeError as e:
+            f["ursa_run"] = {"error": "reference: " + str(e)}
+
+    n = [0]
+
+    def bambu(f):
+        r = rows[key(f)]
+        n[0] += 1
+        if n[0] % 20 == 0:
+            print(f"  {n[0]} runs of Bambu", flush=True)
+        f["bambu_run"] = cb.get(key(f), lambda: run_bambu(c, r, f["bambu"], wd("b", key(f)), whole(f), ref(r), 400))
+    with cf.ThreadPoolExecutor(args.j) as pool:
+        list(pool.map(ursa, fs))
+        called = [f for f in fs if f["ursa_run"].get("calls")]
+        print(len(fs), "functions,", len(called), "called,",
+              sum("error" in f["ursa_run"] for f in fs), "without a harness,",
+              sum(bool(f["ursa_run"].get("n_bad")) for f in fs), "wrong (Ursa Major)", flush=True)
+        todo = [f for f in called if f["bambu"]["verdict"] == "accepted"][:args.sample or None]
+        list(pool.map(bambu, todo))
+    print(len(todo), "through Bambu,", sum(bool(f["bambu_run"].get("n_bad")) for f in todo), "different")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["accept", "meaning", "run", "report"])
@@ -493,7 +1063,7 @@ def main():
     path = args.out or os.path.join(HERE, "results", f"unchanged-{datetime.date.today().isoformat()}.json")
     out = json.load(open(path)) if os.path.exists(path) else {"format": "ursa-unchanged-1"}
     out["date"] = datetime.datetime.now().isoformat(timespec="seconds")
-    {"accept": cmd_accept, "meaning": globals().get("cmd_meaning"), "run": globals().get("cmd_run")}[args.cmd](args, out)
+    {"accept": cmd_accept, "meaning": cmd_meaning, "run": cmd_run}[args.cmd](args, out)
     with open(path, "w") as f:
         json.dump(out, f, indent=0)
         f.write("\n")
