@@ -15,10 +15,11 @@ type spec = {
   public: string list;   (* the public parameters: names, or positions from 1 *)
   result: string list;   (* upcalls whose results are public *)
   release: string list;  (* upcalls whose operands are public, by declaration *)
-  keep: bool             (* a call may keep secrets on the CPU's stack *)
+  keep: bool;            (* a call may keep secrets on the CPU's stack *)
+  calls: bool            (* a unit that can stop for the CPU is allowed *)
 }
 
-(* FUNC[:public=x,y][:result=g,...][:release=g,...][:keep].  An upcall is
+(* FUNC[:public=x,y][:result=g,...][:release=g,...][:keep][:with-calls].  An upcall is
    given by the function that is called, by its kind (load, call, builtin),
    or by its state. *)
 let parse_spec s =
@@ -31,9 +32,10 @@ let parse_spec s =
           | ["result"; l] -> { sp with result = sp.result @ items l }
           | ["release"; l] -> { sp with release = sp.release @ items l }
           | ["keep"] -> { sp with keep = true }
+          | ["with-calls"] -> { sp with calls = true }
           | _ -> fail (Printf.sprintf "-constant-time: bad option %s" o))
-        { fn; public = []; result = []; release = []; keep = false } opts
-  | _ -> fail "-constant-time FUNC[:public=x,y,...][:result=g,...][:release=g,...][:keep]"
+        { fn; public = []; result = []; release = []; keep = false; calls = false } opts
+  | _ -> fail "-constant-time FUNC[:public=x,y,...][:result=g,...][:release=g,...][:keep][:with-calls]"
 
 let rec zpos : K.positive -> Z.t = function
   | K.XH -> Z.one | K.XO p -> Z.shift_left (zpos p) 1 | K.XI p -> Z.succ (Z.shift_left (zpos p) 1)
@@ -198,7 +200,16 @@ let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~servic
                | l -> Some (Printf.sprintf "%s keeps %s" (upcall_name p)
                               (String.concat ", " (List.map (fun r -> "x" ^ Z.to_string (zpos r)) (List.sort_uniq compare l)))))
           | None -> None) c in
-      let ups = List.length (List.filter (fun p -> service_at p <> None) c) in
-      Ok (Printf.sprintf "accepted (%d states%s)%s" (List.length c)
-            (if K.no_cpu c then "" else Printf.sprintf ", %d upcalls" ups)
-            (if kept = [] then "" else "; secrets on the CPU's stack: " ^ String.concat "; " (List.sort_uniq compare kept)))
+      (* Only a unit that never stops for the CPU is constant time from START
+         to DONE.  With stops, the theorem is about the unit's own cycles and
+         what it hands over; the time that the software takes is not ours. *)
+      if K.no_cpu c then Ok (Printf.sprintf "constant time: accepted (%d states)" (List.length c))
+      else
+        let ups = String.concat ", " (List.sort_uniq compare
+          (List.filter_map (fun p -> if service_at p <> None then Some (upcall_name p) else None) c)) in
+        if not sp.calls then
+          Error (Printf.sprintf "the unit stops for the CPU (%s), whose time is not checked; with-calls checks the unit's side only" ups)
+        else
+          Ok (Printf.sprintf "no leak through the unit (%d states), but constant time only if the software is, which is not checked: %s%s"
+                (List.length c) ups
+                (if kept = [] then "" else "; secrets on the CPU's stack: " ^ String.concat "; " (List.sort_uniq compare kept)))

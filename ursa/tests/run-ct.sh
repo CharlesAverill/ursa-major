@@ -20,8 +20,8 @@ expect() {
   out=$("$CCOMP" ${STDLIB:+-stdlib "$STDLIB"} -S -fno-hardware-verilog "$@" "-fhw-constant-time=$spec" "$here/$file" -o out.s 2>&1); rc=$?
   # a rejected unit is built without the check, for [sample]
   [ $rc = 0 ] || "$CCOMP" ${STDLIB:+-stdlib "$STDLIB"} -S -fno-hardware-verilog "$@" "$here/$file" -o out.s
-  got=$(echo "$out" | grep "constant time:" | sed 's/.*constant time: //')
-  case "$want" in accepted*) ok=0 ;; *) ok=1 ;; esac
+  got=$(echo "$out" | grep "constant time" | sed 's/.*constant time: //')
+  case "$want" in accepted*|"no leak"*) ok=0 ;; *) ok=1 ;; esac
   case "$got" in
     *"$want"*) if [ $((rc != 0)) = $ok ]; then echo "PASS $file $* [$spec]: $got"; return; fi ;;
   esac
@@ -45,9 +45,10 @@ sample 1 sha3chain.c sha3_chain s s s s 3 p
 expect accepted unit/sha3chain.c sha3_chain:public=n,h $sha3 -DTABLE
 expect "depends on a secret" unit/sha3chain.c sha3_chain:public=h $sha3
 # It calls the CPU to record a hash, which is secret, or public by declaration.
-expect "the call of record gets a secret" unit/sha3checkpoints.c sha3_chain:public=n,h,every $sha3 -fno-inline
-expect "the call of record gets a secret" unit/sha3checkpoints.c sha3_chain:public=n,h,every:keep $sha3 -fno-inline
-expect "accepted" unit/sha3checkpoints.c sha3_chain:public=n,h,every:release=record $sha3 -fno-inline
+expect "the call of record gets a secret" unit/sha3checkpoints.c sha3_chain:public=n,h,every:with-calls $sha3 -fno-inline
+expect "the call of record gets a secret" unit/sha3checkpoints.c sha3_chain:public=n,h,every:keep:with-calls $sha3 -fno-inline
+expect "stops for the CPU" unit/sha3checkpoints.c sha3_chain:public=n,h,every:release=record $sha3 -fno-inline
+expect "no leak through the unit" unit/sha3checkpoints.c sha3_chain:public=n,h,every:release=record:with-calls $sha3 -fno-inline
 # Without branches on secrets.
 expect accepted ct/select.c power:public=3 -fhw-fast
 expect accepted ct/select.c power:public=3
@@ -56,20 +57,21 @@ sample 1 cswap.c cswap p p 9 s
 expect "address of a load" ct/cswap.c cswap:public=1,3 -fhw-fast
 # One instruction in each step, loads and stores by the CPU: the addresses are
 # public, and what is loaded and stored is not.
-expect "accepted" ct/cswap.c cswap:public=a,b,n
+expect "stops for the CPU" ct/cswap.c cswap:public=a,b,n
+expect "no leak through the unit" ct/cswap.c cswap:public=a,b,n:with-calls
 sample 1 cswap.c cswap p p 9 s
 expect "the CPU's load gets a secret" ct/cswap.c cswap:public=a,n
 expect "the CPU's load gets a secret" ct/sbox.c sub
 # Calls of the CPU.
 for fast in -fhardware -fhw-fast; do
   expect "keeps a secret on the CPU's stack" ct/calls.c absorb:public=n $fast
-  expect "accepted" ct/calls.c absorb:public=n:keep $fast
+  expect "no leak through the unit" ct/calls.c absorb:public=n:keep:with-calls $fast
   sample 1 calls.c absorb s 20
   expect "depends on a secret" ct/calls.c retry:keep $fast
   sample many calls.c retry s
-  expect "accepted" ct/calls.c retry:result=more:keep $fast
+  expect "no leak through the unit" ct/calls.c retry:result=more:keep:with-calls $fast
   sample 1 calls.c retry s -result more
-  expect "accepted" ct/calls.c depth:public=n:keep $fast
+  expect "no leak through the unit" ct/calls.c depth:public=n:keep:with-calls $fast
   sample 1 calls.c depth s 5
 done
 # A branch that CompCert makes a conditional move.

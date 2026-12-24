@@ -111,6 +111,22 @@ It covers the clock cycles from START or RESUME to the next stop for the CPU.
 The writes of the CPU in between are not in it. The designs have to pass
 `bus_ok`, `reqs_ok` and `no_fpu` (no floating point); the tool checks this.
 
+## Two results
+
+A unit that never stops for the CPU is **constant time**: from START to DONE it
+takes the same clock cycles whatever its secrets are, if the memory's latency
+does not depend on data. This is what `-fhw-constant-time` accepts.
+
+A unit that stops for the CPU can't be called that. Its own cycles are the
+same, and so is what it hands to the software at each stop (`ct_run`). But the
+total time has the software's in it. The software gets no secret in its
+arguments, and can still depend on one: it can read memory where the unit has
+stored it, or find it in registers, on the stack or in a cache. Nothing here
+checks this. So such a unit is rejected, and `with-calls` accepts it with
+another message, **no leak through the unit**, that lists the software that
+the rest depends on. Default units, for which the CPU does every load and
+store, are of this kind.
+
 ## How to use it
 
 ```
@@ -153,13 +169,13 @@ writes is not connected to it by a proof.
 |---|---|---|
 | SHA-3 chain, with the flags of [performance.md](performance.md) | count, pointer | accepted, 16 states; also with its round constants in a table |
 | the same | pointer only | rejected: the count decides when it ends |
-| SHA-3 with checkpoints, `-fno-inline` | all but the message | rejected: the call that records a hash gets a secret; accepted with `release=record` |
+| SHA-3 with checkpoints, `-fno-inline` | all but the message | rejected: the call that records a hash gets a secret; with `release=record:with-calls`, no leak through the unit |
 | x^e with a mask (`select.c`) | number of bits | accepted |
 | swap of two arrays (`cswap.c`) | pointers, length | accepted |
-| the same, without `-fhw-fast` (the CPU loads and stores) | pointers, length | accepted; with a secret pointer rejected |
-| words of input from a call (`absorb`, `calls.c`) | number of words | rejected: the state is kept on the stack; accepted with `keep` |
-| a branch on the result of a call (`retry`) | none | rejected; accepted with `result=more:keep` |
-| a unit that calls itself (`depth`) | depth | accepted with `keep` |
+| the same, without `-fhw-fast` (the CPU loads and stores) | pointers, length | with `with-calls`, no leak through the unit; with a secret pointer rejected |
+| words of input from a call (`absorb`, `calls.c`) | number of words | rejected: the state is kept on the stack; with `keep:with-calls`, no leak through the unit |
+| a branch on the result of a call (`retry`) | none | rejected; with `result=more:keep:with-calls`, no leak through the unit |
+| a unit that calls itself (`depth`) | depth | with `keep:with-calls`, no leak through the unit |
 | x^e with a branch on a bit of e (`power.c`) | number of bits | accepted: CompCert makes the branch a conditional move |
 | the same with two statements under the branch (`branch.c`) | number of bits | rejected: the branch stays, and one side needs more cycles |
 | multiplication in GF(2^64) with a branch (`gf.c`) | number of bits | accepted with `-fhw-fast -fhw-branches=1`; rejected with the default |
@@ -223,7 +239,7 @@ nothing that matters:
   pointer to them. The pointer is public, so this is accepted. SHA-3 with
   checkpoints shows it: if the function that records a hash is inlined, the
   unit stores the hash in the stack frame and calls the one that prints it,
-  and it is accepted with `keep`, without `release`.
+  and it passes with `keep:with-calls`, without `release`.
 - **Memory whose latency depends on data**, or on what else uses it, such as
   a cache or DRAM that others share. `ct_wrapper` assumes equal timing. The
   addresses are the same in both runs, so a memory whose latency depends on
