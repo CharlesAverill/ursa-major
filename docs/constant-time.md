@@ -262,6 +262,157 @@ runs for each length: one trace each; 61, 157 and 973 cycles for 1, 3 and 20
 hashes. The rejected `branch.c` takes 47 to 57 cycles, and `leftover.c` 6 to
 254 with the same input.
 
+## On real code
+
+112 functions of Monocypher, BearSSL, OpenSSL, the reference ML-KEM and
+ML-DSA, tiny-AES-c, crypto-algorithms and TACLeBench, each compiled alone as a
+unit (`ursa/perf/ct_study.py`; results in `ursa/perf/results/ct_study.json`).
+Labels and public parameters (`ct_cases.py`) are from the documentation and
+the source, and were committed before the check was run (b92e3507): 80
+functions are constant time by design; 8 branch on something that is public
+by its use, but is marked secret here; 24 are known not to be constant time
+(tables, early exits, division). Only proved settings, no `-fhw-memport`.
+
+**Flags only: 42 of the 80 are accepted.** With changes to the source, 62.
+Another 11 are accepted under an assumption about memory.
+
+| the 80 that are constant time by design | accepted | stops for the CPU | rejected |
+|---|---|---|---|
+| flags only (`-fhw-fast -fhw-inline -fhw-inline-loops -fhw-sched`) | **42** | 19 | 19 |
+| and `memcpy`, `memset`, `memmove` in C, no `volatile`, no limit on inlining | 62 | 2 | 16 |
+| and public data in memory declared (`mem=`) | 62, and 11 **under an assumption** | 3 | 4 |
+
+| the others, flags only | accepted | stops for the CPU | rejected |
+|---|---|---|---|
+| 8 that branch on public data | 1 (`use_hint`, below) | 1 | 6 |
+| 24 that are not constant time | 2 (division by q, below) | 0 | 22 |
+
+Every function compiled to a unit. Accepted with flags only are among others
+Monocypher's comparisons and field multiplication, BearSSL's bitsliced AES
+and DES, OpenSSL's inverse NTT,
+all 14 functions of ML-KEM with this label, up to the whole decryption
+(`indcpa_dec`), and all 7 of ML-DSA.
+
+**"No leak through the unit" is not a pass.** Three AES implementations with an
+S-box in a table (`br_aes_small_encrypt`, crypto-algorithms, tiny-AES-c) get
+this verdict if they are compiled without inlining. Their secret-dependent
+loads are in a function that the unit leaves to the CPU. The unit leaks
+nothing, and the program leaks the key as before. With inlining the loads are
+in the unit, and it is rejected. The verdict names the calls that remain, and
+says nothing about them. It is counted as not accepted here.
+
+**Why 38 of the 80 are not accepted with flags only**, by what is in the way:
+
+| cause | functions | what helps |
+|---|---|---|
+| a public length, number of rounds or pointer is loaded from memory | 12 | `mem=`: 11 accepted under the assumption; the 12th then stops for a call through a pointer |
+| the code calls `memcpy` or `memset` | 8 | their source in C in the same file |
+| `volatile`: wipes, barriers against the compiler | 6 | without it (below) |
+| callees over the size limit of `-fhw-inline`, mostly with one of the last two | 6 | a larger `-fhw-inline-size` |
+| public data that the code keeps in its own stack frame, next to secrets (block counter, buffer index) | 4 | nothing yet: the checker would have to know what is in the frame |
+| a call through a pointer | 1 | nothing |
+| copies of structures (`p256_mul`) | 1 | copying the fields, or units that do it |
+
+Not among the causes: comparisons that a unit lacks, and if-conversion that
+ends in different states. They occur in code with branches on secrets.
+
+**Changes to the source** for the 62. `memcpy`, `memset` and `memmove` are
+byte loops, with the same results. `-Dvolatile=` removes the word `volatile`
+in the whole file, and this is not harmless in general. Its purpose in
+`crypto_wipe` is that the compiler must not remove the wipe. Without it,
+nothing guarantees the wipe any more. In the unit of `fe_tobytes` it is still
+there (40 stores, seen in the RTL); the others were not looked at. In
+OpenSSL's `value_barrier` it keeps a compiler from making a branch of a mask.
+Here that is checked: a branch would be rejected. In `CRYPTO_memcmp` it is
+such a guard too. OpenSSL's `OPENSSL_cleanse` was replaced by `memset`.
+
+**False accepts.** None was found. Each accepted unit was run in the setting
+in which it was accepted, with random secrets (also all 0 and all 1), random
+memory but for what is public, and random values in the registers that the CPU
+does not write: 400 calls, 60 for the largest. Cycles, states, and the
+addresses of loads and stores were the same in all calls, for 75 of the 76.
+Ed25519's base multiplication was not run: its model is too large for g++. Runs of the 22 rejected functions that are not
+constant time do show a difference for 20. The other two are
+`check_equation`, whose model was too large to compile, and a division
+(below). So the runs would notice an ordinary leak.
+
+### Where C and the circuit disagree
+
+By the usual rule, no branch on a secret and no secret index, 83 of the 112
+functions are clean. Flags only, 44 of these are accepted, and 39 not, for the
+causes above and one more. Of the 29 others, one is accepted.
+
+- **A division that is none.** Older versions of ML-KEM divide a secret by
+  q = 3329 (KyberSlash). In `poly_tomsg` and `poly_compress`, C's promotions
+  make it a signed division, and CompCert makes a multiplication of it
+  (`mulhs` in the RTL). The unit has a multiplier and no division: accepted,
+  1602 and 1666 cycles in all runs. So the label is about what some compilers
+  do, not about this circuit.
+- **The same division, and it stays.** In `polyvec_compress` it is unsigned.
+  CompCert's method needs a multiplier of at most 32 bits, and for 3329 it
+  would take 33, so the instruction stays (`x47 /u x23`). Units have no
+  division: this one stops, and would give the secret to the CPU's divider.
+  Rejected, although the C code has no branch and no index. The runs do not
+  show it, since the time of the CPU is not in them. The corrected versions of
+  all three are accepted.
+- **A branch that is none.** ML-DSA's `use_hint` branches on its input. With
+  `-fhw-chain=16` all sides fit in one cycle and end in the same state:
+  accepted, 3 cycles in 400 runs. With the default depth it is rejected, and
+  takes 4 or 5 cycles.
+- In none of the 80 did the compiler or the schedule of the unit make the time
+  variable. The check is still what shows this.
+
+### Primitives, end to end
+
+Units for a whole primitive, that never stop for the CPU. The first two are
+accepted with the source changes above, the others with flags only (they were
+run with the changes too).
+
+| unit | states | cycles | loads | output |
+|---|---|---|---|---|
+| X25519, Monocypher (`crypto_x25519`) | 3922 | 274,141 | 87,538 | 3 vectors of RFC 7748, right |
+| X25519, BearSSL (`ec_c25519_m31.c`) | 1755 | 855,075 | 244,265 | the same, right |
+| ML-KEM-768 decryption (`indcpa_dec`) | 199 | 71,677 | 21,116 | no published vector for this function; 3 random messages encrypted and decrypted, right |
+| bitsliced AES-128, BearSSL (two blocks) | 197 | 1,237 | 408 | FIPS 197, C.1, right |
+
+Cycles are of the unit's clock, with one for each store, and without the time
+that the bus takes for loads. OpenSSL's X25519 (1949 states), Ed25519's base
+multiplication and Elligator's map (Monocypher) are accepted too, and were
+not compared with vectors.
+
+**None of them has been placed and routed.** For AES, Yosys gives 36,533 LUTs
+and 6,326 flip-flops (15 minutes, 11 GB), and nextpnr did not route it on an
+ECP5-85k in 12 minutes with any of six seeds. For ML-KEM, Yosys ran out of the
+10 GB that it was allowed. For X25519 it was stopped. So there is no clock
+rate, and nothing here is a claim about speed.
+
+### What was changed after the first verdicts
+
+- No label, no `view` and no set of public parameters. Two functions
+  (`crypto_verify32`, `crypto_x25519`) had been checked before the labels were
+  committed, to try the tools.
+- The declarations (`decl`) are new, and written after the rejections. That
+  the data is public was in the table before (`mem`), except for ChaCha20's
+  pointer to its constant, which was found by the rejection.
+- Harness: the names of the functions of ML-KEM and ML-DSA got their prefix
+  (there was no unit before, and the driver said nothing; this is now an
+  error); `crypto_eddsa_mul_add` names its parameters by position; BearSSL's
+  X25519 got the file with `br_ccopy`, and OpenSSL's an `OPENSSL_cleanse`; the
+  address range in the declaration for TACLeBench's AES. The settings with
+  source changes were added after the first round.
+- The verdicts are from before `-fhw-erase`. With the compiler of today, which
+  turns it on, 472 of them were computed again: the settings `inline`, `libc`,
+  `novol` and `chain16` for all functions, `mem` where there is a declaration,
+  and `big` for 9. All are the same, but for two of BearSSL's X25519, which
+  were from before the added file; it was checked again in all settings.
+
+### Not covered
+
+Functions with many structures or function tables (TLS records, RSA with
+padding, whole signatures), P-256 beyond the stops above, HACL*, floating
+point, and a real square-and-multiply with branches: none is in the corpora
+(`power.c` above is our own). One reader made the labels.
+
 ## Precision
 
 The check is sound, not complete. Rejected although nothing leaks, or

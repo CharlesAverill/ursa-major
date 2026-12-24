@@ -48,6 +48,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     153,
+     153
+    ],
+    "exit": 0,
+    "loads": [
+     220
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     16
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 400,
     "calls": 400,
@@ -119,6 +139,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     917,
+     917
+    ],
+    "exit": 0,
+    "loads": [
+     408
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     320
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -214,6 +254,26 @@
      822
     ],
     "traces": 1
+   },
+   "mem": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     2285,
+     2285
+    ],
+    "exit": 0,
+    "loads": [
+     802
+    ],
+    "setting": "mem",
+    "stops": [
+     0
+    ],
+    "stores": [
+     822
+    ],
+    "traces": 1
    }
   }
  },
@@ -266,6 +326,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1414,
+     1414
+    ],
+    "exit": 0,
+    "loads": [
+     548
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     480
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -337,6 +417,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     917,
+     917
+    ],
+    "exit": 0,
+    "loads": [
+     408
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     320
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -408,6 +508,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1445,
+     1445
+    ],
+    "exit": 0,
+    "loads": [
+     486
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     556
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -479,6 +599,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     25,
+     25
+    ],
+    "exit": 0,
+    "loads": [
+     8
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     8
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -550,6 +690,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 395,
+    "calls": 400,
+    "cycles": [
+     217,
+     217
+    ],
+    "exit": 0,
+    "loads": [
+     146
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     44
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 395,
     "calls": 400,
@@ -621,6 +781,26 @@
    }
   },
   "sample": {
+   "fast": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     541,
+     541
+    ],
+    "exit": 0,
+    "loads": [
+     176
+    ],
+    "setting": "fast",
+    "stops": [
+     31
+    ],
+    "stores": [
+     176
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 400,
     "calls": 400,
@@ -646,18 +826,18 @@
  "bear/c25519_mul": {
   "check": {
    "big": {
-    "msg": "accepted (1755 states)",
-    "sec": 16.4,
+    "msg": "accepted (1755 states); it clears its registers at the end",
+    "sec": 13.8,
     "verdict": "accepted"
    },
    "branches1": {
     "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
-    "sec": 5.5,
+    "sec": 5.2,
     "verdict": "rejected"
    },
    "chain16": {
     "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
-    "sec": 5.4,
+    "sec": 5.0,
     "verdict": "rejected"
    },
    "fast": {
@@ -667,31 +847,51 @@
    },
    "inline": {
     "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
-    "sec": 5.3,
+    "sec": 5.2,
     "verdict": "rejected"
    },
    "libc": {
-    "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
-    "sec": 6.0,
-    "verdict": "rejected"
+    "msg": "accepted (1755 states); it clears its registers at the end",
+    "sec": 13.6,
+    "verdict": "accepted"
    },
    "nochain": {
     "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
-    "sec": 8.9,
+    "sec": 8.0,
     "verdict": "rejected"
    },
    "novol": {
-    "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
-    "sec": 6.1,
-    "verdict": "rejected"
+    "msg": "accepted (1755 states); it clears its registers at the end",
+    "sec": 13.7,
+    "verdict": "accepted"
    },
    "novol1": {
-    "msg": "rejected: state 40 (stopped for the CPU): the call of br_ccopy gets a secret: register x1 (parameter 5's register)",
-    "sec": 6.3,
-    "verdict": "rejected"
+    "msg": "accepted (1771 states); it clears its registers at the end",
+    "sec": 13.7,
+    "verdict": "accepted"
    }
   },
   "sample": {
+   "big": {
+    "addresses": 1,
+    "calls": 60,
+    "cycles": [
+     641213,
+     641213
+    ],
+    "exit": 0,
+    "loads": [
+     244265
+    ],
+    "setting": "big",
+    "stops": [
+     0
+    ],
+    "stores": [
+     213862
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -763,6 +963,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     122,
+     122
+    ],
+    "exit": 0,
+    "loads": [
+     80
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     40
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -853,6 +1073,26 @@
      465
     ],
     "traces": 1
+   },
+   "libc": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1755,
+     1755
+    ],
+    "exit": 0,
+    "loads": [
+     713
+    ],
+    "setting": "libc",
+    "stops": [
+     0
+    ],
+    "stores": [
+     585
+    ],
+    "traces": 1
    }
   }
  },
@@ -905,6 +1145,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     167,
+     167
+    ],
+    "exit": 0,
+    "loads": [
+     108
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     13
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -976,6 +1236,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     151,
+     151
+    ],
+    "exit": 0,
+    "loads": [
+     172
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     13
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 400,
     "calls": 400,
@@ -1047,6 +1327,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     52,
+     52
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     1
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -1137,6 +1437,26 @@
      192
     ],
     "traces": 1
+   },
+   "libc": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     733,
+     733
+    ],
+    "exit": 0,
+    "loads": [
+     308
+    ],
+    "setting": "libc",
+    "stops": [
+     0
+    ],
+    "stores": [
+     256
+    ],
+    "traces": 1
    }
   }
  },
@@ -1208,6 +1528,26 @@
      268
     ],
     "traces": 1
+   },
+   "libc": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1001,
+     1001
+    ],
+    "exit": 0,
+    "loads": [
+     374
+    ],
+    "setting": "libc",
+    "stops": [
+     0
+    ],
+    "stores": [
+     332
+    ],
+    "traces": 1
    }
   }
  },
@@ -1277,6 +1617,26 @@
     ],
     "stores": [
      16
+    ],
+    "traces": 1
+   },
+   "libc": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     173,
+     173
+    ],
+    "exit": 0,
+    "loads": [
+     88
+    ],
+    "setting": "libc",
+    "stops": [
+     0
+    ],
+    "stores": [
+     32
     ],
     "traces": 1
    }
@@ -1355,6 +1715,26 @@
      342
     ],
     "traces": 1
+   },
+   "mem": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1573,
+     1573
+    ],
+    "exit": 0,
+    "loads": [
+     989
+    ],
+    "setting": "mem",
+    "stops": [
+     0
+    ],
+    "stores": [
+     376
+    ],
+    "traces": 1
    }
   }
  },
@@ -1431,6 +1811,26 @@
      9
     ],
     "traces": 1
+   },
+   "mem": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     30,
+     30
+    ],
+    "exit": 0,
+    "loads": [
+     19
+    ],
+    "setting": "mem",
+    "stops": [
+     0
+    ],
+    "stores": [
+     9
+    ],
+    "traces": 1
    }
   }
  },
@@ -1483,6 +1883,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     24,
+     24
+    ],
+    "exit": 0,
+    "loads": [
+     9
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -1578,6 +1998,26 @@
      10
     ],
     "traces": 1
+   },
+   "mem": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     189,
+     189
+    ],
+    "exit": 0,
+    "loads": [
+     75
+    ],
+    "setting": "mem",
+    "stops": [
+     0
+    ],
+    "stores": [
+     10
+    ],
+    "traces": 1
    }
   }
  },
@@ -1647,6 +2087,26 @@
      10
     ],
     "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
+   "mem": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     12,
+     12
+    ],
+    "exit": 0,
+    "loads": [
+     10
+    ],
+    "setting": "mem",
     "stops": [
      0
     ],
@@ -1730,6 +2190,26 @@
      642
     ],
     "traces": 1
+   },
+   "mem": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     23736,
+     23736
+    ],
+    "exit": 0,
+    "loads": [
+     12722
+    ],
+    "setting": "mem",
+    "stops": [
+     0
+    ],
+    "stores": [
+     6579
+    ],
+    "traces": 1
    }
   }
  },
@@ -1804,6 +2284,26 @@
     ],
     "stores": [
      110
+    ],
+    "traces": 1
+   },
+   "mem": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     548,
+     548
+    ],
+    "exit": 0,
+    "loads": [
+     309
+    ],
+    "setting": "mem",
+    "stops": [
+     0
+    ],
+    "stores": [
+     146
     ],
     "traces": 1
    }
@@ -1882,6 +2382,26 @@
      29
     ],
     "traces": 1
+   },
+   "mem": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     249,
+     249
+    ],
+    "exit": 0,
+    "loads": [
+     95
+    ],
+    "setting": "mem",
+    "stops": [
+     0
+    ],
+    "stores": [
+     61
+    ],
+    "traces": 1
    }
   }
  },
@@ -1953,6 +2473,26 @@
      271
     ],
     "traces": 1
+   },
+   "libc": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1516,
+     1516
+    ],
+    "exit": 0,
+    "loads": [
+     612
+    ],
+    "setting": "libc",
+    "stops": [
+     0
+    ],
+    "stores": [
+     451
+    ],
+    "traces": 1
    }
   }
  },
@@ -2005,6 +2545,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 60,
+    "cycles": [
+     10472,
+     10472
+    ],
+    "exit": 0,
+    "loads": [
+     6920
+    ],
+    "setting": "inline",
+    "stops": [
+     46
+    ],
+    "stores": [
+     3456
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -2095,6 +2655,26 @@
      5
     ],
     "traces": 1
+   },
+   "libc": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     61,
+     61
+    ],
+    "exit": 0,
+    "loads": [
+     30
+    ],
+    "setting": "libc",
+    "stops": [
+     0
+    ],
+    "stores": [
+     5
+    ],
+    "traces": 1
    }
   }
  },
@@ -2147,6 +2727,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     100,
+     100
+    ],
+    "exit": 0,
+    "loads": [
+     30
+    ],
+    "setting": "inline",
+    "stops": [
+     7
+    ],
+    "stores": [
+     28
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -2242,6 +2842,26 @@
      0
     ],
     "traces": 1
+   },
+   "mem": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     228,
+     228
+    ],
+    "exit": 0,
+    "loads": [
+     129
+    ],
+    "setting": "mem",
+    "stops": [
+     1
+    ],
+    "stores": [
+     48
+    ],
+    "traces": 1
    }
   }
  },
@@ -2294,6 +2914,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     406,
+     406
+    ],
+    "exit": 0,
+    "loads": [
+     400
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     72
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -2365,6 +3005,26 @@
    }
   },
   "sample": {
+   "fast": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     178,
+     178
+    ],
+    "exit": 0,
+    "loads": [
+     32
+    ],
+    "setting": "fast",
+    "stops": [
+     40
+    ],
+    "stores": [
+     32
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 400,
     "calls": 400,
@@ -2436,6 +3096,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 394,
+    "calls": 400,
+    "cycles": [
+     242,
+     242
+    ],
+    "exit": 0,
+    "loads": [
+     96
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     72
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 394,
     "calls": 400,
@@ -2507,6 +3187,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 394,
+    "calls": 400,
+    "cycles": [
+     184,
+     184
+    ],
+    "exit": 0,
+    "loads": [
+     100
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     40
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 394,
     "calls": 400,
@@ -2578,6 +3278,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     78,
+     78
+    ],
+    "exit": 0,
+    "loads": [
+     90
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     8
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 400,
     "calls": 400,
@@ -2649,6 +3369,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     740,
+     740
+    ],
+    "exit": 0,
+    "loads": [
+     262
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     216
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 400,
     "calls": 400,
@@ -2720,6 +3460,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     158,
+     158
+    ],
+    "exit": 0,
+    "loads": [
+     88
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     20
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -2791,6 +3551,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     406,
+     406
+    ],
+    "exit": 0,
+    "loads": [
+     400
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     72
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -2862,6 +3642,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     2,
+     2
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -2933,6 +3733,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     6,
+     6
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     1
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -3004,6 +3824,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     11529,
+     11529
+    ],
+    "exit": 0,
+    "loads": [
+     3583
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     3328
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -3075,6 +3915,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     2,
+     3
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 2
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -3146,6 +4006,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     3,
+     3
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -3217,6 +4097,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     8457,
+     8457
+    ],
+    "exit": 0,
+    "loads": [
+     3327
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     2048
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -3288,6 +4188,28 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 395,
+    "calls": 400,
+    "cycles": [
+     1469,
+     1484
+    ],
+    "exit": 0,
+    "loads": [
+     270,
+     271,
+     272
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     593
+    ],
+    "traces": 388
+   },
    "inline (no erasing)": {
     "addresses": 395,
     "calls": 400,
@@ -3361,6 +4283,28 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 117,
+    "calls": 400,
+    "cycles": [
+     8,
+     514
+    ],
+    "exit": 0,
+    "loads": [
+     3,
+     4,
+     5
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 117
+   },
    "inline (no erasing)": {
     "addresses": 117,
     "calls": 400,
@@ -3434,6 +4378,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     4,
+     4
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     1
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -3505,6 +4469,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     2,
+     2
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -3576,6 +4560,30 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 395,
+    "calls": 400,
+    "cycles": [
+     456,
+     900
+    ],
+    "exit": 0,
+    "loads": [
+     128,
+     199,
+     203
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0,
+     222,
+     225
+    ],
+    "traces": 395
+   },
    "inline (no erasing)": {
     "addresses": 395,
     "calls": 400,
@@ -3651,6 +4659,26 @@
    }
   },
   "sample": {
+   "chain16": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     3,
+     3
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "chain16",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -3722,6 +4750,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1666,
+     1666
+    ],
+    "exit": 0,
+    "loads": [
+     512
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     384
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -3793,6 +4841,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1602,
+     1602
+    ],
+    "exit": 0,
+    "loads": [
+     512
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     288
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -3864,6 +4932,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     10370,
+     10370
+    ],
+    "exit": 0,
+    "loads": [
+     1536
+    ],
+    "setting": "inline",
+    "stops": [
+     768
+    ],
+    "stores": [
+     3264
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -3935,6 +5023,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     3,
+     3
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4006,6 +5114,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     833,
+     833
+    ],
+    "exit": 0,
+    "loads": [
+     128
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     256
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4077,6 +5205,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     98,
+     98
+    ],
+    "exit": 0,
+    "loads": [
+     64
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     32
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4148,6 +5296,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     5,
+     5
+    ],
+    "exit": 0,
+    "loads": [
+     1
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     1
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4219,6 +5387,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     56925,
+     56925
+    ],
+    "exit": 0,
+    "loads": [
+     21116
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     14752
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4290,6 +5478,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     11016,
+     11016
+    ],
+    "exit": 0,
+    "loads": [
+     3071
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     2944
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4361,6 +5569,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     208,
+     208
+    ],
+    "exit": 0,
+    "loads": [
+     49
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     25
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4432,6 +5660,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     3,
+     3
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4503,6 +5751,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     7304,
+     7304
+    ],
+    "exit": 0,
+    "loads": [
+     2815
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     1792
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4574,6 +5842,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1666,
+     1666
+    ],
+    "exit": 0,
+    "loads": [
+     512
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     384
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4645,6 +5933,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1538,
+     1538
+    ],
+    "exit": 0,
+    "loads": [
+     512
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     512
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4716,6 +6024,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1346,
+     1346
+    ],
+    "exit": 0,
+    "loads": [
+     512
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     288
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4787,6 +6115,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     9602,
+     9602
+    ],
+    "exit": 0,
+    "loads": [
+     1536
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     3264
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -4858,6 +6206,30 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 395,
+    "calls": 400,
+    "cycles": [
+     506,
+     921
+    ],
+    "exit": 0,
+    "loads": [
+     384,
+     438,
+     441
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0,
+     249,
+     254
+    ],
+    "traces": 395
+   },
    "inline (no erasing)": {
     "addresses": 395,
     "calls": 400,
@@ -4933,6 +6305,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     66,
+     66
+    ],
+    "exit": 0,
+    "loads": [
+     128
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -5004,6 +6396,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     8,
+     8
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     3
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -5075,6 +6487,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     8,
+     8
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     3
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -5146,6 +6578,9 @@
    }
   },
   "sample": {
+   "inline": {
+    "error": "run: 0 "
+   },
    "inline (no erasing)": {
     "error": "run: 0 "
    }
@@ -5205,6 +6640,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1053,
+     1053
+    ],
+    "exit": 0,
+    "loads": [
+     377
+    ],
+    "setting": "inline",
+    "stops": [
+     3
+    ],
+    "stores": [
+     280
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -5300,6 +6755,26 @@
      64
     ],
     "traces": 1
+   },
+   "mem": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     405,
+     405
+    ],
+    "exit": 0,
+    "loads": [
+     89
+    ],
+    "setting": "mem",
+    "stops": [
+     0
+    ],
+    "stores": [
+     128
+    ],
+    "traces": 1
    }
   }
  },
@@ -5352,6 +6827,9 @@
    }
   },
   "sample": {
+   "inline": {
+    "error": "build: cc1plus: out of memory allocating 4771176 bytes after a total of 1614729216 bytes\nccomp: error: g++ (hardware simulator) command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
+   },
    "inline (no erasing)": {
     "error": "build: cc1plus: out of memory allocating 4771176 bytes after a total of 1614516224 bytes\nccomp: error: g++ (hardware simulator) command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
@@ -5425,6 +6903,26 @@
      104
     ],
     "traces": 1
+   },
+   "novol": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     2025,
+     2025
+    ],
+    "exit": 0,
+    "loads": [
+     884
+    ],
+    "setting": "novol",
+    "stops": [
+     0
+    ],
+    "stores": [
+     602
+    ],
+    "traces": 1
    }
   }
  },
@@ -5496,6 +6994,26 @@
      16
     ],
     "traces": 1
+   },
+   "novol": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1513,
+     1513
+    ],
+    "exit": 0,
+    "loads": [
+     660
+    ],
+    "setting": "novol",
+    "stops": [
+     0
+    ],
+    "stores": [
+     450
+    ],
+    "traces": 1
    }
   }
  },
@@ -5548,6 +7066,26 @@
    }
   },
   "sample": {
+   "big": {
+    "addresses": 1,
+    "calls": 60,
+    "cycles": [
+     14674,
+     14674
+    ],
+    "exit": 0,
+    "loads": [
+     3344
+    ],
+    "setting": "big",
+    "stops": [
+     0
+    ],
+    "stores": [
+     4194
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -5619,6 +7157,29 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 2,
+    "calls": 60,
+    "cycles": [
+     146,
+     272
+    ],
+    "exit": 0,
+    "loads": [
+     72,
+     103
+    ],
+    "setting": "inline",
+    "stops": [
+     4,
+     8
+    ],
+    "stores": [
+     30,
+     61
+    ],
+    "traces": 2
+   },
    "inline (no erasing)": {
     "addresses": 2,
     "calls": 400,
@@ -5712,6 +7273,26 @@
      20
     ],
     "traces": 1
+   },
+   "novol": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     62,
+     62
+    ],
+    "exit": 0,
+    "loads": [
+     30
+    ],
+    "setting": "novol",
+    "stops": [
+     0
+    ],
+    "stores": [
+     20
+    ],
+    "traces": 1
    }
   }
  },
@@ -5764,6 +7345,26 @@
    }
   },
   "sample": {
+   "big": {
+    "addresses": 1,
+    "calls": 60,
+    "cycles": [
+     13528,
+     13528
+    ],
+    "exit": 0,
+    "loads": [
+     2986
+    ],
+    "setting": "big",
+    "stops": [
+     0
+    ],
+    "stores": [
+     3852
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -5835,6 +7436,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     65,
+     65
+    ],
+    "exit": 0,
+    "loads": [
+     20
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     10
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -5925,6 +7546,26 @@
      62
     ],
     "traces": 1
+   },
+   "novol": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     240,
+     240
+    ],
+    "exit": 0,
+    "loads": [
+     41
+    ],
+    "setting": "novol",
+    "stops": [
+     0
+    ],
+    "stores": [
+     102
+    ],
+    "traces": 1
    }
   }
  },
@@ -5977,6 +7618,31 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 3,
+    "calls": 60,
+    "cycles": [
+     283,
+     442
+    ],
+    "exit": 0,
+    "loads": [
+     111,
+     152,
+     162
+    ],
+    "setting": "inline",
+    "stops": [
+     1,
+     2
+    ],
+    "stores": [
+     70,
+     90,
+     100
+    ],
+    "traces": 3
+   },
    "inline (no erasing)": {
     "addresses": 3,
     "calls": 400,
@@ -6053,6 +7719,26 @@
    }
   },
   "sample": {
+   "fast": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     8,
+     8
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "fast",
+    "stops": [
+     3
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -6124,6 +7810,9 @@
    }
   },
   "sample": {
+   "big": {
+    "error": "the model is too large to compile (g++ needs more than 11 GB)"
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -6195,6 +7884,26 @@
    }
   },
   "sample": {
+   "big": {
+    "addresses": 1,
+    "calls": 60,
+    "cycles": [
+     213477,
+     213477
+    ],
+    "exit": 0,
+    "loads": [
+     87524
+    ],
+    "setting": "big",
+    "stops": [
+     0
+    ],
+    "stores": [
+     60434
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -6266,6 +7975,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     19,
+     19
+    ],
+    "exit": 0,
+    "loads": [
+     32
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -6337,6 +8066,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     35,
+     35
+    ],
+    "exit": 0,
+    "loads": [
+     64
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -6408,6 +8157,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     67,
+     67
+    ],
+    "exit": 0,
+    "loads": [
+     128
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -6498,6 +8267,26 @@
      0
     ],
     "traces": 1
+   },
+   "novol": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     202,
+     202
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "novol",
+    "stops": [
+     0
+    ],
+    "stores": [
+     100
+    ],
+    "traces": 1
    }
   }
  },
@@ -6550,6 +8339,26 @@
    }
   },
   "sample": {
+   "big": {
+    "addresses": 1,
+    "calls": 60,
+    "cycles": [
+     213641,
+     213641
+    ],
+    "exit": 0,
+    "loads": [
+     87538
+    ],
+    "setting": "big",
+    "stops": [
+     0
+    ],
+    "stores": [
+     60500
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 1,
     "calls": 400,
@@ -6626,6 +8435,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     147,
+     147
+    ],
+    "exit": 0,
+    "loads": [
+     221
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     16
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 400,
     "calls": 400,
@@ -6721,6 +8550,26 @@
      216
     ],
     "traces": 1
+   },
+   "mem": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     2007,
+     2007
+    ],
+    "exit": 0,
+    "loads": [
+     741
+    ],
+    "setting": "mem",
+    "stops": [
+     0
+    ],
+    "stores": [
+     592
+    ],
+    "traces": 1
    }
   }
  },
@@ -6773,6 +8622,27 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 2,
+    "calls": 400,
+    "cycles": [
+     3,
+     6
+    ],
+    "exit": 0,
+    "loads": [
+     2,
+     8
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 2
+   },
    "inline (no erasing)": {
     "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
@@ -6834,6 +8704,26 @@
   "sample": {
    "inline (no erasing)": {
     "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
+   },
+   "mem": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     84,
+     84
+    ],
+    "exit": 0,
+    "loads": [
+     57
+    ],
+    "setting": "mem",
+    "stops": [
+     0
+    ],
+    "stores": [
+     22
+    ],
+    "traces": 1
    }
   }
  },
@@ -6886,6 +8776,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     11,
+     13
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     3
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 11
+   },
    "inline (no erasing)": {
     "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
@@ -6940,6 +8850,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     47,
+     47
+    ],
+    "exit": 0,
+    "loads": [
+     18
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     9
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
@@ -6994,6 +8924,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     5,
+     5
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
@@ -7053,6 +9003,29 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 4,
+    "calls": 400,
+    "cycles": [
+     7,
+     152
+    ],
+    "exit": 0,
+    "loads": [
+     8,
+     22,
+     39
+    ],
+    "setting": "inline",
+    "stops": [
+     0,
+     64
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 4
+   },
    "inline (no erasing)": {
     "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
@@ -7126,6 +9099,26 @@
      470
     ],
     "traces": 1
+   },
+   "libc": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     1780,
+     1780
+    ],
+    "exit": 0,
+    "loads": [
+     726
+    ],
+    "setting": "libc",
+    "stops": [
+     0
+    ],
+    "stores": [
+     598
+    ],
+    "traces": 1
    }
   }
  },
@@ -7178,6 +9171,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     109,
+     109
+    ],
+    "exit": 0,
+    "loads": [
+     162
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     2
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 400,
     "calls": 400,
@@ -7249,6 +9262,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     49,
+     49
+    ],
+    "exit": 0,
+    "loads": [
+     16
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     18
+    ],
+    "traces": 2
+   },
    "inline (no erasing)": {
     "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
@@ -7322,6 +9355,26 @@
      0
     ],
     "traces": 1
+   },
+   "novol": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     34,
+     34
+    ],
+    "exit": 0,
+    "loads": [
+     64
+    ],
+    "setting": "novol",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
    }
   }
  },
@@ -7374,6 +9427,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     5,
+     5
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
@@ -7428,6 +9501,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     7688,
+     7688
+    ],
+    "exit": 0,
+    "loads": [
+     2175
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     2048
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
@@ -7482,6 +9575,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 1,
+    "calls": 400,
+    "cycles": [
+     3,
+     3
+    ],
+    "exit": 0,
+    "loads": [
+     0
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     0
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
@@ -7536,6 +9649,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 394,
+    "calls": 400,
+    "cycles": [
+     250,
+     250
+    ],
+    "exit": 0,
+    "loads": [
+     98
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     74
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 394,
     "calls": 400,
@@ -7607,6 +9740,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     145,
+     145
+    ],
+    "exit": 0,
+    "loads": [
+     176
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     16
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 400,
     "calls": 400,
@@ -7678,6 +9831,26 @@
    }
   },
   "sample": {
+   "big": {
+    "addresses": 1,
+    "calls": 60,
+    "cycles": [
+     202644,
+     202644
+    ],
+    "exit": 0,
+    "loads": [
+     92131
+    ],
+    "setting": "big",
+    "stops": [
+     0
+    ],
+    "stores": [
+     58940
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "error": "build: esktop/ursa-major/ursa/tests/fuzz/corpora/openssl-build/libcrypto.a(libcrypto-lib-lhash.o): relocation R_X86_64_PC32 against symbol `strcmp@@GLIBC_2.2.5' can not be used when making a PIE object; recompile with -fPIE\n/usr/bin/ld: final link failed: bad value\ncollect2: error: ld returned 1 exit status\nccomp: error: linker command failed with exit code 1 (use -v to see invocation)\n\n1 error detected."
    }
@@ -7737,6 +9910,26 @@
    }
   },
   "sample": {
+   "inline": {
+    "addresses": 400,
+    "calls": 400,
+    "cycles": [
+     230,
+     230
+    ],
+    "exit": 0,
+    "loads": [
+     218
+    ],
+    "setting": "inline",
+    "stops": [
+     0
+    ],
+    "stores": [
+     48
+    ],
+    "traces": 1
+   },
    "inline (no erasing)": {
     "addresses": 400,
     "calls": 400,
@@ -7808,6 +10001,9 @@
    }
   },
   "sample": {
+   "fast": {
+    "error": "run: 0 "
+   },
    "inline (no erasing)": {
     "addresses": 400,
     "calls": 400,

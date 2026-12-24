@@ -119,7 +119,7 @@ int main(int argc, char** argv) {
 """
 
 
-def sh(cmd, cwd, timeout=TIMEOUT, env=None, mem_gb=5):
+def sh(cmd, cwd, timeout=TIMEOUT, env=None, mem_gb=int(os.environ.get("CT_MEM_GB", 5))):
     def limits():
         resource.setrlimit(resource.RLIMIT_AS, (mem_gb << 30, mem_gb << 30))
         resource.setrlimit(resource.RLIMIT_STACK, (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
