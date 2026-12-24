@@ -183,6 +183,12 @@ nothing that matters:
   what a processor makes of them in cycles is outside. Ours are the cycles
   of the netlist, for the part of the program that is in the unit. The rest
   of the program is compiled without any such guarantee here.
+- **Iodine and Xenon** check the same kind of property on Verilog, and an HLS
+  compiler of 2018 enforces it (Jiang et al., ICCAD; see
+  [related-work.md](related-work.md) for these and others). So the property,
+  and checking it for circuits made from C, are not new. New is that the
+  checker is proved, about the output of a proved compiler, for a circuit
+  whose correctness is proved from the same C.
 - **Knox and Parfait** (see [related-work.md](related-work.md)) prove more:
   that a whole security module, software and processor, reveals nothing on
   its wires beyond its specification. This includes the processor's code and

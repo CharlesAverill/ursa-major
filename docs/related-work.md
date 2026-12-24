@@ -389,6 +389,29 @@ Zeldovich, doi:10.1145/3694715.3695956).
   ([constant-time.md](constant-time.md)), and say nothing about the CPU's
   side. Their hardware is fixed and given; there is no generated circuit.
 
+### Constant-time hardware: Iodine, Xenon, Clepsydra, and secure HLS
+
+The closest work to [constant-time.md](constant-time.md). Read from abstracts
+and introductions, not in full.
+- **Iodine** (von Gleissenthall, Kıcı, Stefan, Jhala, USENIX Security 2019)
+  checks that Verilog runs in constant time, clock cycle by clock cycle, under
+  stated assumptions. It reduces the question to assertions for a verifier.
+  **Xenon** (the same group, CCS 2021) adds counterexamples, helps to find the
+  assumptions, and summarizes modules. The property is the one that we check.
+- **Clepsydra** (Ardeshiricham, Hu, Kastner, ICCAD 2017) generates logic that
+  tracks flows of information through time, for existing tools to analyze.
+  SecVerilog and Caisson have types for it in the language.
+- **High-level synthesis with timing-sensitive information flow enforcement**
+  (Jiang, Dai, Suh, Zhang, ICCAD 2018) is an HLS compiler that takes security
+  labels, reports flows to the timing, and removes them from the accelerator.
+  It does more than we do for a design that leaks: we only refuse it.
+
+What differs here: the checker is proved in a proof assistant, about the
+netlist that Kôika's proved compiler makes, and the same circuit has a
+theorem of functional correctness from CompCert C; and leftovers of earlier
+calls are treated as secrets, by a theorem about sequences of calls. That
+hardware can be checked for constant time, also from C, is not new.
+
 ### Correct hardware/software partitioning by algebra
 * Silva, Sampaio & Barros, "A Constructive Approach to Hardware/Software
   Partitioning", Formal Methods in System Design 24(1), 2004,
