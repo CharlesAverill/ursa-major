@@ -396,6 +396,11 @@ pipelines. The user states what is public, and which registers start equal;
 Xenon proposes it (34 rounds for a RISC-V core). The solver can fail on
 good designs. We take leftover registers as secret.
 
+**SecVerilog, Caisson, Sapper**: types or labels for information flow in
+hardware languages. Our checker is of this kind: for each state of the machine,
+a set of registers that are public. What we add is a mechanized proof that it
+is sound, for the netlist, and not the method.
+
 **ASSURE** takes labelled C and removes timing leaks, where we refuse.
 SecVerilog's types check its output.
 

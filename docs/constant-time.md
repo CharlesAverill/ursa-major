@@ -165,6 +165,11 @@ after START writes constants to `pc`, `status` and `cmd`, makes no request
 and does not depend on what was there. The tool checks this of the design
 (`start_ok`).
 
+**This is about one call, and the unit's side of it.** The CPU's code that
+makes the arguments, writes START and uses the result handles the same
+secrets, and nothing is said about its timing. That code still has to be
+constant time.
+
 That the CPU asks in the same cycles stays an assumption. The board's CPU has
 no clock; how long the stub's few instructions take between two reads is not
 in the model.
@@ -362,7 +367,9 @@ causes above and one more. Of the 29 others, one is accepted.
   accepted, 3 cycles in 400 runs. With the default depth it is rejected, and
   takes 4 or 5 cycles.
 - In none of the 80 did the compiler or the schedule of the unit make the time
-  variable. The check is still what shows this.
+  variable. So the study says how much the check accepts, and not that
+  compilers often break constant time here. The check is still what shows that
+  they did not.
 
 ### Primitives, end to end
 

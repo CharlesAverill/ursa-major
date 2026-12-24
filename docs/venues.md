@@ -8,7 +8,7 @@ from year to year: check each call for papers.
 
 ## What a paper can claim (2026-12-24)
 
-Nine reviews in the style of a program committee pushed the claims to
+Ten reviews in the style of a program committee pushed the claims to
 these. [models.md](models.md) says which system each theorem is about.
 
 ### Contributions
@@ -18,18 +18,25 @@ these. [models.md](models.md) says which system each theorem is about.
    compiled program (x86-64 or AArch64), next to its units' netlists, their wrappers and
    one flat memory, does what the CompCert C source does; and in the same
    system each call of an accepted unit looks the same on the bus in every
-   clock cycle, whatever its secrets, and whatever ran before. It joins
+   clock cycle, whatever its secrets, and whatever ran before. This is about
+   one call and the unit's side of it: not the CPU's code before START and
+   after DONE. It joins
    CompCert's compiler on open programs (CompCertOC), a verified HLS pass and
    Kôika's verified compiler to netlists. `ursa_board_erase` adds that after
    the call only the returned value can depend on a secret.
    It assumes that memory and the CPU's status reads have the same timing in
-   both runs. No step alone is new in kind.
+   both runs. The CPU works on CompCert's memory blocks, and the flat memory
+   is their image under a map from blocks to addresses. Which words are
+   addresses is said by a strategy that the theorem says exists. No step
+   alone is new in kind.
 2. **A proved check, tried on real code.** `ct_check` runs on each design, so
    no pass of the compiler has to preserve anything. Of 80 functions of real
    libraries that are constant time by design, it accepts 42 as they are, 62
    with changes to the source, and 11 more under an assumption about memory.
-   X25519, ML-KEM decryption and bitsliced AES are accepted whole. No false
-   accept was found among 112 functions. It accepts two divisions by a
+   X25519, ML-KEM decryption and bitsliced AES are accepted whole. This measures how much it accepts. It does not show
+   that checking the circuit is needed: in none of the 80 did the compiler make
+   the timing variable. No false accept was found among 112 functions, which
+   tests the unproved code around the checker. It accepts two divisions by a
    constant that the compiler makes multiplications, and rejects one that
    stays (KyberSlash). ([constant-time.md](constant-time.md), "On real code")
 3. **An upcall protocol, proved re-entrant.** A hardware function can stop
