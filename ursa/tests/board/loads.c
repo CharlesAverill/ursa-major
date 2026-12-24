@@ -8,9 +8,9 @@
 HARDWARE long f(char *p, long n) {
   long s = 0, t = 0;
   for (long i = 0; i < n; i++) {
-    s += *(long *)(p + i) + *(short *)(p + 2 * i + 1) + *(int *)(p + 3 * i) + p[i];
-    if (i & 1) t = *(int *)(p + 6 * i + 5); else t = *(short *)(p + 4 * i + 1);
+    if (i & 1) t = *(int *)(p + i + 5); else t = *(short *)(p + i + 1);
     s ^= t;
+    s += *(long *)(p + i) + *(short *)(p + 2 * i + 1) + *(int *)(p + 3 * i) + p[i];
 #ifdef SAME
     long x = *(long *)(p + 8 * i + 3);
     s += x; t ^= x;

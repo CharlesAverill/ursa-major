@@ -86,9 +86,9 @@ def software():                     # loads.c
     def W(a, n, x): mem[a:a+n] = list((x % 2**(8*n)).to_bytes(n, 'little'))
     s = 0
     for i in range(N):
-        s += R(P+i, 8) + R(P+2*i+1, 2) + R(P+3*i, 4) + R(P+i, 1)
-        t = R(P+6*i+5, 4) if i & 1 else R(P+4*i+1, 2)
+        t = R(P+i+5, 4) if i & 1 else R(P+i+1, 2)
         s ^= t
+        s += R(P+i, 8) + R(P+2*i+1, 2) + R(P+3*i, 4) + R(P+i, 1)
         if SAME:
             x = R(P+8*i+3, 8)
             s += x; t ^= x
