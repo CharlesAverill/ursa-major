@@ -73,7 +73,7 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 - Counting how often a function needs the CPU, over 1573 functions ([5752afc9](https://github.com/CharlesAverill/ursa-major/commit/5752afc968556ae0ecd0d394a83ba117b000471d), [evaluation.md](evaluation.md) section 8): with `-fhw-fast` and inlining 48% run fully in hardware; 38% would still stop for the CPU with every call inlined, 14% for something that needs software. Vericert accepts 7%. The count was first reported as 38% needing software, and corrected to 14% (chat, 12-23 16:28).
 - One of 627 runs looked like a wrong output. It was a crash in the measuring script, not the compiler or the circuits (chat, 12-23 16:28).
 - Board wrapper fixes ([f816fcd1](https://github.com/CharlesAverill/ursa-major/commit/f816fcd19ae3f34abdad8be753ba8a87c5bdaf35)): units whose registers don't fit the 16-bit port index are refused; the CPU is answered after each store. `ursa_board` ([8b01fa1b](https://github.com/CharlesAverill/ursa-major/commit/8b01fa1b0c9725bdb17d9c6722f25067f5a6562e)) joins the program, the wrappers and one flat memory, for finite runs of `-fhw-fast` without floating point. The Verilog matched the proved wrapper model in 9,327 cycles compared (chat, 12-23 16:29).
-- The author's decisions in the evening (chat, 12-23 17:46 to 17:52): the framing is that any C function can be put in verified hardware by marking it, with the CPU as fallback; the main use is constant-time units. The author doubted a naive proof and chose noninterference on the final circuit: two runs with equal public inputs show the same leakage trace each cycle. A first core theorem was reported at 20:15, not yet merged.
+- The author's decisions in the evening (chat, 12-23 17:46 to 17:52): the framing is that nearly any C function can be put in verified hardware by marking it, with the CPU as fallback; the main use is constant-time units. The author doubted a naive proof and chose noninterference on the final circuit: two runs with equal public inputs show the same leakage trace each cycle. A first core theorem was reported at 20:15, not yet merged.
 
 ## Milestones
 
@@ -103,7 +103,7 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 - Constant-time units by noninterference: core theorem and netlist version reported, not merged. Open points: the shared starting state, behavior after an upcall, memory stalls, the result register.
 - Repositioning of the README and paper docs to the new framing, after that proof lands ([venues.md](venues.md)).
 - A workload with memory traffic and CPU calls: it works and routes, but no verdict against the ARM core yet.
-- Making the CPU side generic so ARM and RISC-V have end-to-end proofs; guarantees for programs that libraries call back into.
+- Making the CPU side of the proof generic, so that what ARM and RISC-V still need is well defined; guarantees for programs that libraries call back into.
 - Circuit quality against Bambu. A ninth review. No real board run yet.
 
 To find a chat message, search the transcript of session a0e7c0d0-d55d-463e-a35a-718093e155f0 for its UTC `timestamp` (local time plus 6 hours).
