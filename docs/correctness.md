@@ -27,6 +27,8 @@ open programs, other CPUs.
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
 | **`ursa_board`** | CompCert C, and the assembly next to the netlists in their wrappers, with one flat memory behind a bus that takes any time (`-fhw-fast`, no floating point) | whole programs, finite runs |
+| **`ursa_board_endless`** | the same as `ursa_board`: what a fair infinite run does is a behavior of the source | whole programs, infinite runs with fair clocks and buses |
+| `ursa_board_runs` | `ursa_board_ct` and `ursa_board_endless`, with one strategy for both, and that there are fair runs | whole programs, finite and infinite runs |
 | `ursa_one_memory` | the hardware, and the hardware with one flat array of bytes for the CPU and the units | whole programs, finite runs |
 | `ursa_circuits` | CompCert C, and the assembly next to the circuits, clocked while the CPU waits | whole programs, all behaviors |
 | `ursa_program` | the same, next to the units' specification | whole programs, all behaviors |
@@ -55,6 +57,38 @@ stopped for ever, and a unit whose status the CPU reads for ever gets clock
 cycles for ever, then what the hardware does is a behavior of the source
 (`is_run`): the same events for ever, or the same last event and then none,
 for ever. So a program that always ends in C does not hang in the hardware.
+
+`ursa_board_endless` (`UrsaBoardEndless.v`) says this of the board. A run is
+fair (`fair_board`) if nothing waits for ever for something else than a unit:
+
+- the CPU has its next step, if it is not at a read of a unit;
+- such a read is accepted by the wrapper;
+- a wrapper that has accepted one gets its next clock cycle;
+- the memory's bus accepts and answers each transfer.
+
+It does not say how long these take, and it says nothing of the units: that a
+unit whose source ends gives DONE, and the CPU gets it, is what is proved. The
+last condition follows if the ready and valid signals of the bus come often
+enough (`fair_signals`). `ursa_board_runs` says that such runs exist: from the
+start there is a fair infinite run, or one that comes to the end of the program
+or to a block without room. So if the source always ends, no fair run is
+infinite, and some run comes to such a place (`ursa_board_ends`). Premises:
+the wrapper lets a read of the status wait for at least one cycle (`hold`, 4096 in
+`board.ml`), and, for the runs to exist, the registers that the program uses are in the
+wrappers' 16-bit window.
+
+**Addresses.** `base` says where each memory block is. CompCert has a new block
+for each call and never uses one again, so `base` is a function of the block:
+the linker's address of a global variable, and for a stack frame the stack
+pointer after it was allocated. Only blocks that are in use have to be apart,
+so two frames can have the same address one after the other, as on a real
+stack. `room_in_use` (`UrsaRoom.v`): for a given run, finite or infinite,
+there is a `base` with room for all its blocks if at any time at most `n` are in
+use, of at most `K` bytes each, and `n * K + 1 < 2^64`; what the whole run allocates
+does not matter. With it the circuits do the whole run
+(`circuits_have_room_in_use`). `board_has_room` says that the board then never
+stops for want of room; that it goes through the same memories for every `base`
+is a premise there, not proved.
 
 The system has two clocks, as the printed wrapper does. Default units run on their
 own, at any moment. Those of `-fhw-fast` read memory in their cycles, and
@@ -413,6 +447,8 @@ do:
 * `enough_addresses`: a placement that realizes all the memories of a
   finite run exists if its blocks have fewer than 2^64 - 1 bytes in
   total. So the condition can be met, even without reusing an address.
+* `room_in_use` (`UrsaRoom.v`): the same with a bound on what is in use at a
+  time, for finite and infinite runs.
 
 What stays assumed is that the linker, the stack and `malloc` never hand
 out an address that is in use. Accordingly, the circuit's cycle is
@@ -836,7 +872,8 @@ the target:
   frame goes may depend on the input. A run whose `base` has no room for a
   new block stops there (`no_room`), as a real one does when it is out of
   memory. A finite run whose blocks fit in 2^64 bytes has a `base` with
-  room for all of it (`circuits_have_room`).
+  room for all of it (`circuits_have_room`; with a bound on the memory in
+  use at a time, `circuits_have_room_in_use`).
   For runs that stop, these theorems use that every program has a
   behavior, which CompCert proves with the axiom of choice
   (`constructive_indefinite_description`). So do the theorems built on
@@ -1485,7 +1522,9 @@ about programs of one file.
   about the whole: the compiled `-fhw-fast` program, the netlists in their
   wrappers, and one flat memory of bytes behind the wrappers. In every
   finite run the events are the source's, and each wrapper can always have
-  its next clock cycle. It is about the wrapper that
+  its next clock cycle; for infinite runs see `ursa_board_endless`. Both are
+  about units with loads or stores. (The wrapper of another one lets it run all the
+  time and answers BUSY at once, which `board` does not have.) They are about the wrapper that
   `ursa-hwgen` prints, which answers the CPU's read after each store of a
   unit. With `-no-reread` the unit goes on under the same read, which saves a
   read per store: for that, the theorems end at the single store
@@ -1627,6 +1666,8 @@ files above have copies there):
 | `UrsaCpuFront.v`, `UrsaCpu.v`, `UrsaCpuWhole.v` | what the proof needs of a CPU; x86-64 and AArch64 are instances (`UrsaCpuName.v`): **`ursa_open_cpu`**, **`ursa_circuits_cpu`** | ✅ no admits, axioms checked by the build |
 | `UrsaCT.v`, `UrsaCTNet.v`, `UrsaCTPort.v`, `UrsaCTStart.v` | timing that does not depend on secrets: **`ct_run`**, **`ct_calls`**, `ct_wrapper`, `ct_start` | ✅ no admits, axioms checked by the build |
 | `UrsaBoardCT.v` | correctness and constant time of the same system: **`ursa_board_ct`**, `ursa_boards_ct` | ✅ no admits, axioms checked by the build |
+| `UrsaAdapterLive.v`, `UrsaBoardEndless.v` | infinite runs of the board, with fair clocks and buses: **`ursa_board_endless`**, `ursa_board_runs`, `ursa_board_ends`, `fair_signals` | ✅ no admits, axioms checked by the build |
+| `UrsaRoom.v` | addresses for the blocks of a run, with a bound on what is in use at a time: `room_in_use`, `circuits_have_room_in_use`, `board_has_room` | ✅ no admits, axioms checked by the build |
 | `UrsaErase.v`, `UrsaBoardErase.v` | what a call leaves in the unit's registers: **`ursa_board_erase`** | ✅ no admits, axioms checked by the build |
 | `UrsaOneMemory.v` | the hardware with one flat memory for the CPU and the units: **`ursa_one_memory`** | ✅ no admits, axioms checked by the build |
 | `UrsaRuns.v`, `UrsaMain.v` | the netlists with their ports and clock, next to the CPU: **`ursa_hardware`** (every setting, finite runs), **`ursa_hardware_endless`** (infinite runs, fair clocks) | ✅ no admits, axioms checked by the build |
