@@ -385,7 +385,8 @@ not compared with vectors.
 **None of them has been placed and routed.** For AES, Yosys gives 36,533 LUTs
 and 6,326 flip-flops (15 minutes, 11 GB), and nextpnr did not route it on an
 ECP5-85k in 12 minutes with any of six seeds. For ML-KEM, Yosys ran out of the
-10 GB that it was allowed. For X25519 it was stopped. So there is no clock
+10 GB that it was allowed. For BearSSL's X25519 it was stopped, and
+Monocypher's was not tried. So there is no clock
 rate, and nothing here is a claim about speed.
 
 ### What was changed after the first verdicts

@@ -7,11 +7,11 @@
   "loads": 408,
   "pnr": {
    "1": "not routed in 12 minutes",
+   "11": "not routed in 12 minutes",
    "3": "not routed in 12 minutes",
    "5": "not routed in 12 minutes",
    "7": "not routed in 12 minutes",
-   "9": "not routed in 12 minutes",
-   "11": "not routed in 12 minutes"
+   "9": "not routed in 12 minutes"
   },
   "stores": 320,
   "unit": "br_aes_ct_bitslice_encrypt",
@@ -20,8 +20,15 @@
    "right",
    "right"
   ],
-  "verdict": "accepted (197 states)",
-  "yosys": "-6 $0\\status[1:0]\n    41/41: $0\\cmd[1:0]\n\n4.4.8. Executing PROC_DLATCH pass (convert process syncs to latches).\nterminate called after throwing an instance of 'std::bad_alloc'\n  what():  std::bad_alloc\n"
+  "verdict": "accepted (197 states); it clears its registers at the end",
+  "yosys": {
+   "CCU2C": 1695,
+   "L6MUX21": 2254,
+   "LUT4": 36533,
+   "PFUMX": 7263,
+   "TRELLIS_FF": 6326,
+   "note": "without -fhw-erase; 15 minutes, 11 GB"
+  }
  },
  "mlkem-dec": {
   "calls": 3,
@@ -37,8 +44,8 @@
    "right",
    "right"
   ],
-  "verdict": "accepted (199 states)",
-  "yosys": "-6 $0\\status[1:0]\n    26/26: $0\\cmd[1:0]\n\n4.4.8. Executing PROC_DLATCH pass (convert process syncs to latches).\nterminate called after throwing an instance of 'std::bad_alloc'\n  what():  std::bad_alloc\n"
+  "verdict": "accepted (199 states); it clears its registers at the end",
+  "yosys": "out of memory (limit 10 GB)"
  },
  "x25519-bear": {
   "calls": 3,
@@ -54,7 +61,8 @@
    "right",
    "right"
   ],
-  "verdict": "accepted (1755 states)"
+  "verdict": "accepted (1755 states); it clears its registers at the end",
+  "yosys": "stopped"
  },
  "x25519-mono": {
   "calls": 3,
@@ -70,6 +78,7 @@
    "right",
    "right"
   ],
-  "verdict": "accepted (3922 states)"
+  "verdict": "accepted (3922 states); it clears its registers at the end",
+  "yosys": "not tried"
  }
 }
