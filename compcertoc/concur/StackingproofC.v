@@ -2549,8 +2549,8 @@ Proof.
     econstructor. eexact STORE. eauto.
   econstructor. eauto. eauto. eauto. eauto.
   apply agree_regs_set_slot. apply agree_regs_undef_regs. auto.
-  eapply agree_unused_rs_undef_regs with (regs := destroyed_by_setstack ty); eauto.
-  apply destroyed_by_setstack_caller_save.
+  eapply agree_unused_rs_undef_regs with (regs := destroyed_by_setstack ty);
+    [eauto | apply destroyed_by_setstack_caller_save].
   apply agree_locs_set_slot. apply agree_locs_undef_locs. auto. apply destroyed_by_setstack_caller_save. auto.
   eauto. eauto. auto.
   eauto with coqlib. eauto.

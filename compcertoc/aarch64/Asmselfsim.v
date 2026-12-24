@@ -154,7 +154,7 @@ Lemma cmpu_lessdef m1 m2 c v1 v2 w1 w2:
 Proof.
   intros M L1 L2. unfold Val.cmpu.
   destruct (Val.cmpu_bool (Mem.valid_pointer m1) c v1 v2) as [b|] eqn:E; simpl; auto.
-  erewrite Val.cmpu_bool_lessdef; eauto. intros. eapply Mem.valid_pointer_extends; eauto.
+  rewrite (Val.cmpu_bool_lessdef _ _ (fun b0 ofs => Mem.valid_pointer_extends _ _ b0 ofs M) _ _ _ _ _ L1 L2 E). auto.
 Qed.
 
 Lemma cmplu_lessdef m1 m2 c v1 v2 w1 w2:
@@ -163,7 +163,7 @@ Lemma cmplu_lessdef m1 m2 c v1 v2 w1 w2:
 Proof.
   intros M L1 L2. unfold Val.cmplu.
   destruct (Val.cmplu_bool (Mem.valid_pointer m1) c v1 v2) as [b|] eqn:E; simpl; auto.
-  erewrite Val.cmplu_bool_lessdef; eauto. intros. eapply Mem.valid_pointer_extends; eauto.
+  rewrite (Val.cmplu_bool_lessdef _ _ (fun b0 ofs => Mem.valid_pointer_extends _ _ b0 ofs M) _ _ _ _ _ L1 L2 E). auto.
 Qed.
 
 Lemma op2_lessdef (f: val -> val -> val):

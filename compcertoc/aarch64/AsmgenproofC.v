@@ -128,7 +128,7 @@ Inductive match_states: ext_world -> Mach.state -> Asm.state -> Prop :=
         (ACE: ext_acce w (extw m m' Hm))
         (AT: transl_code_at_pc ge (rs PC) fb f c ep tf tc)
         (AG: agree ms sp rs)
-        (AXP: ep = true -> rs#X15 = parent_sp s),
+        (DXP: ep = true -> rs#X15 = parent_sp s),
       match_states wp (Mach.State s (Vptr fb Ptrofs.zero) sp c ms m)
                    (Asm.State rs m' true)
   | match_states_call:
@@ -530,7 +530,6 @@ Local Transparent destroyed_by_op.
   erewrite support_free'; eauto.
   etransitivity; eauto. etransitivity; eauto.
   apply agree_set_other; auto with asmgen.
-  simpl. Simpl.
 
 - (* Mbuiltin *)
   inv AT. monadInv H4.
@@ -559,7 +558,7 @@ Local Transparent destroyed_by_op.
   rewrite set_res_other. rewrite undef_regs_other.
   rewrite <- H1. simpl. econstructor; eauto.
   eapply code_tail_next_int; eauto.
-  simpl; intros. destruct H4. congruence. destruct H4. congruence.
+  simpl; intros r' [<- | [<- | I]]; [congruence | congruence |].
   exploit list_in_map_inv; eauto. intros (mr & U & V). subst.
   auto with asmgen.
   auto with asmgen.
@@ -627,12 +626,13 @@ Local Transparent destroyed_by_op.
 - (* Mreturn *)
   cbn in H. destruct Ptrofs.eq_dec as [_|]; try congruence.
   assert (f0 = f) by congruence. subst f0.
-  inversion AT; subst. simpl in H5; monadInv H5.
+  inversion AT; subst.
+  match goal with T: transl_code _ (Mreturn :: _) _ = OK _ |- _ => simpl in T; monadInv T end.
   assert (NOOV: list_length_z tf.(fn_code) <= Ptrofs.max_unsigned).
   { eapply transf_function_no_overflow; eauto. }
   assert (exists b, inner_sp init_sup (parent_sp s) = Some b) as [b LIVE].
   { pose proof (parent_sp_ptr _ _ _ _ _ STACKS) as [? [? ->]].
-    unfold inner_sp. eexists. eauto. }
+    unfold inner_sp. eexists. reflexivity. }
   exploit make_epilogue_correct; eauto. intros (rs1 & m1 & Hm1 & U & V & W & X & Y & Z).
   assert (ACCI: ext_acci (extw m m'0 Hm) (extw m' m1 Hm1)) by (eapply ext_acci_free'; eauto).
   exploit exec_straight_steps_2; eauto using functions_transl.
@@ -651,8 +651,8 @@ Local Transparent destroyed_by_op.
   Simpl. rewrite Y. auto.
 
 - (* internal function *)
-
-  exploit functions_translated; eauto. intros (b & tf & A & B & ?). subst vf. inversion ATPC as [? PCV|]; subst. symmetry in PCV. monadInv B.
+  exploit functions_translated; eauto. intros (b & tf & A & B & ?). subst vf. 
+  assert (PCV: rs0 PC = Vptr b Ptrofs.zero) by (inv ATPC; auto). monadInv B.
   generalize EQ; intros EQ'. monadInv EQ'.
   destruct (zlt Ptrofs.max_unsigned (list_length_z x0.(fn_code))); inversion EQ1. clear EQ1. subst x0.
   unfold store_stack in *.
@@ -713,6 +713,7 @@ Local Transparent destroyed_at_function_entry. simpl.
   simpl; intros; Simpl.
   unfold sp; congruence.
   intros. unfold rs3. Simpl.
+
 - (* external function *)
   exploit functions_translated; eauto.
   intros (b & tf & A & B & C). simpl in B. inv B.
@@ -755,6 +756,9 @@ Local Transparent destroyed_at_function_entry. simpl.
 Qed.
 
 End WITH_WORLD.
+
+Infix "@" := GS.cc_compose (at level 30, right associativity).
+Let cc : GS.callconv li_mach li_asm := mach_ext @ cc_mach_asm.
 
 Lemma transf_initial_states:
   forall rs0 nb0 q1 q2 st1, GS.match_query cc (se, (w, (rs0, nb0))) q1 q2 -> Mach.initial_state ge q1 st1 ->
