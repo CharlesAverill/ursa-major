@@ -14,8 +14,15 @@ There is one theorem of each kind, for every setting that is `proved`: all
 but `-fhw-memport` and its FPU ports, which are off unless asked for
 (`UrsaTheorem.v`, `UrsaMain.v`).
 
+**The one to read is `ursa_board_ct`**: correctness and timing of the same
+system, for `-fhw-fast` without floating point. The others are steps to it, or
+say more about a simpler system: any setting, infinite runs, all behaviors,
+open programs, other CPUs.
+
 | theorem | what it relates | about |
 |---|---|---|
+| **`ursa_board_ct`** | what `ursa_board` says, and two runs of the same system with different secrets: each call of an accepted unit looks the same on the bus ([constant-time.md](constant-time.md)) | whole programs, finite runs |
+| `ursa_board_erase` | the same, and what is left in the unit after a call | whole programs, finite runs |
 | **`ursa_words`** | CompCert C, and the assembly next to the printed netlists, without recorded values in the state: reads decode bits, and a strategy says which words are addresses | whole programs, finite runs, and infinite ones with fair clocks |
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
@@ -31,7 +38,8 @@ but `-fhw-memport` and its FPU ports, which are off unless asked for
 | `ursa_linked` | the same, for two files that are linked | open programs, forward |
 | `ursa_backward` | the assembly next to the units' specification, and Clight | open programs, backward |
 
-`ursa_words` is the strongest and `ursa_hardware` the easier one to read; they
+Of the theorems for every setting, `ursa_words` is the strongest and
+`ursa_hardware` the easier one to read; they
 say the same, but for the values that the CPU reads (§3b, "Which value a read
 returns"). If the source program does not go
 wrong, then after any finite run of the hardware

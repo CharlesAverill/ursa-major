@@ -6,31 +6,32 @@ automation (EDA). Each venue below has a note on fit and on what a paper
 there would need to emphasize. Submission months are typical and shift
 from year to year: check each call for papers.
 
-## What a paper can claim (2026-12-23)
+## What a paper can claim (2026-12-24)
 
-Eight reviews in the style of a program committee pushed the claims to
+Nine reviews in the style of a program committee pushed the claims to
 these. [models.md](models.md) says which system each theorem is about.
 
 ### Contributions
 
-1. **Units whose timing is proved not to depend on secrets.** `ct_run` and
-   `ct_calls` ([UrsaCTNet.v](../ursa/theories-oc/UrsaCTNet.v)): if a checker
-   accepts a design, then two runs of its netlist with equal public inputs
-   have the same status, state and memory requests in every clock cycle that
-   the unit runs, up to the end and through its calls to the CPU, whatever the
-   secrets, the loaded data and what earlier calls have left in the registers.
-   `ct_wrapper`: also when the wrapper stops the unit's clock for memory. The
-   checker runs on each design, so no pass of the compiler has to preserve
-   anything. SHA-3 with a secret message is accepted.
-2. **One theorem from CompCert C to a program next to its circuits.**
-   `ursa_hardware` and `ursa_hardware_endless`
-   ([UrsaMain.v](../ursa/theories-oc/UrsaMain.v)) join three
-   developments: CompCert's compiler on open programs
-   (CompCertOC), a verified HLS pass, and Kôika's verified compiler to
-   netlists. The target is the CPU's assembly program next to the generated
-   netlists, with their bus port and clock. The contribution is that it is
-   one statement about one system, for generated hardware. No step alone is
-   new in kind.
+1. **One theorem for correctness and timing of generated hardware.**
+   `ursa_board_ct` ([UrsaBoardCT.v](../ursa/theories-oc/UrsaBoardCT.v)): the
+   compiled x86-64 program, next to its units' netlists, their wrappers and
+   one flat memory, does what the CompCert C source does; and in the same
+   system each call of an accepted unit looks the same on the bus in every
+   clock cycle, whatever its secrets, and whatever ran before. It joins
+   CompCert's compiler on open programs (CompCertOC), a verified HLS pass and
+   Kôika's verified compiler to netlists. `ursa_board_erase` adds that after
+   the call only the returned value can depend on a secret.
+   It assumes that memory and the CPU's status reads have the same timing in
+   both runs. No step alone is new in kind.
+2. **A proved check, tried on real code.** `ct_check` runs on each design, so
+   no pass of the compiler has to preserve anything. Of 80 functions of real
+   libraries that are constant time by design, it accepts 42 as they are, 62
+   with changes to the source, and 11 more under an assumption about memory.
+   X25519, ML-KEM decryption and bitsliced AES are accepted whole. No false
+   accept was found among 112 functions. It accepts two divisions by a
+   constant that the compiler makes multiplications, and rejects one that
+   stays (KyberSlash). ([constant-time.md](constant-time.md), "On real code")
 3. **An upcall protocol, proved re-entrant.** A hardware function can stop
    anywhere, have the CPU execute an instruction for it, and go on. The
    instruction can be a call that comes back into the same unit.
@@ -100,6 +101,7 @@ A reviewer will say these, so the paper should say them first.
 
 | what holds | theorem |
 |---|---|
+| the CPU, the netlists in their wrappers and one flat memory: correct, and accepted units have the same bus trace for all secrets; `-fhw-fast`, no floating point, finite runs | **`ursa_board_ct`** |
 | the CPU and the netlists with ports and clock, reads decode bits, whole one-file programs | **`ursa_words`** |
 | the same with recorded values, finite runs | **`ursa_hardware`** |
 | the same, infinite runs with fair clocks | **`ursa_hardware_endless`** |
@@ -126,8 +128,12 @@ Other uses of the same theorems, none of them built: running a function in
 both software and hardware and comparing, where a difference means a fault and
 not a miscompilation; and exact cycle counts for real-time code.
 
-What the position still needs: a kernel in constant time that someone would
-deploy, and the CPU's side of the secret, which is outside of the theorem.
+What speaks against it: the fallback and the timing do not meet. A unit is
+constant time only if it never stops for the CPU, so the main use has no use
+for the fallback. What they share is the compiler, its correctness, and that
+the rest of the program can stay C. The CPU's side of the secret is outside
+of the theorem ([threat-model.md](threat-model.md)), and no whole primitive
+but SHA-3 has been placed and routed yet.
 
 ### Evidence for the fallback
 
