@@ -12,6 +12,7 @@ A circuit has no cache or branch predictor, so its timing can be proved too.
 X25519, ML-KEM decryption and bitsliced AES pass it, the first after small changes to the source.
 [threat-model.md](docs/threat-model.md) says what this protects against.
 Few functions get faster: [performance.md](docs/performance.md).
+The constant-time ones are much slower than constant-time software: by estimate, 35 times for X25519 and 46 or more for AES, after rewriting both to fit an FPGA.
 
 [UrsaWords.v](ursa/theories-oc/UrsaWords.v) contains the main theorem: next to its hardware, the compiled program does what a well-defined source does, unless it runs out of addresses.
 If the hardware's clocks are fair, it only runs forever if the source does.
