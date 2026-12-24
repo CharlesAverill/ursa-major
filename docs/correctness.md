@@ -722,9 +722,23 @@ holds because `tp` passes Allocation.
   (`ursa/build/build-ccomp-oc.sh`), into `_build/default/dist`: it is
   the default compiler. `dune test` runs the differential tests and the
   smoke fuzz with it. CompCertOC leaves out one pass of CompCert
-  (`Unusedglob`, which removes unreferenced static globals) and does not
-  normalize the small-integer results of calls to code compiled by other
-  compilers.
+  (`Unusedglob`, which removes unreferenced static globals).
+* **Results of code from other compilers.** The calling conventions leave the
+  upper bits of a register undefined that returns a `char`, a `short` or a
+  `_Bool`. The theorems for open programs (`ursa_open`, `ursa_open_backward`,
+  `ursa_linked`, `ursa_backward`) assume nothing about them. In C as in
+  Clight, a call through the environment that is answered with any value `v`
+  gives `foreign_result v t` (`Cop.v`): the low 8 or 16 bits of `v`, extended
+  as the function's declared type `t` says. The compiled program extends the
+  register after the call (`Cshmgen.make_funcall`, as in CompCert). For a
+  `_Bool` it takes the low byte, as CompCert does, and trusts that it is 0
+  or 1. CompCertO's C semantics took `v` as it is, so our compilers did not
+  extend it until 2026-12-24, and could compute wrong values from it.
+  The whole-program theorems (`ursa_program`, `ursa_circuits` and those built
+  on them) do assume clean results: there a library function returns what
+  CompCert's axioms about external functions allow, a value in the range of
+  its type, and its register holds just that. For dirty registers, use the
+  open theorems.
 * **AArch64.** `dune build @aarch64` builds `dist-aarch64` in the same way,
   from CompCertOC configured for AArch64 ([arm.md](arm.md)).
   `dune build @test-aarch64` tests it under QEMU.

@@ -2409,7 +2409,7 @@ Proof.
   intros S R q HSR Hq. destruct Hq; inv HSR.
   edestruct functions_translated as (cu' & tfd & Htfd & TR & L); eauto. inv TR.
   split. econstructor; eauto. intros r S' HS'. inv HS'.
-  assert (tres0 = tres) by congruence; subst tres0.
+  assert (E: tres0 = tres) by (unfold f in H; congruence). subst tres0.
   eexists. split; econstructor; eauto.
 Qed.
 

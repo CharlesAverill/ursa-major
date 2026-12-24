@@ -3333,6 +3333,7 @@ Proof.
   rewrite H in VFIND; inv VFIND. simpl in *. inv FUNTY.
   pose proof (MCONT VSet.empty) as SEINJ. apply match_cont_globalenv in SEINJ.
   assert (Hvf: vf <> Vundef) by (destruct vf; try discriminate).
+  pose proof H as FIND0.
   eapply functions_translated in H as (tfd & TFIND & TRFD); eauto.
   monadInv TRFD.
   eexists (injpw j m tm Hm), _. intuition idtac.
@@ -3346,7 +3347,8 @@ Proof.
       rewrite <- H2 in ACCE. inv ACCE. destruct H14 as [_ H14]. inversion H14. auto.
   - inv H0.
     inv H1.
-    match goal with F: Genv.find_funct ge vf = Some (External _ _ ?t _) |- _ => assert (t = tres) by congruence; subst t; clear F end.
+    assert (tres0 = tres) by (pose proof (eq_trans (eq_sym FIND0) H10) as E; unfold f in E; congruence).
+    subst tres0. clear H10 FIND0.
     inv H3. inv H. eexists. split.
     + econstructor; eauto.
     + inversion H11. inversion H12. simpl in *. econstructor; eauto.
@@ -3357,6 +3359,7 @@ Proof.
       simpl. etransitivity; eauto.
       instantiate (1:= Hm1).
       constructor; eauto. simpl. reflexivity.
+      all: simpl; eapply foreign_result_inject; eauto.
 Qed.
 
 End PRESERVATION.

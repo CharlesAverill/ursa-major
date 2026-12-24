@@ -1790,9 +1790,9 @@ Qed.
 Lemma foreign_result_wt:
   forall v ty, wt_val v ty -> foreign_result v ty = v.
 Proof.
-  intros. inv H; simpl; auto; try (destruct sz; try destruct sg; simpl; auto; fail).
-  destruct sz; simpl in H0; auto; try (destruct sg; simpl; congruence).
-  destruct H0; subst n; reflexivity.
+  intros. inv H; try reflexivity.
+- destruct sz; simpl in *; [destruct sg | destruct sg | | destruct H0]; subst; auto; simpl; congruence.
+- destruct ty; auto; destruct i; try destruct s; auto.
 Qed.
 
 Lemma wt_rred:

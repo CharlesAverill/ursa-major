@@ -1970,14 +1970,16 @@ Proof.
   apply plus_one. econstructor; eauto.
   eapply match_returnstate with (ce := ce); eauto.
   constructor. apply foreign_result_wt. apply has_rettype_wt_val.
-  match goal with E: ef_sig ef = signature_of_type _ _ _ |- _ =>
-    replace (rettype_of_type tres) with (sig_res (ef_sig ef)); [eapply external_call_well_typed_gen; eauto | rewrite E; simpl; simpl in TY; congruence] end.
+  match goal with E: ef_sig ef = signature_of_type _ _ _ |- Val.has_rettype _ ?r =>
+    replace r with (sig_res (ef_sig ef)) by (rewrite E; simpl; simpl in TY; congruence) end.
+  eapply external_call_well_typed_gen; eauto.
 
 - (* returnstate *)
   inv MK.
   + (* without normalization *)
     assert (E: set_opttemp optid v le = set_opttemp optid res' le).
-    { destruct optid as [id|]; auto. destruct H12 as [|SR]; [discriminate|].
+    { destruct optid as [id|]; auto.
+      match goal with N: Some id = None \/ _ |- _ => destruct N as [|SR]; [discriminate|] end.
       inv RES; auto. rewrite small_result_foreign by auto. auto. }
     rewrite E.
     econstructor; split.
@@ -2016,7 +2018,9 @@ Proof.
   split. econstructor; eauto. intros r S' HS'. inv HS'.
   eexists. split. econstructor; eauto.
   simpl in TY.
-  match goal with F: Genv.find_funct ge vf = Some (External _ _ ?t _) |- _ => replace t with tres by congruence end.
+  match goal with
+  | |- match_states (Clight.Returnstate (foreign_result _ ?t) _ _) _ => assert (t = tres0) by congruence; subst t
+  end.
   econstructor; eauto. constructor.
   intros E. destruct (NSTOP E) as (f' & X). discriminate.
 Qed.
