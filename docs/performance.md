@@ -411,8 +411,8 @@ ML-KEM-768 decryption (one load port, `-fhw-narrow`; 3 messages decrypt correctl
 | after | 88,354 | 26,772 | 1,438 |
 | after, with `-fhw-bind` | 88,354 | 24,247 | 1,397 |
 
-It **still does not route** (seed 1, 12 minutes, the other weights, first row not tried again), and
-it is 14% slower in cycles. Its circuit is large for another reason: everything is
+It **still does not route** (both "after" rows, seed 1, 12 minutes, the other weights: after 4 rounds,
+still 5,500 conflicts), and it is 14% slower in cycles. Its circuit is large for another reason: everything is
 inlined, so the unit has eight copies of the Montgomery product, each in states of its own, and
 87 writes to its busiest register, of 36 different values. 85% of its loads and 98%
 of its stores go to its own stack frame. See
