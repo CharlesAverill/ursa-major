@@ -2458,6 +2458,9 @@ Inductive match_states: injp_world -> Linear.state -> Mach.state -> Prop :=
       match_states wp (Linear.Returnstate cs ls m)
                   (Mach.Returnstate cs' rs m').
 
+Local Opaque destroyed_by_op destroyed_by_load destroyed_by_store destroyed_by_cond
+  destroyed_by_jumptable destroyed_by_setstack.
+
 Theorem transf_step_correct:
   forall s1 wp t s2, Linear.step ge s1 t s2 ->
   forall (WTS: wt_state prog se s1) s1' (MS: match_states wp s1 s1'),

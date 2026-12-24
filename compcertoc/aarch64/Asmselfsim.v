@@ -132,12 +132,24 @@ Lemma regset_lessdef_cases rs1 rs2 r:
   regset_lessdef rs1 rs2 -> rs1 r = rs2 r \/ rs1 r = Vundef.
 Proof. intros H. specialize (H r). inv H; auto. Qed.
 
+Lemma ir0w_cases rs1 rs2 r:
+  regset_lessdef rs1 rs2 -> ir0w rs1 r = ir0w rs2 r \/ ir0w rs1 r = Vundef.
+Proof. intros H. destruct r; simpl; auto using regset_lessdef_cases. Qed.
+
+Lemma ir0x_cases rs1 rs2 r:
+  regset_lessdef rs1 rs2 -> ir0x rs1 r = ir0x rs2 r \/ ir0x rs1 r = Vundef.
+Proof. intros H. destruct r; simpl; auto using regset_lessdef_cases. Qed.
+
 (** An operation on register contents: a register either has the same value
     on both sides or is undefined on the left. *)
 Ltac vcases :=
   repeat match goal with
   | [ H: regset_lessdef ?rs1 ?rs2 |- context[?rs1 ?r] ] =>
       let E := fresh "E" in destruct (regset_lessdef_cases rs1 rs2 r H) as [E | E]; rewrite E; clear E
+  | [ H: regset_lessdef ?rs1 ?rs2 |- context[ir0w ?rs1 ?r] ] =>
+      let E := fresh "E" in destruct (ir0w_cases rs1 rs2 r H) as [E | E]; rewrite E; clear E
+  | [ H: regset_lessdef ?rs1 ?rs2 |- context[ir0x ?rs1 ?r] ] =>
+      let E := fresh "E" in destruct (ir0x_cases rs1 rs2 r H) as [E | E]; rewrite E; clear E
   end.
 
 Ltac vsolve :=
@@ -154,7 +166,7 @@ Lemma cmpu_lessdef m1 m2 c v1 v2 w1 w2:
 Proof.
   intros M L1 L2. unfold Val.cmpu.
   destruct (Val.cmpu_bool (Mem.valid_pointer m1) c v1 v2) as [b|] eqn:E; simpl; auto.
-  rewrite (Val.cmpu_bool_lessdef _ _ (fun b0 ofs => Mem.valid_pointer_extends _ _ b0 ofs M) _ _ _ _ _ L1 L2 E). auto.
+  rewrite (Val.cmpu_bool_lessdef _ _ _ _ _ _ _ _ (fun b0 ofs => Mem.valid_pointer_extends _ _ b0 ofs M) L1 L2 E). auto.
 Qed.
 
 Lemma cmplu_lessdef m1 m2 c v1 v2 w1 w2:
@@ -163,7 +175,7 @@ Lemma cmplu_lessdef m1 m2 c v1 v2 w1 w2:
 Proof.
   intros M L1 L2. unfold Val.cmplu.
   destruct (Val.cmplu_bool (Mem.valid_pointer m1) c v1 v2) as [b|] eqn:E; simpl; auto.
-  rewrite (Val.cmplu_bool_lessdef _ _ (fun b0 ofs => Mem.valid_pointer_extends _ _ b0 ofs M) _ _ _ _ _ L1 L2 E). auto.
+  rewrite (Val.cmplu_bool_lessdef _ _ _ _ _ _ _ _ (fun b0 ofs => Mem.valid_pointer_extends _ _ b0 ofs M) L1 L2 E). auto.
 Qed.
 
 Lemma op2_lessdef (f: val -> val -> val):
@@ -172,8 +184,8 @@ Lemma op2_lessdef (f: val -> val -> val):
 Proof. intros A B v1 v2 w1 w2 L1 L2. inv L1; [inv L2|]; rewrite ?A, ?B; auto. Qed.
 
 Lemma op1_lessdef (f: val -> val):
-  f Vundef = Vundef -> forall v w, Val.lessdef v w -> Val.lessdef (f v) (f w).
-Proof. intros A v w L. inv L; rewrite ?A; auto. Qed.
+  f Vundef = Vundef -> forall v v', Val.lessdef v v' -> Val.lessdef (f v) (f v').
+Proof. intros A v v' L. inv L; rewrite ?A; auto. Qed.
 
 Ltac op2 := match goal with
   | |- Val.lessdef (?f ?a1 ?a2) (?f ?b1 ?b2) =>
@@ -246,8 +258,8 @@ Lemma eval_testzero_lessdef sz v1 v2 m1 m2 b:
   Mem.extends m1 m2 -> Val.lessdef v1 v2 -> eval_testzero sz v1 m1 = Some b -> eval_testzero sz v2 m2 = Some b.
 Proof.
   intros M L. destruct sz; unfold eval_testzero; intros E.
-  - eapply Val.cmpu_bool_lessdef; eauto. intros. eapply Mem.valid_pointer_extends; eauto.
-  - eapply Val.cmplu_bool_lessdef; eauto. intros. eapply Mem.valid_pointer_extends; eauto.
+  - exact (Val.cmpu_bool_lessdef _ _ _ _ _ _ _ _ (fun b0 ofs => Mem.valid_pointer_extends _ _ b0 ofs M) L (Val.lessdef_refl _) E).
+  - exact (Val.cmplu_bool_lessdef _ _ _ _ _ _ _ _ (fun b0 ofs => Mem.valid_pointer_extends _ _ b0 ofs M) L (Val.lessdef_refl _) E).
 Qed.
 
 Lemma eval_testbit_lessdef sz v1 v2 n b:
@@ -266,7 +278,7 @@ Lemma goto_label_lessdef f lbl rs1 rs2 m1 m2 (Hm: Mem.extends m1 m2) rs1' m1' b:
   exists rs2' m2' Hm', goto_label f lbl rs2 m2 = Next' rs2' m2' b /\ regset_lessdef rs1' rs2' /\
     ext_acci (extw m1 m2 Hm) (extw m1' m2' Hm').
 Proof.
-  unfold goto_label. intros G R. repeat destr_in G. inv G.
+  unfold goto_label. intros G R. repeat destr_in G.
   erewrite regset_lessdef_ptr by eauto.
   eexists _, _, Hm. split; [reflexivity|]. split; [|reflexivity]. apply regset_lessdef_set; auto.
 Qed.
@@ -277,19 +289,19 @@ Lemma exec_load_lessdef chunk tr a rd rs1 rs2 m1 m2 (Hm: Mem.extends m1 m2) rs1'
   exists rs2' m2' Hm', exec_load ge chunk tr a rd rs2 m2 = Next' rs2' m2' b /\ regset_lessdef rs1' rs2' /\
     ext_acci (extw m1 m2 Hm) (extw m1' m2' Hm').
 Proof.
-  unfold exec_load. intros E R T. destr_in E. inv E.
+  unfold exec_load. intros E R T. destr_in E. destr_in E.
   exploit Mem.loadv_extends; [exact Hm | eauto | apply eval_addressing_lessdef; eauto |].
   intros (v' & L & D). rewrite L.
   eexists _, _, Hm. split; [reflexivity|]. split; [|reflexivity].
   apply regset_lessdef_nextinstr. apply regset_lessdef_set; auto.
 Qed.
 
-Lemma exec_store_lessdef chunk a v w rs1 rs2 m1 m2 (Hm: Mem.extends m1 m2) rs1' m1' b:
-  exec_store ge chunk a v rs1 m1 = Next' rs1' m1' b -> regset_lessdef rs1 rs2 -> Val.lessdef v w ->
-  exists rs2' m2' Hm', exec_store ge chunk a w rs2 m2 = Next' rs2' m2' b /\ regset_lessdef rs1' rs2' /\
+Lemma exec_store_lessdef chunk a v v' rs1 rs2 m1 m2 (Hm: Mem.extends m1 m2) rs1' m1' b:
+  exec_store ge chunk a v rs1 m1 = Next' rs1' m1' b -> regset_lessdef rs1 rs2 -> Val.lessdef v v' ->
+  exists rs2' m2' Hm', exec_store ge chunk a v' rs2 m2 = Next' rs2' m2' b /\ regset_lessdef rs1' rs2' /\
     ext_acci (extw m1 m2 Hm) (extw m1' m2' Hm').
 Proof.
-  unfold exec_store. intros E R L. destr_in E. inv E.
+  unfold exec_store. intros E R L. destr_in E. destr_in E.
   pose proof (eval_addressing_lessdef a _ _ R) as A.
   exploit Mem.storev_extends; [exact Hm | eauto | exact A | exact L |].
   intros (m2' & ST & M'). rewrite ST.
@@ -297,6 +309,56 @@ Proof.
   - apply regset_lessdef_nextinstr; auto.
   - eapply ext_acci_storev; eauto.
 Qed.
+
+Lemma ir0w_lessdef rs1 rs2 r: regset_lessdef rs1 rs2 -> Val.lessdef (ir0w rs1 r) (ir0w rs2 r).
+Proof. intros H. destruct r; simpl; auto. Qed.
+
+Lemma ir0x_lessdef rs1 rs2 r: regset_lessdef rs1 rs2 -> Val.lessdef (ir0x rs1 r) (ir0x rs2 r).
+Proof. intros H. destruct r; simpl; auto. Qed.
+
+Lemma shift_op_int_lessdef v v' s: Val.lessdef v v' -> Val.lessdef (eval_shift_op_int v s) (eval_shift_op_int v' s).
+Proof. intros L. inv L; auto. destruct s; simpl; auto. Qed.
+
+Lemma shift_op_long_lessdef v v' s: Val.lessdef v v' -> Val.lessdef (eval_shift_op_long v s) (eval_shift_op_long v' s).
+Proof. intros L. inv L; auto. destruct s; simpl; auto. Qed.
+
+Lemma extend_op_lessdef v v' x: Val.lessdef v v' -> Val.lessdef (eval_extend v x) (eval_extend v' x).
+Proof. intros L. inv L; auto. destruct x; simpl; auto. Qed.
+
+(** The value that an instruction computes. *)
+Ltac vl :=
+  first
+  [ apply Val.lessdef_refl
+  | match goal with H: regset_lessdef _ _ |- _ => exact (H _) end
+  | apply ir0w_lessdef; eassumption
+  | apply ir0x_lessdef; eassumption
+  | apply shift_op_int_lessdef; vl
+  | apply shift_op_long_lessdef; vl
+  | apply extend_op_lessdef; vl
+  | match goal with
+    | R: regset_lessdef ?rs1 ?rs2 |- Val.lessdef (match eval_testcond ?c ?rs1 with _ => _ end) _ =>
+        let T := fresh in destruct (eval_testcond c rs1) as [[|]|] eqn:T;
+        [ rewrite (eval_testcond_lessdef _ _ _ _ R T); vl
+        | rewrite (eval_testcond_lessdef _ _ _ _ R T); vl
+        | apply Val.lessdef_undef ]
+    end
+  | match goal with
+    | |- Val.lessdef (Val.maketotal (?f ?a1 ?a2)) (Val.maketotal (?f ?b1 ?b2)) =>
+        apply (op2_lessdef (fun x y => Val.maketotal (f x y)));
+        [reflexivity | intros v0; destruct v0; reflexivity | vl | vl]
+    end
+  | match goal with
+    | |- Val.lessdef (Val.maketotal (?f ?a1)) (Val.maketotal (?f ?b1)) =>
+        apply (op1_lessdef (fun x => Val.maketotal (f x))); [reflexivity | vl]
+    end
+  | match goal with
+    | |- Val.lessdef (?f ?a1 ?a2) (?f ?b1 ?b2) =>
+        apply (op2_lessdef f); [reflexivity | intros v0; destruct v0; reflexivity | vl | vl]
+    end
+  | match goal with
+    | |- Val.lessdef (?f ?a1) (?f ?b1) => apply (op1_lessdef f); [reflexivity | vl]
+    end
+  | solve [ vlessdef ] ].
 
 Lemma exec_instr_lessdef f i rs1 rs2 m1 m2 (Hm: Mem.extends m1 m2) rs1' m1' b:
   exec_instr init_sup ge f i rs1 m1 = Next' rs1' m1' b -> regset_lessdef rs1 rs2 ->
@@ -313,25 +375,128 @@ Proof.
   destruct i; cbn [exec_instr] in E |- *;
     try discriminate E;
     try (eapply goto_label_lessdef; eassumption);
-    try (repeat (match type of E with context[match ?sz with W => _ | X => _ end] => destruct sz end));
-    try (eapply exec_load_lessdef; [exact E | exact R |]; intros v w L; inv L; auto; fail);
-    try (eapply exec_store_lessdef; [exact E | exact R |]; auto; fail).
-  all: idtac.
-Admitted.
+    try (repeat (match type of E with context[match ?sz with _ => _ end] =>
+      match type of sz with isize => destruct sz | fsize => destruct sz end end));
+    try (eapply exec_load_lessdef; [exact E | exact R |]; intros v v' L; inv L; auto; fail);
+    try (eapply exec_store_lessdef; [exact E | exact R |]; auto; fail);
+    repeat match type of E with
+    | match eval_testcond ?c rs1 with _ => _ end = _ =>
+        let T := fresh in destruct (eval_testcond c rs1) as [[|]|] eqn:T; [ | | discriminate E];
+        rewrite (eval_testcond_lessdef _ _ _ _ R T)
+    | match eval_testzero ?sz (rs1 ?r) m1 with _ => _ end = _ =>
+        let T := fresh in destruct (eval_testzero sz (rs1 r) m1) as [[|]|] eqn:T; [ | | discriminate E];
+        rewrite (eval_testzero_lessdef _ _ _ _ _ _ Hm (R r) T)
+    | match eval_testbit ?sz (rs1 ?r) ?n with _ => _ end = _ =>
+        let T := fresh in destruct (eval_testbit sz (rs1 r) n) as [[|]|] eqn:T; [ | | discriminate E];
+        rewrite (eval_testbit_lessdef _ _ _ _ _ (R r) T)
+    end;
+    try (eapply goto_label_lessdef; eassumption);
+    try (injection E; clear E; intros; subst; apply NEXT; [|reflexivity|reflexivity];
+    repeat first [ eassumption | apply regset_lessdef_nextinstr
+                 | apply compare_int_lessdef | apply compare_long_lessdef
+                 | apply compare_neg_int_lessdef | apply compare_neg_long_lessdef
+                 | apply compare_float_lessdef | apply compare_single_lessdef
+                 | apply regset_lessdef_set ];
+    try vl).
+  - (* Pret *)
+    unfold inner_sp in E |- *. destruct (rs1 SP) eqn:SPV; try discriminate.
+    rewrite (regset_lessdef_ptr _ _ _ _ _ R SPV). injection E; clear E; intros; subst.
+    eexists _, _, Hm. split; [reflexivity|]. split; [|reflexivity]. apply regset_lessdef_set; auto.
+  - (* Pallocframe *)
+    destruct (Mem.alloc m1 0 sz) as [ma stk] eqn:AL.
+    destruct (Mem.storev Mint64 ma (Val.offset_ptr (Vptr stk Ptrofs.zero) linkofs) (rs1 SP)) as [mb|] eqn:ST1; [|discriminate].
+    destruct (Mem.storev Mint64 mb (Val.offset_ptr (Vptr stk Ptrofs.zero) retaddrofs) (rs1 X30)) as [mc|] eqn:ST2; [|discriminate].
+    injection E; clear E; intros; subst.
+    destruct (Mem.alloc_extends _ _ _ _ _ _ 0 sz Hm AL (Z.le_refl _) (Z.le_refl _)) as (ma' & AL' & Ma).
+    destruct (Mem.storev_extends _ _ _ _ _ _ _ _ Ma ST1 (Val.lessdef_refl _) (R SP)) as (mb' & ST1' & Mb).
+    destruct (Mem.storev_extends _ _ _ _ _ _ _ _ Mb ST2 (Val.lessdef_refl _) (R X30)) as (mc' & ST2' & Mc).
+    rewrite AL', ST1', ST2'. eexists _, _, Mc. split; [reflexivity|]. split.
+    + repeat first [ apply regset_lessdef_nextinstr | apply regset_lessdef_set ]; auto.
+    + transitivity (extw ma ma' Ma); [eapply ext_acci_alloc; eauto|].
+      transitivity (extw mb mb' Mb); eapply ext_acci_storev; eauto.
+  - (* Pfreeframe *)
+    destruct (Mem.loadv Mint64 m1 (Val.offset_ptr (rs1 SP) linkofs)) as [v|] eqn:LD; [|discriminate].
+    destruct (rs1 SP) as [| | | | |stk ofs] eqn:SPV; try discriminate.
+    destruct (free' m1 stk (Ptrofs.unsigned ofs) (Ptrofs.unsigned ofs + sz)) as [m1a|] eqn:FR; [|discriminate].
+    injection E; clear E; intros; subst.
+    rewrite (regset_lessdef_ptr _ _ _ _ _ R SPV).
+    destruct (Mem.loadv_extends _ _ _ _ _ _ Hm LD (Val.lessdef_refl _)) as (v' & LD' & LV).
+    rewrite LD'. unfold free' in FR |- *. destruct zlt.
+    + destruct (Mem.free_parallel_extends _ _ _ _ _ _ Hm FR) as (m2a & FR' & M'). rewrite FR'.
+      eexists _, _, M'. split; [reflexivity|]. split.
+      * repeat first [ apply regset_lessdef_nextinstr | apply regset_lessdef_set ]; auto.
+      * eapply ext_acci_free; eauto.
+    + inv FR. eexists _, _, Hm. split; [reflexivity|]. split; [|reflexivity].
+      repeat first [ apply regset_lessdef_nextinstr | apply regset_lessdef_set ]; auto.
+  - (* Pbtbl *)
+    assert (R': regset_lessdef (rs1#X16 <- Vundef) (rs2#X16 <- Vundef)) by (apply regset_lessdef_set; auto).
+    destruct ((rs1#X16 <- Vundef) r1) eqn:RV; try discriminate.
+    rewrite (regset_lessdef_int _ _ _ _ R' RV).
+    destruct (list_nth_z tbl (Int.unsigned i)); [|discriminate].
+    eapply goto_label_lessdef; eauto.
+Qed.
 
-(*REST*)
+Ltac rs_lessdef :=
+  match goal with
+  | [ |- regset_lessdef (nextinstr _) (nextinstr _) ] => eapply regset_lessdef_nextinstr; eauto
+  | [ |- regset_lessdef (undef_regs ?l _) (undef_regs (?a :: ?b :: ?l) ?rs) ] =>
+      change (undef_regs (a :: b :: l) rs) with (undef_regs l (rs#a <- Vundef #b <- Vundef))
+  | [ |- regset_lessdef (undef_regs _ _) (undef_regs _ _) ] => eapply regset_lessdef_undef_regs; eauto
+  | [ |- regset_lessdef (undef_caller_save_regs _) (undef_caller_save_regs _) ] =>
+      eapply regset_lessdef_undef_caller_save_regs; eauto
+  | [ |- regset_lessdef (_ # _ <- _ ) (_ # _ <- _) ] => eapply regset_lessdef_set; eauto
+  | [ |- regset_lessdef (set_pair _ _ _ ) (set_pair _ _ _) ] => eapply regset_lessdef_set_pair; eauto
+  | [ |- regset_lessdef (set_res _ _ _ ) (set_res _ _ _) ] => eapply regset_lessdef_set_res; eauto
+  end.
+Ltac rs_lessdefs := repeat rs_lessdef.
+
+Lemma extcall_arg_extends rs1 rs2 m1 m2 l v:
+  regset_lessdef rs1 rs2 -> Mem.extends m1 m2 -> extcall_arg rs1 m1 l v ->
+  exists v', extcall_arg rs2 m2 l v' /\ Val.lessdef v v'.
+Proof.
+  intros R M E. inv E.
+  - eexists. split; [constructor | apply R].
+  - assert (A: Val.lessdef (Val.offset_ptr rs1#SP (Ptrofs.repr (Stacklayout.fe_ofs_arg + 4 * ofs)))
+                           (Val.offset_ptr rs2#SP (Ptrofs.repr (Stacklayout.fe_ofs_arg + 4 * ofs)))).
+    { generalize (R SP). intros L. inv L; auto. }
+    destruct (Mem.loadv_extends _ _ _ _ _ _ M H0 A) as (v' & L & D).
+    exists v'. split; auto. econstructor; eauto.
+Qed.
+
+Lemma extcall_arguments_extends rs1 rs2 m1 m2 sg args:
+  regset_lessdef rs1 rs2 -> Mem.extends m1 m2 -> extcall_arguments rs1 m1 sg args ->
+  exists args', extcall_arguments rs2 m2 sg args' /\ Val.lessdef_list args args'.
+Proof.
+  intros R M. unfold extcall_arguments. induction 1 as [|p ps v vs P Ps IH].
+  - exists nil. split; constructor.
+  - destruct IH as (vs' & A & B).
+    assert (exists v', extcall_arg_pair rs2 m2 p v' /\ Val.lessdef v v') as (v' & C & D).
+    { inv P.
+      - edestruct extcall_arg_extends as (v' & C & D); eauto. exists v'. split; auto. constructor; auto.
+      - edestruct (extcall_arg_extends rs1 rs2 m1 m2 hi) as (h' & C & D); eauto.
+        edestruct (extcall_arg_extends rs1 rs2 m1 m2 lo) as (l' & C' & D'); eauto.
+        eexists. split; [constructor; eauto | apply Val.longofwords_lessdef; auto]. }
+    exists (v' :: vs'). split; constructor; auto.
+Qed.
+
 Lemma step_correct:
   forall s1 t s2, step init_sup ge s1 t s2 ->
   forall wp s1' (MS : match_states wp s1 s1'),
   exists s2', step init_sup ge s1' t s2' /\ match_states wp s2 s2'. 
 Proof.
   induction 1; intros; inv MS.
+  - (* internal steps *)
+    exploit exec_instr_lessdef; [exact EXEC | exact RLD |].
+    intros (rs2' & m2' & Hm' & EX & RLD' & ACCI).
+    eexists. split.
+    + eapply exec_step_internal; eauto using regset_lessdef_ptr.
+    + econstructor; eauto. etransitivity; eauto. etransitivity; eauto.
   - (* builtin steps *)
     exploit (eval_builtin_args_rel ext (extw m m'0 Hm)); simpl.
     instantiate (1:= se). eapply Genv.match_stbls_id.
     red. intros. 
     eapply val_inject_id. apply RLD. eapply val_inject_id.
-    generalize (RLD RSP). eauto. constructor. eauto.
+    generalize (RLD SP). eauto. constructor. eauto.
     intros [vargs' [EVAL' ARGSL]].
     exploit external_call_mem_extends; eauto.
     apply val_inject_list_lessdef; eauto.
@@ -341,13 +506,9 @@ Proof.
     red. intros. eauto using external_call_max_perm.
     red. intros. eauto using external_call_max_perm.
     eexists. split. eapply exec_step_builtin; eauto using regset_lessdef_ptr.
-    econstructor; eauto. rs_lessdefs.
-    etransitivity; eauto. etransitivity; eauto.
-  - exploit (extcall_arguments_inject ext (extw m m'0 Hm)); simpl.
-    red. red. intros.  simpl.
-    eapply val_inject_id. apply RLD. constructor. eauto.
-    intros [args' [ARGS' Hll]].
-    apply val_inject_list_lessdef in Hll.
+    econstructor; eauto; [rs_lessdefs | etransitivity; eauto | etransitivity; eauto].
+  - (* external function *)
+    exploit extcall_arguments_extends; eauto. intros [args' [ARGS' Hll]].
     exploit external_call_mem_extends; eauto.
     intros (res' & m'1 & CALL' & A & B & C & D).
     assert (ACCI: ext_acci (extw m m'0 Hm) (extw m' m'1 B)).
@@ -357,8 +518,7 @@ Proof.
     eexists. split. eapply exec_step_external; eauto using regset_lessdef_ptr.
     unfold inner_sp in *. destr_in ISP. exploit regset_lessdef_ptr.
     eauto. apply Heqv. intro. rewrite H0. rewrite ISP. reflexivity.
-    econstructor; eauto. rs_lessdefs.
-    etransitivity; eauto. etransitivity; eauto.
+    econstructor; eauto; [rs_lessdefs | etransitivity; eauto | etransitivity; eauto].
 Qed.
 
 Lemma initial_correct:
@@ -369,7 +529,7 @@ Proof.
   rewrite <- H4 in *. simpl in H3.
   eexists. split. econstructor; eauto. eapply find_funct_lessdef; eauto.
   eapply val_inject_id; eauto.
-  generalize (H3 RSP). intro. inv H5; congruence.
+  generalize (H3 SP). intro. inv H5; congruence.
   generalize (H3 RA). intro. inv H5; congruence.
   econstructor; eauto. red. intros. eapply val_inject_id; eauto.
   instantiate (1:= Hm).
@@ -418,7 +578,7 @@ Proof.
     constructor.
   - inv H2. destruct r2. inv H1. simpl in H2. simpl in H0, H3. inv H3.
     eexists. split. econstructor; eauto. inv H0. eauto.
-    unfold inner_sp in *. generalize (H2 RSP). intro. apply val_inject_id in H1.
+    unfold inner_sp in *. generalize (H2 SP). intro. apply val_inject_id in H1.
     destr_in H8. inv H1. rewrite H8. reflexivity.
     econstructor; eauto. red. intros. apply val_inject_id; eauto.
     reflexivity. etransitivity. eauto. simpl in H0. inv H0. constructor; eauto.
