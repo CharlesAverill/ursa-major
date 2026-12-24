@@ -226,7 +226,7 @@ Lemma transl_stub_pro_shape id f d pro tf:
   /\ kd_wf d = true
   /\ (forall r, In r (live_at_entry f live ++ List.map fst pro ++
                       List.concat (List.map (live_after live) d.(kd_upcalls))) ->
-      Ple r (max_reg_function f))
+      Ple r (max_reg_function f) /\ In r (used_regs f))
   /\ tf.(fn_sig) = f.(fn_sig)
   /\ tf.(fn_params) = f.(fn_params)
   /\ tf.(fn_stacksize) = f.(fn_stacksize)
@@ -249,7 +249,8 @@ Proof.
   injection H; intros <-.
   exists env, live. split; auto.
   split; auto. split; auto. split; auto. split; auto. split.
-  { intros r IN. rewrite forallb_forall in R. apply R in IN. apply Pos.leb_le in IN. auto. }
+  { intros r IN. rewrite forallb_forall in R. apply R in IN. apply andb_prop in IN. destruct IN as [IN U].
+    apply Pos.leb_le in IN. split; [exact IN | exact (in_used_ok f r U)]. }
   split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|].
   exact (stub_code_pro_shape (stub_params id f env) f live (kd_upcalls d) pro _ _ _ _ S
            (fun n _ => PTree.gempty instruction n)).

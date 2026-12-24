@@ -7,7 +7,7 @@
 Require Import Coqlib Maps Errors AST Linking Integers.
 Require Import Values Memory Globalenvs Events LanguageInterface Smallstep.
 Require Import Op Registers RTL.
-Require Import HWSchedCheck HWSched HWSchedproof1 UrsaDevice.
+Require Import HWSchedCheck HWSched HWSchedproof0 HWSchedproof1 UrsaDevice.
 
 Definition match_fundef (ctx: program) (f tf: fundef) : Prop :=
   tf = f \/ tf = transf_fundef f.

@@ -14,19 +14,39 @@ There is one theorem of each kind, for every setting that is `proved`: all
 but `-fhw-memport` and its FPU ports, which are off unless asked for
 (`UrsaTheorem.v`, `UrsaMain.v`).
 
+**The one to read is `ursa_board`**: the compiled program next to its circuits,
+their wrappers and one memory, for `-fhw-fast` without floating point;
+`ursa_board_endless` has its infinite runs. The others are steps to it, or say
+more about a simpler system: any setting, all behaviors, open programs, other
+CPUs. `ursa_board_ct` adds timing.
+
 | theorem | what it relates | about |
 |---|---|---|
+| `ursa_board_ct` | what `ursa_board` says, and two runs of the same system with different secrets: each call of an accepted unit looks the same on the bus ([constant-time.md](constant-time.md)) | whole programs, finite runs |
+| `ursa_board_erase` | the same, and what is left in the unit after a call | whole programs, finite runs |
+| **`ursa_words`** | CompCert C, and the assembly next to the printed netlists, without recorded values in the state: reads decode bits, and a strategy says which words are addresses | whole programs, finite runs, and infinite ones with fair clocks |
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
+| **`ursa_board`** | CompCert C, and the assembly next to the netlists in their wrappers, with one flat memory behind a bus that takes any time (`-fhw-fast`, no floating point) | whole programs, finite runs |
+| **`ursa_board_endless`** | the same as `ursa_board`: what a fair infinite run does is a behavior of the source | whole programs, infinite runs with fair clocks and buses |
+| `ursa_board_one`, `ursa_board_one_endless` | `ursa_board_erase` and `ursa_board_endless`, with the wrapper that `ursa-hwgen` prints for a unit that makes at most one load in a cycle | whole programs, finite and infinite runs |
+| `ursa_board_words` | `ursa_board_ct`, where the CPU has written the same words to the public registers | whole programs, finite runs |
+| `ursa_board_runs` | `ursa_board_ct` and `ursa_board_endless`, with one strategy for both, and that there are fair runs | whole programs, finite and infinite runs |
 | `ursa_one_memory` | the hardware, and the hardware with one flat array of bytes for the CPU and the units | whole programs, finite runs |
 | `ursa_circuits` | CompCert C, and the assembly next to the circuits, clocked while the CPU waits | whole programs, all behaviors |
 | `ursa_program` | the same, next to the units' specification | whole programs, all behaviors |
 | `ursa_timing` | the assembly next to the units' specification, for any two delays of the hardware | whole programs, all behaviors |
 | `ursa_open` | Clight, and the assembly next to the circuits | open programs, forward |
+| `ursa_open_backward` | the assembly next to the circuits, and Clight | open programs, backward |
+| `ursa_open_cpu`, `ursa_circuits_cpu` | the same, and whole programs, for any back end that fits `cpu` | any CPU |
+| `ct_run`, `ct_calls` | two runs of one unit's netlist with different secrets ([constant-time.md](constant-time.md)) | timing |
 | `ursa_linked` | the same, for two files that are linked | open programs, forward |
 | `ursa_backward` | the assembly next to the units' specification, and Clight | open programs, backward |
 
-`ursa_hardware` is the one to read first. If the source program does not go
+Of the theorems for every setting, `ursa_words` is the strongest and
+`ursa_hardware` the easier one to read; they
+say the same, but for the values that the CPU reads (§3b, "Which value a read
+returns"). If the source program does not go
 wrong, then after any finite run of the hardware
 
 - the events so far are the source's,
@@ -41,16 +61,49 @@ cycles for ever, then what the hardware does is a behavior of the source
 (`is_run`): the same events for ever, or the same last event and then none,
 for ever. So a program that always ends in C does not hang in the hardware.
 
+`ursa_board_endless` (`UrsaBoardEndless.v`) says this of the board. A run is
+fair (`fair_board`) if nothing waits for ever for something else than a unit:
+
+- the CPU has its next step, if it is not at a read of a unit;
+- such a read is accepted by the wrapper;
+- a wrapper that has accepted one gets its next clock cycle;
+- the memory's bus accepts and answers each transfer.
+
+It does not say how long these take, and it says nothing of the units: that a
+unit whose source ends gives DONE, and the CPU gets it, is what is proved. The
+last condition follows if the ready and valid signals of the bus come often
+enough (`fair_signals`). `ursa_board_runs` says that such runs exist: from the
+start there is a fair infinite run, or one that comes to the end of the program
+or to a block without room. So if the source always ends, no fair run is
+infinite, and some run comes to such a place (`ursa_board_ends`). Premises:
+the wrapper lets a read of the status wait for at least one cycle (`hold`, 4096 in
+`board.ml`), and, for the runs to exist, the registers that the program uses are in the
+wrappers' 16-bit window.
+
+**Addresses.** `base` says where each memory block is. CompCert has a new block
+for each call and never uses one again, so `base` is a function of the block:
+the linker's address of a global variable, and for a stack frame the stack
+pointer after it was allocated. Only blocks that are in use have to be apart,
+so two frames can have the same address one after the other, as on a real
+stack. `room_in_use` (`UrsaRoom.v`): for a given run, finite or infinite,
+there is a `base` with room for all its blocks if at any time at most `n` are in
+use, of at most `K` bytes each, and `n * K + 1 < 2^64`; what the whole run allocates
+does not matter. With it the circuits do the whole run
+(`circuits_have_room_in_use`). `board_has_room` says that the board then never
+stops for want of room; that it goes through the same memories for every `base`
+is a premise there, not proved.
+
 The system has two clocks, as the printed wrapper does. Default units run on their
 own, at any moment. Those of `-fhw-fast` read memory in their cycles, and
 have them only while the CPU waits for their status.
 
-**Memory.** No theorem has a premise about it. That is not because nothing is
-assumed: what the units find in memory is part of the hardware's model, where
-one can read it. Default units ask the CPU for every access. A unit of
-`-fhw-fast` gets answers in its clock cycles, any that are right about the
-CPU's memory at that moment (`adapter_ok`): the bytes that the program stored,
-anything for undefined ones, and CompCert's floating-point results.
+**Memory is assumed, inside the model.** What the units find in memory is part
+of the hardware's steps, not a premise of the theorems: a run in which memory
+answers wrongly is not a run of the model. Default units ask the CPU for
+every access. A unit of `-fhw-fast` gets answers in its clock cycles, any that
+are right about the CPU's memory at that moment (`adapter_ok`): the bytes that
+the program stored, anything for undefined ones, and CompCert's
+floating-point results.
 
 `ursa_one_memory` (`UrsaOneMemory.v`) says what that takes: one flat array of
 bytes. The units load from it, and their stores write the bits of their
@@ -63,6 +116,26 @@ systems of the proof relate to it. In whole programs, library functions don't
 call back into the program (`qsort` with a hardware comparator); `ursa_open`
 covers that.
 
+**Callbacks.** `ursa_open_backward` (`UrsaOpen.v`) says that whatever the
+assembly program and its circuits do, the source does, unless it goes wrong,
+in an environment that can call back into the program at any depth and use the
+units. It is about a module, not a whole program: in the whole-program
+theorems a library function returns without calling back. The units are
+clocked while the CPU waits, and their bus port is not in it. A clock cycle is
+the netlist's if the memory's blocks have addresses that are apart
+(`open_net`). They are, if the program is called and returned to in such
+memories and allocates where there is room (`placed_run_net`). In another
+memory a cycle is only known to do what the unit's specification says.
+
+**The CPU.** `cpu` (`UrsaCpu.v`) lists what these two theorems need of a CPU:
+a correct back end from RTL, an open and deterministic assembly semantics, and
+how a call, its arguments and its return look there. x86-64 and AArch64 are
+instances (`ursa/arch/<cpu>/UrsaCpuName.v`, [arm.md](arm.md)). The other
+theorems of this section, with the bus port, the wrappers and constant time,
+are proved for both too (`dune build` for x86-64, `dune build @aarch64-proof`).
+Both compilers, the default one and the one of `dune build @aarch64`, are
+extracted from the proof.
+
 The sections below are about how these are proved, for each of the two
 compilers first (`ursa_correct`, `ursa_fast_correct`, and so on).
 
@@ -71,7 +144,7 @@ compilers first (`ursa_correct`, `ursa_fast_correct`, and so on).
 Let `p` be a C program in which some functions are marked
 `__attribute((hardware))`. Ursa Major produces
 
-* `asm` — the software: CompCert x86-64 assembly in which each hardware
+* `asm` — the software: CompCert assembly (x86-64 or AArch64) in which each hardware
   function `f` has been replaced by a **stub**;
 * `D = [d_f ...]` — one **hardware unit** per hardware function (a KIR
   design, compiled by Kôika to circuits).
@@ -158,9 +231,8 @@ by an operator through which a verified compiler for the CPU side lifts
 
 **The build on plain CompCert.** A second `ccomp` (`dist-3.18`) is built
 from plain CompCert 3.18 (`compcert/`) and the same Ursa Major sources
-(`ursa/theories`). It is there for CPUs other than x86-64, which
-CompCertOC does not support. That
-copy contains an earlier, self-contained port of CompCertO's framework
+(`ursa/theories`). It is there for RV64, for which we have no back end on
+CompCertOC. That copy contains an earlier, self-contained port of CompCertO's framework
 (`LanguageInterface.v`, `OpenSmallstep.v`, `OpenLinking.v`,
 `RTLopen.v`) and checks Layers 1–3 at the RTL level against it
 (`ursa_split_koika_correct`). See §3.5 for what this means for the
@@ -378,6 +450,8 @@ do:
 * `enough_addresses`: a placement that realizes all the memories of a
   finite run exists if its blocks have fewer than 2^64 - 1 bytes in
   total. So the condition can be met, even without reusing an address.
+* `room_in_use` (`UrsaRoom.v`): the same with a bound on what is in use at a
+  time, for finite and infinite runs.
 
 What stays assumed is that the linker, the stack and `malloc` never hand
 out an address that is in use. Accordingly, the circuit's cycle is
@@ -517,7 +591,7 @@ In words: the C program (after `SimplExpr`, with direct calls to the
 MMIO functions reserved) is simulated by the compiled assembly program
 running next to the generated **Kôika circuits**. An MMIO call of the
 assembly program, a call to `__ursa_mmio_*` with its arguments where the
-x86-64 calling convention puts them, is answered by the circuits: one
+calling convention puts them, is answered by the circuits: one
 Kôika `interp_cycle` per clock tick, and bus reads and writes of their
 registers. Pointers cross the bus as concrete addresses `base b + ofs` of
 the assembly program's memory. The theorem holds for every `base`.
@@ -687,25 +761,40 @@ holds because `tp` passes Allocation.
   (`ursa/build/build-ccomp-oc.sh`), into `_build/default/dist`: it is
   the default compiler. `dune test` runs the differential tests and the
   smoke fuzz with it. CompCertOC leaves out one pass of CompCert
-  (`Unusedglob`, which removes unreferenced static globals) and does not
-  normalize the small-integer results of calls to code compiled by other
-  compilers.
-* **The other build.** `dist-3.18` is plain CompCert 3.18 with the same
-  Ursa Major passes (`ursa/theories`), for CPUs other than x86-64. The
-  end-to-end theorems are not about it; what is proved there is the split
+  (`Unusedglob`, which removes unreferenced static globals).
+* **Results of code from other compilers.** The calling conventions leave the
+  upper bits of a register undefined that returns a `char`, a `short` or a
+  `_Bool`. The theorems for open programs (`ursa_open`, `ursa_open_backward`,
+  `ursa_linked`, `ursa_backward`) assume nothing about them. In C as in
+  Clight, a call through the environment that is answered with any value `v`
+  gives `foreign_result v t` (`Cop.v`): the low 8 or 16 bits of `v`, extended
+  as the function's declared type `t` says. The compiled program extends the
+  register after the call (`Cshmgen.make_funcall`, as in CompCert). For a
+  `_Bool` it takes the low byte, as CompCert does, and trusts that it is 0
+  or 1. CompCertO's C semantics took `v` as it is, so our compilers did not
+  extend it until 2026-12-24, and could compute wrong values from it.
+  The whole-program theorems (`ursa_program`, `ursa_circuits` and those built
+  on them) do assume clean results: there a library function returns what
+  CompCert's axioms about external functions allow, a value in the range of
+  its type, and its register holds just that. For dirty registers, use the
+  open theorems.
+* **AArch64.** `dune build @aarch64` builds `dist-aarch64` in the same way,
+  from CompCertOC configured for AArch64 ([arm.md](arm.md)).
+  `dune build @test-aarch64` tests it under QEMU.
+* **The other build.** Plain CompCert 3.18 with the same Ursa Major passes
+  (`ursa/theories`) is used for RV64 (`dist-riscv64`), and for x86-64 as
+  `dist-3.18`. The end-to-end theorems are not about it; what is proved there is the split
   at the RTL level (`ursa_split_koika_correct`).
-* **AArch64 and RISC-V** (`dune build @aarch64 @riscv64`; `dist-aarch64`,
-  `dist-riscv64`). The part of the
+* **RISC-V** (`dune build @riscv64`). The part of the
   passes that depends on the CPU is `ursa/arch/<cpu>/HWArch.v`: the
   hardware meaning of its operations, conditions and addressing modes.
   `ursa/arch/<cpu>/HWArchproof.v` proves that they agree with CompCert's
-  `Op.v`, and `ursa_split_koika_correct` holds for both CPUs: the split
+  `Op.v`, and `ursa_split_koika_correct` holds for each CPU: the split
   at the RTL level, down to the Kôika circuits, for the default units. On
   RISC-V it assumes `Archi.ptr64 = true`, since CompCert treats RV32 and
-  RV64 in one development. The rest is not proved for these CPUs: the
-  step from RTL to assembly, which would need CompCertOC's back end for
-  them, and `-fhw-fast`, whose proofs are in `ursa/theories-oc`. The
-  evidence there is testing ([fuzzing.md](fuzzing.md)).
+  RV64 in one development. For RISC-V nothing more is proved:
+  not the step from RTL to assembly, nor `-fhw-fast`. The evidence there is
+  testing ([fuzzing.md](fuzzing.md)).
 * **`realizes`** (§2b.2): a tick of a circuit is specified only in
   memories where `base` keeps valid pointers non-null and distinct. This
   holds in every run whose allocations are apart (`UrsaLayout.v`).
@@ -800,7 +889,8 @@ the target:
   frame goes may depend on the input. A run whose `base` has no room for a
   new block stops there (`no_room`), as a real one does when it is out of
   memory. A finite run whose blocks fit in 2^64 bytes has a `base` with
-  room for all of it (`circuits_have_room`).
+  room for all of it (`circuits_have_room`; with a bound on the memory in
+  use at a time, `circuits_have_room_in_use`).
   For runs that stop, these theorems use that every program has a
   behavior, which CompCert proves with the axiom of choice
   (`constructive_indefinite_description`). So do the theorems built on
@@ -827,12 +917,28 @@ the target:
   there is that after a step of the CPU the array holds the CPU's memory.
 * **Which value a read returns.** A circuit's register holds bits, and
   CompCert's assembly semantics works on values: the bits of a pointer
-  are also those of an integer. The system records, for each register,
-  the value that its bits stand for, and a read returns that one. The
-  record never affects the circuits (`gstep_circuits`), and the bits
-  always encode it (`greach_rel`). But it comes from the value-level
-  units: that the CPU gets this value, and not another one with the same
-  bits, is part of the model, not a consequence of what the circuits do.
+  are also those of an integer. `circuits_placed` and `hardware` record
+  which value a register's bits stand for, and a read returns it. The record
+  never affects the circuits (`gstep_circuits`), and the bits always encode
+  it (`greach_rel`).
+
+  `ursa_words` (`UrsaWords.v`) is about the system without that record: its
+  state is the CPU and the netlists, and a read gives what a decoder makes of
+  the latched bits (`UrsaDecode.decode`). For a 32-bit integer, a float, the
+  status and `pc`, the bits and the type say it all. For a 64-bit word one
+  thing is open: whether it is a number or an address, and of which block. A
+  *strategy* says so, from what has happened so far in the run. The theorem:
+  there is a strategy such that every run has the source's events, is not
+  stuck but for lack of room, and ends, or runs for ever, only as the source
+  does.
+
+  A strategy can't change a bit (`same_bits`), so it can't make up for a
+  wrong circuit. In a given memory an address in use belongs to one block
+  (`points_unique`), and so does the address one past the end of a block
+  (`ends_unique`). Real hardware does not ask: it copies the bits. The
+  question comes from the assembly semantics. What stays trusted is that the
+  CPU does what that semantics defines, as for CompCert itself. Not proved:
+  that all strategies which don't get stuck do the same.
 * **The bus does not wait.** Everywhere above, a read of a unit's status
   is answered when the unit is ready. Here it is answered at once, with
   BUSY while the unit runs, and the stub's loop reads again. A sequence
@@ -931,7 +1037,8 @@ the target:
   unit itself does not run; the wrapper can latch a read while the unit
   runs, which is here a read and then a clock cycle. A read gives the CPU
   the value that the register stands for, and the latched bits encode it:
-  which value that is still comes from the value-level unit, as above. And
+  which value that is comes from the record here, and from a decoder in
+  `ursa_words`. And
   how the CPU's bus transactions become words on the port is trusted (§6).
 
 So what stays informal is the assembly side: that a CPU, whose registers
@@ -1428,13 +1535,32 @@ about programs of one file.
   unit through the port. This is the protocol that the proofs assume.
   *Modelled and proved* for loads and stores: `UrsaAdapterFsm.v` is that
   state machine, next to a bus of 64-bit words that takes any number of
-  cycles per transfer. When it lets the unit have its cycle, what it has
-  latched is right about the memory (`unit_loads`), and after a store the
-  memory is what the theorems expect (`unit_stores`), for accesses that
-  cross a word too. The Verilog is still written by `board.ml`: that it is
-  this machine was checked by comparing them cycle by cycle on one unit,
-  1537 cycles with random bus timing. The model does not have the FPU, and it
-  is not yet joined to `ursa_hardware`.
+  cycles per transfer, and `ursa_board` (`UrsaBoard.v`) is the theorem
+  about the whole: the compiled `-fhw-fast` program, the netlists in their
+  wrappers, and one flat memory of bytes behind the wrappers. In every
+  finite run the events are the source's, and each wrapper can always have
+  its next clock cycle; for infinite runs see `ursa_board_endless`. Both are
+  about the wrapper that `ursa-hwgen` prints for every `-fhw-fast` unit, also one
+  without loads or stores (until 2026-12-24 such a unit ran all the time, which
+  `board` does not have). It is the one which answers the CPU's read after each store of a
+  unit. With `-no-reread` the unit goes on under the same read, which saves a
+  read per store: for that, the theorems end at the single store
+  (`unit_stores`). What is left to trust in `board.ml`: that the Verilog it prints is that
+  machine. This is tested: `ursa/tests/board.sh` compares all its registers
+  and outputs with the machine of the proofs, computed by Rocq, in every
+  clock cycle of a unit with loads and stores of all sizes. If no cycle of a
+  unit makes two loads (mostly so with `-fhw-load-ports=1`), the wrapper keeps
+  one answer instead of one per load of the program. This is proved too:
+  `single_ok` (`UrsaOneReq.v`), which `ursa-hwgen` runs, accepts a design only
+  if in every state at most one of its loads has an address (`single_sound`);
+  then the wrapper with one answer (`UrsaOneAnswer.step1`) and the machine
+  above are in the same state in every clock cycle (`one_same`), and what is
+  proved of the board holds with it: `ursa_board_one` (correctness, timing,
+  erasure), `ursa_board_one_endless` (infinite runs). `board.sh`
+  compares the printed text with `step1` too, in every clock cycle, and also the
+  wrapper of a unit without loads and stores. Not in the
+  model: floating point; errors from the memory (the unit stops for good,
+  and the CPU's reads get SLVERR); the slave side's response channels.
   *Tested*: `ursa/tests/verilog.sh` runs programs with the
   generated Verilog and the board wrapper in Verilator, and compares them
   with the software build. It found two errors that neither the proofs
@@ -1459,9 +1585,12 @@ about programs of one file.
   The board wrapper does the same: it holds that read while the unit runs,
   up to 4096 cycles, and answers BUSY then (`board.ml`). So these units
   never read memory while the CPU executes instructions, and the
-  theorems' bus is the one that is built. One step is not in the theorems:
-  after a store, they give the CPU the status 0, and it reads again. The
-  wrapper does the store and lets the unit go on under the same read.
+  theorems' bus is the one that is built. (It answers only when no load of
+  the unit's cycle and no store is under way, so the 4096 can be exceeded by
+  those.) After a store, the theorems give the CPU the status 0, and it
+  reads again. The
+  wrapper does that; with `-no-reread`, it lets the
+  unit go on under the same read.
   What a CPU does with a read that takes this long (at 60 MHz, up to 70
   microseconds, in which it takes no interrupt) is for a board to show.
 * **One thread.** A unit is shared by all the calls of its function, and a
@@ -1552,6 +1681,17 @@ files above have copies there):
 | `UrsaCoherence.v` | a unit's store writes its registers' bits, and the flat memory still holds the CPU's: `unit_store`, `flat_load` | ✅ no admits |
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
 | `UrsaTheorem.v` | one theorem of each kind for every setting: **`ursa_open`**, `ursa_linked`, `ursa_backward`, `ursa_program`, **`ursa_circuits`**; `flat_memory_answers` | ✅ no admits, axioms checked by the build |
+| `UrsaReqs.v`, `UrsaBoardFacts.v`, `UrsaBoard.v` | the CPU next to the wrappers around the netlists, and one flat memory: **`ursa_board`** | ✅ no admits, axioms checked by the build |
+| `UrsaDecode.v`, `UrsaWords.v` | the CPU and the netlists, without recorded values: **`ursa_words`** | ✅ no admits, axioms checked by the build |
+| `UrsaOpen.v` | open programs next to the circuits, every behavior: **`ursa_open_backward`** | ✅ no admits, axioms checked by the build |
+| `UrsaCpuFront.v`, `UrsaCpu.v`, `UrsaCpuWhole.v` | what the proof needs of a CPU; x86-64 and AArch64 are instances (`UrsaCpuName.v`): **`ursa_open_cpu`**, **`ursa_circuits_cpu`** | ✅ no admits, axioms checked by the build |
+| `UrsaCT.v`, `UrsaCTNet.v`, `UrsaCTPort.v`, `UrsaCTStart.v` | timing that does not depend on secrets: **`ct_run`**, **`ct_calls`**, `ct_wrapper`, `ct_start` | ✅ no admits, axioms checked by the build |
+| `UrsaBoardCT.v` | correctness and constant time of the same system: **`ursa_board_ct`**, `ursa_boards_ct` | ✅ no admits, axioms checked by the build |
+| `UrsaOneReq.v`, `UrsaOneAnswer.v`, `UrsaBoardOne.v`, `UrsaBoardOneEndless.v` | the wrapper that keeps one answer: `single_sound`, `one_same`, **`ursa_board_one`**, `ursa_board_one_endless` | ✅ no admits, axioms checked by the build |
+| `UrsaPublic.v`, `UrsaStubArgs.v`, `UrsaBoardArgs.v` | the public registers, from the arguments of a call: `public_same`, `split_stubs`, `ursa_board_words` | ✅ no admits, axioms checked by the build |
+| `UrsaAdapterLive.v`, `UrsaBoardEndless.v` | infinite runs of the board, with fair clocks and buses: **`ursa_board_endless`**, `ursa_board_runs`, `ursa_board_ends`, `fair_signals` | ✅ no admits, axioms checked by the build |
+| `UrsaRoom.v` | addresses for the blocks of a run, with a bound on what is in use at a time: `room_in_use`, `circuits_have_room_in_use`, `board_has_room` | ✅ no admits, axioms checked by the build |
+| `UrsaErase.v`, `UrsaBoardErase.v` | what a call leaves in the unit's registers: **`ursa_board_erase`** | ✅ no admits, axioms checked by the build |
 | `UrsaOneMemory.v` | the hardware with one flat memory for the CPU and the units: **`ursa_one_memory`** | ✅ no admits, axioms checked by the build |
 | `UrsaRuns.v`, `UrsaMain.v` | the netlists with their ports and clock, next to the CPU: **`ursa_hardware`** (every setting, finite runs), **`ursa_hardware_endless`** (infinite runs, fair clocks) | ✅ no admits, axioms checked by the build |
 | `UrsaNoExt.v`, `UrsaClock.v` | units that run on their own clock while the CPU executes: **`ursa_free_clock`** (default compiler, finite runs) | ✅ no admits, axioms checked by the build |

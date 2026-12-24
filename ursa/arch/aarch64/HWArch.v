@@ -3,7 +3,7 @@
     has to provide.
 
     HWArchproof.v proves it against CompCert's Op.v.  The end-to-end
-    theorems are about x86-64. *)
+    theorems hold for AArch64 too: docs/arm.md. *)
 
 Require Import Coqlib Maps AST Integers Floats Values Op Registers RTL KIR.
 Require Export HWBase.

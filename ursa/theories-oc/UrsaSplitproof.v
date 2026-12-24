@@ -300,7 +300,7 @@ Record hw_data (id: ident) (f tf: function) (env: regenv) (live: PMap.t Regset.t
   hd_bounds: stub_bounds_ok f = true;
   hd_live_bounded: forall r,
     In r (live_at_entry f live ++ List.concat (List.map (live_after live) upcalls)) ->
-    Ple r (max_reg_function f);
+    Ple r (max_reg_function f) /\ In r (used_regs f);
   hd_sig: tf.(fn_sig) = f.(fn_sig);
   hd_params: tf.(fn_params) = f.(fn_params);
   hd_stack: tf.(fn_stacksize) = f.(fn_stacksize);
@@ -613,7 +613,7 @@ Proof.
 Qed.
 
 Lemma exec_read_answer stk sp k idx dst succ rs m d f':
-  units u = Some f' ->
+  units u = Some f' -> has_idx f' (Int.unsigned (Int.repr idx)) ->
   vready (d u) ->
   Val.has_type (vread (d u) (Int.unsigned (Int.repr idx))) (proj_xtype (xtype_of_kind k)) ->
   Plus TL (Callstate (Stackframe dst tf sp succ rs :: stk)
@@ -621,7 +621,7 @@ Lemma exec_read_answer stk sp k idx dst succ rs m d f':
                      (Vint u :: Vint (Int.repr idx) :: nil) m, d) E0
        (State stk tf sp succ (rs # dst <- (vread (d u) (Int.unsigned (Int.repr idx)))) m, d).
 Proof.
-  intros U R TY.
+  intros U HI R TY.
   destruct (mmio_read_fn k mmio_ok) as (b & FS & TFS & FF).
   eapply plus_left.
   - eapply gpstep_mmio.
@@ -634,14 +634,14 @@ Proof.
 Qed.
 
 Lemma exec_read stk sp n k idx dst succ rs m d:
-  read_at P c n k idx dst succ ->
+  read_at P c n k idx dst succ -> has_idx f (Int.unsigned (Int.repr idx)) ->
   vready (d u) ->
   Val.has_type (vread (d u) (Int.unsigned (Int.repr idx))) (proj_xtype (xtype_of_kind k)) ->
   Plus TL (State stk tf sp n rs m, d) E0
        (State stk tf sp succ (((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr idx)))
                                  # dst <- (vread (d u) (Int.unsigned (Int.repr idx)))) m, d).
 Proof.
-  intros R ST TY. eapply plus_trans. eapply exec_read_call; eauto.
+  intros R HI ST TY. eapply plus_trans. eapply exec_read_call; eauto.
   eapply exec_read_answer; eauto. eapply hd_unit; eauto. reflexivity.
 Qed.
 
@@ -739,14 +739,14 @@ Qed.
 
 Lemma exec_reads stk sp l n succ rs m d:
   reads_at P c n l succ -> vready (d u) ->
-  (forall r, In r l -> Ple r mr) ->
+  (forall r, In r l -> Ple r mr) -> (forall r, In r l -> In r (used_regs f)) ->
   (forall r, In r l -> Val.has_type (vu_regs (d u)) # r (env r)) ->
   exists rs',
      Star TL (State stk tf sp n rs m, d) E0 (State stk tf sp succ rs' m, d)
   /\ (forall r, In r l -> rs' # r = (vu_regs (d u)) # r)
   /\ (forall r, ~ In r l -> Ple r mr -> rs' # r = rs # r).
 Proof.
-  revert n rs. induction l as [|r l IH]; intros n rs R VR B TY; cbn [reads_at] in R.
+  revert n rs. induction l as [|r l IH]; intros n rs R VR B US TY; cbn [reads_at] in R.
   - subst. exists rs. split. apply star_refl. split; intros; [contradiction|auto].
   - destruct R as (n' & R1 & R2).
     assert (Br: Ple r mr) by (apply B; auto with coqlib).
@@ -754,6 +754,7 @@ Proof.
     edestruct (IH n') as (rs2 & S2 & IN & OUT); eauto with coqlib.
     exists rs2. split.
     + eapply star_trans. apply plus_star. eapply exec_read. exact R1.
+      { intros _. rewrite pseudo_index by (apply reg_small; auto). replace (Z.to_pos (16 + Zpos r - 16)) with r by lia. auto with coqlib. }
       exact VR.
       rewrite vread_pseudo by (apply reg_small; auto).
       rewrite exact_kind by (eapply types_exact_reg; eauto; eapply hd_exact; eauto).
@@ -831,7 +832,7 @@ Lemma exec_poll stk sp rs m d:
        (State stk tf sp (sn_isdone sn) (((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRstatus)))) # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))) m, d).
 Proof.
   intros R. generalize (exec_read_answer stk sp MK_i64 (kreg_index KRstatus) (sr4 f) (sn_isdone sn) ((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRstatus)))) m d f
-                          (hd_unit _ _ _ _ _ _ _ HW) R ltac:(rewrite vread_status; exact I)).
+                          (hd_unit _ _ _ _ _ _ _ HW) (has_idx_ctl f (kreg_index KRstatus) ltac:(cbn; lia)) R ltac:(rewrite vread_status; exact I)).
   rewrite vread_status. auto.
 Qed.
 
@@ -895,7 +896,7 @@ Proof.
   assert (R: vready (d u)).
   { split. rewrite ST. unfold st_upcall, st_busy. lia. auto. }
   set (rs1 := ((rs # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRstatus)))) # (sr4 f) <- (Vlong (Int64.repr (vu_status (d u))))).
-  generalize (exec_read stk sp (sn_upcall sn) MK_i64 (kreg_index KRpc) (sr5 f) (sn_disp sn) rs1 m d UP).
+  generalize (exec_read stk sp (sn_upcall sn) MK_i64 (kreg_index KRpc) (sr5 f) (sn_disp sn) rs1 m d UP (has_idx_ctl f (kreg_index KRpc) ltac:(cbn; lia))).
   intros RD. specialize (RD R ltac:(rewrite vread_pc; exact I)).
   set (rs2 := ((rs1 # (sr1 f) <- (Vint u)) # (sr2 f) <- (Vint (Int.repr (kreg_index KRpc))))
                 # (sr5 f) <- (vread (d u) (Int.unsigned (Int.repr (kreg_index KRpc))))) in RD.
@@ -931,7 +932,7 @@ Proof.
   unfold done_at in DONE.
   destruct (ret_kind (fn_sig f)) as [k|].
   - destruct DONE as (n' & RD & RET).
-    eapply star_trans. apply plus_star. eapply exec_read. exact RD. exact R.
+    eapply star_trans. apply plus_star. eapply exec_read. exact RD. apply has_idx_ctl; cbn; lia. exact R.
     rewrite vread_ret. apply RTY; auto.
     apply star_one. tstep. eapply exec_Ireturn_val. exact RET.
     rewrite (hd_stack _ _ _ _ _ _ _ HW). exact FR.
@@ -1082,6 +1083,15 @@ Proof.
   - destruct i; try contradiction. apply filter_In in IN as [IN _]. eapply saved_bounded; eauto.
 Qed.
 
+Lemma uses_used pc i r:
+  f.(fn_code)!pc = Some i -> needs_upcall i = true -> In r (service_uses (live_after live pc) i) -> In r (used_regs f).
+Proof.
+  intros C NU IN. unfold service_uses in IN. rewrite nodup_regs_in in IN. apply in_app_or in IN. destruct IN as [IN|IN]; [eapply used_uses; eauto|].
+  destruct i; try contradiction. apply filter_In in IN as [IN _].
+  apply (hd_live_bounded _ _ _ _ _ _ _ HW). apply in_or_app. right.
+  apply in_concat. exists (live_after live pc). split; [apply in_map; eapply hd_complete; eauto | exact IN].
+Qed.
+
 (** After the unit stopped at an upcall instruction: dispatch, then read
     the registers the instruction uses. *)
 Lemma upcall_prefix sp pc i m stk' rs' d:
@@ -1112,6 +1122,7 @@ Proof.
   destruct (exec_reads id f tf env live upcalls sn HW stk' sp _ site exec rs2 m d2 RD ltac:(split; [rewrite ST2; discriminate | exact CM2]))
     as (rs3 & S3 & IN3 & _).
   intros r IN. eapply uses_bounded; eauto.
+  intros r IN. eapply uses_used; eauto.
   intros r IN. rewrite RG2. auto.
   exists exec, rs3, d2. split.
   { eapply star_plus_trans. exact S1.

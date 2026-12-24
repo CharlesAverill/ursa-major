@@ -34,8 +34,18 @@ What the new base changed in CompCertOC's part:
   before here, these passes use the analysis of the whole program instead
   of a linked unit.
 
+Changed in the semantics of CompCert C and Clight:
+* **Results of foreign functions.** A reply of the environment to a call of a
+  function that returns a `char`, a `short` or a `_Bool` may have any upper
+  bits. The program gets the low bits, extended (`foreign_result` in
+  `cfrontend/Cop.v`, `after_external` in `Csem.v` and `Clight.v`). With this,
+  `Cshmgen` normalizes such results after the call again, as in CompCert.
+  CompCertO had disabled it, since its proof needs a well-typed reply. Unlike
+  CompCert, it does so for every ABI.
+
 Not in this copy:
-* the other architectures;
+* the other architectures, except AArch64 (`aarch64/`, ported to open
+  simulations for Ursa Major; see `docs/arm.md`);
 * the multi-threaded linking (`concur/ThreadLinking*.v`, `CMulti.v`,
   `AsmMulti.v`, `MultiLibs.v`) and the `cdemo` examples: not built, and
   not ported to 3.18;

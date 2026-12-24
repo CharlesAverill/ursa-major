@@ -6,23 +6,28 @@ automation (EDA). Each venue below has a note on fit and on what a paper
 there would need to emphasize. Submission months are typical and shift
 from year to year: check each call for papers.
 
-## What a paper can claim (2026-12-23)
+## What a paper can claim (2026-12-24)
 
-Seven reviews in the style of a program committee pushed the claims to
-these. [models.md](models.md) says which system each theorem is about.
+**The thesis: C functions move into hardware without rewriting them, and
+without breaking the program.** Eleven reviews in the style of a program
+committee pushed the claims to these. [models.md](models.md) says which system
+each theorem is about.
 
 ### Contributions
 
-1. **One theorem from CompCert C to a program next to its circuits.**
-   `ursa_hardware` and `ursa_hardware_endless`
-   ([UrsaMain.v](../ursa/theories-oc/UrsaMain.v)) join three
-   developments: CompCert's compiler on open programs
-   (CompCertOC), a verified HLS pass, and Kôika's verified compiler to
-   netlists. The target is the CPU's assembly program next to the generated
-   netlists, with their bus port and clock. The contribution is that it is
-   one statement about one system, for generated hardware. No step alone is
-   new in kind.
-2. **An upcall protocol, proved re-entrant.** A hardware function can stop
+1. **A theorem about the whole program next to its generated circuits.**
+   `ursa_board` ([UrsaBoard.v](../ursa/theories-oc/UrsaBoard.v)): the compiled
+   program (x86-64 or AArch64), next to its units' netlists, their wrappers
+   and one flat memory, does what the CompCert C source does.
+   `ursa_board_endless`: also in infinite runs, if the bus answers. It joins
+   CompCert's compiler on open programs (CompCertOC), a verified HLS pass and
+   Kôika's verified compiler to netlists. No step alone is new in kind. The
+   CPU works on CompCert's memory blocks, and the flat memory is their image
+   under a map from blocks to addresses. Which words are addresses is said by
+   a strategy that the theorem says exists.
+2. **A proof of upcalls, with re-entry.** The idea is not new: Comrade (2007)
+   and Nymble (2013) call it software services
+   ([related-work.md](related-work.md)). A hardware function can stop
    anywhere, have the CPU execute an instruction for it, and go on. The
    instruction can be a call that comes back into the same unit.
    - `ursa_split_correct` and `ursa_split_fast_correct` prove the stub and
@@ -32,19 +37,10 @@ these. [models.md](models.md) says which system each theorem is about.
      CompCert's `fib.c` ([fuzzing.md](fuzzing.md)).
    - `ursa_hardware` covers recursion, but not a library function that calls
      back: there, library functions return without doing so.
-3. **Default units run on their own clock.** Their cycles can come at any
-   moment between the CPU's steps. The proof puts them off until the CPU
-   looks (`fstep_match`, `ursa_free_clock` in
-   [UrsaClock.v](../ursa/theories-oc/UrsaClock.v)), because a cycle does
-   not depend on memory (`ncyc_noext`) and the stubs don't touch a running
-   unit. With fair clocks, an infinite run is one behavior of the source.
-   This is for default units only: those of `-fhw-fast` run while the CPU
-   waits.
-   Silver Oak's machine also runs a device for any number of cycles per
-   instruction, for one handwritten driver at a time
-   ([related-work.md](related-work.md)). New here are the compiler, the
-   events and the infinite runs, not the free clock as such.
-4. **An evaluation that says where it loses.**
+3. **An evaluation of the thesis, that says where it loses.**
+   - How much C moves unchanged: all 1573 functions of a corpus compile; with
+     inlining, 48% never need the CPU. Vericert accepts 118. The same count
+     for Bambu is being made ([evaluation.md](evaluation.md) §8).
    - Testing of what is trusted: 1743 configurations of 96 programs, on the
      Cuttlesim models and on the generated Verilog, with no wrong output.
      It found errors in Kôika's Verilog printer and in our bus wrapper
@@ -54,10 +50,28 @@ these. [models.md](models.md) says which system each theorem is about.
    - One kernel, written to suit a unit, that wins by estimate
      ([performance.md](performance.md)).
 
+**An extension, not a contribution of its own weight.** The same model has
+clock cycles, so timing can be stated in it: `ursa_board_ct` says that a call
+of a unit that a proved checker accepts looks the same on the bus for all
+secrets. It is about units that never call the CPU, and about the unit's side
+of one call ([constant-time.md](constant-time.md)). A section of the paper at
+most.
+
 ### Not contributions
 
 A reviewer will say these, so the paper should say them first.
 
+- **Upcalls as an idea.** They are the software services of Comrade and Nymble.
+  So is the reason for them: a program that always runs, while it moves to
+  hardware piece by piece ([heterogeneous-compilers.md](heterogeneous-compilers.md)).
+
+- **The free clock of default units.** Their cycles can come at any moment
+  between the CPU's steps (`ursa_free_clock` in
+  [UrsaClock.v](../ursa/theories-oc/UrsaClock.v)). But such a unit shares
+  nothing with the CPU while it runs, so its cycles commute with the CPU's
+  steps (`ncyc_noext`). Units that share memory run only while the CPU waits.
+  Silver Oak's machine also runs a device for any number of cycles per
+  instruction ([related-work.md](related-work.md)).
 - **`device_lift` is a small theorem.** It passes a device's state in
   queries and replies, as CompCertO passes memory, and its proof is short.
   CompCertO's paper already sketches a driver and a network card as
@@ -79,7 +93,8 @@ A reviewer will say these, so the paper should say them first.
   | the same, with calls to the CPU | yes | one estimate: pays off from about 7 hashes per call. A unit that returns at each checkpoint was not compared |
   | `-fhw-memport` | no | faster than the others, and still behind software |
 
-  The A53 is not the CPU of the theorems, which is x86-64. Against an
+  The theorems hold for AArch64, the A53's instruction set, but its caches
+  and memory order are not in them ([arm.md](arm.md)). Against an
   i7-9700K the SHA-3 unit is 3× slower.
 - **Speed close to other HLS.** For the same SHA-3 source, Bambu's circuit
   is 2.3× faster, with 40% of the LUTs. Vericert takes 2.07× the
@@ -87,34 +102,53 @@ A reviewer will say these, so the paper should say them first.
   loads in one cycle, and Ursa needs 3.7× the LUTs. Of the 27 PolyBench
   designs, 5 don't route.
 - **A benefit from upcalls or shared memory**, other than accepting more
-  programs. How many more is not measured (below).
+  programs (counted below).
 - **A verified system on a board.** The CPU is CompCert's assembly
   semantics. The bus, the memory system, the FPU and the Verilog printer are
-  trusted, and the boards have ARM or RISC-V cores.
+  trusted. The boards have ARM or RISC-V cores. The theorems cover AArch64,
+  without its memory order ([arm.md](arm.md)), and not RISC-V.
 - **Overlap, on-chip memory or pipelines.** While a unit runs, the CPU only
   polls. No verified unit has a memory of its own, or a pipeline.
 
 | what holds | theorem |
 |---|---|
-| netlists with ports and clock, whole one-file programs, finite runs | **`ursa_hardware`** |
+| the CPU, the netlists in their wrappers and one flat memory: correct, and accepted units have the same bus trace for all secrets; `-fhw-fast`, no floating point, finite runs | **`ursa_board_ct`** |
+| the same system, infinite runs if the bus answers and the clocks go on: a unit that never ends, where the source does, is ruled out | `ursa_board_endless`, `ursa_board_runs` |
+| the CPU and the netlists with ports and clock, reads decode bits, whole one-file programs | **`ursa_words`** |
+| the same with recorded values, finite runs | **`ursa_hardware`** |
 | the same, infinite runs with fair clocks | **`ursa_hardware_endless`** |
 | circuits clocked while the CPU waits, whole one-file programs, all behaviors | `ursa_circuits` |
 | open programs, forward | `ursa_open` |
 | two linked files, forward | `ursa_linked` |
 
-## Two ways to position it
+## The position (decided 2026-12-24)
 
-This is a choice for the author. The theorems are the same in both.
+**Move C into hardware without rewriting it, and without breaking it.** People
+use heterogeneous compilers to keep the rest of the program in software, to
+need no hardware expertise, and to have a program that always runs
+([heterogeneous-compilers.md](heterogeneous-compilers.md), "Why people build
+and use them"). HLS tools leave them to rewrite recursion, `malloc` and
+pointers by hand, and to test the result. Here nothing is rewritten, and the
+result is proved.
 
-| | **Present: verified heterogeneous compilation** | **ALTERNATIVE: verified HLS with a sound software fallback** |
-|---|---|---|
-| Claim | A C program is split between a CPU and circuits, and the whole does what the source does | Any C function can be given to a verified HLS compiler. What the circuit can't do, the CPU does, and the result is still correct |
-| Compared with | Lightbulb, CakeML on Silver, CertiKOS drivers | Vericert first, then Bambu and LegUp |
-| What carries it | Contributions 1 and 3 | Contribution 2, then 1 |
-| Rejection that the reader has in mind | "Why split a program?" | "What does an HLS compiler do with a call to `printf`?" It refuses the program |
-| Objections it answers | "It is only another HLS" | "Upcalls only accept more programs": that is the claim. "No workload wins": a fallback has to be correct, and cheap when it is not used |
-| Objections it does not answer | No proved setting is shown to be useful. The CPU isn't verified. ARM and RISC-V aren't covered end to end | The hardware is compared as HLS: Bambu is 2.3× faster on SHA-3, and Vericert's memory is in its theorem. Inlining removes many calls, so the need for a fallback has to be shown |
-| What it still needs | A workload where the split pays, on a board; best with the CPU of the theorem | The count below. The cost of a fallback as a function of how often it is used (the checkpoint table in [performance.md](performance.md) is a start, by estimate). Units that route and are not 4× larger |
+| question of a reader | answer |
+|---|---|
+| Why a proof, and not tests? | The rewriting is where HLS code goes wrong, and tools that repair it test it, since no compiler guaranteed that the result means the same (HeteroGen, ASPLOS 2022) |
+| Isn't that Vericert? | Vericert compiles whole programs to hardware, without a CPU, calls or I/O, and accepts 118 of the 1573 functions. Most of what it refuses is addresses and operations |
+| Aren't upcalls known? | Yes, from Comrade and Nymble. New are the proof, and that a call can come back into the same unit |
+| Which CPUs? | x86-64 and AArch64. We ported CompCert's AArch64 back end to CompCertOC's open simulations, and all the theorems hold for both ([arm.md](arm.md)). Both compilers are extracted from the proof. RV64 is supported without an end-to-end theorem |
+| Is it fast? | Mostly not. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 1.6×, also when it calls the CPU between long computations, and by 1.2× when it loads its data. Units that stream a buffer lose. Bambu's circuit for the chain is 2.3× faster than ours ([performance.md](performance.md)) |
+| Then why hardware? | Speed is for the functions that repay work on them. The claim is that the first version, of any function, is right without work. Energy is not measured |
+
+What speaks against it:
+
+- **A unit that needs the CPU needs it in nearly every call**, and is slower
+  than software. The fallback makes a program right, not fast.
+- **Compiling is not fitting.** ML-KEM's decryption compiles unchanged and
+  does not route; BearSSL's AES takes 20 minutes to.
+- **No unit is both proved and clearly worth having**, but the SHA-3 chain.
+  Memory inside the unit is what is missing most.
+- The corpus is partly made of tests for C compilers, CompCert's among them.
 
 ### Evidence for the fallback
 
@@ -141,41 +175,21 @@ What there is:
   [comparison](../comparison/README.md). For the 4 from TACLeBench the reason
   is globals; it is not calls to software for any of the 8.
 
-What speaks against it: Bambu compiles all 8 kernels without a CPU. With
-enough inlining only volatile accesses and a few calls are left. And 12
-functions chosen to suit hardware are not a sample of C.
+- **The count over the corpus** ([evaluation.md](evaluation.md) §8): 1573
+  functions, one at a time. With `-fhw-fast` and inlining, 750 (48%) run in
+  hardware completely. If every call could be inlined, 598 (38%) would still
+  stop for the CPU, and 223 (14%) for something that needs software: input
+  and output, recursion, function pointers, `malloc`. Vericert accepts 118.
 
-**What is missing** is the count over the corpus: how many of its functions
-a compiler without upcalls would refuse, and for what. The fuzzing results
-record only whether the output was right. But the compiler writes the
-answer: a unit's `.kir` file has an `upcall-kind` for each instruction that
-the CPU does. No simulator is needed, so it is one compilation per source
-file (or per function, see below), with the include paths of `corpus.py`:
+What speaks against it:
 
-```sh
-# writes FILE.kir; URSA_HWGEN=/bin/true skips the simulation model
-URSA_HWGEN=/bin/true ccomp -S -fall '-fhardware-functions=*' FLAGS FILE.c
-grep -E '^ ?\((name|upcall-kind|store) ' FILE.kir
-```
-
-- With `FLAGS` = `-fhw-fast`, a function with no `upcall-kind` line runs in
-  hardware completely. The others need the CPU: `call`, `builtin` (volatile
-  accesses among them), or `op`. Leave out an `op` that is the address of a
-  global or of the frame, which another compiler would have as a constant
-  (the `upcall-desc` line shows it).
-- An HLS compiler inlines calls, so that count is too high. Hardware
-  functions are never inlined, so the fair count takes one function at a
-  time, not `*`, with `-fhw-fast -fhw-inline -fhw-inline-loops
-  -fhw-inline-size=2000`. What is left is recursion, function pointers,
-  library functions and what is too large.
-- With no `FLAGS`, `load` and `store` show the functions that touch memory
-  other than through the stack pointer. This is an upper bound for shared
-  memory: an array in the frame is accessed through a register.
-- Weigh the count by function and by program, and say how many upcalls are
-  executed (`URSA_STATS`): a function whose only call is an error path is
-  the best case for a fallback.
-
-The commands were tried on `ursa/tests/unit/calls.c` only.
+- Bambu compiles all 8 kernels without a CPU.
+- Most of what Vericert refuses is addresses and operations, not calls. So the
+  count supports "accepts nearly any C function" more than it supports the
+  upcalls as such.
+- A function that needs the CPU needs it in nearly every call (96 of 103
+  functions that were run). The fallback makes such a function correct, not
+  fast.
 
 ## Tier 1: best fit
 

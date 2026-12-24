@@ -301,12 +301,12 @@ Proof. intros PR D E. destruct (PR _ _ _ D) as (e & e' & P & B & X). exists kd, 
 
 Lemma read_two kk rs m: exists a b, asm_args (mmio_read_sig kk) rs m = a :: b :: nil.
 Proof.
-  unfold asm_args, loc_arguments. change Archi.ptr64 with true. cbv iota. destruct kk, Archi.win64; do 2 eexists; reflexivity.
+  unfold asm_args, loc_arguments; loc_arguments_abi; destruct kk; do 2 eexists; reflexivity.
 Qed.
 
 Lemma write_three kk rs m: exists a b c, asm_args (mmio_write_sig kk) rs m = a :: b :: c :: nil.
 Proof.
-  unfold asm_args, loc_arguments. change Archi.ptr64 with true. cbv iota. destruct kk, Archi.win64; do 3 eexists; reflexivity.
+  unfold asm_args, loc_arguments; loc_arguments_abi; destruct kk; do 3 eexists; reflexivity.
 Qed.
 
 Lemma rel_ready_g d k u kd f: R d k -> dunit_of designs u = Some (kd, f) -> (vready (d u) <-> kready (k u)).
@@ -383,9 +383,9 @@ Proof. unfold names_unit. congruence. Qed.
 Lemma access_idx q u i j o1 o2: access q u i o1 -> access q u j o2 -> i = j.
 Proof.
   assert (X: forall k1 k2 rs m l1 l2, asm_args (mmio_read_sig k1) rs m = l1 -> asm_args (mmio_write_sig k2) rs m = l2 -> List.firstn 2 l1 = List.firstn 2 l2).
-  { intros k1 k2 rs m l1 l2 <- <-. unfold asm_args, loc_arguments. change Archi.ptr64 with true. cbv iota. destruct k1, k2, Archi.win64; reflexivity. }
+  { intros k1 k2 rs m l1 l2 <- <-. unfold asm_args, loc_arguments; loc_arguments_abi; destruct k1, k2; reflexivity. }
   assert (Y: forall k1 k2 rs m, asm_args (mmio_read_sig k1) rs m = asm_args (mmio_read_sig k2) rs m).
-  { intros k1 k2 rs m. unfold asm_args, loc_arguments. change Archi.ptr64 with true. cbv iota. destruct k1, k2, Archi.win64; reflexivity. }
+  { intros k1 k2 rs m. unfold asm_args, loc_arguments; loc_arguments_abi; destruct k1, k2; reflexivity. }
   intros A B. inv A; inv B; repeat match goal with
     | E1: asm_args (mmio_read_sig ?k1) ?rs ?m = _, E2: asm_args (mmio_write_sig ?k2) ?rs ?m = _ |- _ => pose proof (X _ _ _ _ _ _ E1 E2) as Z; clear E1 end;
     try (cbn in Z; congruence).
@@ -535,7 +535,7 @@ Proof.
       rewrite (RR ltac:(apply (default_on designs kd f); [exact OK | eapply dunit_of_in; eauto]) (conj NB NC) _ G) in *. match goal with E: Int.unsigned i = _ |- _ => rewrite E in G end. congruence. }
     inv AC. match goal with E: asm_args (mmio_read_sig ?kk) _ _ = _ |- _ =>
       assert (A2: asm_args (mmio_read_sig MK_i64) rs m = Vint u :: Vint i :: nil) by
-        (rewrite <- E; unfold asm_args, loc_arguments; change Archi.ptr64 with true; cbv iota; destruct kk, Archi.win64; reflexivity) end.
+        (rewrite <- E; unfold asm_args, loc_arguments; loc_arguments_abi; destruct kk; reflexivity) end.
     econstructor; [eassumption | assumption |]. unfold cview. rewrite A2. econstructor; eauto.
   - (* a read *)
     match goal with A: access _ _ _ _ |- _ => rename A into AC end.
@@ -643,7 +643,7 @@ Qed.
 (** An infinite run. *)
 Theorem free_forever (y: nat -> hstate) (tr: nat -> trace) (lb: nat -> label):
   (forall i, hstep base designs true tick2 ans2 asm lib p1 (lb i) (y i) (tr i) (y (Datatypes.S i)) /\ placed base (h_mem asm (y i)) (h_mem asm (y (Datatypes.S i)))) ->
-  fair_run lb -> (forall i, goes_on base designs tick2 ans2 asm lib p1 (fst (y i))) -> (exists b, hinv (y O) b) ->
+  fair_run lb -> (forall i, never_stuck base designs tick2 ans2 asm lib p1 (fst (y i))) -> (exists b, hinv (y O) b) ->
   (exists o b, state_behaves (circuits_placed base designs tick2 ans2 asm lib p1 zeros) (fst (y O), o) b /\ is_run tr b) \/
   (forall n, exists j o, (n <= j)%nat /\ state_behaves (circuits_placed base designs tick2 ans2 asm lib p1 zeros) (fst (y O), o) (Diverges (seg tr O j))).
 Proof.
@@ -815,7 +815,7 @@ Proof.
     exists Waits. split; [reflexivity|].
     inv AC. match goal with E: asm_args (mmio_read_sig ?kk) _ _ = _ |- _ =>
       assert (A2: asm_args (mmio_read_sig MK_i64) rs m = Vint u :: Vint i :: nil) by
-        (rewrite <- E; unfold asm_args, loc_arguments; change Archi.ptr64 with true; cbv iota; destruct kk, Archi.win64; reflexivity) end.
+        (rewrite <- E; unfold asm_args, loc_arguments; loc_arguments_abi; destruct kk; reflexivity) end.
     destruct g' as [d k]. cbn [fst snd] in *. destruct I as [_ REL]. cbn [fst snd] in REL.
     match goal with A: Smallstep.at_external _ _ ?q0, F: Smallstep.after_external _ _ ?r0 _ |- _ =>
       assert (GB: gbusy_asm designs se (d, k) q0 r0) end.
@@ -1152,12 +1152,10 @@ Theorem ursa_hardware_endless fast p asm designs:
         (forall i, hstep base designs (runs_free fast) tick answer asm lib p1 (lb i) (y i) (tr i) (y (Datatypes.S i)) /\
                    placed base (h_mem asm (y i)) (h_mem asm (y (Datatypes.S i)))) ->
         fair_run lb ->
-        (exists beh, program_behaves src beh /\ is_run tr beh) \/
-        (exists i, out_of_room base designs tick answer asm lib p1 (fst (y i))).
+        exists beh, program_behaves src beh /\ is_run tr beh.
 Proof.
   intros PV T BOK. destruct (ursa_timing fast p asm designs PV T) as (p1 & P1 & X).
   exists p1. split; [exact P1|]. intros base lib src H tick answer HW SAFE y tr lb I ST FAIR.
-  destruct (classic (exists i, out_of_room base designs tick answer asm lib p1 (fst (y i)))) as [NR|ROOM]; [right; exact NR | left].
   assert (RUNS0: forall i, star (Closed.step HW) (Closed.globalenv HW) (y O) (seg tr O i) (y i)).
   { intros i. refine (run_seg HW y tr _ i O). intros n. apply star_one. destruct (ST n) as [A B]. split; [eexists; exact A | exact B]. }
   destruct (X lib) as (DET & SRC & EVERY).
@@ -1213,6 +1211,6 @@ Proof.
     apply (free_forever base designs OKD WF BOK asm lib p1 y tr lb ST FAIR); [|exists b0; exact HI0].
     intros j. destruct (hrun base designs OKD WF BOK asm lib p1 _ _ _ (RUNS0 j) _ HI0) as (b & ST2 & HI).
     destruct HI0 as (IV & LAG & _). destruct (fstar_match base designs OKD WF asm lib p1 _ _ _ ST2 IV LAG) as (PR & IJ & _).
-    destruct (safe_run base designs tick answer asm lib p1 src SRC SAFE (inv_star base designs OKD WF asm lib p1) (d_follows base designs OKD WF asm lib p1)
-                _ _ _ (proj1 I) PR IJ) as (_ & _ & [GO|NR]); [exact GO|]. exfalso. apply ROOM. eauto.
+    exact (safe_never_stuck base designs tick answer asm lib p1 src SRC SAFE (inv_star base designs OKD WF asm lib p1) (d_follows base designs OKD WF asm lib p1)
+                _ _ _ (proj1 I) PR IJ).
 Qed.

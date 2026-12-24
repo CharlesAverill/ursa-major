@@ -7,7 +7,7 @@
 Require Import Coqlib Maps AST Integers Values Memory Globalenvs Op Registers RTL.
 Require Import CKLR.
 Require Import RTLrel.
-Require Import KIR RTLtoKIR RTLtoKIRproof HWStub UrsaDevice UrsaCircuit UrsaUnit UrsaLayer2 UrsaVRel.
+Require Import KIR RTLtoKIR RTLtoKIRproof HWStub UrsaDevice UrsaCircuit HWArchproof UrsaUnit UrsaLayer2 UrsaVRel.
 Require Import HWFast HWFast0 UrsaAdapter.
 
 Local Open Scope Z_scope.
@@ -62,9 +62,11 @@ Inductive xtick (opts: options) (f: function) (m: mem) : vunit -> vunit -> Prop 
       x.(vu_status) = st_busy -> f.(fn_code)!(x.(vu_pc)) = Some (Ijumptable r tbl) ->
       x.(vu_regs)#r = Vint n -> list_nth_z tbl (Int.unsigned n) = Some s ->
       xtick opts f m x (mkvunit st_busy x.(vu_cmd) s x.(vu_ret) x.(vu_regs))
+  (* what the registers hold after a call is not said: the unit can clear
+     them ([HWFast.last_env]) *)
   | xtick_return x o:
       x.(vu_status) = st_busy -> f.(fn_code)!(x.(vu_pc)) = Some (Ireturn o) ->
-      xtick opts f m x (mkvunit st_done x.(vu_cmd) x.(vu_pc) (regmap_optget o Vundef x.(vu_regs)) x.(vu_regs)).
+      xtick opts f m x (mkvunit st_done x.(vu_cmd) x.(vu_pc) (regmap_optget o Vundef x.(vu_regs)) (Regmap.init Vundef)).
 
 Lemma xtick_ranges opts f m x x':
   stub_bounds_ok f = true -> xtick opts f m x x' -> vranges f x -> vranges f x'.
@@ -170,23 +172,6 @@ Proof.
   eapply (ao_fpu _ _ _ ADAPT); eauto; apply ENC; tauto.
 Qed.
 
-Lemma tr_addressing64_range a args ea:
-  tr_addressing64 a args = Some ea -> mask 64 (snd (eval_kexpr W st ea)) = snd (eval_kexpr W st ea).
-Proof.
-  destruct a; cbn [tr_addressing64]; try discriminate;
-  destruct args as [|a1 [|a2 [|]]]; try discriminate; intros E; inv E;
-  unfold bin, rd, z64c; cbn [eval_kexpr eval_binop snd]; rewrite !W64; apply mask_mask.
-Qed.
-
-Lemma tr_addressing64_correct a args ea (rs: regset) va:
-  tr_addressing64 a args = Some ea ->
-  (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
-  eval_addressing empty_ge Vundef a rs##args = Some va ->
-  enc va (mask 64 (snd (eval_kexpr W st ea))).
-Proof.
-  intros TA ENC EV. eapply (tr_operation_correct base W W64 st) with (op := Oleal a) (rs := rs); eauto.
-Qed.
-
 Lemma tr_loadx_correct opts ch a args e (rs: regset) va v:
   tr_loadx opts ch a args = Some e ->
   (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
@@ -197,10 +182,10 @@ Proof.
   destruct (tr_addressing64 a args) as [ea|] eqn:TA; [|discriminate].
   intros E ENC EV LD; inv E.
   assert (EA: enc va (mask 64 (snd (eval_kexpr W st ea)))).
-  { eapply (tr_operation_correct base W W64 st) with (op := Oleal a) (rs := rs); eauto. }
+  { eapply (tr_addressing64_correct base W W64 st); eauto. }
   destruct va as [| | | | |b o]; try discriminate.
   set (z := snd (eval_kexpr W st ea)) in *.
-  assert (EA': penc base b o z) by (unfold z; rewrite <- (tr_addressing64_range _ _ _ TA); exact EA).
+  assert (EA': penc base b o z) by (unfold z; rewrite <- (tr_addressing64_range W W64 st _ _ _ TA); exact EA).
   apply enc_mask.
   replace (snd (eval_kexpr W st (load_ext ch (KEext (load_code ch) ea (KEconst 64 0)))))
     with (load_val ch (mask 64 (st (KRext (load_code ch) z 0)))).

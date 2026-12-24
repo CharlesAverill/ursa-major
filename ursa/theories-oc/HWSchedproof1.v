@@ -6,7 +6,7 @@
 
 Require Import Coqlib Maps AST Integers Values Memory Memdata Globalenvs.
 Require Import Op Registers RTL.
-Require Import HWSchedCheck HWMemComm.
+Require Import HWSchedCheck HWMemComm HWSchedproof0 HWArchaddr.
 
 Local Open Scope Z_scope.
 
@@ -15,135 +15,12 @@ Section RUN.
 Variable ge: Genv.symtbl.
 Variable sp: val.
 
-Definition rstate : Type := (regset * mem)%type.
-
-Definition estep (i: instruction) (s: rstate) : option rstate :=
-  let (rs, m) := s in
-  match i with
-  | Inop _ => Some (rs, m)
-  | Iop op args res _ =>
-      match eval_operation ge sp op rs##args m with
-      | Some v => Some (rs#res <- v, m)
-      | None => None
-      end
-  | Iload ch a args dst _ =>
-      match eval_addressing ge sp a rs##args with
-      | Some va => match Mem.loadv ch m va with
-                   | Some v => Some (rs#dst <- v, m)
-                   | None => None
-                   end
-      | None => None
-      end
-  | Istore ch a args src _ =>
-      match eval_addressing ge sp a rs##args with
-      | Some va => match Mem.storev ch m va rs#src with
-                   | Some m' => Some (rs, m')
-                   | None => None
-                   end
-      | None => None
-      end
-  | _ => None
-  end.
-
-Fixpoint exec (l: list instruction) (s: rstate) : option rstate :=
-  match l with
-  | nil => Some s
-  | i :: l' => match estep i s with Some s' => exec l' s' | None => None end
-  end.
-
-Lemma exec_app l1 l2 s:
-  exec (l1 ++ l2) s = match exec l1 s with Some s' => exec l2 s' | None => None end.
-Proof.
-  revert s. induction l1 as [|i l IH]; intros s; cbn; auto. destruct (estep i s); auto.
-Qed.
-
-(** ** Address facts *)
-
-Definition pblock (b: pbase) (blk: block) : Prop :=
-  match b with
-  | Psym id => Genv.find_symbol ge id = Some blk
-  | Pstk => exists o, sp = Vptr blk o
-  end.
-
-Definition pval (b: pbase) (o: Z) : val :=
-  match b with
-  | Psym id => Genv.symbol_address ge id (Ptrofs.repr o)
-  | Pstk => Val.offset_ptr sp (Ptrofs.repr o)
-  end.
-
-Definition pok (p: fact) (v: val) : Prop :=
-  match p with
-  | (b, Some o) => v = pval b o
-  | (b, None) => v = Vundef \/ exists blk o, v = Vptr blk o /\ pblock b blk
-  end.
-
-Definition holds (k: facts) (rs: regset) : Prop := forall r p, k!r = Some p -> pok p rs#r.
-
-Lemma pval_cases b o: pval b o = Vundef \/ exists blk o', pval b o = Vptr blk o' /\ pblock b blk.
-Proof.
-  destruct b; cbn.
-  - unfold Genv.symbol_address. destruct (Genv.find_symbol ge id) eqn:F; eauto.
-  - destruct sp eqn:E; cbn; eauto. right. eauto.
-Qed.
-
-Lemma pok_none b o v: pok (b, o) v -> pok (b, None) v.
-Proof. destruct o; auto. cbn. intros ->. apply pval_cases. Qed.
-
-Lemma pok_block b o blk x: pok (b, o) (Vptr blk x) -> pblock b blk.
-Proof. intros P. apply pok_none in P. destruct P as [|(? & ? & E & B)]; [discriminate|]. inv E; auto. Qed.
-
-Lemma ofs_add x o n:
-  Ptrofs.add (Ptrofs.add x (Ptrofs.repr o)) (Ptrofs.of_int64 (Int64.repr n)) = Ptrofs.add x (Ptrofs.repr (o + n)).
-Proof.
-  rewrite Ptrofs.add_assoc. f_equal. unfold Ptrofs.of_int64.
-  apply Ptrofs.eqm_samerepr. apply Ptrofs.eqm_add.
-  - apply Ptrofs.eqm_sym, Ptrofs.eqm_unsigned_repr.
-  - apply Ptrofs.eqm_trans with (Int64.unsigned (Int64.repr n)).
-    apply Ptrofs.eqm_sym, Ptrofs.eqm_unsigned_repr.
-    change (Int64.eqm (Int64.unsigned (Int64.repr n)) n). apply Int64.eqm_sym, Int64.eqm_unsigned_repr.
-Qed.
-
-Lemma pval_add b o n: Val.addl (pval b o) (Vlong (Int64.repr n)) = pval b (o + n).
-Proof.
-  destruct b; cbn.
-  - unfold Genv.symbol_address. destruct (Genv.find_symbol ge id); auto. cbn.
-    change Archi.ptr64 with true. cbn. f_equal.
-    rewrite <- (Ptrofs.add_zero_l (Ptrofs.repr o)), ofs_add, Ptrofs.add_zero_l. auto.
-  - destruct sp; auto. cbn. change Archi.ptr64 with true. cbn. f_equal. apply ofs_add.
-Qed.
-
-Lemma pok_addl b v v2: pok (b, None) v -> pok (b, None) (Val.addl v v2).
-Proof.
-  intros [->|(blk & o & -> & B)]; cbn; auto. change Archi.ptr64 with true. cbn.
-  destruct v2; auto. right; eauto.
-Qed.
-
-Lemma eval64 a vl: eval_addressing ge sp a vl = eval_addressing64 ge sp a vl.
-Proof. unfold eval_addressing. change Archi.ptr64 with true. auto. Qed.
-
-Lemma resolve_ok k rs a args p v:
-  holds k rs -> resolve k a args = Some p -> eval_addressing64 ge sp a rs##args = Some v -> pok p v.
-Proof.
-  intros K R E. destruct a; cbn in R; try discriminate.
-  - (* Aindexed *)
-    destruct args as [|r [|]]; try discriminate. cbn in E. inv E.
-    destruct (k!r) as [[b [o|]]|] eqn:F; inv R; specialize (K _ _ F).
-    + cbn in K |- *. rewrite K. apply pval_add.
-    + apply pok_addl; auto.
-  - (* Aindexed2 *)
-    destruct args as [|r1 [|r2 [|]]]; try discriminate. cbn in E. inv E.
-    destruct (k!r1) as [[b o]|] eqn:F1.
-    + inv R. apply pok_addl, pok_addl. eapply pok_none; eauto.
-    + destruct (k!r2) as [[b o]|] eqn:F2; inv R. apply pok_addl.
-      rewrite Val.addl_commut. apply pok_addl. eapply pok_none; eauto.
-  - (* Aindexed2scaled *)
-    destruct args as [|r1 [|r2 [|]]]; try discriminate. cbn in E. inv E.
-    destruct (k!r1) as [[b o]|] eqn:F1; inv R. apply pok_addl. eapply pok_none; eauto.
-  - (* Aglobal *)
-    destruct args; inv R. cbn in E. inv E. cbn. rewrite Ptrofs.repr_unsigned. auto.
-  - (* Ainstack *)
-    destruct args; inv R. cbn in E. inv E. cbn. rewrite Ptrofs.repr_unsigned. auto.
-Qed.
+Notation estep := (estep ge sp).
+Notation exec := (exec ge sp).
+Notation pblock := (pblock ge sp).
+Notation pval := (pval ge sp).
+Notation pok := (pok ge sp).
+Notation holds := (holds ge sp).
 
 Lemma holds_remove k rs r v: holds k rs -> holds (PTree.remove r k) (rs#r <- v).
 Proof.
@@ -164,9 +41,11 @@ Lemma holds_op k rs m op args res s v:
 Proof.
   intros K E.
   assert (D: holds (PTree.remove res k) (rs#res <- v)) by (apply holds_remove; auto).
-  destruct op; try exact D; cbn [transfer].
-  - destruct args as [|r [|]]; auto. cbn in E. inv E. apply holds_setk; auto.
-  - apply holds_setk; [exact K|]. intros p R. eapply resolve_ok; [exact K | exact R | exact E].
+  assert (G: holds (match op_addr op with Some a => setk res (resolve k a args) k | None => PTree.remove res k end) (rs#res <- v)).
+  { destruct (op_addr op) as [a|] eqn:OA; [|exact D]. apply holds_setk; [exact K|]. intros p R.
+    rewrite (op_addr_ok ge sp _ _ _ m OA) in E. eapply resolve_ok; [exact K | exact R | exact E]. }
+  destruct op; try exact G. destruct args as [|r [|]]; try exact G.
+  cbn in E. inv E. cbn [transfer]. apply holds_setk; auto.
 Qed.
 
 Lemma holds_step k i rs m rs' m':
@@ -222,25 +101,6 @@ Proof.
   rewrite Zplus_mod_idemp_r. auto.
 Qed.
 
-(** The part of an address apart from its offset. *)
-Definition acore (a: addressing) (vl: list val) : option val :=
-  match a, vl with
-  | Aindexed _, v1 :: nil => Some v1
-  | Aindexed2 _, v1 :: v2 :: nil => Some (Val.addl v1 v2)
-  | Ascaled sc _, v1 :: nil => Some (Val.mull v1 (Vlong (Int64.repr sc)))
-  | Aindexed2scaled sc _, v1 :: v2 :: nil => Some (Val.addl v1 (Val.mull v2 (Vlong (Int64.repr sc))))
-  | _, _ => None
-  end.
-
-Lemma acore_ok a o a0 vl v:
-  aoffset a = Some (o, a0) -> eval_addressing64 ge sp a vl = Some v ->
-  exists x, acore a0 vl = Some x /\ v = Val.addl x (Vlong (Int64.repr o)).
-Proof.
-  destruct a; cbn; intros A E; inv A; cbn;
-  destruct vl as [|v1 [|v2 [|]]]; inv E; eauto.
-  eexists; split; eauto. rewrite Val.addl_assoc. auto.
-Qed.
-
 Lemma addl_ptr x o blk y:
   Vptr blk y = Val.addl x (Vlong (Int64.repr o)) ->
   exists z, x = Vptr blk z /\ y = Ptrofs.add z (Ptrofs.repr o).
@@ -256,18 +116,18 @@ Lemma disjoint_ok k rs a1 args1 s1 a2 args2 s2 b1 o1 b2 o2:
   eval_addressing ge sp a2 rs##args2 = Some (Vptr b2 o2) ->
   b1 <> b2 \/ Ptrofs.unsigned o1 + s1 <= Ptrofs.unsigned o2 \/ Ptrofs.unsigned o2 + s2 <= Ptrofs.unsigned o1.
 Proof.
-  intros D K. rewrite !eval64. intros E1 E2. unfold disjoint in D. apply orb_prop in D as [D|D].
+  intros D K E1 E2. unfold disjoint in D. apply orb_prop in D as [D|D].
   - destruct (aoffset a1) as [[x1 c1]|] eqn:A1; [|discriminate].
     destruct (aoffset a2) as [[x2 c2]|] eqn:A2; [|discriminate].
     destruct (eq_addressing c1 c2); [|discriminate]. destruct (list_eq_dec peq args1 args2); [|discriminate].
     subst c2 args2.
-    destruct (acore_ok _ _ _ _ _ A1 E1) as (v & C1 & V1). destruct (acore_ok _ _ _ _ _ A2 E2) as (v' & C2 & V2).
+    destruct (acore_ok _ _ _ _ _ _ _ _ A1 E1) as (v & C1 & V1). destruct (acore_ok _ _ _ _ _ _ _ _ A2 E2) as (v' & C2 & V2).
     assert (v' = v) by congruence. subst v'.
     destruct (addl_ptr _ _ _ _ V1) as (z & -> & ->). destruct (addl_ptr _ _ _ _ V2) as (z' & Z & ->). inv Z.
     right. rewrite !ofs_unsigned. apply apart_ok; auto.
   - destruct (resolve k a1 args1) as [[p1 x1]|] eqn:R1; [|discriminate].
     destruct (resolve k a2 args2) as [[p2 x2]|] eqn:R2; [|discriminate].
-    assert (P1 := resolve_ok _ _ _ _ _ _ K R1 E1). assert (P2 := resolve_ok _ _ _ _ _ _ K R2 E2).
+    assert (P1 := resolve_ok _ _ _ _ _ _ _ _ K R1 E1). assert (P2 := resolve_ok _ _ _ _ _ _ _ _ K R2 E2).
     destruct p1 as [i|], p2 as [j|]; try discriminate.
     + destruct (Pos.eqb_spec i j) as [->|N].
       * destruct x1 as [x1|]; [|discriminate]. destruct x2 as [x2|]; [|discriminate].

@@ -365,27 +365,84 @@ Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/ver
   axioms and an `Admitted` instance (seen 2026-12-23). The CPU is the ISA's
   semantics, not a processor.
 
+### Comrade and Nymble — Lange & Koch (FPL 2007); Huthmann, Liebig, Oppermann, Koch (ReCoSoC 2013)
+[Comrade](https://www.esa.informatik.tu-darmstadt.de/assets/publications/materials/2007/aisle_fpl07.pdf),
+[Nymble](https://www.esa.informatik.tu-darmstadt.de/assets/publications/materials/2013/02_Hardwaresoftwareco-compilationwiththeNymblesystem.pdf).
+C compilers for a CPU next to an FPGA. **Our upcalls are their "software
+services"**: the accelerator halts and keeps its state, the CPU runs an
+operation or a call for it, and the accelerator goes on. The reasons are ours
+too: rare or unsuitable operations, libraries and the operating system, and a
+program that always runs while it is moved to hardware piece by piece.
+* Nymble marks regions, not only whole functions, shares memory through
+  caches, and pipelines loops. We do none of the three.
+* **What is left as ours:** the proof, and re-entry: neither paper speaks of
+  recursion, or of a service that calls the same accelerator again.
+* Garp's compiler (Callahan, Hauser, Wawrzynek, 2000) leaves the array for the
+  CPU on rare paths, and comes back at the next iteration of the loop.
+
 ### Verified emulation of a missing instruction — Gruetter, Bourgeat, Chlipala (ITP 2024)
 "Verifying Software Emulation of an Unsupported Hardware Instruction",
 doi:10.4230/LIPIcs.ITP.2024.17.
 * A RISC-V machine without a multiplier traps, and a handler computes the
   product. Programs behave as on a machine that has it. In Coq, down to
   machine code.
-* **The closest prior work to our upcalls:** hardware that hands an
+* **The closest verified work to our upcalls:** hardware that hands an
   instruction to software and goes on, proved transparent. There, one
   instruction of a fixed CPU, whose handler is handwritten and runs on that
   same CPU. Here, any RTL instruction of a generated circuit, calls
   included, so the handler can re-enter the circuit.
 
-### Knox and Parfait — Athalye et al. (OSDI 2022, SOSP 2024)
-"Verifying Hardware Security Modules with Information-Preserving Refinement"
-(Athalye, Kaashoek, Zeldovich); "Modular Verification of Secure and
-Leakage-Free Systems" (Athalye, Corrigan-Gibbs, Kaashoek, Tassarotti,
-Zeldovich, doi:10.1145/3694715.3695956).
-* Security modules whose software and processor (Ibex, PicoRV32) are verified
-  together, down to the wires in each cycle: nothing leaks, not by timing
-  either. Parfait compiles the C with CompCert. We say nothing about timing
-  or leaks. Their hardware is fixed and given; there is no generated circuit.
+### Timing that does not depend on secrets
+
+| work | observed | checked on | proof mechanized | same artefact correct | software |
+|---|---|---|---|---|---|
+| [Iodine](https://arxiv.org/abs/1910.03111) (2019), [Xenon](https://doi.org/10.1145/3460120.3484810) (2021) | each cycle: which inputs have reached the outputs | Verilog, to 8468 lines | no; trusts tool, Z3 | no | no |
+| [Clepsydra](https://par.nsf.gov/servlets/purl/10366189) (2017) | timing labels | HDL | no | no | no |
+| [ASSURE](https://par.nsf.gov/servlets/purl/10101295) (2018) | public ports | C, in HLS | no | no | no |
+| [CompCert-CT](https://doi.org/10.1145/3371075) (2020) | branches, addresses | every program | Coq | yes | yes, to assembly |
+| [Knox](https://www.usenix.org/conference/osdi22/presentation/athalye) (2022), [Parfait](https://doi.org/10.1145/3694715.3695956) (2024) | all wires, each cycle | processor and program | in parts | yes | yes |
+| [Granite](https://arxiv.org/abs/2607.27480) (2026) | bus handshake, each cycle | processor; a binary | Rocq | processor only | yes |
+| ours | state, addresses, bus, each cycle | each netlist | Rocq | yes | correct, timing not covered |
+
+**Iodine, Xenon.** Their property is not ours. A computation starts at any
+cycle and has no end. Two runs must have its influence at the outputs in the
+same cycles; values, such as addresses, are not compared. This suits
+pipelines. The user states what is public, and which registers start equal;
+Xenon proposes it (34 rounds for a RISC-V core). The solver can fail on
+good designs. We take leftover registers as secret.
+
+**SecVerilog, Caisson, Sapper**: types or labels for information flow in
+hardware languages. Our checker is of this kind: for each state of the machine,
+a set of registers that are public. What we add is a mechanized proof that it
+is sound, for the netlist, and not the method.
+
+**ASSURE** takes labelled C and removes timing leaks, where we refuse.
+SecVerilog's types check its output.
+
+**Knox, Parfait** are stronger in most ways. Whatever is done to the input
+wires, the outputs could be computed from answers of the specification alone.
+- Theirs: one property for results and timing, a hostile host, the
+  processor's Verilog, start-up code, persistent state, a short specification
+  (ECDSA: 40 lines). Knox includes handwritten SHA accelerators.
+- `ursa_board_ct`: two runs have the same bus trace, but for data, from START
+  to DONE, if the bus and the CPU's polls have the same timing. The CPU is
+  assembly without a clock. The specification is the C program.
+- Ours: circuits made from C; one Rocq theorem for all programs, and a check
+  for each design. Parfait verifies each program on each processor by SMT (up
+  to 100 hours), and joins its F\*, Rosette and Coq parts on paper.
+
+**Granite** proves in one theorem that a Salsa20 binary has no timing leak on
+a pipelined core with branch prediction, without cache.
+
+**New here**, as far as we found: a proved checker for circuits that a proved
+compiler makes from C, with correctness of the same system. Neither the
+property nor checking circuits made from C is new.
+
+**Read** in full, without appendices: Iodine, Xenon, ASSURE, Knox, Parfait,
+Granite, CSF 2018, contracts. In part: Clepsydra, LeaVe. CompCert-CT: only
+[slides](https://wp.doc.ic.ac.uk/vetss/wp-content/uploads/sites/122/2019/10/Blazy-Formal-Verification-of-a-Constant-Time.pdf)
+and abstract. Compilers and processors:
+[constant-time.md](constant-time.md#related-work).
 
 ### Correct hardware/software partitioning by algebra
 * Silva, Sampaio & Barros, "A Constructive Approach to Hardware/Software

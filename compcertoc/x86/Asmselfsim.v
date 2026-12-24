@@ -624,6 +624,46 @@ Qed.
 
 End EXT.
 
+(** One step, for a module entered with any memory: a more defined state
+    does the same (used by ursa/theories-oc/UrsaWords.v). *)
+Lemma asm_step_le prog se nb rs1 m1 l t s1' rs2 m2:
+  step nb (Genv.globalenv se prog) (State rs1 m1 l) t s1' ->
+  (forall r, Val.lessdef (rs1 r) (rs2 r)) -> Mem.extends m1 m2 ->
+  exists rs1' m1' l' rs2' m2', s1' = State rs1' m1' l' /\
+    step nb (Genv.globalenv se prog) (State rs2 m2 l) t (State rs2' m2' l') /\
+    (forall r, Val.lessdef (rs1' r) (rs2' r)) /\ Mem.extends m1' m2'.
+Proof.
+  intros ST RS ME.
+  set (w := extw m1 m2 ME).
+  assert (NB: init_nb_match ext w nb nb).
+  { intros v1 v2 V. unfold inner_sp. apply val_inject_id in V. inv V; [destruct v2; constructor; reflexivity | constructor]. }
+  assert (RI: regset_inject ext w rs1 rs2) by (intros r; apply val_inject_id; apply RS).
+  inv ST; match goal with P: rs1 PC = _ |- _ => pose proof (regset_lessdef_ptr _ _ _ _ _ RS P) as PC2 end.
+  - (* an instruction *)
+    assert (RI': regset_inject' ext w rs1 rs2).
+    { intros r. split; [intros _; exact (RI r)|]. intros ->. match goal with P: rs1 PC = _ |- _ => rewrite P end. rewrite PC2. constructor. reflexivity. }
+    pose proof (exec_instr_match ext w nb nb NB (Genv.globalenv se prog) (Genv.globalenv se prog) (Genv.match_stbls_id _) f i rs1 rs2 RI' m1 m2 (ext_match_mem_intro _ _ ME)) as (w' & _ & OM).
+    rewrite EXEC in OM. inversion OM as [x y RS' u v MM' l1 l2 EQ|]; subst. inv MM'.
+    eexists _, _, _, _, _. split; [reflexivity|]. split; [eapply exec_step_internal; eauto; symmetry; eassumption|].
+    split; [intros r; apply val_inject_id; exact (RS' r) | assumption].
+  - (* a builtin *)
+    exploit (eval_builtin_args_rel ext w); [exact (Genv.match_stbls_id _) | exact RI | exact (RI RSP) | exact (ext_match_mem_intro _ _ ME) | eassumption |].
+    intros (vargs' & EV2 & VL). apply val_inject_list_lessdef in VL.
+    exploit external_call_mem_extends; [eassumption | exact ME | exact VL |]. intros (res' & m3 & CALL2 & V & ME2 & _ & _).
+    eexists _, _, _, _, _. split; [reflexivity|]. split; [eapply exec_step_builtin; eauto|]. split; [|exact ME2].
+    intros r. apply val_inject_id. refine (_ r : Val.inject (mi ext w) _ _).
+    apply nextinstr_nf_inject. apply set_res_inject; [apply val_inject_id; exact V | apply undef_regs_inject; exact RI].
+  - (* a runtime function *)
+    exploit (extcall_arguments_inject ext w); [exact RI | exact (ext_match_mem_intro _ _ ME) | eassumption |].
+    intros (vargs' & EV2 & VL). apply val_inject_list_lessdef in VL.
+    exploit external_call_mem_extends; [eassumption | exact ME | exact VL |]. intros (res' & m3 & CALL2 & V & ME2 & _ & _).
+    assert (SP2: rs2 RSP = rs1 RSP).
+    { pose proof (RS RSP) as X. unfold inner_sp in ISP. destruct (rs1 RSP); try discriminate. inv X. auto. }
+    eexists _, _, _, _, _. split; [reflexivity|]. split; [eapply exec_step_external; eauto; rewrite SP2; exact ISP|]. split; [|exact ME2].
+    intros r. apply val_inject_id. refine (_ r : Val.inject (mi ext w) _ _).
+    apply set_inject; [exact (RI RA)|]. apply set_pair_inject; [apply val_inject_id; exact V | apply under_caller_save_regs_inject; exact RI].
+Qed.
+
 Theorem Asm_ext_selfsim prog :
   GS.forward_simulation (asm_ext) (Asm.semantics prog) (Asm.semantics prog).
 Proof.

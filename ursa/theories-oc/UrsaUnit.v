@@ -25,7 +25,7 @@ Require Import RTLtoKIR.
 Require Import RTLtoKIRproof.
 Require Import HWStub.
 Require Import UrsaDevice.
-Require Import UrsaCircuit.
+Require Import UrsaCircuit HWArchproof.
 
 Local Open Scope Z_scope.
 

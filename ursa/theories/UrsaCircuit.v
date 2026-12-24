@@ -28,6 +28,10 @@ Require Import RTLtoKIRproof.
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
 
+(** The global environment in which hardware operations are evaluated:
+    the translated operations never refer to globals. *)
+Notation empty_ge := (Genv.empty_genv fundef unit nil) (only parsing).
+
 (** Pointers are 64 bits wide.  True by definition on x86-64 and AArch64,
     where the instance is found by itself; on RISC-V, [Archi.ptr64] is a
     parameter (set by [configure]), and the theorems below assume it. *)

@@ -12,6 +12,8 @@ Require Import ValueAnalysis Invariant.
 Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice UrsaCircuit UrsaUnit.
 Require Import UrsaSplitproof UrsaLayer2 UrsaLayer3 UrsaVRel UrsaKAsm.
 Require Asm.
+Require Import PregClass.
+Require Conventions2.
 
 Require Import UrsaAdapter UrsaDeviceLift.
 
@@ -67,8 +69,8 @@ Local Transparent Archi.ptr64.
 
 Lemma loc_result_one sg: exists r, loc_result sg = One r /\ is_callee_save r = false.
 Proof.
-  unfold loc_result. change Archi.ptr64 with true. cbn iota. unfold loc_result_64.
-  destruct (proj_sig_res sg); eexists; split; reflexivity.
+  destruct (Conventions2.loc_result_always_one sg) as [r E]. exists r. split; auto.
+  pose proof (loc_result_caller_save sg) as C. rewrite E in C. exact C.
 Qed.
 
 Lemma asm_ret_res sg v rs:
@@ -153,7 +155,7 @@ Proof.
   split; [exact SYM2|].
   rewrite wj_eq. cbn [cq_args cq_sg cq_mem cr_retval cr_mem].
   split.
-  { unfold asm_args. apply args_inject_lessdef with (ls := make_locset_rs rs tm (rs (Asm.IR Asm.RSP))).
+  { unfold asm_args. apply args_inject_lessdef with (ls := make_locset_rs rs tm (rs preg_sp)).
     - exact H4.
     - intros l. apply make_locset_rs_lessdef; auto. }
   split. { eapply Mem.inject_extends_compose; eauto. }
@@ -315,14 +317,15 @@ Proof.
     apply inject_list_ints2 in ARGS.
     edestruct (answer_sim base designs OK se2 d2
                  (cq (Vptr b2 Ptrofs.zero) (mmio_read_sig k0) (Vint u :: Vint i :: nil) m2)
-                 (cr (vread (d2 u) (Int.unsigned i)) m2) d2 k) as (k' & KA & KR').
+                 (cr (typed_as (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i))) m2) d2 k) as (k' & KA & KR').
     { econstructor; eauto. rewrite <- (vready_inject _ _ _ (DI u)). auto. }
     { exact KR. }
-    exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2), k'.
+    exists (asm_ret (mmio_read_sig k0) (typed_as (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i))) rs2, m2), k'.
     split; [|split].
     + eapply kanswer_asm_read; eauto. unfold cview. rewrite ARGS. exact KA.
     + exists d2; auto.
-    + apply REP; auto. exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)).
+    + apply REP; auto. apply typed_as_inject; [exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)) |].
+      first [assumption | match goal with X: true = true -> _ |- _ => exact (X eq_refl) end].
   - match goal with S: Genv.find_symbol se1 (mmio_write_ident ?kk) = Some ?b |- _ =>
       rename S into S1; rename kk into k0 end.
     edestruct cc_compcert_call as (b2 & rs2 & m2 & -> & PC2 & S2 & ARGS & MI & REP); eauto; [reflexivity|].

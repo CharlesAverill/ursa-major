@@ -36,6 +36,12 @@ type design = {
   fpuports: int list list;
   storeports: int list list;      (* extra store ports: req addr data size (HWFast.sport_of 1, 2, ...) *)        (* FPU ports: req op a b res resp (HWFast.fport_of 0, 1, ...) *)
   regions: (string * int * int * int) list;  (* on-chip memories: kind (frame|rom), base register, offset, size *)       (* extra load ports: req addr size data resp (HWFast.lport_of 1, 2, ...) *)
+  params: int list;               (* the registers of the parameters, in order *)
+  fast: bool;                     (* made with -fhw-fast *)
+  bases: int list;                (* those that the CPU sets to addresses of the frame and of globals *)
+  names: string list;             (* the names of the parameters *)
+  decls: string list;             (* and their declarations, with the types *)
+  services: (int * string * int list list * string) list;  (* upcalls: node, kind, registers (PrintKIR.service), callee *)
   rule: S.t;
 }
 
@@ -46,7 +52,7 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; port = []; upcalls = []; stores = [];
-                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; rule = S.List [] } in
+                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; params = []; fast = false; bases = []; names = []; decls = []; services = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -54,6 +60,14 @@ let parse_design (s: S.t) : design =
           | S.List [S.Atom "entry"; n] -> d := { !d with entry = int_of n }
           | S.List (S.Atom "regs" :: rs) -> d := { !d with regs = List.map int_of rs }
           | S.List (S.Atom "port" :: rs) -> d := { !d with port = List.map int_of rs }
+          | S.List (S.Atom "params" :: rs) -> d := { !d with params = List.map int_of rs }
+          | S.List (S.Atom "param-names" :: l) -> d := { !d with names = List.map atom l }
+          | S.List (S.Atom "param-decls" :: l) -> d := { !d with decls = List.map atom l }
+          | S.List (S.Atom "service" :: n :: k :: rest) ->
+              let l = List.filter_map (function S.List rs -> Some (List.map int_of rs) | S.Atom _ -> None) rest
+              and g = List.filter_map (function S.Atom g -> Some g | S.List _ -> None) rest in
+              d := { !d with services = (int_of n, atom k, l, String.concat "" g) :: !d.services }
+          | S.List (S.Atom "bases" :: rs) -> d := { !d with fast = true; bases = List.map int_of rs }
           | S.List (S.Atom "upcalls" :: rs) -> d := { !d with upcalls = List.map int_of rs }
           | S.List [S.Atom "store"; n; z; r; s] ->
               d := { !d with stores = (int_of n, int_of z, int_of r, int_of s) :: !d.stores }
@@ -209,6 +223,8 @@ let rec int_of_pos : K.positive -> int = function
 let package ?(port=false) d : (unit, char list, unit, unit, int, K.z) Cuttlebone.Extr.koika_package_t =
   let kd = kdesign_of d in
   if port && not (K.bus_ok kd) then fail "%s: the design cannot have a bus port (UrsaBusNet.bus_ok)" d.name;
+  if port && not (K.port_ok kd) then fail "%s: a register of the bus port has an index of more than 16 bits (UrsaReqs.port_ok)" d.name;
+  if port && not (K.reqs_ok kd) then fail "%s: a load that the adapter cannot make (UrsaReqs.reqs_ok)" d.name;
   let kd = if port then K.bus_design kd else kd in
   if not (K.kd_wf kd) then fail "%s: the design is not well-sized (KIRwf.kd_wf)" d.name;
   match K.kpackage (coq_string (modname d)) kd with
@@ -727,13 +743,49 @@ static const char* ursa_status_name(std::uint64_t s) {
       p "extern \"C\" unsigned long long ursa_fpu_dpi(int op, unsigned long long a, unsigned long long b) { return ursa_fpu(\"fpu\", op, a, b); }\n";
       List.iter (fun d -> bus_unit_verilated buf dir d) ds
 
+(* ---------- constant time (ct.ml) ---------- *)
+
+(* the registers that the CPU sets to addresses of globals: name, register,
+   offset (from the text of the instruction, PrintRTL) *)
+let globals_of (d: design) =
+  let re = Str.regexp "[^x]*x\\([0-9]+\\) = &?\\([A-Za-z_$][A-Za-z0-9_$.]*\\)\\( [+] \\(-?[0-9]+\\)\\)?" in
+  List.filter_map (fun (_, s) ->
+      if Str.string_match re s 0 then
+        let r = int_of_string (Str.matched_group 1 s) and g = Str.matched_group 2 s in
+        let o = try int_of_string (Str.matched_group 4 s) with Not_found -> 0 in
+        if List.mem r d.bases && g <> "stack" then Some (g, r, o) else None
+      else None) d.descs
+
+let constant_time specs (ds: design list) =
+  let fail m = fail "%s" m in
+  try
+  List.iter (fun s ->
+      let sp = Ct.parse_spec s in
+      match List.filter (fun d -> d.name = sp.Ct.fn) ds with
+      | [] -> fail (Printf.sprintf "-constant-time: there is no unit %s" sp.Ct.fn)
+      | l ->
+          List.iter (fun d ->
+              if d.memport <> [] then fail (Printf.sprintf "%s: constant time: not for the old memory ports (-fhw-memport)" d.name);
+              let chunk = function 1 -> K.Mint8unsigned | 2 -> K.Mint16unsigned | 4 -> K.Mint32 | _ -> K.Mint64 in
+              let kd = { (kdesign_of d) with K.kd_stores =
+                List.map (fun (n, z, r, s) -> (pos_of_int n, ((chunk z, pos_of_int r), pos_of_int s))) d.stores } in
+              List.iter print_endline (Ct.describe_public ~names:d.names ~decls:d.decls ~arity:(List.length d.params) sp);
+              match Ct.check kd ~pos:pos_of_int ~params:d.params ~names:d.names ~bases:d.bases ~globals:(globals_of d) ~services:d.services sp with
+              | Ok m -> Printf.printf "%s: %s\n%!" d.name m
+              | Error m -> fail (Printf.sprintf "%s: constant time: rejected: %s" d.name m)) l)
+    specs
+  with Ct.Bad m -> fail m
+
 (* ---------- main ---------- *)
 
 let () =
-  let input = ref "" and outdir = ref "" and verilog = ref true in
+  let input = ref "" and outdir = ref "" and verilog = ref true
+  and ct = ref [] and reread = ref (Sys.getenv_opt "URSA_REREAD" <> Some "0") in
   Arg.parse
     [ "-o", Arg.Set_string outdir, "DIR output directory";
-      "-no-verilog", Arg.Clear verilog, " do not generate Verilog" ]
+      "-no-verilog", Arg.Clear verilog, " do not generate Verilog";
+      "-constant-time", Arg.String (fun s -> ct := s :: !ct), "FUNC[:public=x,y,...][:mem=x+k,...][:result=g,...][:release=g,...][:keep][:with-calls] check that the cycles and the addresses of a unit, and what it gives to the CPU, depend on these parameters only (docs/constant-time.md)";
+      "-no-reread", Arg.Clear reread, " the board wrapper goes on under the same read of the CPU after a store of a unit: fewer reads, not covered by ursa_board (board.ml; also URSA_REREAD=0)" ]
     (fun s -> input := s) "ursa-hwgen prog.kir -o DIR";
   if !input = "" || !outdir = "" then fail "usage: ursa-hwgen prog.kir -o DIR";
   let text = In_channel.with_open_text !input In_channel.input_all in
@@ -743,6 +795,7 @@ let () =
   if Sys.getenv_opt "URSA_HWGEN_STATS" <> None then
     List.iter (fun d ->
         Printf.eprintf "ursa-hwgen: %s: %d registers\n" d.name (List.length d.regs)) designs;
+  constant_time (List.rev !ct) designs;
   (try Sys.mkdir !outdir 0o755 with Sys_error _ -> ());
   List.iter (fun d ->
       let kp = package d in
@@ -753,10 +806,10 @@ let () =
           (Cuttlebone.Graphs.graph_of_verilog_package (package ~port d) verilog_package);
       (* the unit with its board wrapper (not for the old memory ports) *)
       if !verilog && d.memport = [] then begin
-        let m = modname d in
+        let m = modname d and kd = kdesign_of d in
         let text = In_channel.with_open_text (Filename.concat !outdir (m ^ ".v")) In_channel.input_all in
         Out_channel.with_open_text (Filename.concat !outdir (m ^ "_top.v")) (fun oc ->
-            output_string oc (Board.top ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg (kdesign_of d))) ~stores:d.stores text))
+            output_string oc (Board.top ~reread:!reread ~fast:d.fast ~single:(K.single_ok kd) ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg kd)) ~stores:d.stores text))
       end)
     designs;
   let verilated =

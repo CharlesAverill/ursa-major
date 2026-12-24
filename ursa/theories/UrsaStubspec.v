@@ -565,7 +565,7 @@ Proof.
   injection H; intros <-.
   exists env, live. split; [apply type_function_correct; auto|].
   split; auto. split; auto. split.
-  { intros r IN. rewrite forallb_forall in R. apply R in IN. apply Pos.leb_le in IN. auto. }
+  { intros r IN. rewrite forallb_forall in R. apply R in IN. apply andb_prop in IN. destruct IN as [IN _]. apply Pos.leb_le in IN. auto. }
   split; [reflexivity|]. split; [reflexivity|]. split; [reflexivity|].
   exact (stub_code_shape (stub_params id f env) f live upcalls _ _ _ S
            (fun n _ => PTree.gempty instruction n)).

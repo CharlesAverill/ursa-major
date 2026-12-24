@@ -26,6 +26,7 @@ Require Import ValueAnalysis Invariant.
 Require Import KIR KIRwf RTLtoKIR RTLtoKIRproof HWStub UrsaCompiler UrsaDevice UrsaCircuit UrsaUnit.
 Require Import UrsaSplitproof UrsaLayer2 UrsaLayer3 UrsaVRel.
 Require Asm.
+Require Import PregClass.
 
 Require Import UrsaAdapter.
 
@@ -36,12 +37,12 @@ Local Open Scope Z_scope.
 (** The arguments of a call with signature [sg], where the calling
     convention places them (as in CompCertOC's [cc_c_asm]). *)
 Definition asm_args (sg: signature) (rs: Asm.regset) (m: mem) : list val :=
-  List.map (fun p => Locmap.getpair p (make_locset_rs rs m (rs (Asm.IR Asm.RSP)))) (loc_arguments sg).
+  List.map (fun p => Locmap.getpair p (make_locset_rs rs m (rs preg_sp))) (loc_arguments sg).
 
 (** The reply: the result in the result register, back to the return
     address. *)
 Definition asm_ret (sg: signature) (v: val) (rs: Asm.regset) : Asm.regset :=
-  Asm.Pregmap.set Asm.PC (rs Asm.RA) (Asm.set_pair (map_rpair Asm.preg_of (loc_result sg)) v rs).
+  Asm.Pregmap.set Asm.PC (rs preg_ra) (Asm.set_pair (map_rpair Asm.preg_of (loc_result sg)) v rs).
 
 (** The C view of an assembly MMIO call to the function at [b] with
     signature [sg]. *)

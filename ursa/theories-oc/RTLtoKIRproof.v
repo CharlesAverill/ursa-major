@@ -267,36 +267,6 @@ Proof. intros. unfold c32. cbn [eval_kexpr]. rewrite int_unsigned_mask_32. auto.
 Lemma eval_c64: forall width_of st n, eval_kexpr width_of st (c64 n) = (64%nat, Int64.unsigned n).
 Proof. intros. unfold c64. cbn [eval_kexpr]. rewrite int64_unsigned_mask_64. auto. Qed.
 
-Theorem tr_condition_correct_int:
-  forall width_of cond args e (rs: regset) st m b,
-  pseudo_64 width_of ->
-  tr_condition cond args = Some e ->
-  (forall r, In r args -> int_encodes rs#r (st (KRpseudo r))) ->
-  eval_condition cond rs##args m = Some b ->
-  snd (eval_kexpr width_of st e) = bit b.
-Proof.
-  intros until b; intros W TR ENC EV.
-  destruct cond; simpl in TR;
-  (destruct args as [|a1 [|a2 [|a3 args]]]; try discriminate; inv TR);
-  simpl in EV;
-  pose proof (ENC a1 (or_introl eq_refl)) as H1; unfold int_encodes in H1;
-  try (pose proof (ENC a2 (or_intror (or_introl eq_refl))) as H2; unfold int_encodes in H2);
-  destruct (rs#a1); try contradiction;
-  try (destruct (rs#a2); try contradiction);
-  simpl in EV; try discriminate; inv EV;
-  rewrite ?tr_cmp_kcmp; cbn [eval_kexpr].
-  (* 32-bit register-register *)
-  all: try (rewrite (eval_lo32_int _ _ a1 _ W H1)); try (rewrite (eval_lo32_int _ _ a2 _ W H2)).
-  all: try (rewrite (eval_rd_long _ _ a1 _ W H1)); try (rewrite (eval_rd_long _ _ a2 _ W H2)).
-  all: rewrite ?eval_c32, ?eval_c64.
-  all: first [ apply cmp_signed_32 | apply cmp_signed_64 | apply cmp_unsigned_32
-             | apply cmp_unsigned_64 | idtac ].
-  all: simpl; unfold bool_val, bit, Int.eq, Int.zero; simpl.
-  all: rewrite H1, Z.shiftr_0_r, !int_unsigned_mask_32; unfold Int.and;
-       rewrite !Int.unsigned_repr_eq; unfold mask;
-       change (two_power_nat 32) with Int.modulus; cmp_cases.
-Qed.
-
 (** * Write-once: the generated rule never aborts *)
 
 (** Registers written by an action along every path. *)

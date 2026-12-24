@@ -19,7 +19,7 @@ Require Import Integers AST Linking.
 Require Import Values Memory Separation Events Globalenvs Smallstep.
 Require Import CallconvBig Injp.
 Require Import LTL Op Locations Linear Mach.
-Require Import Bounds Conventions Stacklayout Lineartyping.
+Require Import Bounds Conventions Conventions2 Stacklayout Lineartyping.
 Require Import Stacking.
 Require Import LanguageInterface Invariant cklr.Inject cklr.InjectFootprint.
 
@@ -1196,7 +1196,8 @@ Local Opaque mreg_type.
     eapply existsb_exists. exists r0. split. auto. eauto. congruence.
   }
   rewrite sep_swap in SEP.
-  exploit (IHl (pos1 + sz) rs1 m1); eauto. intros. rewrite RSS. eauto. right. auto.
+  assert (RSS1: forall r0, In r0 l -> rs0 r0 = rs1 r0) by (intros r0 I0; rewrite RSS by (right; exact I0); auto).
+  exploit (IHl (pos1 + sz) rs1 m1); eauto.
   intros (rs2 & m2 & A & B & C & D & E & F & G).
   exists rs2, m2.
   split. eapply star_left; eauto. constructor. exact STORE. auto. traceEq.
@@ -1204,8 +1205,8 @@ Local Opaque mreg_type.
   split. intros. apply C. unfold store_stack in STORE; eapply Mem.perm_store_1; eauto using Mem.storev_store.
   split.  eauto. split. 
   assert (agree_unused_rs rs1 rs). unfold rs1.
-  eapply agree_unused_rs_undef_regs; eauto. red. intros. eauto.
-  eapply  destroyed_by_setstack_caller_save.
+  apply (agree_unused_rs_undef_regs rs (destroyed_by_setstack ty) rs).
+  red. intros. eauto. eapply destroyed_by_setstack_caller_save.
   red. intros. rewrite E; eauto. split.
   erewrite Mem.support_storev. 2: eauto. auto.
   eapply Mem.unchanged_on_trans; eauto. eapply Mem.store_unchanged_on.
@@ -2457,6 +2458,9 @@ Inductive match_states: injp_world -> Linear.state -> Mach.state -> Prop :=
       match_states wp (Linear.Returnstate cs ls m)
                   (Mach.Returnstate cs' rs m').
 
+Local Opaque destroyed_by_op destroyed_by_load destroyed_by_store destroyed_by_cond
+  destroyed_by_jumptable destroyed_by_setstack.
+
 Theorem transf_step_correct:
   forall s1 wp t s2, Linear.step ge s1 t s2 ->
   forall (WTS: wt_state prog se s1) s1' (MS: match_states wp s1 s1'),
@@ -2548,8 +2552,8 @@ Proof.
     econstructor. eexact STORE. eauto.
   econstructor. eauto. eauto. eauto. eauto.
   apply agree_regs_set_slot. apply agree_regs_undef_regs. auto.
-  eapply agree_unused_rs_undef_regs; eauto.
-  apply destroyed_by_setstack_caller_save.
+  eapply agree_unused_rs_undef_regs with (regs := destroyed_by_setstack ty);
+    [eauto | apply destroyed_by_setstack_caller_save].
   apply agree_locs_set_slot. apply agree_locs_undef_locs. auto. apply destroyed_by_setstack_caller_save. auto.
   eauto. eauto. auto.
   eauto with coqlib. eauto.
@@ -2613,14 +2617,19 @@ Proof.
   eapply Mem.inject_nothread_inv. split. apply SEP. eauto.
   assert (ACCTL: injp_acc_tl (injpw j m m'0 Hm) (injpw j m' m1' Hm')).
   eapply injp_acc_tl_storev. apply H0. apply C. eauto.
+  assert (AGREGS1: agree_regs j (LTL.undef_regs (destroyed_by_store chunk addr) rs)
+            (undef_regs (destroyed_by_store (simplify_store chunk) (transl_addr (make_env (function_bounds f)) addr)) rs0)).
+  { rewrite transl_destroyed_by_store, simplify_store_destroyed. apply agree_regs_undef_regs; auto. }
+  assert (AGLOCST1: agree_unused_rs f
+            (undef_regs (destroyed_by_store (simplify_store chunk) (transl_addr (make_env (function_bounds f)) addr)) rs0) (parent_rs lrs)).
+  { apply agree_unused_rs_undef_regs; auto. all: apply destroyed_by_store_caller_save. }
+  assert (AGLOCS1: agree_locs f (LTL.undef_regs (destroyed_by_store chunk addr) rs) (parent_locset s)).
+  { apply agree_locs_undef_locs; auto. all: apply destroyed_by_store_caller_save. }
   econstructor; split.
   apply plus_one. econstructor; eauto using simplify_store_correct.
   econstructor; eauto.
   rewrite <- (Mem.support_storev _ _ _ _ _ H0). eauto.
-  rewrite transl_destroyed_by_store, simplify_store_destroyed. apply agree_regs_undef_regs; auto.
-  apply agree_unused_rs_undef_regs; auto. apply destroyed_by_store_caller_save.
-  apply agree_locs_undef_locs. auto. apply destroyed_by_store_caller_save.
-  auto. eauto with coqlib.
+  eauto with coqlib.
   rewrite globalenv_support in SEP.
   eapply frame_undef_regs; eauto.
   rewrite <- (Mem.support_storev _ _ _ _ _ H0). eauto.
@@ -2908,7 +2917,7 @@ Proof.
   auto.
   intros. 
   transitivity ((undef_caller_save_regs rs) r).
-  generalize (CallConv.loc_result_always_one (ef_sig ef)).
+  generalize (Conventions2.loc_result_always_one (ef_sig ef)).
   intros [r0 Hr]. rewrite Hr. simpl. rewrite Regmap.gso. reflexivity.
   generalize (loc_result_caller_save (ef_sig ef)).
   intro Hcs. rewrite Hr in Hcs. simpl in Hcs. congruence.

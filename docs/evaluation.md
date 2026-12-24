@@ -28,11 +28,10 @@ Two precise points:
   designed to show that progression (§6), so it is informative also where
   the hypothesis fails.
 
-**The evaluation and the theorems are about different CPUs.** The boards
-below have ARM or RISC-V cores, and the end-to-end theorems are for x86-64.
-So what is measured on a board, or estimated for one, says something about
-the generated circuits and their interface, and nothing about a verified
-system: no platform here has both.
+**What the theorems say about these boards.** The boards below have ARM or
+RISC-V cores. The end-to-end theorems are for x86-64 and AArch64, and the
+compiler for AArch64 is extracted from the proof ([arm.md](arm.md)). The
+theorems don't cover a board's bus and memory order, nor RISC-V.
 
 ## 2. Boards
 
@@ -40,9 +39,9 @@ Ursa Major's split happens at CompCert's RTL. That is after instruction
 selection, so the operations a unit has to implement are those of the CPU
 (`ursa/arch/<cpu>/HWArch.v`), but before register allocation. The CPU side
 can be any CompCert target for which that file is written, with the plain
-CompCert build (`compcert/`). The end-to-end theorems are for x86-64 only; for
-AArch64 and RV64 the units and the split are proved, and the CPU's back
-end next to them is not ([correctness.md](correctness.md)). A board needs: a hard CPU
+CompCert build (`compcert/`). The end-to-end theorems are for x86-64 and AArch64, on CompCertOC; for RV64
+the units and the split are proved, and the CPU's back end next to them is
+not ([correctness.md](correctness.md)). A board needs: a hard CPU
 that CompCert targets, FPGA fabric on the same chip (MMIO latency of tens
 of cycles, not the ≈1 µs of PCIe), Linux or bare-metal support, and a way
 to measure power.
@@ -192,3 +191,55 @@ E_sw  ≈ T_sw × P_cpu_active
 This model tells, for each corpus kernel, how far HW-v0 is from break-even
 and which optimization closes the gap. It is the quantitative bridge from
 the fuzzing campaign to the hot-path analysis in roadmap.md.
+
+## 8. How often a unit needs the CPU (2026-12-23)
+
+A unit stops for what it can't do, and the CPU does it (an upcall). An HLS
+compiler without that has to inline it or refuse the function. How often does
+it matter? `ursa/perf/fallback.py` counts, on the fuzzing corpora and
+OpenSSL's libcrypto: 1573 distinct functions, each compiled alone as
+hardware. `main` and variadic functions are not among them. Results:
+`ursa/perf/results/fallback-2026-12-23.json`.
+
+**By function.** Functions that run in hardware completely:
+
+| setting | functions |
+|---|---|
+| default | 93 (6%) |
+| `-fhw-fast` | 587 (37%) |
+| `-fhw-fast -fhw-inline -fhw-inline-loops` | 750 (48%) |
+| if every call to a function with known source were inlined | 975 (62%) |
+
+What the other 598 (38%) need, by the strongest reason:
+
+| | functions |
+|---|---|
+| input and output, `exit`, time | 118 |
+| function pointers, recursion, variadic calls | 87 |
+| `malloc`, `free` | 18 |
+| volatile accesses and builtins | 198 |
+| operations that our units don't have (some comparisons and divisions) | 126 |
+| library functions that only compute (`memcpy`, `strlen`, `sin`) | 51 |
+
+The first three rows, 223 functions (14%), need software. The last two are
+work that a better compiler, or the library's source, would save.
+
+**Vericert** accepts 118 of the 1573 (7%), half of them with at most 5 RTL
+instructions. All of them are among the 975. Its first error is mostly an
+address that it doesn't support (655) and only for 108 functions a call. So
+most of the difference is not the fallback, but memory shared with the
+program and operations. It is also not what Vericert is for: it takes whole
+programs whose arrays are local.
+
+**By call.** 209 functions of 31 programs that their tests call, in 627 runs of
+the Cuttlesim models, all with the right output. With inlining:
+
+| | functions |
+|---|---|
+| no call makes an upcall | 106 |
+| some calls do | 7 |
+| every call does | 96 |
+
+So the fallback is rarely a rare path here: a function that needs the CPU
+needs it in nearly every call (a median of 16 upcalls per call by default,
+and 1 with `-fhw-fast`). It makes the function correct, not fast.

@@ -641,18 +641,26 @@ Definition make_normalization (t: type) (a: expr) :=
   | _ => a
   end.
 
+(** CompCert asks [return_value_needs_normalization] here, which is false for
+    Apple's ABI on AArch64.  The meaning of a call ([Cop.foreign_result]) is
+    the same for every ABI, so results are normalized for all of them. *)
+
+Definition small_result (t: type) : bool :=
+  match t with
+  | Tint (IBool | I8 | I16) _ _ => true
+  | _ => false
+  end.
+
 Definition make_funcall (x: option ident) (tres: type) (sg: signature)
                       (fn: expr) (args: list expr): stmt :=
-  Scall x sg fn args.
-(*
-  match x, return_value_needs_normalization sg.(sig_res) with
+  match x, small_result tres with
   | Some id, true =>
       Sseq (Scall x sg fn args)
            (Sset id (make_normalization tres (Evar id)))
   | _, _ =>
       Scall x sg fn args
   end.
-*)
+
 (** * Translation of statements *)
 
 (** [transl_statement nbrk ncnt s] returns a Csharpminor statement

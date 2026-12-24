@@ -192,20 +192,31 @@ Proof. intros H. rewrite <- !kcyc_ncyc. apply kcyc_noext. exact H. Qed.
 From compcert Require Import Maps AST Integers Op Registers RTL.
 From compcert.ursa Require Import HWArch HWBase RTLtoKIR.
 
+(** The translation of an operation is not unfolded by name here: its parts
+    depend on the CPU (HWArch.v). *)
+Ltac no_ext :=
+  cbn;
+  repeat (match goal with
+          | |- context [match ?x with _ => _ end] => destruct x
+          | |- context [hasext (?f ?s _ _)] => is_var s; destruct s   (* a shift, an extension *)
+          end; cbn);
+  repeat match goal with E: hasext _ = false |- _ => rewrite E; clear E end; reflexivity.
+
 Lemma tr_condition_noext c args e: tr_condition c args = Some e -> hasext e = false.
 Proof.
   unfold tr_condition. intros H.
   repeat match type of H with match ?x with _ => _ end = _ => destruct x; try discriminate end;
-    inv H; unfold tr_cmp; cbn; repeat match goal with |- context [match ?x with _ => _ end] => destruct x end; reflexivity.
+    inv H; unfold tr_cmp; first [reflexivity | no_ext].
 Qed.
 
 Lemma tr_operation_noext op args e: tr_operation op args = Some e -> hasext e = false.
 Proof.
-  unfold tr_operation, tr_addressing32, tr_addressing64. intros H.
-  destruct op; repeat match type of H with
+  unfold tr_operation. intros H.
+  destruct op; try match type of H with ?f ?a args = Some _ => unfold f in H end;
+    repeat match type of H with
     | match tr_condition ?c ?l with _ => _ end = _ => destruct (tr_condition c l) eqn:TC; [apply tr_condition_noext in TC|discriminate]
     | match ?x with _ => _ end = _ => destruct x; try discriminate
-    end; inv H; try reflexivity; cbn [hasext z64 rd]; rewrite ?TC; reflexivity.
+    end; inv H; first [reflexivity | no_ext].
 Qed.
 
 Lemma jumptable_noext pcw idx tbl: hasext idx = false -> forall i, hasext (jumptable pcw idx tbl i) = false.

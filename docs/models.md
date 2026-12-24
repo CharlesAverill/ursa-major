@@ -15,14 +15,17 @@ It has one CPU, one thread, and one unit for each hardware function.
 
 | part | what it is |
 |---|---|
-| CPU | a state of CompCert's x86-64 assembly semantics: registers that hold CompCert values, and memory made of blocks |
+| CPU | a state of CompCert's assembly semantics, of x86-64 or AArch64 ([arm.md](arm.md)): registers that hold CompCert values, and memory made of blocks |
 | units | for each unit, the registers of its netlist, with those of its bus port (`pdev`) |
-| record | for each unit, its registers when the CPU last dealt with it: as bits, and as the CompCert values that the bits stand for (`gdev`) |
+| record | for the proofs only: each unit's registers when the CPU last dealt with it, as bits and as the values that they stand for (`gdev`) |
 
-The record is not hardware. It is there because the assembly semantics
-works on values and a circuit on bits, and the bits of a pointer are also
-those of an integer. When the CPU reads a register, the record says which
-value it gets. The bits that the port shows must encode that value.
+The record is not hardware. CompCert's assembly semantics works on values
+and a circuit on bits, and the bits of a pointer are also those of an
+integer. `words` ([UrsaWords.v](../ursa/theories-oc/UrsaWords.v)) is the same
+system without it: its state is the CPU and the netlists. A read decodes
+the latched bits, and a strategy says of a 64-bit word whether it is a number
+or an address, and of which block. `ursa_words` says of it what
+`ursa_hardware` and `ursa_hardware_endless` say of `hardware`.
 
 **A step** (`hstep`) is one of these:
 
@@ -43,7 +46,11 @@ output of Kôika's verified compiler for the design with its port.
 
 Memory blocks have addresses, given by a map `base`, because the circuits
 compute on addresses. A step that adds a block needs room for it at its
-address (`placed`). If there is none, the run stops there.
+address (`placed`). If there is none, the run stops there. Blocks that are
+no longer in use don't need theirs, so `base` can be where the linker, the stack
+pointer and `malloc` put them. For a given run there is a `base` with room
+for all its blocks, if what is in use at a time is bounded (`room_in_use`,
+[UrsaRoom.v](../ursa/theories-oc/UrsaRoom.v)).
 
 At the start, `main` is called in the initial memory, and every unit is in
 its reset state.
@@ -113,6 +120,8 @@ others. In particular they don't use `device_lift` or `kproduct_asm`.
 | `circuits_placed` | [UrsaCircuitsWhole.v](../ursa/theories-oc/UrsaCircuitsWhole.v) | adds the netlists next to the units on values, which become the record. Adds addresses. It is `gproduct_asm`, as a whole program (`circuits_whole`), with room for new blocks | the same |
 | `circuits_free` | [UrsaClock.v](../ursa/theories-oc/UrsaClock.v) | default units only. Removes the timing; adds the units as they are now, which can be ahead of what the CPU has seen | a running unit, at any moment |
 | `hardware` | [UrsaMain.v](../ursa/theories-oc/UrsaMain.v) | adds the bus port | default: any unit, at any moment. `-fhw-fast`: while the CPU waits for the unit's status |
+| `board` | [UrsaBoard.v](../ursa/theories-oc/UrsaBoard.v) | `-fhw-fast` only. Adds the wrappers' state machines and one flat memory; a step is one clock cycle of one wrapper, or of the CPU. `ursa_board`; `ursa_board_endless` for infinite runs with fair clocks and buses | any wrapper, at any moment; the unit inside when its loads are answered |
+| `words` | [UrsaWords.v](../ursa/theories-oc/UrsaWords.v) | removes the record. The CPU's registers and memory may be more defined than in `hardware` | as in `hardware` |
 
 The timing does not matter: a program does the same for every one
 (`ursa_timing`). So it is a device of the proof, and `hardware` has none.
@@ -128,9 +137,13 @@ about whole programs of one file.
 | `product` (as `vproduct_t`, `vproduct_f`) | [UrsaDevice.v](../ursa/theories-oc/UrsaDevice.v), [UrsaFastLift.v](../ursa/theories-oc/UrsaFastLift.v) | `gproduct` without the condition that the CPU waits in a polling loop. The source side of `device_lift` |
 | `vproduct_asm` | [UrsaValues.v](../ursa/theories-oc/UrsaValues.v) | `ursa_backward` and `ursa_program`: assembly next to units on values. Deterministic, so the simulation can be turned around |
 | `vproduct`, `cproduct`, `kproduct` | [ursa/theories](../ursa/theories) | the split on plain CompCert, for AArch64 and RV64, with values, KIR and Kôika circuits. RTL, not assembly |
+| `gopen` | [UrsaOpen.v](../ursa/theories-oc/UrsaOpen.v) | `ursa_open_backward`: every behavior of an open program next to the circuits, with recorded values |
+
+`ursa_board_ct` and `ursa_board_erase` are about `board` too: two runs of it, for
+timing and for what is left in the registers ([constant-time.md](constant-time.md)).
 
 What the open theorems have that `hardware` doesn't: other files, and an
 environment that calls back into the program. In `hardware` a library
 function returns without calling back, so `qsort` with a comparator in
-hardware is covered by `ursa_open` and not by `ursa_hardware`. Recursion is
-covered by both.
+hardware is covered by `ursa_open_backward` and not by `ursa_hardware`.
+Recursion is covered by both.

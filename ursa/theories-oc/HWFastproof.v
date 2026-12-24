@@ -27,7 +27,7 @@ Require Import RTLtoKIR.
 Require Import RTLtoKIRproof.
 Require Import HWStub.
 Require Import UrsaDevice.
-Require Import UrsaCircuit.
+Require Import UrsaCircuit HWArchproof.
 Require Import UrsaUnit.
 Require Import HWFast.
 Require Import HWFast0.
@@ -409,7 +409,7 @@ Definition vstep_instr (opts: options) (f: function) (m: mem) (x: vunit) (i: ins
       exists n s, x.(vu_regs)#r = Vint n /\ list_nth_z tbl (Int.unsigned n) = Some s /\
         x' = mkvunit st_busy x.(vu_cmd) s x.(vu_ret) x.(vu_regs)
   | Ireturn o =>
-      x' = mkvunit st_done x.(vu_cmd) x.(vu_pc) (regmap_optget o Vundef x.(vu_regs)) x.(vu_regs)
+      x' = mkvunit st_done x.(vu_cmd) x.(vu_pc) (regmap_optget o Vundef x.(vu_regs)) (Regmap.init Vundef)
   | _ => False
   end.
 
@@ -698,7 +698,7 @@ Proof.
           exists n s, x.(vu_regs)#r = Vint n /\ list_nth_z tbl (Int.unsigned n) = Some s /\
             x' = mkvunit st_busy x.(vu_cmd) s x.(vu_ret) x.(vu_regs)
       | Ireturn o =>
-          x' = mkvunit st_done x.(vu_cmd) x.(vu_pc) (regmap_optget o Vundef x.(vu_regs)) x.(vu_regs)
+          x' = mkvunit st_done x.(vu_cmd) x.(vu_pc) (regmap_optget o Vundef x.(vu_regs)) (Regmap.init Vundef)
       | _ => False
       end).
   { intros m x' T. specialize (STEP m x' T). unfold vstep_instr in STEP. rewrite U in STEP. auto. }
@@ -828,18 +828,19 @@ Proof.
     rewrite exec_seq, exec_write by notin. rewrite exec_seq, exec_write by notin.
     rewrite exec_write by notin.
     do 2 eexists; split; [reflexivity|]. split.
-    + eapply (ue_build _ _ _ _ _ P); [ | | reflexivity | | | | | reflexivity | ]; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs eval_kexpr snd].
+    + constructor; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs eval_kexpr snd].
       * rewrite kset_same. reflexivity.
-      * unfold st_done; lia.
-      * rewrite !kset_other, flushed_other by discriminate. auto.
+      * rewrite !kset_other, flushed_other by discriminate. apply (pi_cmd _ _ _ P).
       * rewrite !kset_other, kset_same by discriminate. rewrite (pi_pc _ _ _ P).
         apply mask_pc. apply (pi_pc_rng _ _ _ P).
-      * rewrite (pi_pc _ _ _ P). apply (pi_pc_rng _ _ _ P).
       * rewrite kset_other, kset_same by discriminate.
         destruct o as [r|]; cbn [regmap_optget]; [|exact I].
         rewrite subst_eval by apply (pi_env _ _ _ P). unfold rd. cbn [eval_kexpr snd].
         apply enc_mask. apply (pi_regs _ _ _ P).
-      * intros r. rewrite !kset_other by discriminate. auto.
+      * intros r. rewrite Regmap.gi. exact I.
+      * unfold st_done; lia.
+      * apply (pi_cmd_rng _ _ _ P).
+      * rewrite (pi_pc _ _ _ P). apply (pi_pc_rng _ _ _ P).
     + cbn. unfold st_done, st_busy. congruence.
 Qed.
 
@@ -1146,11 +1147,13 @@ Proof. intros C. unfold fitx. rewrite C. auto. Qed.
 
 (** The blocks of [f0] and of [f] (the same code) are the same. *)
 Lemma chain0_code f1 f2 pcw:
-  fn_code f1 = fn_code f2 -> max_reg_function f1 = max_reg_function f2 ->
+  fn_code f1 = fn_code f2 -> fn_params f1 = fn_params f2 -> max_reg_function f1 = max_reg_function f2 ->
   forall fuel first env cd nb smem n,
   chain0 opts f1 pcw fuel first env cd nb smem n = chain0 opts f2 pcw fuel first env cd nb smem n.
 Proof.
-  intros C M. induction fuel as [|fuel IH]; intros; cbn [chain0]; auto.
+  intros C P M.
+  assert (LE: forall env, last_env opts f1 None env = last_env opts f2 None env) by (intros; unfold last_env, used_regs; rewrite C, P; reflexivity).
+  induction fuel as [|fuel IH]; intros; cbn [chain0]; rewrite ?LE; auto.
   rewrite C. destruct (fn_code f2)!n as [i|]; auto.
   unfold mport_of, mrf. rewrite M.
   destruct (fast_upcall0 opts i); auto.

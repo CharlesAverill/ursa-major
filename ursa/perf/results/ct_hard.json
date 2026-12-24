@@ -1,0 +1,513 @@
+{
+ "aes-bear": {
+  "calls": 1,
+  "cycles": 1237,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000",
+  "loads": 408,
+  "pnr": {
+   "1": "not routed in 12 minutes",
+   "11": "not routed in 12 minutes",
+   "3": "not routed in 12 minutes",
+   "5": "not routed in 12 minutes",
+   "7": "not routed in 12 minutes",
+   "9": "not routed in 12 minutes"
+  },
+  "stores": 320,
+  "unit": "br_aes_ct_bitslice_encrypt",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (197 states); it clears its registers at the end",
+  "yosys": {
+   "CCU2C": 1695,
+   "L6MUX21": 2254,
+   "LUT4": 36533,
+   "PFUMX": 7263,
+   "TRELLIS_FF": 6326,
+   "note": "without -fhw-erase; 15 minutes, 11 GB"
+  }
+ },
+ "aes-bear -fhw-load-ports=1 -fhw-erase -fhw-chain=16": {
+  "calls": 1,
+  "cycles": 1390,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000 -fhw-load-ports=1 -fhw-erase -fhw-chain=16",
+  "loads": 408,
+  "pnr": {},
+  "stores": 320,
+  "unit": "br_aes_ct_bitslice_encrypt",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (230 states); it clears its registers at the end",
+  "yosys": {
+   "CCU2C": 1844,
+   "LUT4": 24328,
+   "PFUMX": 3638,
+   "TRELLIS_FF": 1773
+  }
+ },
+ "aes-bear -fhw-load-ports=1 -fhw-erase -fhw-chain=2 -fhw-branches=1": {
+  "calls": 1,
+  "cycles": 2040,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000 -fhw-load-ports=1 -fhw-erase -fhw-chain=2 -fhw-branches=1",
+  "loads": 408,
+  "pnr": {
+   "1": "not routed in 12 minutes"
+  },
+  "pnr_1173_seconds": {
+   "1": {
+    "area": [
+     "Total LUT4s: 30136",
+     "Total DFFs: 1867"
+    ],
+    "mhz": 29.41
+   }
+  },
+  "sample": {
+   "addresses": 1,
+   "calls": 400,
+   "cycles": [
+    1720,
+    1720
+   ],
+   "exit": 0,
+   "loads": [
+    408
+   ],
+   "setting": "fit",
+   "stops": [
+    0
+   ],
+   "stores": [
+    320
+   ],
+   "traces": 1
+  },
+  "stores": 320,
+  "unit": "br_aes_ct_bitslice_encrypt",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (282 states); it clears its registers at the end",
+  "verilog": {
+   "10": {
+    "cycles": 13516,
+    "vectors": [
+     "right",
+     "right"
+    ]
+   },
+   "2": {
+    "cycles": 7692,
+    "vectors": [
+     "right",
+     "right"
+    ]
+   },
+   "20": {
+    "cycles": 20796,
+    "vectors": [
+     "right",
+     "right"
+    ]
+   }
+  },
+  "yosys": {
+   "CCU2C": 2013,
+   "LUT4": 26110,
+   "PFUMX": 3731,
+   "TRELLIS_FF": 1867
+  }
+ },
+ "aes-fit -fhw-load-ports=1 -fhw-erase -fhw-chain=16": {
+  "calls": 1,
+  "cycles": 161,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000 -fhw-load-ports=1 -fhw-erase -fhw-chain=16",
+  "loads": 96,
+  "pnr": {
+   "1": {
+    "area": [
+     "Total LUT4s:     12610",
+     "Total DFFs:      1620"
+    ],
+    "dsp": [
+     "MULT18X18D:       0"
+    ],
+    "mhz": 42.78
+   },
+   "11": {
+    "area": [
+     "Total LUT4s:     12610",
+     "Total DFFs:      1620"
+    ],
+    "dsp": [
+     "MULT18X18D:       0"
+    ],
+    "mhz": 41.22
+   },
+   "3": {
+    "area": [
+     "Total LUT4s:     12610",
+     "Total DFFs:      1620"
+    ],
+    "dsp": [
+     "MULT18X18D:       0"
+    ],
+    "mhz": 45.17
+   },
+   "5": {
+    "area": [
+     "Total LUT4s:     12610",
+     "Total DFFs:      1620"
+    ],
+    "dsp": [
+     "MULT18X18D:       0"
+    ],
+    "mhz": 40.11
+   },
+   "7": {
+    "area": [
+     "Total LUT4s:     12610",
+     "Total DFFs:      1620"
+    ],
+    "dsp": [
+     "MULT18X18D:       0"
+    ],
+    "mhz": 38.71
+   },
+   "9": {
+    "area": [
+     "Total LUT4s:     12610",
+     "Total DFFs:      1620"
+    ],
+    "dsp": [
+     "MULT18X18D:       0"
+    ],
+    "mhz": 40.05
+   }
+  },
+  "sample": {
+   "addresses": 1,
+   "calls": 400,
+   "cycles": [
+    153,
+    153
+   ],
+   "exit": 0,
+   "loads": [
+    96
+   ],
+   "setting": "fit",
+   "stops": [
+    0
+   ],
+   "stores": [
+    8
+   ],
+   "traces": 1
+  },
+  "stores": 8,
+  "unit": "fit_aes_encrypt",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (54 states); it clears its registers at the end",
+  "verilog": {
+   "10": {
+    "cycles": 1653,
+    "vectors": [
+     "right",
+     "right"
+    ]
+   },
+   "2": {
+    "cycles": 821,
+    "vectors": [
+     "right",
+     "right"
+    ]
+   },
+   "20": {
+    "cycles": 2693,
+    "vectors": [
+     "right",
+     "right"
+    ]
+   }
+  },
+  "yosys": {
+   "CCU2C": 870,
+   "LUT4": 10870,
+   "PFUMX": 1466,
+   "TRELLIS_FF": 1620
+  }
+ },
+ "mlkem-dec": {
+  "calls": 3,
+  "cycles": 71677,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000",
+  "loads": 21116,
+  "stores": 14752,
+  "unit": "pqcrystals_kyber768_ref_indcpa_dec",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (199 states); it clears its registers at the end",
+  "yosys": "out of memory (limit 10 GB)"
+ },
+ "mlkem-dec -fhw-load-ports=1 -fhw-erase -fhw-chain=4 -fhw-branches=1": {
+  "calls": 3,
+  "cycles": 115525,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000 -fhw-load-ports=1 -fhw-erase -fhw-chain=4 -fhw-branches=1",
+  "loads": 21116,
+  "pnr": {
+   "1": "not routed in 12 minutes",
+   "9": "stopped after 272 s"
+  },
+  "stores": 14752,
+  "unit": "pqcrystals_kyber768_ref_indcpa_dec",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (361 states); it clears its registers at the end",
+  "yosys": {
+   "CCU2C": 3689,
+   "LUT4": 21388,
+   "MULT18X18D": 5,
+   "PFUMX": 2958,
+   "TRELLIS_FF": 1487
+  }
+ },
+ "mlkem-dec -fhw-load-ports=1 -fhw-erase -fhw-chain=8": {
+  "calls": 3,
+  "cycles": 77309,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000 -fhw-load-ports=1 -fhw-erase -fhw-chain=8",
+  "loads": 21116,
+  "pnr": {
+   "1": "not routed in 12 minutes",
+   "9": "not routed in 12 minutes"
+  },
+  "sample": {
+   "addresses": 1,
+   "calls": 400,
+   "cycles": [
+    62557,
+    62557
+   ],
+   "exit": 0,
+   "loads": [
+    21116
+   ],
+   "setting": "fit",
+   "stops": [
+    0
+   ],
+   "stores": [
+    14752
+   ],
+   "traces": 1
+  },
+  "stores": 14752,
+  "unit": "pqcrystals_kyber768_ref_indcpa_dec",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (219 states); it clears its registers at the end",
+  "yosys": {
+   "CCU2C": 3272,
+   "LUT4": 22584,
+   "MULT18X18D": 11,
+   "PFUMX": 3724,
+   "TRELLIS_FF": 1490
+  }
+ },
+ "x25519-bear": {
+  "calls": 3,
+  "cycles": 855075,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000",
+  "loads": 244265,
+  "stores": 213862,
+  "unit": "api_mul",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (1755 states); it clears its registers at the end",
+  "yosys": "stopped"
+ },
+ "x25519-fit -fhw-load-ports=1 -fhw-erase -fhw-chain=6 -fhw-branches=1": {
+  "calls": 3,
+  "cycles": 118181,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000 -fhw-load-ports=1 -fhw-erase -fhw-chain=6 -fhw-branches=1",
+  "loads": 64,
+  "pnr": {
+   "1": {
+    "area": [
+     "Total LUT4s:     42023",
+     "Total DFFs:      6446"
+    ],
+    "dsp": [
+     "MULT18X18D:      42"
+    ],
+    "mhz": 30.95
+   },
+   "11": {
+    "area": [
+     "Total LUT4s:     42023",
+     "Total DFFs:      6446"
+    ],
+    "dsp": [
+     "MULT18X18D:      42"
+    ],
+    "mhz": 27.18
+   },
+   "3": {
+    "area": [
+     "Total LUT4s:     42023",
+     "Total DFFs:      6446"
+    ],
+    "dsp": [
+     "MULT18X18D:      42"
+    ],
+    "mhz": 31.52
+   },
+   "5": {
+    "area": [
+     "Total LUT4s:     42023",
+     "Total DFFs:      6446"
+    ],
+    "dsp": [
+     "MULT18X18D:      42"
+    ],
+    "mhz": 27.66
+   },
+   "7": {
+    "area": [
+     "Total LUT4s:     42023",
+     "Total DFFs:      6446"
+    ],
+    "dsp": [
+     "MULT18X18D:      42"
+    ],
+    "mhz": 27.34
+   },
+   "9": {
+    "area": [
+     "Total LUT4s:     42023",
+     "Total DFFs:      6446"
+    ],
+    "dsp": [
+     "MULT18X18D:      42"
+    ],
+    "mhz": 28.97
+   }
+  },
+  "sample": {
+   "addresses": 1,
+   "calls": 400,
+   "cycles": [
+    118149,
+    118149
+   ],
+   "exit": 0,
+   "loads": [
+    64
+   ],
+   "setting": "fit",
+   "stops": [
+    0
+   ],
+   "stores": [
+    32
+   ],
+   "traces": 1
+  },
+  "stores": 32,
+  "unit": "fit_x25519",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (68 states); it clears its registers at the end",
+  "verilog": {
+   "10": {
+    "cycles": 119773,
+    "vectors": [
+     "right",
+     "right",
+     "right"
+    ]
+   },
+   "2": {
+    "cycles": 119001,
+    "vectors": [
+     "right",
+     "right",
+     "right"
+    ]
+   },
+   "20": {
+    "cycles": 120733,
+    "vectors": [
+     "right",
+     "right",
+     "right"
+    ]
+   }
+  },
+  "yosys": {
+   "CCU2C": 2198,
+   "LUT4": 37627,
+   "MULT18X18D": 42,
+   "PFUMX": 5138,
+   "TRELLIS_FF": 6446
+  }
+ },
+ "x25519-mono": {
+  "calls": 3,
+  "cycles": 274141,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000",
+  "loads": 87538,
+  "stores": 60500,
+  "unit": "crypto_x25519",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (3922 states); it clears its registers at the end",
+  "yosys": "not tried"
+ }
+}

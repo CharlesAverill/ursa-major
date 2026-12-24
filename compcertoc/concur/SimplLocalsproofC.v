@@ -1349,6 +1349,7 @@ Theorem store_params_correct:
   /\ Mem.unchanged_on (fun b _  => Mem.valid_block wm2 b) tm tm'
   /\ Mem.unchanged_on_i (fun b _ => True) tm tm'.
 Proof.
+Local Opaque Conventions1.parameter_needs_normalization.
   induction 1; simpl; intros until targs; intros NOREPET CASTED VINJ MENV MINJ TLE LE.
   (* base case *)
   inv VINJ. exists tle2; exists tm; split. apply star_refl. split. auto. split. auto.
@@ -1359,13 +1360,26 @@ Proof.
   exploit me_vars; eauto. instantiate (1 := id); intros MV.
   destruct (VSet.mem id cenv) eqn:?.
   (* lifted to temp *)
-  eapply IHbind_parameters with (tle1 := PTree.set id v' tle1); eauto.
-  eapply match_envs_assign_lifted; eauto.
-  inv MV; try congruence. rewrite ENV in H; inv H.
-  inv H0; try congruence.
-  eapply Mem.store_unmapped_inject; eauto with mem.
-  intros. repeat rewrite PTree.gsspec. destruct (peq id0 id). auto.
-  apply TLE. intuition.
+  exploit (IHbind_parameters s tm (PTree.set id v' tle1) (PTree.set id v' tle2)).
+    eauto. eauto. eauto.
+    eapply match_envs_assign_lifted; eauto.
+    inv MV; try congruence. rewrite ENV in H; inv H.
+    inv H0; try congruence.
+    eapply Mem.store_unmapped_inject; eauto with mem.
+    intros. repeat rewrite PTree.gsspec. destruct (peq id0 id). auto.
+    apply TLE. intuition.
+    eauto.
+  intros (tle & tm' & U & V & X).
+  exists tle, tm'; split; [|auto].
+  destruct (Conventions1.parameter_needs_normalization (argtype_of_type ty)); [|assumption].
+  assert (A: tle!id = Some v').
+  { erewrite bind_parameter_temps_inv by eauto. apply PTree.gss. }
+  eapply star_left. constructor.
+  eapply star_left. econstructor. eapply make_cast_correct.
+    constructor; eauto. apply cast_val_casted; auto. eapply val_casted_inject; eauto.
+  rewrite PTree.gsident by auto.
+  eapply star_left. constructor. eassumption.
+  traceEq. traceEq. traceEq.
   (* still in memory *)
   inv MV; try congruence. rewrite ENV in H; inv H.
   exploit assign_loc_inject; eauto.
@@ -2430,7 +2444,7 @@ Lemma find_label_store_params:
   forall s k params, find_label lbl (store_params cenv params s) k = find_label lbl s k.
 Proof.
   induction params; simpl. auto.
-  destruct a as [id ty]. destruct (VSet.mem id cenv); auto.
+  destruct a as [id ty]. destruct (VSet.mem id cenv); [destruct Conventions1.parameter_needs_normalization|]; auto.
 Qed.
 
 Lemma find_label_add_debug_vars:
@@ -3311,14 +3325,15 @@ Qed.
 Lemma external_states_simulation:
   forall gw S R q1, match_states gw S R -> at_external ge S q1 ->
   exists wx q2, at_external tge R q2 /\ gw *-> wx /\ cc_c_query injp wx q1 q2 /\ match_stbls injp wx se tse /\
-  forall r1 r2 S' gw'', wx o-> gw'' -> (cc_c_reply injp) gw'' r1 r2 -> after_external S r1 S' ->
-  exists R', after_external R r2 R' /\ match_states gw'' S' R'.
+  forall r1 r2 S' gw'', wx o-> gw'' -> (cc_c_reply injp) gw'' r1 r2 -> after_external ge S r1 S' ->
+  exists R', after_external tge R r2 R' /\ match_states gw'' S' R'.
 Proof.
   intros gw S R q1 HSR Hq1.
   destruct Hq1; inv HSR.
   rewrite H in VFIND; inv VFIND. simpl in *. inv FUNTY.
   pose proof (MCONT VSet.empty) as SEINJ. apply match_cont_globalenv in SEINJ.
   assert (Hvf: vf <> Vundef) by (destruct vf; try discriminate).
+  pose proof H as FIND0.
   eapply functions_translated in H as (tfd & TFIND & TRFD); eauto.
   monadInv TRFD.
   eexists (injpw j m tm Hm), _. intuition idtac.
@@ -3331,7 +3346,10 @@ Proof.
     + inv GE. eapply Mem.sup_include_trans; eauto.
       rewrite <- H2 in ACCE. inv ACCE. destruct H14 as [_ H14]. inversion H14. auto.
   - inv H0.
-    inv H1. inv H3. inv H. eexists. split.
+    inv H1.
+    assert (tres0 = tres) by (pose proof (eq_trans (eq_sym FIND0) H10) as E; unfold f in E; congruence).
+    subst tres0. clear H10 FIND0.
+    inv H3. inv H. eexists. split.
     + econstructor; eauto.
     + inversion H11. inversion H12. simpl in *. econstructor; eauto.
       intros. apply match_cont_incr_bounds with (Mem.support m) (Mem.support tm).
@@ -3341,6 +3359,7 @@ Proof.
       simpl. etransitivity; eauto.
       instantiate (1:= Hm1).
       constructor; eauto. simpl. reflexivity.
+      all: simpl; eapply foreign_result_inject; eauto.
 Qed.
 
 End PRESERVATION.

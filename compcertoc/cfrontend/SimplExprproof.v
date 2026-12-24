@@ -2403,12 +2403,13 @@ Qed.
 Lemma transl_external:
   forall S R q, match_states S R -> Csem.at_external ge S q ->
   at_external tge R q /\
-  forall r S', Csem.after_external S r S' ->
-  exists R', after_external R r R' /\ match_states S' R'.
+  forall r S', Csem.after_external ge S r S' ->
+  exists R', after_external tge R r R' /\ match_states S' R'.
 Proof.
   intros S R q HSR Hq. destruct Hq; inv HSR.
   edestruct functions_translated as (cu' & tfd & Htfd & TR & L); eauto. inv TR.
   split. econstructor; eauto. intros r S' HS'. inv HS'.
+  assert (E: tres0 = tres) by (unfold f in H; congruence). subst tres0.
   eexists. split; econstructor; eauto.
 Qed.
 

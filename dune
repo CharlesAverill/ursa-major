@@ -7,8 +7,8 @@
 ;        dist/bin/ccomp  dist/bin/ursa-hwgen  dist/lib/compcert  dist/share
 ;   - the same Ursa Major passes on plain CompCert (compcert/ +
 ;     ursa/theories), by ursa/build/build-compcert.sh, in dist-3.18/
-;     (for CPUs other than x86-64; the end-to-end theorems are not about
-;     it, see docs/correctness.md section 3.5).
+;     (for RV64; the end-to-end theorems are not about it, see
+;     docs/correctness.md section 3.5).
 ; `dune test` runs the differential tests (ursa/tests).
 
 ; CompCert has no dune files; it is built by its Makefile (rule below).
@@ -51,23 +51,53 @@
  (action
   (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist-3.18)))
 
-; The same for AArch64, with a cross toolchain (`dune build @aarch64`; not
-; part of the default build).  `dune build @test-aarch64` runs its tests,
-; under QEMU's user emulation on another CPU.
+; The compiler for AArch64, with a cross toolchain (`dune build @aarch64`; not
+; part of the default build): extracted from CompCertOC, like the default
+; one.  `dune build @test-aarch64` runs its tests, under QEMU's user
+; emulation on another CPU.
 (rule
  (targets
   (dir dist-aarch64))
  (deps
   (env_var URSA_TOOLPREFIX_AARCH64)
-  (alias compcert-sources))
+  ursa/build/build-ccomp-oc.sh
+  ursa/build/sync-tree.sh
+  ursa/build/clean-extraction.sh
+  compcertoc-aarch64.proved
+  (glob_files_rec koika/coq/*.vo)
+  (source_tree compcertoc)
+  (source_tree ursa/theories-oc)
+  (source_tree ursa/ocaml)
+  (source_tree ursa/arch)
+  (source_tree ursa/include))
  (action
-  (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist-aarch64 aarch64-linux)))
+  (run sh %{dep:ursa/build/build-ccomp-oc.sh} compcertoc-aarch64.proved %{exe:ursa/hwgen/hwgen.exe} dist-aarch64 aarch64)))
 
 (alias
  (name aarch64)
  (deps dist-aarch64))
 
-; The same for RISC-V, 64 bits, with a cross toolchain (`dune build @riscv64`; not
+; The theorems for AArch64 (`dune build @aarch64-proof`; not part of the
+; default build): CompCertOC with its AArch64 back end, and Ursa Major's
+; theories on it.
+(rule
+ (targets compcertoc-aarch64.proved)
+ (deps
+  ursa/build/sync-tree.sh
+  ursa/build/allowed-axioms.txt
+  ursa/build/compcertoc-aarch64-Makefile.config
+  (glob_files_rec koika/coq/*.vo)
+  (source_tree compcertoc)
+  (source_tree ursa/theories-oc)
+  (source_tree ursa/arch))
+ (action
+  (run sh %{dep:ursa/build/build-compcertoc.sh} compcertoc-aarch64.proved aarch64)))
+
+(alias
+ (name aarch64-proof)
+ (deps compcertoc-aarch64.proved))
+
+; Plain CompCert for RISC-V, 64 bits, with a cross toolchain (`dune build @riscv64`; not
 ; part of the default build).  `dune build @test-riscv64` runs its tests,
 ; under QEMU's user emulation on another CPU.
 (rule
@@ -117,5 +147,10 @@
  (action
   (progn
    (diff ursa/arch/x86/HWArch.v ursa/theories-oc/HWArch.v)
+   (diff ursa/arch/x86/HWArchproof.v ursa/theories-oc/HWArchproof.v)
+   (diff ursa/arch/x86/HWArchaddr.v ursa/theories-oc/HWArchaddr.v)
+   (diff ursa/arch/x86/UrsaCpuName.v ursa/theories-oc/UrsaCpuName.v)
    (diff ursa/theories/HWBase.v ursa/theories-oc/HWBase.v)
+   (diff ursa/theories/HWDatapath.v ursa/theories-oc/HWDatapath.v)
+   (diff ursa/theories/RTLtoKIRproof.v ursa/theories-oc/RTLtoKIRproof.v)
    (diff ursa/theories/RTLtoKIR.v ursa/theories-oc/RTLtoKIR.v))))

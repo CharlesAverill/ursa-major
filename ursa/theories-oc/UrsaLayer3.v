@@ -209,7 +209,7 @@ Proof.
       unfold kposted. cbn [projT1]. replace (kd_stores kd) with (@nil (positive * (memory_chunk * positive * positive))) by (rewrite KD; reflexivity). cbn [List.find].
       destruct (kgetu _ _); auto. destruct (kgetu _ _); auto. destruct (Z.eqb _ _); auto.
     + intros z G. rewrite KU in G. unfold kgetu in G. cbn [projT1 projT2] in G.
-      rewrite (KoikaUnit.krel_get kd st e _ z REL G). eapply kread_correct; eauto.
+      rewrite (KoikaUnit.krel_get kd st e _ z REL G). apply typed_as_encodes. eapply kread_correct; eauto.
   - destruct (units_of_dunit _ _ _ H0) as (kd & D).
     destruct (OK kd f (dunit_of_in _ _ _ _ D)) as (KD & B).
     destruct (R u kd f D) as (e & st & KU & E & REL).

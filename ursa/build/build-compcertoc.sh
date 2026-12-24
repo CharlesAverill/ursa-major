@@ -14,10 +14,24 @@ set -eu
 stamp=$(pwd)/$1
 src=$(cd ../.. && pwd)
 koika=$(realpath koika/coq)             # the vendored Koika, compiled by dune
-work=$src/_build/ursa-compcertoc
+# With a second argument, aarch64: the same for CompCertOC configured for
+# AArch64, in its own work tree.  Its files are compcertoc/aarch64 and ursa/arch/aarch64.
+target=${2:-x86_64}
+case "$target" in
+  x86_64)  arch=x86;     archdirs="x86_64 x86"; work=$src/_build/ursa-compcertoc
+           config=$src/ursa/build/compcertoc-Makefile.config ;;
+  aarch64) arch=aarch64; archdirs=aarch64;      work=$src/_build/ursa-compcertoc-aarch64
+           config=$src/ursa/build/compcertoc-aarch64-Makefile.config ;;
+  *) echo "unknown target $target"; exit 1 ;;
+esac
 mkdir -p "$work"
 # Files deleted from the source are deleted here too (sync-tree.sh).
 sh "$src/ursa/build/sync-tree.sh" "$src" "$work" compcertoc ursa/theories-oc
+if [ "$arch" != x86 ]; then
+  # theories-oc has the files of x86-64.
+  sh "$src/ursa/build/sync-tree.sh" "$src" "$work" ursa/arch
+  cp -p "$work/ursa/arch/$arch"/*.v "$work/ursa/theories-oc/"
+fi
 log=$work/build.log
 : >"$log"
 jobs=${URSA_JOBS:-4}
@@ -30,9 +44,8 @@ make -j"$jobs" >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 # 2. CompCertOC
 cd "$work/compcertoc"
 # CompCertOC's configure predates Rocq 9 and OCaml 5; checking the proofs
-# needs only the x86_64-linux configuration, which is fixed here.
-cmp -s "$src/ursa/build/compcertoc-Makefile.config" Makefile.config ||
-  cp "$src/ursa/build/compcertoc-Makefile.config" Makefile.config
+# needs only a fixed configuration.
+cmp -s "$config" Makefile.config || cp "$config" Makefile.config
 if [ ! -f .depend ] || [ -n "$(find . -name '*.v' -newer .depend | head -1)" ]; then
   make depend >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 fi
@@ -41,7 +54,7 @@ make -j"$jobs" proof >>"$log" 2>&1 || { tail -40 "$log"; exit 1; }
 # 3. Ursa Major's theories on top of CompCertO (and the vendored Koika)
 cd "$work/ursa/theories-oc"
 {
-  for d in lib common x86_64 x86 backend cfrontend driver cparser cklr close concur export; do
+  for d in lib common $archdirs backend cfrontend driver cparser cklr close concur export; do
     echo "-R ../../compcertoc/$d compcert.$d"
   done
   echo "-R ../../compcertoc/coqrel coqrel"
@@ -71,6 +84,30 @@ check_axioms() {
   extra=$(comm -23 "$work/AxiomCheck.$1" "$3")
   [ -z "$extra" ] || { echo "$1 depends on unexpected axioms: $extra"; exit 1; }
 }
+if [ "$arch" = aarch64 ]; then
+  # Also CompCert's own parameters for AArch64: the variant of the ABI
+  # (instead of Archi.win64), and an oracle about the alignment of symbols.
+  { cat "$src/ursa/build/allowed-axioms.txt"
+    printf 'Archi.abi\nAsmgen.symbol_is_aligned\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed.txt"
+  # and choice, for the theorems that say that every program has a behavior.
+  { cat "$work/allowed.txt"; echo ClassicalEpsilon.constructive_indefinite_description; } | sort >"$work/choice.txt"
+  for t in ursa_open_aarch64 ursa_circuits_aarch64; do check_axioms "$t" UrsaCpuName "$work/allowed.txt"; done
+  for t in ursa_open ursa_linked ursa_backward ursa_program; do check_axioms "$t" UrsaTheorem "$work/allowed.txt"; done
+  for t in ursa_circuits ursa_timing; do check_axioms "$t" UrsaTheorem "$work/choice.txt"; done
+  check_axioms ursa_hardware UrsaMain "$work/choice.txt"
+  check_axioms ursa_words UrsaWords "$work/choice.txt"
+  check_axioms ursa_board UrsaBoard "$work/choice.txt"
+  check_axioms ursa_one_memory UrsaOneMemory "$work/choice.txt"
+  check_axioms ursa_board_ct UrsaBoardCT "$work/choice.txt"
+  check_axioms ursa_board_erase UrsaBoardErase "$work/choice.txt"
+  check_axioms ursa_board_one UrsaBoardOne "$work/choice.txt"
+  check_axioms ursa_board_one_endless UrsaBoardOneEndless "$work/choice.txt"
+  check_axioms ursa_board_words UrsaBoardArgs "$work/choice.txt"
+  for t in ursa_board_endless ursa_board_runs ursa_board_ends fair_signals; do check_axioms "$t" UrsaBoardEndless "$work/choice.txt"; done
+  for t in room_in_use board_has_room circuits_have_room_in_use; do check_axioms "$t" UrsaRoom "$work/choice.txt"; done
+  echo "CompCertOC and the theorems checked for AArch64 (log: $log)" >"$stamp"
+  exit 0
+fi
 check_axioms ursa_correct UrsaEnd "$src/ursa/build/allowed-axioms.txt"
 # -fhw-fast: the same axioms, plus the OCaml oracles of the passes on
 # hardware functions, whose answers are checked (any answer is sound).
@@ -146,8 +183,53 @@ fi
 if [ -f UrsaMain.v ]; then
   check_axioms ursa_hardware UrsaMain "$work/choice-allowed-fast.txt"
   check_axioms ursa_hardware_endless UrsaMain "$work/choice-allowed-fast.txt"
+  [ ! -f UrsaWords.v ] || check_axioms ursa_words UrsaWords "$work/choice-allowed-fast.txt"
+  [ ! -f UrsaBoard.v ] || check_axioms ursa_board UrsaBoard "$work/choice-allowed-fast.txt"
   [ ! -f UrsaOneMemory.v ] || check_axioms ursa_one_memory UrsaOneMemory "$work/choice-allowed-fast.txt"
   fast="$fast; ursa_hardware checked"
+fi
+# The wrapper that keeps one answer, for units that make one load in a cycle.
+if [ -f UrsaBoardOne.v ]; then
+  check_axioms single_sound UrsaOneReq "$src/ursa/build/allowed-axioms.txt"
+  check_axioms one_same UrsaOneAnswer "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ursa_board_one UrsaBoardOne "$work/choice-allowed-fast.txt"
+  check_axioms ursa_board_one_endless UrsaBoardOneEndless "$work/choice-allowed-fast.txt"
+  check_axioms init_one UrsaBoardOne "$src/ursa/build/allowed-axioms.txt"
+  fast="$fast; wrapper with one answer checked"
+fi
+# Constant time.
+if [ -f UrsaCTNet.v ]; then
+  check_axioms ct_run UrsaCTNet "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ct_sound UrsaCTNet "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ct_calls UrsaCTNet "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ct_wrapper UrsaCTPort "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ct_start UrsaCTStart "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ursa_board_ct UrsaBoardCT "$work/choice-allowed-fast.txt"
+  check_axioms ursa_board_erase UrsaBoardErase "$work/choice-allowed-fast.txt"
+  check_axioms ursa_boards_ct UrsaBoardCT "$work/choice-allowed-fast.txt"
+  check_axioms ursa_board_words UrsaBoardArgs "$work/choice-allowed-fast.txt"
+  check_axioms public_same UrsaStubArgs "$src/ursa/build/allowed-axioms.txt"
+  check_axioms split_stubs UrsaStubArgs "$src/ursa/build/allowed-axioms.txt"
+  fast="$fast; constant time checked"
+fi
+# The board: infinite runs, and addresses for the blocks of a run.
+if [ -f UrsaBoardEndless.v ]; then
+  for t in ursa_board_endless ursa_board_runs ursa_board_ends fair_signals; do
+    check_axioms "$t" UrsaBoardEndless "$work/choice-allowed-fast.txt"
+  done
+  for t in room_in_use board_has_room circuits_have_room_in_use; do
+    check_axioms "$t" UrsaRoom "$work/choice-allowed-fast.txt"
+  done
+  fast="$fast; infinite runs of the board checked"
+fi
+# Open programs, every behavior; and any CPU.
+if [ -f UrsaCpuWhole.v ]; then
+  check_axioms ursa_open_backward UrsaOpen "$work/allowed-fast.txt"
+  check_axioms ursa_open_cpu UrsaCpu "$work/allowed-fast.txt"
+  check_axioms ursa_open_x86 UrsaCpuName "$work/allowed-fast.txt"
+  check_axioms ursa_circuits_cpu UrsaCpuWhole "$work/allowed-fast.txt"
+  check_axioms ursa_circuits_x86 UrsaCpuName "$work/allowed-fast.txt"
+  fast="$fast; open programs and any CPU checked"
 fi
 # What the units ask the CPU for.
 if [ -f UrsaNative.v ]; then

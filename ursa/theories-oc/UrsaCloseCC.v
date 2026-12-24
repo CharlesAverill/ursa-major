@@ -18,6 +18,7 @@ Require Import ValueAnalysis Invariant InvariantC.
 Require Import KIR HWStub UrsaDevice UrsaKAsm UrsaKAsmProof.
 Require Import UrsaSplitproof UrsaVRel UrsaFrontOC UrsaValues UrsaClose.
 Require Asm.
+Require Import PregClass.
 
 (** ** The environment, for C calls, assembly calls, and next to the units *)
 
@@ -34,7 +35,7 @@ Inductive env_c (se: Genv.symtbl) : c_query -> trace -> c_reply -> Prop :=
 (** The registers after a library function, as in [Asm.step]: the result,
     the callee-save registers, and [PC] at the return address. *)
 Definition asm_lib_ret (sg: signature) (v: val) (rs: Asm.regset) : Asm.regset :=
-  Asm.Pregmap.set Asm.PC (rs Asm.RA) (asm_ret sg v (Asm.undef_caller_save_regs rs)).
+  Asm.Pregmap.set Asm.PC (rs preg_ra) (asm_ret sg v (Asm.undef_caller_save_regs rs)).
 
 Inductive env_asm (se: Genv.symtbl) : query Asm.li_asm -> trace -> reply Asm.li_asm -> Prop :=
   | env_asm_intro b id n sg rs m t res m':
@@ -130,14 +131,14 @@ Proof.
   - intros EQ. apply Asmgenproof0.preg_of_injective in EQ. congruence.
 Qed.
 
-Lemma asm_lib_ret_sp sg v rs: asm_lib_ret sg v rs (Asm.IR Asm.RSP) = rs (Asm.IR Asm.RSP).
+Lemma asm_lib_ret_sp sg v rs: asm_lib_ret sg v rs preg_sp = rs preg_sp.
 Proof.
   destruct (loc_result_one sg) as (r0 & E & _). unfold asm_lib_ret.
   rewrite Asm.Pregmap.gso by discriminate. rewrite (asm_ret_other sg v _ _ r0 E); try discriminate; auto.
   intros EQ. symmetry in EQ. exact (Asmgenproof0.preg_of_not_SP r0 EQ).
 Qed.
 
-Lemma asm_lib_ret_pc sg v rs: asm_lib_ret sg v rs Asm.PC = rs Asm.RA.
+Lemma asm_lib_ret_pc sg v rs: asm_lib_ret sg v rs Asm.PC = rs preg_ra.
 Proof. apply Asm.Pregmap.gss. Qed.
 
 Lemma asm_lib_ret_lessdef sg v v' rs rs':

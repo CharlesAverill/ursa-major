@@ -28,7 +28,8 @@ Require Import CKLR Inject InjectFootprint Extends.
 Require Import Mach Locations Conventions Asm.
 Require Import ValueAnalysis.
 Require Import Allocproof Lineartyping Asmgenproof0.
-Require Import Maps Stacklayout.
+Require Import Maps Stacklayout PregClass.
+Require Export Conventions2.
 Unset Program Cases.
 
 Coercion cc_c : cklr >-> callconv.
@@ -43,30 +44,30 @@ Coercion cc_c : cklr >-> callconv.
 
 (** The following class captures a general commutation property.
   In general, [cc] will be a structural simulation convention;
-  [R1] and [R2] will be corresponding source- and target-level CKLR
+  [Rs] and [Rt] will be corresponding source- and target-level CKLR
   simulation conventions. *)
 
-Class Commutes {liA liB} (cc: callconv liA liB) R1 R2 :=
-  commute : ccref (cc @ R2) (R1 @ cc).
+Class Commutes {liA liB} (cc: callconv liA liB) Rs Rt :=
+  commute : ccref (cc @ Rt) (Rs @ cc).
 
 (** The following lemma provides a convenient way to use [commute] for
   rewriting within more complex sequences of simulation conventions. *)
 
 Lemma commute_around `{Commutes} {liC} (x : callconv liB liC):
-  ccref (cc @ R2 @ x) (R1 @ cc @ x).
+  ccref (cc @ Rt @ x) (Rs @ cc @ x).
 Proof.
   rewrite <- !cc_compose_assoc.
   repeat (rstep; auto).
 Qed.
 
-Arguments commute_around {liA liB} cc {R1 R2 H liC x}.
+Arguments commute_around {liA liB} cc {Rs Rt H liC x}.
 
 (** Finally, we provide some composite instances for [Commutes]. *)
 
-Instance commut_join {liA liB} cc R1 R2 S1 S2 :
-  @Commutes liA liB cc R1 R2 ->
+Instance commut_join {liA liB} cc Rs Rt S1 S2 :
+  @Commutes liA liB cc Rs Rt ->
   @Commutes liA liB cc S1 S2 ->
-  Commutes cc (R1 + S1) (R2 + S2).
+  Commutes cc (Rs + S1) (Rt + S2).
 Proof.
   intros. red.
   rewrite cc_join_distr_l, cc_join_distr_r, !commute.
@@ -74,20 +75,20 @@ Proof.
 Qed.
 
 Instance commut_star `(Commutes):
-  Commutes cc (R1^{*}) (R2^{*}).
+  Commutes cc (Rs^{*}) (Rt^{*}).
 Proof.
   red.
-  rewrite <- (cc_compose_id_left cc), (cc_id_star R1) at 1.
+  rewrite <- (cc_compose_id_left cc), (cc_id_star Rs) at 1.
   apply cc_star_ind_r.
   rewrite cc_compose_assoc, commute, <- cc_compose_assoc.
-  rewrite (cc_one_star R1) at 2. rewrite cc_star_idemp.
+  rewrite (cc_one_star Rs) at 2. rewrite cc_star_idemp.
   reflexivity.
 Qed.
 
-Instance commut_compose {liA liB liC} cc1 cc2 RA RB RC:
-  @Commutes liA liB cc1 RA RB ->
-  @Commutes liB liC cc2 RB RC ->
-  Commutes (cc1 @ cc2) RA RC.
+Instance commut_compose {liA liB liC} cc1 cc2 Ru Rv Rw:
+  @Commutes liA liB cc1 Ru Rv ->
+  @Commutes liB liC cc2 Rv Rw ->
+  Commutes (cc1 @ cc2) Ru Rw.
 Proof.
   intros HAB HBC. red.
   rewrite cc_compose_assoc, commute, <- cc_compose_assoc, commute, cc_compose_assoc.
@@ -110,38 +111,6 @@ Proof.
   apply Val.longofwords_inject; auto.
 Qed.
 
-(** For now we restrict ourselves to 64-bit x86, where no register
-  pairs are involved. Eventually we'll want to fold register typing
-  into the property below (or maybe the calling conventions
-  themselves) to ensure that split integers are the right sizes. *)
-
-Lemma loc_arguments_always_one sg p:
-  In p (loc_arguments sg) ->
-  exists l, p = One l.
-Proof.
-  unfold loc_arguments. replace Archi.ptr64 with true by reflexivity.
-  destruct Archi.win64.
-* cut (forall x y, In p (loc_arguments_win64 (proj_sig_args sg) x y) -> exists l, p = One l).
-  - eauto.
-  - induction (proj_sig_args sg); cbn.
-    + contradiction.
-    + intros x y.
-      destruct a, (if zeq x _ then _ else _); cbn; intros [? | ?]; eauto.
-* cut (forall x y z, In p (loc_arguments_elf64 (proj_sig_args sg) x y z) -> exists l, p = One l).
-  - intros. apply (H 0 0 0). apply H0.
-  - induction (proj_sig_args sg); cbn -[list_nth_z].
-    + tauto.
-    + intros x y z.
-      destruct a, list_nth_z; cbn; intros [? | ?]; eauto.
-Qed.
-
-Lemma loc_result_always_one sg:
-  exists r, loc_result sg = One r.
-Proof.
-  change loc_result with loc_result_64. unfold loc_result_64.
-  destruct proj_sig_res as [ | | | | | ]; eauto.
-Qed.
-
 Instance commut_c_locset R:
   Commutes cc_c_locset (cc_c R) (cc_locset R).
 Proof.
@@ -149,8 +118,8 @@ Proof.
   cbn in * |- . destruct Hqi2. inv Hq1i.
   exists (se2, wR, sg). repeat apply conj.
   - cbn; auto.
-  - set (args1 := (fun p => Locmap.getpair p ls1) ## (loc_arguments sg)).
-    set (args2 := (fun p => Locmap.getpair p ls2) ## (loc_arguments sg)).
+  - set (args1 := map (fun p => Locmap.getpair p ls1) (loc_arguments sg)).
+    set (args2 := map (fun p => Locmap.getpair p ls2) (loc_arguments sg)).
     exists (cq vf2 sg args2 m2). split.
     + constructor; auto. clear - H0. subst args1 args2.
       unfold loc_external_rel in H0.
@@ -181,69 +150,6 @@ Qed.
   The only subtlety is reconstructing the intermediate [Asm.regset]
   from the source reply's [Mach.regset]. *)
 
-Inductive preg_class :=
-  | prc_pc
-  | prc_sp
-  | prc_preg_of (r : mreg)
-  | prc_other.
-
-Inductive preg_classify_spec : preg_class -> preg -> Prop :=
-  | prc_pc_spec : preg_classify_spec prc_pc PC
-  | prc_sp_spec : preg_classify_spec prc_sp SP
-  | prc_preg_spec m : preg_classify_spec (prc_preg_of m) (preg_of m)
-  | prc_other_spec r : preg_classify_spec prc_other r.
-
-Definition preg_classify r :=
-  match r with
-    | PC => prc_pc
-    | SP => prc_sp
-    | RAX => prc_preg_of AX
-    | RBX => prc_preg_of BX
-    | RCX => prc_preg_of CX
-    | RDX => prc_preg_of DX
-    | RSI => prc_preg_of SI
-    | RDI => prc_preg_of DI
-    | RBP => prc_preg_of BP
-    | R8 => prc_preg_of Machregs.R8
-    | R9 => prc_preg_of Machregs.R9
-    | R10 => prc_preg_of Machregs.R10
-    | R11 => prc_preg_of Machregs.R11
-    | R12 => prc_preg_of Machregs.R12
-    | R13 => prc_preg_of Machregs.R13
-    | R14 => prc_preg_of Machregs.R14
-    | R15 => prc_preg_of Machregs.R15
-    | XMM0 => prc_preg_of X0
-    | XMM1 => prc_preg_of X1
-    | XMM2 => prc_preg_of X2
-    | XMM3 => prc_preg_of X3
-    | XMM4 => prc_preg_of X4
-    | XMM5 => prc_preg_of X5
-    | XMM6 => prc_preg_of X6
-    | XMM7 => prc_preg_of X7
-    | XMM8 => prc_preg_of X8
-    | XMM9 => prc_preg_of X9
-    | XMM10 => prc_preg_of X10
-    | XMM11 => prc_preg_of X11
-    | XMM12 => prc_preg_of X12
-    | XMM13 => prc_preg_of X13
-    | XMM14 => prc_preg_of X14
-    | XMM15 => prc_preg_of X15
-    | ST0 => prc_preg_of FP0
-    | RA | CR _ => prc_other
-  end.
-
-Lemma preg_classify_preg m:
-  preg_classify (preg_of m) = prc_preg_of m.
-Proof.
-  destruct m; auto.
-Qed.
-
-Lemma preg_classify_cases r:
-  preg_classify_spec (preg_classify r) r.
-Proof.
-  destruct r as [ | [ ] | [ ] | | | ]; constructor.
-Qed.
-
 Instance commut_mach_asm R:
   Commutes cc_mach_asm (cc_mach R) (cc_asm R).
 Proof.
@@ -269,7 +175,7 @@ Proof.
              | prc_pc => rs1 RA
              | prc_sp => rs1 SP
              | prc_preg_of m => rs0 m
-             | prc_other => Vundef
+             | prc_ra | prc_other => Vundef
            end).
     exists (rs1', m0). split.
     + constructor; eauto.
@@ -280,6 +186,7 @@ Proof.
       destruct (preg_classify_cases r).
       * rewrite H4. generalize (Hrs RA). rauto.
       * rewrite H3. generalize (Hrs SP). rauto.
+      * constructor.
       * rewrite <- H6. eauto.
       * constructor.
 Qed.
@@ -558,7 +465,7 @@ Inductive args_removed sg: val -> mem -> mem -> Prop :=
       (forall ofs, 0 <= ofs < size_arguments sg -> offset_fits sofs ofs) ->
       size_arguments sg > 0 ->
       (forall ofs ty,
-        In (S Outgoing ofs ty) (regs_of_rpairs (loc_arguments sg)) ->
+        In (Locations.S Outgoing ofs ty) (regs_of_rpairs (loc_arguments sg)) ->
         exists v, load_stack m (Vptr sb sofs) ty (Ptrofs.repr (fe_ofs_arg + 4 * ofs)) = Some v) ->
       args_removed sg (Vptr sb sofs) m m_.
 
@@ -570,7 +477,7 @@ Inductive args_removed sg: val -> mem -> mem -> Prop :=
 Definition make_locset (rs: Mach.regset) (m: mem) (sp: val) (l: loc) : val :=
   match l with
     | R r => rs r
-    | S Outgoing ofs ty =>
+    | Locations.S Outgoing ofs ty =>
       let v := load_stack m sp ty (Ptrofs.repr (fe_ofs_arg + 4 * ofs)) in
       Val.maketotal v
     | _ => Vundef

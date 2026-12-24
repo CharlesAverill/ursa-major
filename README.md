@@ -1,18 +1,28 @@
 # Ursa Major
 
-A formally-verified heterogeneous C compiler.
-Functions marked with `__attribute((hardware))` are compiled to circuits in [Kôika](https://github.com/mit-plv/koika), and everything else is compiled to x86-64 by [CompCert](https://github.com/AbsInt/CompCert).
-The two sides communicate over MMIO.
+A C compiler that moves functions into hardware without rewriting them, and without breaking the program.
+Mark a function with `__attribute((hardware))`, and it is compiled to a circuit in [Kôika](https://github.com/mit-plv/koika).
+Everything else is compiled to x86-64, AArch64 or RV64 by [CompCert](https://github.com/AbsInt/CompCert).
+What the circuit can't do, like a call to `printf`, it asks the CPU to do.
+So nearly any C function can be marked, recursive ones and ones that call `malloc` included: [evaluation.md](docs/evaluation.md) counts 1573.
 
-[UrsaMain.v](ursa/theories-oc/UrsaMain.v) contains the main theorem: next to its hardware, the compiled program does what a well-defined source does, unless it runs out of addresses.
-If the hardware's clocks are fair, it only runs forever if the source does.
-The hardware is the generated netlists with their bus ports.
-The source semantics is CompCert C's.
-It is for sequential one-file programs on x86-64, built atop CompCertOC, on CompCert 3.18.
-The bus that connects the CPU to those ports is trusted, and with `-fhw-fast`, so are the memory and FPU that answer the circuits.
+There is a proof that the program still does what its source does, down to the circuits' netlists.
+[UrsaBoard.v](ursa/theories-oc/UrsaBoard.v) contains the main theorem: next to its circuits, the wrappers that connect them to memory, and one memory, the compiled program does what a well-defined source does, unless it runs out of addresses.
+[UrsaBoardEndless.v](ursa/theories-oc/UrsaBoardEndless.v) adds that if the bus always answers, the program only runs forever if the source does.
+They are about `-fhw-fast` circuits without floating point.
+[UrsaWords.v](ursa/theories-oc/UrsaWords.v) contains the theorem for every verified setting, without the wrappers.
+They are for sequential one-file programs on x86-64 and AArch64, built atop CompCertOC, on CompCert 3.18.
+For both, the compiler that is installed is extracted from the proof. [arm.md](docs/arm.md) says what differs on AArch64.
+The bus, the memory and the FPU behind it, and the Verilog printer are trusted.
 [UrsaTheorem.v](ursa/theories-oc/UrsaTheorem.v) contains the theorems for open programs and linked files.
-[models.md](docs/models.md) describes the system that it is about.
+[models.md](docs/models.md) describes the system that the theorems are about.
 [correctness.md](docs/correctness.md) describes the proof, its trusted base, and what it doesn't say.
+
+Few functions get faster: [performance.md](docs/performance.md).
+A circuit that asks the CPU often is slow, and a big one may not fit an FPGA.
+[heterogeneous-compilers.md](docs/heterogeneous-compilers.md) compares Ursa Major with others of its kind, and says why people use them.
+
+`-fhw-constant-time` checks that a circuit's timing doesn't depend on its secrets: [constant-time.md](docs/constant-time.md).
 
 ## Example
 
@@ -90,7 +100,7 @@ Currently-verified optimizations:
 ## Layout
 
 - [ursa/theories-oc](ursa/theories-oc/) - compiler passes and proofs
-- [ursa/theories](ursa/theories/) - the same passes for plain CompCert, for CPUs other than x86-64 (no end-to-end theorem)
+- [ursa/theories](ursa/theories/) - the same passes for plain CompCert, the compiler for RV64 (no end-to-end theorem)
 - [ursa/arch](ursa/arch/) - what the passes need to know about each CPU: x86-64, AArch64, and RV64
 - [ursa/hwgen](ursa/hwgen/) - simulator and Verilog generation
 - [ursa/tests](ursa/tests/) - unit tests and fuzzer

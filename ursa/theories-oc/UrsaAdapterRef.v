@@ -11,6 +11,7 @@
 
 Require Import Coqlib Maps AST Integers Floats Values Memory Memdata Globalenvs Op Registers RTL.
 Require Import KIR RTLtoKIR RTLtoKIRproof HWFast UrsaCircuit UrsaLayer2 UrsaAdapter.
+Require Import HWArchaddr.
 
 Local Open Scope Z_scope.
 Local Transparent Archi.ptr64.
@@ -130,24 +131,6 @@ Proof.
 Qed.
 
 (** ** Floating point *)
-
-Definition cmp_of (n: Z) : comparison :=
-  match n with 0 => Ceq | 1 => Cne | 2 => Clt | 3 => Cle | 4 => Cgt | _ => Cge end.
-
-(** The operation of a code ([HWArch.fpu_op]). *)
-Definition fpu_decode (code: Z) : operation :=
-  match code with
-  | 1 => Oaddf | 2 => Osubf | 3 => Omulf | 4 => Odivf
-  | 5 => Oaddfs | 6 => Osubfs | 7 => Omulfs | 8 => Odivfs
-  | 9 => Osingleoffloat | 10 => Ofloatofsingle
-  | 11 => Ointoffloat | 12 => Ofloatofint | 13 => Ointofsingle | 14 => Osingleofint
-  | 15 => Olongoffloat | 16 => Ofloatoflong | 17 => Olongofsingle | 18 => Osingleoflong
-  | 19 => Onegf | 20 => Oabsf | 21 => Onegfs | 22 => Oabsfs | 23 => Omaxf | 24 => Ominf
-  | _ => if zlt code 40 then Ocmp (Ccompf (cmp_of (code - 32)))
-         else if zlt code 48 then Ocmp (Cnotcompf (cmp_of (code - 40)))
-         else if zlt code 56 then Ocmp (Ccompfs (cmp_of (code - 48)))
-         else Ocmp (Cnotcompfs (cmp_of (code - 56)))
-  end.
 
 (** The value of a type that some bits stand for. *)
 Definition val_of (t: typ) (z: Z) : val :=

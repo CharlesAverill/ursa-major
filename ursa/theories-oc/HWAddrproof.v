@@ -4,6 +4,7 @@ Require Import Coqlib Maps Errors AST Linking Integers.
 Require Import Values Memory Globalenvs Events LanguageInterface Smallstep.
 Require Import Op Registers RTL.
 Require Import HWAddr UrsaDevice.
+Require Import HWArch HWArchaddr.
 
 (** For both instances: with [mem], loads and stores addressed through
     the stack pointer or a symbol are rewritten too (HWFast's memory
@@ -50,8 +51,8 @@ Variable se: Genv.symtbl.
 (** The value an item computes. *)
 Definition ival (sp: val) (op: operation) : val :=
   match op with
-  | Oleal (Ainstack o) => Val.offset_ptr sp o
-  | Oleal (Aglobal s o) => Genv.symbol_address se s o
+  | Oaddr_stack o => Val.offset_ptr sp o
+  | Oaddr_global s o => Genv.symbol_address se s o
   | _ => Vundef
   end.
 
@@ -80,7 +81,7 @@ End VALUES.
 
 Definition item_op (op: operation) : Prop :=
   match op with
-  | Oleal (Ainstack _) | Oleal (Aglobal _ _) => True
+  | Oaddr_stack _ | Oaddr_global _ _ => True
   | _ => False
   end.
 
@@ -111,7 +112,7 @@ Lemma tr_ok_id f: tr_ok f f empty_plan.
 Proof.
   constructor; auto.
   - intros pc i H. rewrite H. f_equal. destruct i; cbn; auto.
-    + destruct o; auto. destruct a; auto. all: destruct l; auto.
+    + destruct o; auto; try match goal with a: addressing |- _ => destruct a; auto end; destruct l; auto.
     + destruct mem; auto. destruct a; auto; destruct l; auto.
     + destruct mem; auto. destruct a; auto; destruct l; auto.
   - unfold item_regs, items. cbn. tauto.
@@ -218,7 +219,7 @@ Proof.
   assert (G: tf.(fn_code)!n = Some (Iop op nil r (match rest with nil => exit | _ => Pos.succ n end))).
   { destruct (C n (Pos.le_refl _)) as [E|L]; [|extlia]. rewrite E. cbn. apply PTree.gss. }
   assert (EV: eval_operation tge sp op nil m = Some (ival se sp op)).
-  { destruct op; try contradiction. destruct a; try contradiction; reflexivity. }
+  { destruct op; try contradiction; try match goal with a: addressing |- _ => destruct a; try contradiction end; reflexivity. }
   eapply star_left. eapply exec_Iop; eauto. 2: traceEq.
   destruct rest as [|it rest'].
   - cbn. apply star_refl.
@@ -284,29 +285,31 @@ Proof.
   intros OK H A B [b ->].
   assert (AA: rs'##args = rs##args) by (eapply agree_args; eauto).
   assert (DEF: hoist pl (Iop op args d s) = Iop op args d s \/
-               (exists ofs r, op = Oleal (Ainstack ofs) /\ args = nil /\ p_sp pl = Some r /\
-                hoist pl (Iop op args d s) = Iop (Oleal (Aindexed (Ptrofs.unsigned ofs))) (r :: nil) d s) \/
-               (exists id ofs r, op = Oleal (Aglobal id ofs) /\ args = nil /\ gfind id (p_globs pl) = Some r /\
-                hoist pl (Iop op args d s) = Iop (Oleal (Aindexed (Ptrofs.unsigned ofs))) (r :: nil) d s)).
-  { cbn. destruct op; auto. destruct a; auto; destruct args; auto.
-    - destruct (gfind i (p_globs pl)) eqn:G; auto. right; right. eauto 10.
-    - destruct (p_sp pl) eqn:G; auto. right; left. eauto 10. }
+               (exists ofs r, op = Oaddr_stack ofs /\ args = nil /\ p_sp pl = Some r /\
+                hoist pl (Iop op args d s) = Iop (Oaddr_plus (to_off (Ptrofs.unsigned ofs))) (r :: nil) d s) \/
+               (exists id ofs r, op = Oaddr_global id ofs /\ args = nil /\ gfind id (p_globs pl) = Some r /\
+                hoist pl (Iop op args d s) = Iop (Oaddr_plus (to_off (Ptrofs.unsigned ofs))) (r :: nil) d s)).
+  { cbn. destruct op; auto; try match goal with a: addressing |- _ => destruct a; auto end; destruct args; auto;
+    match goal with
+    | |- context [gfind ?i (p_globs pl)] => destruct (gfind i (p_globs pl)) eqn:G; auto; right; right; eauto 10
+    | |- context [p_sp pl] => destruct (p_sp pl) eqn:G; auto; right; left; eauto 10
+    end. }
   destruct DEF as [E | [(ofs & r & -> & -> & P & E) | (id & ofs & r & -> & -> & G & E)]].
   - exists op, args. split; auto. rewrite AA. reflexivity.
-  - exists (Oleal (Aindexed (Ptrofs.unsigned ofs))), (r :: nil). split; auto.
+  - exists (Oaddr_plus (to_off (Ptrofs.unsigned ofs))), (r :: nil). split; auto.
     assert (V: rs'#r = Vptr b Ptrofs.zero).
-    { rewrite (B r (Oleal (Ainstack Ptrofs.zero))). reflexivity.
+    { rewrite (B r (Oaddr_stack Ptrofs.zero)). reflexivity.
       unfold items. rewrite P. cbn. auto. }
-    cbn. rewrite V. cbn. f_equal. f_equal.
-    rewrite ?Ptrofs.add_zero_l. assert (P64: Archi.ptr64 = true) by reflexivity. rewrite P64. repeat f_equal. apply Ptrofs.of_int64_to_int64. auto.
-  - exists (Oleal (Aindexed (Ptrofs.unsigned ofs))), (r :: nil). split; auto.
-    assert (IN: In (r, Oleal (Aglobal id Ptrofs.zero)) (items pl)).
+    cbn [map]. rewrite V, eval_oaddr_plus. cbn. rewrite ?Ptrofs.add_zero_l. auto.
+  - exists (Oaddr_plus (to_off (Ptrofs.unsigned ofs))), (r :: nil). split; auto.
+    assert (IN: In (r, Oaddr_global id Ptrofs.zero) (items pl)).
     { unfold items. apply in_or_app. right. apply in_map_iff. exists (id, r). split; auto.
       clear - G. induction (p_globs pl) as [|[s' r'] l IH]; cbn in G; [discriminate|].
       cbn. destruct (peq id s'); [inv G; subst; left; auto | right; auto]. }
-    cbn. rewrite (B _ _ IN). cbn. unfold Genv.symbol_address.
-    destruct (Genv.find_symbol se id); cbn; auto.
-    rewrite ?Ptrofs.add_zero_l. assert (P64: Archi.ptr64 = true) by reflexivity. rewrite P64. repeat f_equal. apply Ptrofs.of_int64_to_int64. auto.
+    cbn [map]. rewrite (B _ _ IN). cbn [ival]. unfold Genv.symbol_address at 1.
+    destruct (Genv.find_symbol se id) eqn:F.
+    + rewrite eval_oaddr_plus. cbn. unfold Genv.symbol_address. unfold ge. cbn. rewrite F. auto.
+    + rewrite eval_oaddr_plus_undef. cbn. unfold Genv.symbol_address. unfold ge. cbn. rewrite F. auto.
 Qed.
 
 (** Loads and stores (rewritten only with [mem]) *)
@@ -326,7 +329,7 @@ Proof.
 Qed.
 
 Lemma gfind_items pl id r:
-  gfind id (p_globs pl) = Some r -> In (r, Oleal (Aglobal id Ptrofs.zero)) (items pl).
+  gfind id (p_globs pl) = Some r -> In (r, Oaddr_global id Ptrofs.zero) (items pl).
 Proof.
   intros G. unfold items. apply in_or_app. right. apply in_map_iff. exists (id, r). split; auto.
   clear - G. induction (p_globs pl) as [|[s' r'] l IH]; cbn in G; [discriminate|].
@@ -338,18 +341,20 @@ Lemma hoist_addr_eval pl a args a' args' b (rs rs': regset):
   eval_addressing tge (Vptr b Ptrofs.zero) a' rs'##args' = eval_addressing ge (Vptr b Ptrofs.zero) a rs##args.
 Proof.
   intros H B. assert (P64: Archi.ptr64 = true) by reflexivity.
-  unfold hoist_addr in H. destruct a; try discriminate; destruct args; try discriminate.
-  - destruct (gfind i (p_globs pl)) as [r|] eqn:G; inv H.
-    unfold eval_addressing. rewrite P64. cbn.
-    rewrite (B _ _ (gfind_items _ _ _ G)). cbn. unfold Genv.symbol_address.
-    destruct (Genv.find_symbol se i); cbn; auto.
-    rewrite P64. rewrite ?Ptrofs.add_zero_l. repeat f_equal. apply Ptrofs.of_int64_to_int64. auto.
-  - destruct (p_sp pl) as [r|] eqn:P; inv H.
-    assert (V: rs'#r = Vptr b Ptrofs.zero).
-    { rewrite (B r (Oleal (Ainstack Ptrofs.zero))). reflexivity.
-      unfold items. rewrite P. cbn. auto. }
-    unfold eval_addressing. rewrite P64. cbn. rewrite V. cbn.
-    rewrite P64. rewrite ?Ptrofs.add_zero_l. repeat f_equal. apply Ptrofs.of_int64_to_int64. auto.
+  unfold hoist_addr in H. destruct a; try discriminate; destruct args; try discriminate;
+  match type of H with
+  | match gfind ?i _ with _ => _ end = _ =>
+      destruct (gfind i (p_globs pl)) as [r|] eqn:G; inv H; cbn [map];
+      rewrite (B _ _ (gfind_items _ _ _ G)); cbn [ival]; unfold Genv.symbol_address at 1;
+      destruct (Genv.find_symbol se i) eqn:F;
+      [rewrite eval_aplus | rewrite eval_aplus_undef];
+      unfold eval_addressing, ge; rewrite ?P64; cbn; rewrite ?P64; unfold Genv.symbol_address; rewrite F; auto
+  | _ =>
+      destruct (p_sp pl) as [r|] eqn:P; inv H;
+      assert (V: rs'#r = Vptr b Ptrofs.zero)
+        by (rewrite (B r (Oaddr_stack Ptrofs.zero)); [reflexivity | unfold items; rewrite P; cbn; auto]);
+      cbn [map]; rewrite V, eval_aplus; unfold eval_addressing; rewrite ?P64; cbn; rewrite ?P64, ?Ptrofs.add_zero_l; auto
+  end.
 Qed.
 
 Ltac uses H := intros; eapply max_reg_function_use; [eexact H|cbn;

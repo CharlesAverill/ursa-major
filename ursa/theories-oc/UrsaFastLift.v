@@ -68,7 +68,8 @@ Definition xposted (f: function) (x: vunit) : option (memory_chunk * reg * node)
 
 (** The status read while a store is posted: the adapter performs the
     store, so the reply has the memory after it, and resumes the unit.
-    [ty]: reads return a value of the read function's result type. *)
+    [ty]: the register read holds a value of the read function's result
+    type; otherwise it is made one ([typed_as]). *)
 (** As with default units, every access to a unit that runs is refused.
 
     The pseudo-register that index [i] names, if any, is one of those that
@@ -76,15 +77,17 @@ Definition xposted (f: function) (x: vunit) : option (memory_chunk * reg * node)
     are refused; that the stubs make none is part of the split's proof. *)
 Definition bus_idx (f: function) (i: Z) : Prop := 16 < i -> on_bus opts f (Z.to_pos (i - 16)) = true.
 
+Definition fans (ty: bool) (sg: signature) (v: val) : val := if ty then v else typed_as sg v.
+
 Inductive vanswer_f (ty: bool) (se: Genv.symtbl) : vdev -> c_query -> c_reply -> vdev -> Prop :=
   | vanswer_f_read d k b sg u i m f:
       Genv.find_symbol se (mmio_read_ident k) = Some b ->
       H u = Some f ->
       (Int.unsigned i = kreg_index KRstatus -> vready (d u) /\ xposted f (d u) = None) ->
       (ty = true -> Val.has_type (vread (d u) (Int.unsigned i)) (proj_xtype (xtype_of_kind k))) ->
-      bus_idx f (Int.unsigned i) -> vready (d u) ->
+      bus_idx f (Int.unsigned i) -> has_idx f (Int.unsigned i) -> vready (d u) ->
       vanswer_f ty se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
-                     (cr (vread (d u) (Int.unsigned i)) m) d
+                     (cr (fans ty sg (vread (d u) (Int.unsigned i))) m) d
   | vanswer_f_store d k b sg u i m f ch src s m':
       Genv.find_symbol se (mmio_read_ident k) = Some b ->
       H u = Some f ->
@@ -93,7 +96,7 @@ Inductive vanswer_f (ty: bool) (se: Genv.symtbl) : vdev -> c_query -> c_reply ->
       xposted f (d u) = Some (ch, src, s) ->
       Mem.storev ch m (vu_ret (d u)) (vu_regs (d u))#src = Some m' ->
       vanswer_f ty se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) m)
-                     (cr (vread (d u) (Int.unsigned i)) m')
+                     (cr (fans ty sg (vread (d u) (Int.unsigned i))) m')
                      (vupd d u (mkvunit st_idle cmd_resume s (vu_ret (d u)) (vu_regs (d u))))
   | vanswer_f_write d k b sg u i v m f x':
       Genv.find_symbol se (mmio_write_ident k) = Some b ->
@@ -414,7 +417,7 @@ Proof.
       rewrite KU. split; [rewrite <- (kready_iff _ _ _ _ _ _ E REL); auto|].
       etransitivity; [exact (kposted_iff kd f _ st e KD E REL)|]. auto.
     + intros z G. rewrite KU in G. unfold kgetu in G. cbn [projT1 projT2] in G.
-      rewrite (KoikaUnit.krel_get kd st e _ z REL G). eapply kread_correct; eauto.
+      rewrite (KoikaUnit.krel_get kd st e _ z REL G). unfold fans. destruct ty; [|apply typed_as_encodes]; eapply kread_correct; eauto.
   - (* the adapter performs the unit's store *)
     destruct (units_of_dunit _ _ _ H0) as (kd & D).
     destruct (OKF kd f (dunit_of_in _ _ _ _ D)) as (KD & B & _).
@@ -436,7 +439,8 @@ Proof.
         [eassumption | eassumption | eassumption | | | | | | eassumption].
       * rewrite KU, <- (kready_iff _ _ _ _ _ _ E REL). auto.
       * rewrite KU. etransitivity; [exact (kposted_iff kd f _ st e KD E REL)|]. auto.
-      * intros z G. match goal with I: Int.unsigned _ = _ |- _ => rewrite I end. apply RDX. exact G.
+      * intros z G. match goal with I: Int.unsigned _ = _ |- _ => rewrite I end.
+        unfold fans. destruct ty; [|apply typed_as_encodes]; apply RDX; exact G.
       * intros z G. apply RDX in G. rewrite vread_ret' in G. exact G.
       * intros z G. apply RDX in G. rewrite vread_pseudo' in G. exact G.
     + rewrite KU. unfold kputu. cbn [projT1 projT2]. rewrite SX in E'.
@@ -519,19 +523,20 @@ Proof.
     apply inject_list_ints2 in ARGS.
     edestruct (answer_sim_f false se2 d2
                  (cq (Vptr b2 Ptrofs.zero) (mmio_read_sig k0) (Vint u :: Vint i :: nil) m2)
-                 (cr (vread (d2 u) (Int.unsigned i)) m2) d2 k) as (k' & KA & KR').
+                 (cr (typed_as (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i))) m2) d2 k) as (k' & KA & KR').
     { eapply vanswer_f_read; eauto; [|discriminate | rewrite <- (vready_inject _ _ _ (DI u)); assumption].
       intros I. match goal with R0: _ = _ -> vready _ /\ _ |- _ => destruct (R0 I) as (RD & XP) end.
       split; [rewrite <- (vready_inject _ _ _ (DI u)); auto|].
       rewrite <- (xposted_inject _ _ _ _ _ (DI u)). auto. }
     { exact KR. }
-    exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2), k', (get wa).
+    exists (asm_ret (mmio_read_sig k0) (typed_as (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i))) rs2, m2), k', (get wa).
     split; [|split; [|split; [|split]]].
     + eapply kanswer_asm_read; eauto. unfold cview. rewrite ARGS. exact KA.
     + apply gw_acce_refl.
     + reflexivity.
     + exists d2; auto.
-    + rewrite set_get. apply REP; auto. exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)).
+    + rewrite set_get. apply REP; auto. apply typed_as_inject; [exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)) |].
+      first [assumption | match goal with X: true = true -> _ |- _ => exact (X eq_refl) end].
   - (* a store by the adapter *)
     match goal with S: Genv.find_symbol se1 (mmio_read_ident ?kk) = Some ?b |- _ =>
       rename S into S1; rename kk into k0 end.
@@ -548,18 +553,19 @@ Proof.
     apply inject_list_ints2 in ARGS.
     edestruct (answer_sim_f false se2 d2
                  (cq (Vptr b2 Ptrofs.zero) (mmio_read_sig k0) (Vint u :: Vint i :: nil) m2)
-                 (cr (vread (d2 u) (Int.unsigned i)) m2')
+                 (cr (typed_as (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i))) m2')
                  (vupd d2 u (mkvunit st_idle cmd_resume s (vu_ret (d2 u)) (vu_regs (d2 u)))) k) as (k' & KA & KR').
     { eapply vanswer_f_store with (ch := ch) (src := src); eauto; [|discriminate|].
       - rewrite <- (vready_inject _ _ _ (DI u)). auto.
       - rewrite <- (xposted_inject _ _ _ _ _ (DI u)). auto. }
     { exact KR. }
-    exists (asm_ret (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i)) rs2, m2'), k', gw'.
+    exists (asm_ret (mmio_read_sig k0) (typed_as (mmio_read_sig k0) (vread (d2 u) (Int.unsigned i))) rs2, m2'), k', gw'.
     split; [|split; [|split; [|split]]]; auto.
     + eapply kanswer_asm_read; eauto. unfold cview. rewrite ARGS. exact KA.
     + rewrite WJ. eexists; split; [|exact KR']. apply vunit_inject_upd; auto.
       destruct (DI u). constructor; cbn; auto.
-    + apply REP; auto. exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)).
+    + apply REP; auto. apply typed_as_inject; [exact (vread_inject injp (injpw (wj wa) _ _ MI) _ _ _ (DI u)) |].
+      first [assumption | match goal with X: true = true -> _ |- _ => exact (X eq_refl) end].
   - match goal with S: Genv.find_symbol se1 (mmio_write_ident ?kk) = Some ?b |- _ =>
       rename S into S1; rename kk into k0 end.
     edestruct cc_compcert_call as (b2 & rs2 & m2 & -> & PC2 & S2 & ARGS & MI & REP); eauto; [reflexivity|].
