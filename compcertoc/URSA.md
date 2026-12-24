@@ -35,7 +35,8 @@ What the new base changed in CompCertOC's part:
   of a linked unit.
 
 Not in this copy:
-* the other architectures;
+* the other architectures, except AArch64 (`aarch64/`, ported to open
+  simulations for Ursa Major; see `docs/arm.md`);
 * the multi-threaded linking (`concur/ThreadLinking*.v`, `CMulti.v`,
   `AsmMulti.v`, `MultiLibs.v`) and the `cdemo` examples: not built, and
   not ported to 3.18;

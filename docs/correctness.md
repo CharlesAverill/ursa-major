@@ -92,10 +92,10 @@ memory a cycle is only known to do what the unit's specification says.
 
 **The CPU.** `cpu` (`UrsaCpu.v`) lists what these two theorems need of a CPU:
 a correct back end from RTL, an open and deterministic assembly semantics, and
-how a call, its arguments and its return look there. x86-64 is an instance.
-For AArch64, CompCertOC has no open back end. That is the main missing piece,
-an estimated 3000 to 4000 lines; the RTL part must also be rebuilt for its
-operations. The theorems with the bus port are for x86-64 only.
+how a call, its arguments and its return look there. x86-64 and AArch64 are
+instances (`ursa/arch/<cpu>/UrsaCpuName.v`, [arm.md](arm.md)). For AArch64 the
+compiler of the theorem is not extracted yet: the one that is installed is
+built on plain CompCert. The theorems with the bus port are for x86-64 only.
 
 The sections below are about how these are proved, for each of the two
 compilers first (`ursa_correct`, `ursa_fast_correct`, and so on).

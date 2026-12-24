@@ -1,53 +1,73 @@
-# An AArch64 back end for the open theorems
+# The open theorems for AArch64
 
-Goal: an instance `aarch64 : cpu` (`ursa/theories-oc/UrsaCpu.v`), like
-`x86_64`. This needs CompCert's AArch64 back end in CompCertOC's open form.
-`compcertoc/aarch64/` is that port. It is configured with `ARCH=aarch64` in
-`Makefile.config`; the build scripts of this repository still use x86-64.
+`ursa/arch/aarch64/UrsaCpuName.v`, checked by `dune build @aarch64-proof`
+(about half an hour from scratch; not part of the default build):
 
-**Not finished. There is no AArch64 theorem yet.**
+* `aarch64 : cpu` and `aarch64_run : cpu_run aarch64`;
+* `ursa_open_aarch64`: every behavior of the assembly program next to its
+  circuits is one of the Clight program, in an environment that can call
+  back;
+* `ursa_circuits_aarch64`: the same for whole programs, from the C source.
 
-## State
+They are the statements of `ursa_open_x86` and `ursa_circuits_x86`, for the
+default compiler and for `-fhw-fast`, with CompCertOC configured for AArch64.
 
-| Stage | State |
+## What they are about
+
+The compiler of the theorem is `UrsaCompiler.compile` in CompCertOC, on
+AArch64. **It is not extracted yet.** The compiler that `dune build @aarch64`
+installs is the same passes on plain CompCert 3.18, and the theorems are not
+about it.
+
+The theorems with the bus port, and those built on them (`ursa_hardware`,
+`ursa_board`, constant time), are for x86-64 only.
+
+Axioms: those of x86-64, except that `Archi.win64` is replaced by two
+parameters of CompCert for AArch64: `Archi.abi` (the standard ABI or Apple's)
+and `Asmgen.symbol_is_aligned` (an oracle, for addressing modes).
+
+## The assembly semantics (`compcertoc/aarch64/Asm.v`)
+
+CompCert's, with the changes that `x86/Asm.v` has:
+
+* a module is entered with the registers and the memory, at a function's
+  symbol, with `SP` and `X30` defined;
+* `Pret` returns to the environment if `SP` points to a block that was there
+  at the entry, and is a jump otherwise;
+* `Pfreeframe` frees from the offset of `SP`, and frees nothing if the frame
+  is empty;
+* `semantics_determinate`.
+
+CompCert has `symbol_low` and `symbol_high` (the two parts of a symbol's
+address) as parameters, with an axiom about their sum. Here they are defined,
+opaquely, so nothing more is known of them.
+
+## Files
+
+| File | What |
 |---|---|
-| 0. What depends on x86 | done (below) |
-| 1. Open semantics, determinism | `aarch64/Asm.v` compiles: `li_asm`, `semantics`, `semantics_determinate`, `cc_mach_asm`, `cc_asm`. |
-| 2. RTL part | In progress. Compile: operations, selection, value analysis, constant propagation, CSE, dead code. Not yet: `StackingproofC.v`, `SimplLocalsproofC.v` (changed, being checked), and what depends on them. |
-| 3. Asmgen | `aarch64/Asmgenproof1.v` and `Asmgenproof.v` compile. `aarch64/AsmgenproofC.v` is written and does not compile yet. |
-| 4. Conventions, self-simulation | `aarch64/AsmLinking.v` and `Conventions2.v` compile. `aarch64/Asmselfsim.v` is a draft with an `Admitted`. `CA.v` and `CallConvLibs.v` are changed, not yet checked. |
-| 5. The `cpu` instance | not started |
+| `compcertoc/aarch64/Asm.v` | the semantics |
+| `compcertoc/aarch64/Asmgenproof.v`, `AsmgenproofC.v` | code generation (`transf_program_correct`) |
+| `compcertoc/aarch64/Asmselfsim.v` | assembly simulates itself under memory extension |
+| `compcertoc/aarch64/AsmLinking.v` | linking |
+| `compcertoc/<cpu>/Oprel.v` | operations and memory relations; was in `cklr/RTLrel.v` |
+| `compcertoc/<cpu>/PregClass.v`, `Conventions2.v` | kinds of registers, locations of arguments; were in `CallConv.v`, `CallConvLibs.v` |
+| `ursa/arch/<cpu>/HWArchproof.v`, `HWArchaddr.v` | operations in the circuits; addresses and constants |
+| `ursa/arch/<cpu>/UrsaCpuName.v` | the instance |
 
-x86-64 has not been rebuilt with the changes to the shared files.
+`ursa/theories-oc` has the x86-64 copies of the files of `ursa/arch`
+(`dune test` compares them). `UrsaCpu.configured` is the instance for the CPU
+that CompCert is configured for; its proof is the same text on both.
 
-## What depended on x86
-
-* `cklr/RTLrel.v`: the operations. Now in `<arch>/Oprel.v`.
-* `driver/CallConv.v`, `concur/CallConvLibs.v`: the list of registers and
-  the locations of arguments. Now in `<arch>/PregClass.v` and
-  `<arch>/Conventions2.v`. Also names that AArch64 uses for registers
-  (`R1`, `RA`, `S`).
-* `concur/AsmgenproofC.v`, `concur/Asmselfsim.v`: one per CPU, moved to
-  `x86/`.
-* `concur/SimplLocalsproofC.v`: assumed that parameters are not normalized.
-* `concur/StackingproofC.v`: assumed that `Lsetstack` destroys a register.
-* `backend/SelectDivproof.v`: the premises of the selection lemmas.
-
-## What each field of `cpu` needs
-
-1. `cpu_li`, `cpu_program`, `cpu_sem`, `cpu_det`: `aarch64/Asm.v`. There.
-2. `cpu_smem`, `cpu_rmem`, `cpu_shrinks`, ...: facts about one step of
-   `aarch64/Asm.v`. To write, as for x86-64.
-3. `cpu_back`, `cpu_cc`, `cpu_correct`, `cpu_typed`: stages 2 to 4, and
-   `Composition.v`.
-4. `cpu_calls`, `cpu_args`, `cpu_ret`, `cpu_call`, `cpu_reflect`,
-   `cpu_store`: from `CAnew.v`, as for x86-64.
+`aarch64/Asmrel.v` lacks the simulation of assembly by itself under any
+memory relation, which `x86/Asmrel.v` has. It would need `symbol_low` and
+`symbol_high` to respect the relation. Of the theories, only `UrsaWords.v`
+uses it.
 
 ## Next
 
-Make the files of stages 2 to 4 compile, prove `exec_instr_lessdef` in
-`aarch64/Asmselfsim.v`, rebuild x86-64, then stage 5.
-
-`Asmrel.v` for AArch64 has only what is needed: a simulation of assembly by
-itself under an injection would need axioms relating `symbol_low` and
-`symbol_high` in two environments. Under extension it does not.
+1. Extract the compiler for AArch64 from CompCertOC, as
+   `build-ccomp-oc.sh` does for x86-64, and run the tests with it. Then the
+   theorems are about the compiler that is used.
+2. The bus port, `ursa_hardware` and `ursa_board` on AArch64.
+3. RV64: the same steps. CompCert's `riscV` has no counterpart here.
