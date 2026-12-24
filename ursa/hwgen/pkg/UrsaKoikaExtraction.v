@@ -18,4 +18,5 @@ Global Set Extraction KeepSingleton.
 Extraction "ursa_koika.ml" KoikaPackage.kpackage KoikaPackage.ksim KoikaPackage.kverilog KIRwf.kd_wf
   UrsaBusPort.bus_design UrsaBusPort.rdreg UrsaBusNet.bus_ok
   UrsaReqs.reqs_ok UrsaReqs.port_ok
-  UrsaCT.ct_errors UrsaCT.ct_check UrsaCT.start_points UrsaCT.aeval UrsaCT.aexec UrsaCTNet.no_cpu.
+  UrsaCT.ct_errors UrsaCT.ct_check UrsaCT.start_points UrsaCT.aeval UrsaCT.aexec UrsaCT.called UrsaCT.statuses UrsaCT.public_after UrsaCT.public_stop
+  UrsaCTNet.no_cpu UrsaReqs.no_fpu.

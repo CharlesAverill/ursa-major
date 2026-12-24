@@ -165,6 +165,37 @@ let regions (d: kdesign) (f: RTL.coq_function) =
       (fr @ roms)
   end
 
+(* The names of the parameters of the C functions, set by the driver. *)
+let param_names : (P.t, P.t list) Hashtbl.t = Hashtbl.create 16
+
+let set_params (p: Csyntax.program) =
+  Hashtbl.reset param_names;
+  List.iter (fun (id, gd) ->
+      match gd with
+      | AST.Gfun (Ctypes.Internal f) -> Hashtbl.replace param_names id (List.map fst f.Csyntax.fn_params)
+      | _ -> ()) p.Ctypes.prog_defs
+
+(* What the stub does at an upcall, for UrsaCT.service: kind; operands (of a
+   store, those of its address); the data of a store; what it keeps around a
+   call; results; successors.  See HWStub.service_reads, service_defs. *)
+let service live n (i: RTL.instruction) =
+  let kind, ops, data = match i with
+    | RTL.Iload (_, _, args, _, _) -> "load", args, []
+    | RTL.Istore (_, _, args, src, _) -> "store", args, [src]
+    | RTL.Icond (_, args, _, _) -> "cond", args, []
+    | RTL.Icall _ | RTL.Itailcall _ -> "call", RTL.instr_uses i, []
+    | RTL.Ibuiltin _ -> "builtin", RTL.instr_uses i, []
+    | _ -> "op", RTL.instr_uses i, [] in
+  let kept, res = match i with
+    | RTL.Icall (_, _, _, res, _) -> List.filter ((<>) res) (HWStub.live_after live n), [res]
+    | _ -> [], HWStub.service_defs [] i in
+  kind, [ops; data; kept; res; RTL.successors_instr i]
+
+let callee (i: RTL.instruction) =
+  match i with
+  | RTL.Icall (_, Datatypes.Coq_inr id, _, _, _) | RTL.Itailcall (_, Datatypes.Coq_inr id, _) -> Some (extern_atom id)
+  | _ -> None
+
 let design oc ((d: kdesign), (f: RTL.coq_function)) =
   let name = extern_atom d.kd_name in
   fprintf oc "(design\n (name %s)\n (unit %ld)\n (pcwidth %d)\n (entry %ld)\n"
@@ -176,6 +207,10 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
      addresses of the frame and of globals (for ursa-hwgen -constant-time) *)
   let regs name l = fprintf oc " (%s" name; List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) l; fprintf oc ")\n" in
   regs "params" f.RTL.fn_params;
+  (match Hashtbl.find_opt param_names d.kd_name with
+   | Some l when List.length l = List.length f.RTL.fn_params ->
+       fprintf oc " (param-names"; List.iter (fun x -> fprintf oc " %S" (extern_atom x)) l; fprintf oc ")\n"
+   | _ -> ());
   if !Ursaaux.option_hw_fast then regs "bases" (List.map fst (fst (HWFast.prologue_of f)));
   if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport then begin
     let mp = HWFast.mport_of f in
@@ -264,9 +299,18 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
   fprintf oc " (upcalls";
   List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) d.kd_upcalls;
   fprintf oc ")\n";
+  let live = lazy (Liveness.analyze (HWStub.strict_function f)) in
   List.iter (fun n ->
       match Maps.PTree.get n f.RTL.fn_code with
       | Some i ->
+          (match Lazy.force live with
+           | Some live ->
+               let kind, l = service live n i in
+               fprintf oc " (service %ld %s" (P.to_int32 n) kind;
+               List.iter (fun rs -> fprintf oc " ("; List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) rs; fprintf oc ")") l;
+               (match callee i with Some g -> fprintf oc " %S" g | None -> ());
+               fprintf oc ")\n"
+           | None -> ());
           fprintf oc " (upcall-desc %ld %S)\n" (P.to_int32 n) (instr_text n i);
           fprintf oc " (upcall-kind %ld %s)\n" (P.to_int32 n) (upcall_kind i)
       | None -> ())

@@ -141,7 +141,7 @@ let compile_c_file sourcename ifile ofile =
     | Errors.Error msg ->
       let loc = file_loc sourcename in
         fatal_error loc "%a"  print_error msg in
-  if designs <> [] then begin PrintKIR.set_program asm; ursa_process_designs sourcename designs end;
+  if designs <> [] then begin PrintKIR.set_program asm; PrintKIR.set_params csyntax; ursa_process_designs sourcename designs end;
   (* Dump Asm in binary and JSON format *)
   AsmToJSON.print_if asm sourcename;
   (* Print Asm in text form *)
@@ -304,8 +304,9 @@ Ursa Major (heterogeneous compilation) options:
   -fhw-fast      Fast hardware units: operations chained into one cycle, loads,
                  stores and floating point in the unit (verified:
                  ursa/theories-oc/UrsaFastEnd.v) [off]
-  -fhw-constant-time=<f>[:public=1,2,...][:upto-cpu]  Check that the cycles
-                 and the addresses of unit f depend on these parameters only
+  -fhw-constant-time=<f>[:public=x,y,...]  Check that the cycles and the
+                 addresses of unit f, and what it gives to the CPU, depend
+                 on these parameters only (docs/constant-time.md)
   -fhw-chain=<n>  Like -fhw-fast, with combinational depth <n> per cycle [8]
                  (0: one instruction per cycle)
   -fhw-branches=<n>  Like -fhw-fast; a cycle goes through up to <n> nested

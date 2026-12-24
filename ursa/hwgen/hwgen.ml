@@ -38,6 +38,8 @@ type design = {
   regions: (string * int * int * int) list;  (* on-chip memories: kind (frame|rom), base register, offset, size *)       (* extra load ports: req addr size data resp (HWFast.lport_of 1, 2, ...) *)
   params: int list;               (* the registers of the parameters, in order *)
   bases: int list;                (* those that the CPU sets to addresses of the frame and of globals *)
+  names: string list;             (* the names of the parameters *)
+  services: (int * string * int list list * string) list;  (* upcalls: node, kind, registers (PrintKIR.service), callee *)
   rule: S.t;
 }
 
@@ -48,7 +50,7 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; port = []; upcalls = []; stores = [];
-                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; params = []; bases = []; rule = S.List [] } in
+                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; params = []; bases = []; names = []; services = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -57,6 +59,11 @@ let parse_design (s: S.t) : design =
           | S.List (S.Atom "regs" :: rs) -> d := { !d with regs = List.map int_of rs }
           | S.List (S.Atom "port" :: rs) -> d := { !d with port = List.map int_of rs }
           | S.List (S.Atom "params" :: rs) -> d := { !d with params = List.map int_of rs }
+          | S.List (S.Atom "param-names" :: l) -> d := { !d with names = List.map atom l }
+          | S.List (S.Atom "service" :: n :: k :: rest) ->
+              let l = List.filter_map (function S.List rs -> Some (List.map int_of rs) | S.Atom _ -> None) rest
+              and g = List.filter_map (function S.Atom g -> Some g | S.List _ -> None) rest in
+              d := { !d with services = (int_of n, atom k, l, String.concat "" g) :: !d.services }
           | S.List (S.Atom "bases" :: rs) -> d := { !d with bases = List.map int_of rs }
           | S.List (S.Atom "upcalls" :: rs) -> d := { !d with upcalls = List.map int_of rs }
           | S.List [S.Atom "store"; n; z; r; s] ->
@@ -748,7 +755,7 @@ let constant_time specs (ds: design list) =
               let chunk = function 1 -> K.Mint8unsigned | 2 -> K.Mint16unsigned | 4 -> K.Mint32 | _ -> K.Mint64 in
               let kd = { (kdesign_of d) with K.kd_stores =
                 List.map (fun (n, z, r, s) -> (pos_of_int n, ((chunk z, pos_of_int r), pos_of_int s))) d.stores } in
-              match Ct.check kd ~pos:pos_of_int ~params:d.params ~bases:d.bases sp with
+              match Ct.check kd ~pos:pos_of_int ~params:d.params ~names:d.names ~bases:d.bases ~services:d.services sp with
               | Ok m -> Printf.printf "%s: constant time: %s\n%!" d.name m
               | Error m -> fail (Printf.sprintf "%s: constant time: rejected: %s" d.name m)) l)
     specs
@@ -762,7 +769,7 @@ let () =
   Arg.parse
     [ "-o", Arg.Set_string outdir, "DIR output directory";
       "-no-verilog", Arg.Clear verilog, " do not generate Verilog";
-      "-constant-time", Arg.String (fun s -> ct := s :: !ct), "FUNC[:public=1,2,...][:upto-cpu] check that the cycles and the addresses of a unit depend on these parameters only (by position)";
+      "-constant-time", Arg.String (fun s -> ct := s :: !ct), "FUNC[:public=x,y,...][:result=g,...][:release=g,...][:keep] check that the cycles and the addresses of a unit, and what it gives to the CPU, depend on these parameters only (docs/constant-time.md)";
       "-no-reread", Arg.Clear reread, " the board wrapper goes on under the same read of the CPU after a store of a unit: fewer reads, not covered by ursa_board (board.ml; also URSA_REREAD=0)" ]
     (fun s -> input := s) "ursa-hwgen prog.kir -o DIR";
   if !input = "" || !outdir = "" then fail "usage: ursa-hwgen prog.kir -o DIR";

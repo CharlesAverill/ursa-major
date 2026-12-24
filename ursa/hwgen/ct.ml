@@ -12,25 +12,28 @@ let fail s = raise (Bad s)
 
 type spec = {
   fn: string;
-  public: int list;      (* positions of the public parameters, from 1 *)
-  upto_cpu: bool         (* the unit may stop for the CPU: accepted up to the first stop *)
+  public: string list;   (* the public parameters: names, or positions from 1 *)
+  result: string list;   (* upcalls whose results are public *)
+  release: string list;  (* upcalls whose operands are public, by declaration *)
+  keep: bool             (* a call may keep secrets on the CPU's stack *)
 }
 
-(* FUNC[:public=1,3][:upto-cpu] *)
+(* FUNC[:public=x,y][:result=g,...][:release=g,...][:keep].  An upcall is
+   given by the function that is called, by its kind (load, call, builtin),
+   or by its state. *)
 let parse_spec s =
   match String.split_on_char ':' s with
   | fn :: opts when fn <> "" ->
       List.fold_left (fun sp o ->
+          let items l = List.filter ((<>) "") (String.split_on_char ',' l) in
           match String.split_on_char '=' o with
-          | ["public"; l] ->
-              let pos x = match int_of_string_opt x with
-                | Some n when n > 0 -> n
-                | _ -> fail (Printf.sprintf "-constant-time %s: a parameter is given by its position, from 1" s) in
-              { sp with public = sp.public @ List.map pos (List.filter ((<>) "") (String.split_on_char ',' l)) }
-          | ["upto-cpu"] -> { sp with upto_cpu = true }
+          | ["public"; l] -> { sp with public = sp.public @ items l }
+          | ["result"; l] -> { sp with result = sp.result @ items l }
+          | ["release"; l] -> { sp with release = sp.release @ items l }
+          | ["keep"] -> { sp with keep = true }
           | _ -> fail (Printf.sprintf "-constant-time: bad option %s" o))
-        { fn; public = []; upto_cpu = false } opts
-  | _ -> fail "-constant-time FUNC[:public=1,2,...][:upto-cpu]"
+        { fn; public = []; result = []; release = []; keep = false } opts
+  | _ -> fail "-constant-time FUNC[:public=x,y,...][:result=g,...][:release=g,...][:keep]"
 
 let rec zpos : K.positive -> Z.t = function
   | K.XH -> Z.one | K.XO p -> Z.shift_left (zpos p) 1 | K.XI p -> Z.succ (Z.shift_left (zpos p) 1)
@@ -44,7 +47,7 @@ let states_of (d: K.kdesign) (p: K.point) =
 
 (* The greatest certificate: start from the outcomes of START, and remove
    registers from a state's public ones until nothing changes. *)
-let certificate (d: K.kdesign) (pub: K.positive list) : K.point list =
+let certificate (d: K.kdesign) (y: K.policy) (pub: K.positive list) : K.point list =
   let tbl : (K.z * K.z * K.z, K.point) Hashtbl.t = Hashtbl.create 97 in
   let order = ref [] and todo = Queue.create () in
   let reach key ret (is_pub: K.positive -> bool) =
@@ -70,6 +73,12 @@ let certificate (d: K.kdesign) (pub: K.positive list) : K.point list =
          | Some (_, nx) ->
              reach (K.cmd_resume, K.st_idle, K.mask d.K.kd_pc_width (K.Zpos nx)) p.K.p_ret
                (fun x -> K.PTree.get x p.K.p_regs <> None)
+         | None -> ());
+        (match K.called y p.K.p_cmd p.K.p_status n with
+         | Some u ->
+             List.iter (fun m -> List.iter (fun s ->
+                 reach (K.cmd_resume, s, K.mask d.K.kd_pc_width (K.Zpos m)) false (fun x -> K.public_after p u (K.KRpseudo x)))
+                 (K.statuses u)) u.K.u_succs
          | None -> ())
     | None -> () in
   List.iter from (K.start_points pub);
@@ -119,7 +128,7 @@ let rec secret_if w a (act: K.kaction) : K.kreg option =
        | K.AS -> blame w a c
        | K.AP -> (match secret_if w a a1 with None -> secret_if w a a2 | r -> r))
 
-let message params (d: K.kdesign) (e: K.why) =
+let message params upcall_name (d: K.kdesign) (e: K.why) =
   let w = K.kreg_width d in
   let on p e = match blame w (K.at_point p) e with Some r -> ": " ^ describe params r | None -> "" in
   match e with
@@ -135,21 +144,61 @@ let message params (d: K.kdesign) (e: K.why) =
         (match secret_if w (K.at_point p) d.K.kd_rule with Some r -> ": " ^ describe params r | None -> "")
   | K.Wpoint (p, _, _, n) -> Printf.sprintf "%s: the next state, %s, is not in the certificate" (state p) (Z.to_string (zz n))
   | K.Wreg (p, n, r) -> Printf.sprintf "%s: %s is secret, but public in state %s" (state p) (describe params r) (Z.to_string (zz n))
+  | K.Wservice p -> Printf.sprintf "%s: an upcall that the .kir does not describe" (state p)
+  | K.Wgives (p, r) ->
+      let (name, keeps) = upcall_name p r in
+      if keeps then Printf.sprintf "%s: %s keeps a secret on the CPU's stack: %s (the option keep allows this)" (state p) name (describe params (K.KRpseudo r))
+      else Printf.sprintf "%s: %s gets a secret: %s" (state p) name (describe params (K.KRpseudo r))
   | K.Wstore p -> Printf.sprintf "%s: the address of a store is secret" (state p)
 
-(* [params]: the registers of the parameters; [bases]: those that the CPU
-   sets to addresses of the stack frame and of globals before START. *)
-let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~bases (sp: spec) =
-  let reg k = match List.nth_opt params (k - 1) with
-    | Some r -> r | None -> fail (Printf.sprintf "%s: constant time: there is no parameter %d" sp.fn k) in
+(* [params], [names]: the registers and the names of the parameters;
+   [bases]: the registers that the CPU sets to addresses of the stack frame
+   and of globals before START; [services]: the upcalls (PrintKIR.service). *)
+let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~services (sp: spec) =
+  if not (K.no_fpu d) then fail (Printf.sprintf "%s: constant time: the unit has floating-point operations" sp.fn);
+  if not (K.bus_ok d && K.reqs_ok d) then fail (Printf.sprintf "%s: constant time: the design cannot have a bus port" sp.fn);
+  let rec index k x = function [] -> None | y :: l -> if x = y then Some k else index (k + 1) x l in
+  let reg x =
+    match index 0 x names, int_of_string_opt x with
+    | Some k, _ -> List.nth params k
+    | None, Some k when k >= 1 && k <= List.length params -> List.nth params (k - 1)
+    | _ -> fail (Printf.sprintf "%s: constant time: there is no parameter %s" sp.fn x) in
+  let names_it x (n, kind, _, g) = x = g && g <> "" || x = kind || x = string_of_int n in
+  List.iter (fun x -> if not (List.exists (names_it x) services) then
+      fail (Printf.sprintf "%s: constant time: there is no upcall %s" sp.fn x)) (sp.result @ sp.release);
+  let service ((n, kind, l, _) as s) =
+    match List.map (List.map pos) l with
+    | [ops; data; saves; defs; succs] ->
+        (pos n, { K.u_kind = (match kind with
+            | "op" -> K.Uop | "load" -> K.Uload | "store" -> K.Ustore | "cond" -> K.Ucond | "builtin" -> K.Ubuiltin | "call" -> K.Ucall
+            | _ -> fail ("bad kind of upcall " ^ kind));
+          u_ops = ops; u_data = data; u_saves = saves; u_defs = defs; u_succs = succs;
+          u_result = List.exists (fun x -> names_it x s) sp.result; u_release = List.exists (fun x -> names_it x s) sp.release })
+    | _ -> fail (Printf.sprintf "%s: constant time: bad service in the .kir" sp.fn) in
+  let y = { K.y_svcs = List.map service services; y_keep = sp.keep } in
   let pub = List.map pos (List.map reg sp.public @ bases) in
-  let c = certificate d pub in
-  let stops = List.filter (fun p -> p.K.p_status = K.st_upcall) c in
-  match K.ct_errors d c pub with
-  | e :: _ -> Error (message params d e)
-  | [] when not (K.ct_check d c pub) -> Error "not accepted"
+  let c = certificate d y pub in
+  let service_at (p: K.point) = match p.K.p_pc with Some n -> K.called y p.K.p_cmd p.K.p_status n | None -> None in
+  let upcall_name (p: K.point) =
+    let n = match p.K.p_pc with Some n -> Z.to_int (zz n) | None -> 0 in
+    match List.find_opt (fun (m, _, _, _) -> m = n) services with
+    | Some (_, "call", _, g) when g <> "" -> "the call of " ^ g
+    | Some (_, k, _, _) -> "the CPU's " ^ k
+    | None -> "the CPU" in
+  match K.ct_errors d y c pub with
+  | e :: _ -> let name p r = (upcall_name p, match service_at p with Some u -> not (List.mem r u.K.u_ops) | None -> false) in
+      Error (message params name d e)
+  | [] when not (K.ct_check d y c pub) -> Error "not accepted"
   | [] ->
-      if K.no_cpu c then Ok (Printf.sprintf "accepted (%d states)" (List.length c))
-      else if sp.upto_cpu then Ok (Printf.sprintf "accepted up to the first stop for the CPU, in %s"
-                                     (String.concat ", " (List.map state stops)))
-      else Error (Printf.sprintf "%s: nothing is known of what follows (upto-cpu accepts this)" (state (List.hd stops)))
+      let kept = List.filter_map (fun p ->
+          match service_at p with
+          | Some u ->
+              (match List.filter (fun r -> not (K.public_stop p u r)) u.K.u_saves with
+               | [] -> None
+               | l -> Some (Printf.sprintf "%s keeps %s" (upcall_name p)
+                              (String.concat ", " (List.map (fun r -> "x" ^ Z.to_string (zpos r)) (List.sort_uniq compare l)))))
+          | None -> None) c in
+      let ups = List.length (List.filter (fun p -> service_at p <> None) c) in
+      Ok (Printf.sprintf "accepted (%d states%s)%s" (List.length c)
+            (if K.no_cpu c then "" else Printf.sprintf ", %d upcalls" ups)
+            (if kept = [] then "" else "; secrets on the CPU's stack: " ^ String.concat "; " (List.sort_uniq compare kept)))

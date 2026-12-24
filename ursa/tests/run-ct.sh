@@ -40,18 +40,38 @@ sample() {
 
 # SHA-3: the message is secret; the number of hashes and the pointer are not.
 sha3="-fhw-fast -fhw-load-ports=1 -fhw-sched -fhw-chain=16"
-expect accepted unit/sha3chain.c sha3_chain:public=5,6 $sha3
+expect accepted unit/sha3chain.c sha3_chain:public=n,h $sha3
 sample 1 sha3chain.c sha3_chain s s s s 3 p
-expect accepted unit/sha3chain.c sha3_chain:public=5,6 $sha3 -DTABLE
-expect "depends on a secret" unit/sha3chain.c sha3_chain:public=6 $sha3
-expect "stopped for the CPU" unit/sha3checkpoints.c sha3_chain:public=5,6,7 $sha3
-expect "accepted up to" unit/sha3checkpoints.c sha3_chain:public=5,6,7:upto-cpu $sha3
+expect accepted unit/sha3chain.c sha3_chain:public=n,h $sha3 -DTABLE
+expect "depends on a secret" unit/sha3chain.c sha3_chain:public=h $sha3
+# It calls the CPU to record a hash, which is secret, or public by declaration.
+expect "the call of record gets a secret" unit/sha3checkpoints.c sha3_chain:public=n,h,every $sha3 -fno-inline
+expect "the call of record gets a secret" unit/sha3checkpoints.c sha3_chain:public=n,h,every:keep $sha3 -fno-inline
+expect "accepted" unit/sha3checkpoints.c sha3_chain:public=n,h,every:release=record $sha3 -fno-inline
 # Without branches on secrets.
 expect accepted ct/select.c power:public=3 -fhw-fast
 expect accepted ct/select.c power:public=3
 expect accepted ct/cswap.c cswap:public=1,2,3 -fhw-fast
 sample 1 cswap.c cswap p p 9 s
 expect "address of a load" ct/cswap.c cswap:public=1,3 -fhw-fast
+# One instruction in each step, loads and stores by the CPU: the addresses are
+# public, and what is loaded and stored is not.
+expect "accepted" ct/cswap.c cswap:public=a,b,n
+sample 1 cswap.c cswap p p 9 s
+expect "the CPU's load gets a secret" ct/cswap.c cswap:public=a,n
+expect "the CPU's load gets a secret" ct/sbox.c sub
+# Calls of the CPU.
+for fast in -fhardware -fhw-fast; do
+  expect "keeps a secret on the CPU's stack" ct/calls.c absorb:public=n $fast
+  expect "accepted" ct/calls.c absorb:public=n:keep $fast
+  sample 1 calls.c absorb s 20
+  expect "depends on a secret" ct/calls.c retry:keep $fast
+  sample many calls.c retry s
+  expect "accepted" ct/calls.c retry:result=more:keep $fast
+  sample 1 calls.c retry s -result more
+  expect "accepted" ct/calls.c depth:public=n:keep $fast
+  sample 1 calls.c depth s 5
+done
 # A branch that CompCert makes a conditional move.
 expect accepted ct/power.c power:public=3 -fhw-fast
 sample 1 power.c power s s 64
