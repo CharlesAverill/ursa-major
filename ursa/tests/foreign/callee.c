@@ -1,4 +1,5 @@
-/* Compiled by the system's C compiler.  The calling conventions say nothing
+/* Compiled by the system's C compiler.  The calling conventions of x86-64 and
+   AArch64 (not of RISC-V: run-foreign.sh) say nothing
    of the upper bits of a register that holds a char, a short or a _Bool, so
    these definitions, which return a whole register, are as good as ones with
    the types that caller.c declares, and their upper bits are never clean. */

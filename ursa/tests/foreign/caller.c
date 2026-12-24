@@ -50,8 +50,11 @@ int main(void) {
   signed char (*fp)(long) = dirty_sc;
   for (int i = 0; i < sizeof xs / sizeof xs[0]; i++) {
     long x = xs[i];
-    CHECK(sw_dirty, x); CHECK(sw_own, x); CHECK(hw_dirty, x); CHECK(hw_own, x);
+    CHECK(sw_own, x); CHECK(hw_own, x);
+#ifndef CALLEE_EXTENDS
+    CHECK(sw_dirty, x); CHECK(hw_dirty, x);
     check("pointer", x, fp(x), (long)((x & 255) ^ 128) - 128);
+#endif
     dirty_sc(x);   /* a result that is not used */
   }
   printf("%d error(s)\n", errors);
