@@ -8,38 +8,24 @@ from year to year: check each call for papers.
 
 ## What a paper can claim (2026-12-24)
 
-Ten reviews in the style of a program committee pushed the claims to
-these. [models.md](models.md) says which system each theorem is about.
+**The thesis: C functions move into hardware without rewriting them, and
+without breaking the program.** Eleven reviews in the style of a program
+committee pushed the claims to these. [models.md](models.md) says which system
+each theorem is about.
 
 ### Contributions
 
-1. **One theorem for correctness and timing of generated hardware.**
-   `ursa_board_ct` ([UrsaBoardCT.v](../ursa/theories-oc/UrsaBoardCT.v)): the
-   compiled program (x86-64 or AArch64), next to its units' netlists, their wrappers and
-   one flat memory, does what the CompCert C source does; and in the same
-   system each call of an accepted unit looks the same on the bus in every
-   clock cycle, whatever its secrets, and whatever ran before. This is about
-   one call and the unit's side of it: not the CPU's code before START and
-   after DONE. It joins
+1. **A theorem about the whole program next to its generated circuits.**
+   `ursa_board` ([UrsaBoard.v](../ursa/theories-oc/UrsaBoard.v)): the compiled
+   program (x86-64 or AArch64), next to its units' netlists, their wrappers
+   and one flat memory, does what the CompCert C source does.
+   `ursa_board_endless`: also in infinite runs, if the bus answers. It joins
    CompCert's compiler on open programs (CompCertOC), a verified HLS pass and
-   Kôika's verified compiler to netlists. `ursa_board_erase` adds that after
-   the call only the returned value can depend on a secret.
-   It assumes that memory and the CPU's status reads have the same timing in
-   both runs. The CPU works on CompCert's memory blocks, and the flat memory
-   is their image under a map from blocks to addresses. Which words are
-   addresses is said by a strategy that the theorem says exists. No step
-   alone is new in kind.
-2. **A proved check, tried on real code.** `ct_check` runs on each design, so
-   no pass of the compiler has to preserve anything. Of 80 functions of real
-   libraries that are constant time by design, it accepts 42 as they are, 62
-   with changes to the source, and 11 more under an assumption about memory.
-   X25519, ML-KEM decryption and bitsliced AES are accepted whole. This measures how much it accepts. It does not show
-   that checking the circuit is needed: in none of the 80 did the compiler make
-   the timing variable. No false accept was found among 112 functions, which
-   tests the unproved code around the checker. It accepts two divisions by a
-   constant that the compiler makes multiplications, and rejects one that
-   stays (KyberSlash). ([constant-time.md](constant-time.md), "On real code")
-3. **A proof of upcalls, with re-entry.** The idea is not new: Comrade (2007)
+   Kôika's verified compiler to netlists. No step alone is new in kind. The
+   CPU works on CompCert's memory blocks, and the flat memory is their image
+   under a map from blocks to addresses. Which words are addresses is said by
+   a strategy that the theorem says exists.
+2. **A proof of upcalls, with re-entry.** The idea is not new: Comrade (2007)
    and Nymble (2013) call it software services
    ([related-work.md](related-work.md)). A hardware function can stop
    anywhere, have the CPU execute an instruction for it, and go on. The
@@ -51,7 +37,10 @@ these. [models.md](models.md) says which system each theorem is about.
      CompCert's `fib.c` ([fuzzing.md](fuzzing.md)).
    - `ursa_hardware` covers recursion, but not a library function that calls
      back: there, library functions return without doing so.
-4. **An evaluation that says where it loses.**
+3. **An evaluation of the thesis, that says where it loses.**
+   - How much C moves unchanged: all 1573 functions of a corpus compile; with
+     inlining, 48% never need the CPU. Vericert accepts 118. The same count
+     for Bambu is being made ([evaluation.md](evaluation.md) §8).
    - Testing of what is trusted: 1743 configurations of 96 programs, on the
      Cuttlesim models and on the generated Verilog, with no wrong output.
      It found errors in Kôika's Verilog printer and in our bus wrapper
@@ -61,9 +50,20 @@ these. [models.md](models.md) says which system each theorem is about.
    - One kernel, written to suit a unit, that wins by estimate
      ([performance.md](performance.md)).
 
+**An extension, not a contribution of its own weight.** The same model has
+clock cycles, so timing can be stated in it: `ursa_board_ct` says that a call
+of a unit that a proved checker accepts looks the same on the bus for all
+secrets. It is about units that never call the CPU, and about the unit's side
+of one call ([constant-time.md](constant-time.md)). A section of the paper at
+most.
+
 ### Not contributions
 
 A reviewer will say these, so the paper should say them first.
+
+- **Upcalls as an idea.** They are the software services of Comrade and Nymble.
+  So is the reason for them: a program that always runs, while it moves to
+  hardware piece by piece ([heterogeneous-compilers.md](heterogeneous-compilers.md)).
 
 - **The free clock of default units.** Their cycles can come at any moment
   between the CPU's steps (`ursa_free_clock` in
@@ -121,38 +121,34 @@ A reviewer will say these, so the paper should say them first.
 | open programs, forward | `ursa_open` |
 | two linked files, forward | `ursa_linked` |
 
-## The position (decided 2026-12-23)
+## The position (decided 2026-12-24)
 
-**On-demand verified hardware, with the CPU as a sound fallback.** Mark nearly
-any C function, and it becomes a circuit that is proved to do what the C
-does. What the circuit can't do, the CPU does. The main use is code whose
-timing must not depend on secrets, and not speed.
+**Move C into hardware without rewriting it, and without breaking it.** People
+use heterogeneous compilers to keep the rest of the program in software, to
+need no hardware expertise, and to have a program that always runs
+([heterogeneous-compilers.md](heterogeneous-compilers.md), "Why people build
+and use them"). HLS tools leave them to rewrite recursion, `malloc` and
+pointers by hand, and to test the result. Here nothing is rewritten, and the
+result is proved.
 
 | question of a reader | answer |
 |---|---|
-| Why put a function in hardware, if not for speed? | Its timing can be proved, cycle by cycle, in the netlist ([constant-time.md](constant-time.md)). For a CPU, a proof about assembly says nothing about caches and predictors. There are proofs down to the circuit for small processors (Parfait, Granite), and none that we know of for an application core |
-| What does an HLS compiler do with a call to `printf`? | It refuses the program. Here the CPU does the call. All 1573 functions of the corpus compile; Vericert takes 118, though most of what it refuses is addresses and operations, not calls |
-| Isn't constant-time hardware known? | Yes: Iodine and Xenon check a similar property on Verilog, an HLS compiler of 2018 enforces one, and Parfait and Granite prove one for a processor with its program ([related-work.md](related-work.md)). New, as far as we found, is a proved checker on the output of a proved compiler, for a circuit that is proved correct against the same C |
-| Which CPUs? | x86-64 and AArch64. We ported CompCert's AArch64 back end to CompCertOC's open simulations, and all the theorems hold for both, `ursa_board_ct` included ([arm.md](arm.md)). Both compilers are extracted from the proof. RV64 is supported without an end-to-end theorem |
-| Is it fast? | Mostly not. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 1.6×, also when it calls the CPU between long computations, and by 1.2× when it loads its data. Units that stream a buffer lose, and the units for AES and X25519 are 35 times slower than software or more. Bambu's circuit for the chain is 2.3× faster than ours ([performance.md](performance.md)) |
+| Why a proof, and not tests? | The rewriting is where HLS code goes wrong, and tools that repair it test it, since no compiler guaranteed that the result means the same (HeteroGen, ASPLOS 2022) |
+| Isn't that Vericert? | Vericert compiles whole programs to hardware, without a CPU, calls or I/O, and accepts 118 of the 1573 functions. Most of what it refuses is addresses and operations |
+| Aren't upcalls known? | Yes, from Comrade and Nymble. New are the proof, and that a call can come back into the same unit |
+| Which CPUs? | x86-64 and AArch64. We ported CompCert's AArch64 back end to CompCertOC's open simulations, and all the theorems hold for both ([arm.md](arm.md)). Both compilers are extracted from the proof. RV64 is supported without an end-to-end theorem |
+| Is it fast? | Mostly not. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 1.6×, also when it calls the CPU between long computations, and by 1.2× when it loads its data. Units that stream a buffer lose. Bambu's circuit for the chain is 2.3× faster than ours ([performance.md](performance.md)) |
+| Then why hardware? | Speed is for the functions that repay work on them. The claim is that the first version, of any function, is right without work. Energy is not measured |
 
-Other uses of the same theorems, none of them built: running a function in
-both software and hardware and comparing, where a difference means a fault and
-not a miscompilation; and exact cycle counts for real-time code.
+What speaks against it:
 
-What speaks against it: the fallback and the timing do not meet. A unit is
-constant time only if it never stops for the CPU, so the main use has no use
-for the fallback. What they share is the compiler, its correctness, and that
-the rest of the program can stay C. The CPU's side of the secret is outside
-of the theorem ([threat-model.md](threat-model.md)).
-
-And the price. On an ECP5, by estimate, X25519 is 35 times slower than
-constant-time software on a Cortex-A53, and AES 46 to 150 times, both with
-their source rewritten to fit. BearSSL's AES as it is routes in 20 minutes and
-is 600 times slower or more; ML-KEM does not route. So a unit is for someone
-who needs timing that is proved to the clock cycle, and not for someone who
-trusts constant-time software on their CPU
-([constant-time.md](constant-time.md), "Primitives, end to end").
+- **A unit that needs the CPU needs it in nearly every call**, and is slower
+  than software. The fallback makes a program right, not fast.
+- **Compiling is not fitting.** ML-KEM's decryption compiles unchanged and
+  does not route; BearSSL's AES takes 20 minutes to.
+- **No unit is both proved and clearly worth having**, but the SHA-3 chain.
+  Memory inside the unit is what is missing most.
+- The corpus is partly made of tests for C compilers, CompCert's among them.
 
 ### Evidence for the fallback
 

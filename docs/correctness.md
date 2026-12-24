@@ -14,14 +14,15 @@ There is one theorem of each kind, for every setting that is `proved`: all
 but `-fhw-memport` and its FPU ports, which are off unless asked for
 (`UrsaTheorem.v`, `UrsaMain.v`).
 
-**The one to read is `ursa_board_ct`**: correctness and timing of the same
-system, for `-fhw-fast` without floating point. The others are steps to it, or
-say more about a simpler system: any setting, infinite runs, all behaviors,
-open programs, other CPUs.
+**The one to read is `ursa_board`**: the compiled program next to its circuits,
+their wrappers and one memory, for `-fhw-fast` without floating point;
+`ursa_board_endless` has its infinite runs. The others are steps to it, or say
+more about a simpler system: any setting, all behaviors, open programs, other
+CPUs. `ursa_board_ct` adds timing.
 
 | theorem | what it relates | about |
 |---|---|---|
-| **`ursa_board_ct`** | what `ursa_board` says, and two runs of the same system with different secrets: each call of an accepted unit looks the same on the bus ([constant-time.md](constant-time.md)) | whole programs, finite runs |
+| `ursa_board_ct` | what `ursa_board` says, and two runs of the same system with different secrets: each call of an accepted unit looks the same on the bus ([constant-time.md](constant-time.md)) | whole programs, finite runs |
 | `ursa_board_erase` | the same, and what is left in the unit after a call | whole programs, finite runs |
 | **`ursa_words`** | CompCert C, and the assembly next to the printed netlists, without recorded values in the state: reads decode bits, and a strategy says which words are addresses | whole programs, finite runs, and infinite ones with fair clocks |
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
