@@ -2,7 +2,7 @@
 
 For a program with a secret-processing function in a unit, compiled with
 `-fhw-fast -fhw-constant-time=FUNC:public=...` and accepted as **constant
-time** (the unit never stops for the CPU). A unit that is only accepted with
+time** (the unit never stops for the CPU). This turns on `-fhw-erase`. A unit that is only accepted with
 `with-calls` has weaker guarantees: see [constant-time.md](constant-time.md).
 
 **Assets.** The secret parameters, everything in memory that the unit reads,

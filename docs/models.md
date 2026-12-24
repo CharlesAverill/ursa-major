@@ -135,6 +135,9 @@ about whole programs of one file.
 | `vproduct`, `cproduct`, `kproduct` | [ursa/theories](../ursa/theories) | the split on plain CompCert, for AArch64 and RV64, with values, KIR and Kôika circuits. RTL, not assembly |
 | `gopen` | [UrsaOpen.v](../ursa/theories-oc/UrsaOpen.v) | `ursa_open_backward`: every behavior of an open program next to the circuits, with recorded values |
 
+`ursa_board_ct` and `ursa_board_erase` are about `board` too: two runs of it, for
+timing and for what is left in the registers ([constant-time.md](constant-time.md)).
+
 What the open theorems have that `hardware` doesn't: other files, and an
 environment that calls back into the program. In `hardware` a library
 function returns without calling back, so `qsort` with a comparator in

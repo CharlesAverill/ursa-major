@@ -208,7 +208,7 @@ let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~servic
       if K.no_cpu c then
         Ok (Printf.sprintf "constant time: accepted (%d states)%s" (List.length c)
               (* UrsaBoardErase.nothing_left *)
-              (if K.erase_ok d then "; it clears its registers at the end" else ""))
+              (if K.erase_ok d then "; it clears its registers at the end" else "; its registers keep what a call leaves in them"))
       else
         let ups = String.concat ", " (List.sort_uniq compare
           (List.filter_map (fun p -> if service_at p <> None then Some (upcall_name p) else None) c)) in

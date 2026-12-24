@@ -281,7 +281,7 @@ nothing that matters:
   the same too.
 - **Registers on the port.** Software that can access the unit's bus window
   can read `ret`, `pc` and the registers of `kd_port`, with what a call has
-  left in them. With `-fhw-erase` the last cycle of a call writes 0 to all
+  left in them. With `-fhw-erase`, which the check turns on, the last cycle of a call writes 0 to all
   registers of the function, and only `ret` is left (`nothing_left`); the
   verdict then says so (`erase_ok`). During a call, and for `ret`, access has
   to be restricted, by the MMU or on the bus.

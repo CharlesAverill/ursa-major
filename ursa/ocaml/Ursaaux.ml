@@ -45,7 +45,11 @@ let option_hw_branches = ref 2
    (HWFast.o_ext, proved), unless it has the memory ports (unproved) *)
 let option_hw_ext = ref true
 (* the last cycle of a call clears the unit's registers (HWFast.o_erase, UrsaErase) *)
-let option_hw_erase = ref false
+(* None: only if a unit is checked for constant time *)
+let option_hw_erase : bool option ref = ref None
+let hw_erase () = match !option_hw_erase with
+  | Some b -> b
+  | None -> !option_hw_constant_time <> []
 let option_hw_memport = ref false
 let option_hw_lports = ref 2   (* -fhw-load-ports=N: loads in flight at once *)
 let option_hw_fports = ref 0   (* -fhw-fpu[=N]: floating-point unit ports *)
