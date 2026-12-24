@@ -418,6 +418,10 @@ inlined, so the unit has eight copies of the Montgomery product, each in states 
 of its stores go to its own stack frame. See
 [local-memory.md](local-memory.md).
 
+Tests of the three options together: the unit tests in the simulator and in Verilator, and 52
+of the 96 programs of the fuzzing corpus (793 functions, one at a time), where one bug was found
+and fixed ([fuzzing.md](fuzzing.md)); the other 44 have not been run with the fixed version.
+
 **What is next**, by what the table says: the longest path from a load's address
 to the clock enables (a registered enable in the wrapper, which is proved, so the
 proof has to follow); one address adder for all loads of a port; and
