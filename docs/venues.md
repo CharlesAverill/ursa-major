@@ -116,9 +116,9 @@ timing must not depend on secrets, and not speed.
 
 | question of a reader | answer |
 |---|---|
-| Why put a function in hardware, if not for speed? | Its timing can be proved, cycle by cycle, in the netlist ([constant-time.md](constant-time.md)). On a CPU the caches and predictors are below any such proof about assembly |
+| Why put a function in hardware, if not for speed? | Its timing can be proved, cycle by cycle, in the netlist ([constant-time.md](constant-time.md)). For a CPU, a proof about assembly says nothing about caches and predictors. There are proofs down to the circuit for small processors (Parfait, Granite), and none that we know of for an application core |
 | What does an HLS compiler do with a call to `printf`? | It refuses the program. Here the CPU does the call. All 1573 functions of the corpus compile; Vericert takes 118, though most of what it refuses is addresses and operations, not calls |
-| Isn't constant-time hardware known? | Yes: Iodine and Xenon check it on Verilog, and an HLS compiler of 2018 enforces it ([related-work.md](related-work.md)). New is a proved checker on the output of a proved compiler, for a circuit that is proved correct against the same C |
+| Isn't constant-time hardware known? | Yes: Iodine and Xenon check a similar property on Verilog, an HLS compiler of 2018 enforces one, and Parfait and Granite prove one for a processor with its program ([related-work.md](related-work.md)). New, as far as we found, is a proved checker on the output of a proved compiler, for a circuit that is proved correct against the same C |
 | Is it fast? | Mostly not. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 1.6×, also when it calls the CPU between long computations, and by 1.2× when it loads its data. Units that stream a buffer lose. Bambu's circuit for the chain is 2.3× faster than ours ([performance.md](performance.md)) |
 | Why x86-64? | That is where CompCertOC's back end is. The CPU is a parameter of the open theorem and of the whole-program circuit theorem (`ursa_open_cpu`, `ursa_circuits_cpu`), with x86-64 as the instance. An AArch64 instance needs an open version of CompCert's AArch64 back end, which we have not built. The theorems with the bus port are for x86-64 only |
 

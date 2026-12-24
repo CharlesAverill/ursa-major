@@ -7,9 +7,11 @@ each design. `-fhw-constant-time` does it; a checker proved sound in Rocq
 decides, on the design that is made into the netlist. Against whom this
 helps, and what else is needed: [threat-model.md](threat-model.md).
 
-No pass of the compiler is involved. Simulations do not preserve properties
-of two runs, so nothing is claimed about the C code, or about how constant
-time gets from C to the circuit. If a pass breaks it, the check fails.
+No pass of the compiler is involved. Our simulations are about one run, so
+nothing is claimed about the C code, or about how constant time gets from C to
+the circuit. If a pass breaks it, the check fails. A proof that the compiler
+preserves it is possible, with another kind of simulation: see
+[related work](#related-work).
 
 ## The notion
 
@@ -475,26 +477,47 @@ nothing that matters:
 
 ## Related work
 
-- **Constant-time preservation in CompCert** (Barthe, Blazy, Grégoire, Hutin,
-  Laporte, Pichardie, Trieu, "Formal Verification of a Constant-Time
-  Preserving C Compiler", POPL 2020, doi:10.1145/3371075). They prove, with a
-  simulation technique for two runs, that a version of CompCert keeps
-  constant time: a source that is constant time gives assembly that is. That
-  is a theorem about all programs, and the programmer can reason about C.
-  Ours is a check of each circuit after compilation, and can fail for a good
-  source. Their observations are branches and addresses in the assembly;
-  what a processor makes of them in cycles is outside. Ours are the cycles
-  of the netlist, for the part of the program that is in the unit. The rest
-  of the program is compiled without any such guarantee here.
-- **Iodine and Xenon** check the same kind of property on Verilog, and an HLS
-  compiler of 2018 enforces it (Jiang et al., ICCAD; see
-  [related-work.md](related-work.md) for these and others). So the property,
-  and checking it for circuits made from C, are not new. New is that the
-  checker is proved, about the output of a proved compiler, for a circuit
-  whose correctness is proved from the same C.
-- **Knox and Parfait** (see [related-work.md](related-work.md)) prove more:
-  that a whole security module, software and processor, reveals nothing on
-  its wires beyond its specification. This includes the processor's code and
-  the result. We have no such specification: the leakage of a unit is only
-  said not to depend on what is marked secret, and the CPU is left out. On
-  the other hand, the check here needs no proof for each program.
+Checkers for hardware, Knox and Parfait are compared in
+[related-work.md](related-work.md).
+
+**Proving that the compiler preserves it.** Ordinary simulations do not carry
+properties of two runs, but CT-simulations do
+([Barthe, Grégoire, Laporte, CSF 2018](https://members.loria.fr/VLaporte/files/CSF2018_ConstantTimePreservation.pdf)).
+They relate two source and two target runs: equal leakage of the source steps
+gives equal leakage, and an equal number of steps, in the target. The source
+must be safe and deterministic.
+[CompCert-CT](https://doi.org/10.1145/3371075) (POPL 2020) does this in Coq for
+a modified CompCert, down to branches and addresses in assembly.
+
+This could work from RTL to our circuits; we have not tried.
+- *It would give* a contract: C without secret branches and addresses becomes
+  a constant-time unit, whatever the flags. The CPU's code would be covered
+  down to assembly.
+- *It fits*: a source step may take no target step (chaining) or many. The
+  CSF paper treats loop peeling, and reordering by an untrusted pass with a
+  proved checker, so our scheduling oracle is no obstacle in principle.
+- *It needs* a leakage semantics for RTL and each pass, memory whose answers
+  are not deterministic ([Conoly et al., PLDI 2025](https://arxiv.org/abs/2504.15550)
+  allow that in a compiler to RISC-V), and CompCertOC's passes redone. To accept secret
+  branches that become multiplexers (`gf.c`), the source model must say which
+  do. That depends on flags and on what fits in a cycle.
+
+We check the result instead. The check needs no safe source, accepts such
+branches, and covers all passes at once. Parfait too uses the standard
+CompCert and checks the circuit. What is lost: the contract. A good source
+can be refused, the verdict can change with flags or versions, and the error
+is about a state of the circuit, not a line of C.
+
+**Constant-time software on a CPU** is the alternative to a unit. It needs a
+promise about the CPU.
+- *Contracts* ([Guarnieri et al., S&P 2021](https://arxiv.org/abs/2006.03841)):
+  runs with equal contract traces look the same to an attacker who sees
+  caches, predictors and the reorder buffer. Proved for a model of a
+  processor. [LeaVe](https://arxiv.org/abs/2305.06979) checks contracts on
+  RISC-V cores in Verilog; Granite proves one in Rocq.
+- *Modes*: [Intel's DOITM](https://www.intel.com/content/www/us/en/developer/articles/technical/software-security-guidance/best-practices/data-operand-independent-timing-isa-guidance.html)
+  makes the latency of listed instructions independent of their data.
+  Addresses still show, speculation needs its own care, and data-dependent
+  prefetching "might" go off. Arm's
+  DIT is similar, for loaded and stored data and some instructions (from
+  secondary sources). These are vendors' promises, not proofs.
