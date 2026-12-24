@@ -170,10 +170,8 @@ difference. Ours includes the bus port and the memory adapter, and Bambu's
 does not. A core written by hand does a round per cycle too, which is 24
 cycles per hash.
 
-This is the price of what is verified here: ours is faster than the CPU next
-to the FPGA, and far from what a hash circuit can be. We have not taken the
-two circuits apart to see where the difference comes from. One suspect is
-that our chaining copies expressions instead of sharing them.
+The two circuits are taken apart in the next section: with the options that
+came out of it, the difference is about 10% in time.
 
 ### With calls to the CPU: checkpoints (2026-12-23)
 
@@ -313,6 +311,45 @@ the tables stay in memory: over a thousand times slower than software.
 * The clock is that of an ECP5, not of the KV260's FPGA. Power is not
   measured.
 
+## Taking the circuits apart: why Bambu's were better (2026-12-24)
+
+What made our circuits slower and larger than an ordinary HLS compiler's, from
+ablations: one thing is changed at a time, and the unit synthesized again. LUTs
+are of the whole unit with its wrapper, in the flow of `comparison/polybench.py`
+(Yosys without its `share` pass) unless noted.
+
+| cause | share | evidence |
+|---|---|---|
+| **The depth of a cycle was measured wrongly.** x86's selection makes `rotl(x,3)` into `(x*8+0) \| (x>>61)`, and an index into `i*120+0`; each product counted 4, `+0` counted 1, a rotation at least 1. So a Keccak round (12 levels of logic) did not fit in 16 | **all of the gap in cycles on SHA-3** (48.3 against 26.0 per hash; ×1.86 of the 2.3× in time) | with simplified expressions, and cycles that end at the loop's header: 25.3, for any budget from 10 to 24 |
+| **Cycles that run through a loop's header.** An iteration's last cycle did a part of the next one, so the next starts elsewhere: a state, with its own copy of the loop, for each place where an iteration starts | **the largest part of the LUTs**: 38 to 67% on 8 of 8 PolyBench programs | ending the cycle there, and simplifying: gemver 24,551 → 12,136, durbin 18,924 → 6,360. With simplification *alone* it gets worse: SHA-3 goes from 7 states to 40, gemver to 28,505 |
+| products by constants | clock on PolyBench (38 → 44 MHz on gesummv); 22 → 15 DSPs | a 64-bit index times 120 took three multipliers and two sums, and was the longest path; now 128i − 8i |
+| the wrapper and the bus port | 1,281 of 8,724 LUTs on SHA-3 (664 of 6,244 later), 3,266 of 16,837 on gesummv | the core alone. Bambu's figure has no such part |
+| the measurement | 2,700 LUTs on SHA-3 | the 11,429 above is with Yosys' `share` pass, Bambu's 4,597 without; without it ours is 8,724 |
+| dead values written to registers that others share | 9% of the LUTs on SHA-3 and on ML-KEM, nothing on PolyBench | 75 of 136 writes per cycle path of SHA-3 were dead; `-fhw-bind` |
+| **the clock's longest path is control**, not data: from the wrapper's clock enable or a load's address through the choice of the state to the enables of all registers | the gap in clock that is left | SHA-3: 1.7 ns logic, 17.4 ns wires. gesummv after the fixes: 5.5 and 17.1 ns, through "is this load's address 0" |
+
+What it was **not**:
+
+- *Copied subexpressions.* This was the suspicion here before. Expressions are copied by
+  chaining, but Kôika shares equal nodes and Yosys (`opt_merge`) equal cells: within a
+  design, equal copies cost nothing. What costs is copies that are not
+  equal, from cycles that start at different places.
+- *The encoding of the states.* Numbered densely (9 → 4 bits of `pc` on SHA-3, 9 →
+  7 on gesummv): +2% and −5% LUTs.
+- *The form of the multiplexers.* One enable and one tree per register, no
+  "hold" inputs: +1% on gemver, 0% on SHA-3. Equal values from
+  different states merged (290 writes, 183 distinct): −6 to +8% on PolyBench, −1% on
+  ML-KEM. Neither is worth a proof.
+- *Too few registers.* A register for every live range instead of sharing:
+  ML-KEM −3% LUTs for five times the flip-flops, gemver −2%, gesummv −5%, mvt
+  +6%: the multiplexers move from the registers' inputs to the operators'.
+
+**The router.** The designs that "don't route" are mostly a question of
+nextpnr's router, not of the FPGA (they fill 15 to 30% of it). With its default
+costs `router2` gets down to some tens or hundreds of conflicts and then up
+again; with `--router2-alt-weights` the same netlist converges. See the table.
+
+RESULTS
 ## Fewer reads of the status (2026-12-23)
 
 The board wrapper holds the CPU's read of the status while a `-fhw-fast`
