@@ -222,11 +222,11 @@ Proof.
     + intros. eapply ans_keeps_d; eauto.
 Qed.
 
-(** ** x86-64 *)
+(** ** The CPU that CompCert is configured for *)
 
-Definition x86_64_run : cpu_run x86_64.
+Definition configured_run : cpu_run configured.
 Proof.
-  refine (Build_cpu_run x86_64 env_asm start_asm finish_asm ecompat_compcert _ gw_acce_incr _ _ _ _).
+  refine (Build_cpu_run configured env_asm start_asm finish_asm ecompat_compcert _ gw_acce_incr _ _ _ _).
   - intros sk. apply icompat_compcert.
   - intros lib se q t r X. inv X. eapply external_call_trace_length; eassumption.
   - intros lib se q t1 r1 t2 r2 X Y.
@@ -239,10 +239,10 @@ Proof.
   - intros r i1 i2 [_ F1] [_ F2]. congruence.
 Defined.
 
-Corollary ursa_circuits_x86 fast p asm designs:
+Corollary ursa_circuits_configured fast p asm designs:
   proved fast -> compile fast p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
     forall base lib o, let H := units_of designs in
-      only_source_behaviors (source_c lib p) (circuits_c x86_64 x86_64_run lib base designs (spec_tick fast H) (spec_answer fast H) asm p1 o).
-Proof. intros P T. rewrite <- compile_with_compile in T. exact (ursa_circuits_cpu x86_64 x86_64_run fast p asm designs P T). Qed.
+      only_source_behaviors (source_c lib p) (circuits_c configured configured_run lib base designs (spec_tick fast H) (spec_answer fast H) asm p1 o).
+Proof. intros P T. rewrite <- compile_with_compile in T. exact (ursa_circuits_cpu configured configured_run fast p asm designs P T). Qed.

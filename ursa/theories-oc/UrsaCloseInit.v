@@ -14,6 +14,7 @@ Require Import ValueAnalysis Invariant InvariantC.
 Require Import KIR HWStub UrsaDevice UrsaKAsm UrsaKAsmProof.
 Require Import UrsaSplitproof UrsaVRel UrsaFrontOC UrsaValues UrsaClose UrsaCloseCC.
 Require Asm.
+Require Import PregClass.
 
 
 Definition main_sg : signature := mksignature nil Xint cc_default.
@@ -31,8 +32,8 @@ Inductive start_c : c_query -> Prop :=
 Definition finish_c (r: c_reply) (i: int) : Prop := cr_retval r = Vint i.
 
 Definition init_regs (b sp: block) : Asm.regset :=
-  Asm.Pregmap.set (Asm.IR Asm.RSP) (Vptr sp Ptrofs.zero)
-    (Asm.Pregmap.set Asm.RA Vnullptr
+  Asm.Pregmap.set preg_sp (Vptr sp Ptrofs.zero)
+    (Asm.Pregmap.set preg_ra Vnullptr
       (Asm.Pregmap.set Asm.PC (Vptr b Ptrofs.zero) (Asm.Pregmap.init Vundef))).
 
 Inductive start_asm : query Asm.li_asm -> Prop :=
@@ -42,7 +43,7 @@ Inductive start_asm : query Asm.li_asm -> Prop :=
       start_asm (init_regs b sp, m).
 
 Definition finish_asm (r: reply Asm.li_asm) (i: int) : Prop :=
-  fst r Asm.PC = Vnullptr /\ fst r (Asm.IR Asm.RAX) = Vint i.
+  fst r Asm.PC = Vnullptr /\ fst r preg_int_res = Vint i.
 
 (** Next to the units, which are at reset. *)
 Definition start_dev {li} (st: query li -> Prop) (q: query (li_dev li vdev)) : Prop :=
@@ -141,7 +142,7 @@ Proof.
   assert (MI: Mem.inject (Mem.flat_inj (Mem.support m0)) m0 tm).
   { eapply Mem.alloc_right_inject; [apply (Genv.initmem_inject _ IM) | exact AL]. }
   assert (NA: loc_arguments main_sg = nil).
-  { unfold main_sg, loc_arguments. destruct Archi.ptr64; auto. destruct Archi.win64; auto. }
+  { exact loc_arguments_main. }
   assert (SZ: size_arguments main_sg = 0).
   { unfold size_arguments, size_arguments_raw. rewrite NA. reflexivity. }
   exists (cajw (injpw _ m0 tm MI) main_sg (init_regs b sp)), (init_regs b sp, tm).
@@ -178,7 +179,7 @@ Proof.
   intros gw [rs1 m1] [rs2 m2] i [R _] [F1 F2]. cbn [fst] in *. split; cbn [fst].
   - generalize (R Asm.PC). rewrite F1. unfold Vnullptr. replace Archi.ptr64 with true by reflexivity.
     intros V. inv V. auto.
-  - generalize (R (Asm.IR Asm.RAX)). rewrite F2. intros V. inv V. auto.
+  - generalize (R preg_int_res). rewrite F2. intros V. inv V. auto.
 Qed.
 
 Lemma icompat_compcert: icompat cc_compcert se start_c finish_c start_asm finish_asm.

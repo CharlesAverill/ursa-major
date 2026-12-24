@@ -3,6 +3,13 @@
 
 Require Import Machregs Asm.
 
+(** The stack pointer, the return address, and the result of [main]: names
+    that theories about any CPU can use. *)
+
+Notation preg_sp := (IR RSP) (only parsing).
+Notation preg_ra := (RA) (only parsing).
+Notation preg_int_res := (IR RAX) (only parsing).
+
 Inductive preg_class :=
   | prc_pc
   | prc_sp

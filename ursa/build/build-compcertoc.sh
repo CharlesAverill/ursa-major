@@ -167,9 +167,9 @@ fi
 if [ -f UrsaCpuWhole.v ]; then
   check_axioms ursa_open_backward UrsaOpen "$work/allowed-fast.txt"
   check_axioms ursa_open_cpu UrsaCpu "$work/allowed-fast.txt"
-  check_axioms ursa_open_x86 UrsaCpu "$work/allowed-fast.txt"
+  check_axioms ursa_open_x86 UrsaCpuName "$work/allowed-fast.txt"
   check_axioms ursa_circuits_cpu UrsaCpuWhole "$work/allowed-fast.txt"
-  check_axioms ursa_circuits_x86 UrsaCpuWhole "$work/allowed-fast.txt"
+  check_axioms ursa_circuits_x86 UrsaCpuName "$work/allowed-fast.txt"
   fast="$fast; open programs and any CPU checked"
 fi
 # What the units ask the CPU for.

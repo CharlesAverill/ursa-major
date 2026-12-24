@@ -18,6 +18,7 @@ Require Import ValueAnalysis Invariant InvariantC.
 Require Import KIR HWStub UrsaDevice UrsaKAsm UrsaKAsmProof.
 Require Import UrsaSplitproof UrsaVRel UrsaFrontOC UrsaValues UrsaClose.
 Require Asm.
+Require Import PregClass.
 
 (** ** The environment, for C calls, assembly calls, and next to the units *)
 
@@ -130,7 +131,7 @@ Proof.
   - intros EQ. apply Asmgenproof0.preg_of_injective in EQ. congruence.
 Qed.
 
-Lemma asm_lib_ret_sp sg v rs: asm_lib_ret sg v rs (Asm.IR Asm.RSP) = rs (Asm.IR Asm.RSP).
+Lemma asm_lib_ret_sp sg v rs: asm_lib_ret sg v rs preg_sp = rs preg_sp.
 Proof.
   destruct (loc_result_one sg) as (r0 & E & _). unfold asm_lib_ret.
   rewrite Asm.Pregmap.gso by discriminate. rewrite (asm_ret_other sg v _ _ r0 E); try discriminate; auto.

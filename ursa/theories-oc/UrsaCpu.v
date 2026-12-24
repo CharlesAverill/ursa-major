@@ -1,12 +1,13 @@
 (** * Ursa Major: the CPU as a parameter
 
-    The theorems are proved for x86-64.  What do they need of it?  [cpu]
+    What do the theorems need of the CPU?  [cpu]
     is the answer, for programs next to their circuits: a back end from
     RTL, an assembly language with an open semantics, and a few facts about
     calls.  [ursa_open_cpu] is [UrsaOpen.ursa_open_backward] for any
     [cpu]: every behavior of the assembly program next to the circuits is
-    the source's, in an environment that can call back.  [x86_64] is an
-    instance.
+    the source's, in an environment that can call back.  [configured] is the
+    CPU that CompCert is configured for: an instance, whichever it is
+    (UrsaCpuName.v names it).
 
     What stays tied to CompCert's configuration, and not to [cpu]: the
     operations of RTL ([Op]), which the split and the circuits translate,
@@ -1130,9 +1131,9 @@ Qed.
 
 End CPU.
 
-(** ** x86-64 is an instance *)
+(** ** The CPU that CompCert is configured for is an instance *)
 
-Definition x86_64 : cpu.
+Definition configured : cpu.
 Proof.
   refine {| cpu_li := Asm.li_asm;
             cpu_program := Asm.program;
@@ -1165,13 +1166,13 @@ Proof.
 Defined.
 
 (** The compiler is the one with this back end ([compile_with_compile]),
-    so this is the theorem for x86-64 again. *)
-Corollary ursa_open_x86 fast p asm designs:
+    so this is [UrsaOpen.ursa_open_backward] again. *)
+Corollary ursa_open_configured fast p asm designs:
   proved fast -> compile fast p = OK (asm, designs) ->
   exists p1,
     SimplExpr.transl_program p = OK p1 /\
     forall base o, let H := units_of designs in
-    GS.backward_simulation (cc_front @ cc_unit_world (wt_c @ cc_ready)%cc @ cpu_conv_g x86_64 base designs)
+    GS.backward_simulation (cc_front @ cc_unit_world (wt_c @ cc_ready)%cc @ cpu_conv_g configured base designs)
       (reserve_mmio (Clight.semantics1 p1))
-      (gopen_c x86_64 base designs (spec_tick fast H) (spec_answer fast H) asm o).
-Proof. intros P T. rewrite <- compile_with_compile in T. exact (ursa_open_cpu x86_64 fast p asm designs P T). Qed.
+      (gopen_c configured base designs (spec_tick fast H) (spec_answer fast H) asm o).
+Proof. intros P T. rewrite <- compile_with_compile in T. exact (ursa_open_cpu configured fast p asm designs P T). Qed.
