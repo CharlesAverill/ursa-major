@@ -13,7 +13,15 @@ these. [models.md](models.md) says which system each theorem is about.
 
 ### Contributions
 
-1. **One theorem from CompCert C to a program next to its circuits.**
+1. **Units whose timing is proved not to depend on secrets.** `ct_sound` and
+   `ct_calls` ([UrsaCTNet.v](../ursa/theories-oc/UrsaCTNet.v)): if a checker
+   accepts a design, then two runs of its netlist with equal public inputs
+   have the same status, state and memory requests in every clock cycle,
+   whatever the secrets, the loaded data and what earlier calls have left in
+   the registers. `ct_wrapper`: also when the wrapper stops the unit's clock
+   for memory. The checker runs on each design, so no pass of the compiler
+   has to preserve anything. SHA-3 with a secret message is accepted.
+2. **One theorem from CompCert C to a program next to its circuits.**
    `ursa_hardware` and `ursa_hardware_endless`
    ([UrsaMain.v](../ursa/theories-oc/UrsaMain.v)) join three
    developments: CompCert's compiler on open programs
@@ -22,7 +30,7 @@ these. [models.md](models.md) says which system each theorem is about.
    netlists, with their bus port and clock. The contribution is that it is
    one statement about one system, for generated hardware. No step alone is
    new in kind.
-2. **An upcall protocol, proved re-entrant.** A hardware function can stop
+3. **An upcall protocol, proved re-entrant.** A hardware function can stop
    anywhere, have the CPU execute an instruction for it, and go on. The
    instruction can be a call that comes back into the same unit.
    - `ursa_split_correct` and `ursa_split_fast_correct` prove the stub and
@@ -32,7 +40,7 @@ these. [models.md](models.md) says which system each theorem is about.
      CompCert's `fib.c` ([fuzzing.md](fuzzing.md)).
    - `ursa_hardware` covers recursion, but not a library function that calls
      back: there, library functions return without doing so.
-3. **An evaluation that says where it loses.**
+4. **An evaluation that says where it loses.**
    - Testing of what is trusted: 1743 configurations of 96 programs, on the
      Cuttlesim models and on the generated Verilog, with no wrong output.
      It found errors in Kôika's Verilog printer and in our bus wrapper
@@ -98,19 +106,28 @@ A reviewer will say these, so the paper should say them first.
 | open programs, forward | `ursa_open` |
 | two linked files, forward | `ursa_linked` |
 
-## Two ways to position it
+## The position (decided 2026-12-23)
 
-This is a choice for the author. The theorems are the same in both.
+**On-demand verified hardware, with the CPU as a sound fallback.** Mark nearly
+any C function, and it becomes a circuit that is proved to do what the C
+does. What the circuit can't do, the CPU does. The main use is code whose
+timing must not depend on secrets, and not speed.
 
-| | **Present: verified heterogeneous compilation** | **ALTERNATIVE: verified HLS with a sound software fallback** |
-|---|---|---|
-| Claim | A C program is split between a CPU and circuits, and the whole does what the source does | Any C function can be given to a verified HLS compiler. What the circuit can't do, the CPU does, and the result is still correct |
-| Compared with | Lightbulb, CakeML on Silver, CertiKOS drivers | Vericert first, then Bambu and LegUp |
-| What carries it | Contribution 1 | Contribution 2, then 1 |
-| Rejection that the reader has in mind | "Why split a program?" | "What does an HLS compiler do with a call to `printf`?" It refuses the program |
-| Objections it answers | "It is only another HLS" | "Upcalls only accept more programs": that is the claim. "No workload wins": a fallback has to be correct, and cheap when it is not used |
-| Objections it does not answer | No proved setting is shown to be useful. The CPU isn't verified. ARM and RISC-V aren't covered end to end | The hardware is compared as HLS: Bambu is 2.3× faster on SHA-3, and Vericert's memory is in its theorem. Inlining removes many calls, so the need for a fallback has to be shown |
-| What it still needs | A workload where the split pays, on a board; best with the CPU of the theorem | The cost of a fallback as a function of how often it is used (the checkpoint table in [performance.md](performance.md) is a start, by estimate). Units that route and are not 4× larger |
+| question of a reader | answer |
+|---|---|
+| Why put a function in hardware, if not for speed? | Its timing can be proved, cycle by cycle, in the netlist ([constant-time.md](constant-time.md)). On a CPU the caches and predictors are below any such proof about assembly |
+| What does an HLS compiler do with a call to `printf`? | It refuses the program. Here the CPU does the call. All 1573 functions of the corpus compile; Vericert takes 118, though most of what it refuses is addresses and operations, not calls |
+| Isn't constant-time hardware known? | Yes: Iodine and Xenon check it on Verilog, and an HLS compiler of 2018 enforces it ([related-work.md](related-work.md)). New is a proved checker on the output of a proved compiler, for a circuit that is proved correct against the same C |
+| Is it fast? | Mostly not. One kernel beats a Cortex-A53 core, by estimate, and Bambu's circuit for it is 2.3× faster than ours |
+| Why x86-64? | That is where CompCertOC's back end is. The boards have ARM or RISC-V cores, where the units and the split are proved, and not the whole |
+
+Other uses of the same theorems, none of them built: running a function in
+both software and hardware and comparing, where a difference means a fault and
+not a miscompilation; and exact cycle counts for real-time code.
+
+What the position still needs: the guarantee through calls to the CPU (in
+progress), a kernel in constant time that someone would deploy, and the CPU's
+side of the secret, which is outside of the theorem.
 
 ### Evidence for the fallback
 

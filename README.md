@@ -1,19 +1,26 @@
 # Ursa Major
 
-A formally-verified heterogeneous C compiler.
-Functions marked with `__attribute((hardware))` are compiled to circuits in [Kôika](https://github.com/mit-plv/koika), and everything else is compiled to x86-64 by [CompCert](https://github.com/AbsInt/CompCert).
-The two sides communicate over MMIO.
+A C compiler that puts functions in verified hardware on demand.
+Mark a function with `__attribute((hardware))`, and it is compiled to a circuit in [Kôika](https://github.com/mit-plv/koika).
+Everything else is compiled to x86-64 by [CompCert](https://github.com/AbsInt/CompCert).
+What the circuit can't do, like a call to `printf`, it asks the CPU to do.
+So nearly any C function can be marked: [evaluation.md](docs/evaluation.md) counts 1573.
+
+There is a proof that the program still does what its source does, down to the circuit's netlist.
+A circuit has no cache or branch predictor, so its timing can be proved too.
+[constant-time.md](docs/constant-time.md) describes a check that a circuit's timing doesn't depend on its secrets.
+Few functions get faster: [performance.md](docs/performance.md).
 
 [UrsaWords.v](ursa/theories-oc/UrsaWords.v) contains the main theorem: next to its hardware, the compiled program does what a well-defined source does, unless it runs out of addresses.
 If the hardware's clocks are fair, it only runs forever if the source does.
 The hardware is the generated netlists with their bus ports.
-The source semantics is CompCert C's.
-It is for sequential one-file programs on x86-64, built atop CompCertOC, on CompCert 3.18.
-The bus that connects the CPU to those ports is trusted, and with `-fhw-fast`, so are the memory and FPU that answer the circuits.
+[UrsaBoard.v](ursa/theories-oc/UrsaBoard.v) adds the wrappers that connect them to memory.
+[UrsaCTNet.v](ursa/theories-oc/UrsaCTNet.v) contains the theorem about timing.
+They are for sequential one-file programs on x86-64, built atop CompCertOC, on CompCert 3.18.
+The bus, the memory and the FPU behind it, and the Verilog printer are trusted.
 [UrsaTheorem.v](ursa/theories-oc/UrsaTheorem.v) contains the theorems for open programs and linked files.
-[models.md](docs/models.md) describes the system that it is about.
+[models.md](docs/models.md) describes the system that the theorems are about.
 [correctness.md](docs/correctness.md) describes the proof, its trusted base, and what it doesn't say.
-[constant-time.md](docs/constant-time.md) describes the check that a unit's timing doesn't depend on secrets.
 
 ## Example
 
