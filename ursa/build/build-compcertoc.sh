@@ -74,7 +74,7 @@ check_axioms() {
 check_axioms ursa_correct UrsaEnd "$src/ursa/build/allowed-axioms.txt"
 # -fhw-fast: the same axioms, plus the OCaml oracles of the passes on
 # hardware functions, whose answers are checked (any answer is sound).
-{ cat "$src/ursa/build/allowed-axioms.txt"; printf 'HWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed-fast.txt"
+{ cat "$src/ursa/build/allowed-axioms.txt"; printf 'HWFast.cut\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed-fast.txt"
 fast=""
 if [ -f UrsaFastEnd.v ]; then
   check_axioms ursa_fast_correct UrsaFastEnd "$work/allowed-fast.txt"

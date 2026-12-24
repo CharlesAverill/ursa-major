@@ -33,6 +33,31 @@ module IH = Hashtbl.Make (struct
   let hash k = ((k * 0x9E3779B97F4A7C1) lsr 20) land max_int
 end)
 
+(* -fhw-bind: names chosen for the circuit.  Without it, any register may
+   share a name with any other, so a value that only lives within a cycle (a
+   wire) is also written to a register that later holds something else, and
+   costs an input of that register's multiplexer.
+
+   The registers that live across a cycle's end are those live where a state
+   of the unit starts, or read by the CPU or the adapter at the instructions
+   that they execute.  HWFast itself says where that is: names don't change
+   its states.  The others share names only with each other: nothing reads
+   them after the cycle, and synthesis removes them.
+
+   Copies get one name when they can (the copies between the iterations of a
+   loop, mostly): then they are not multiplexer inputs either. *)
+let bind = ref false
+let fast_options : HWFast.options option ref = ref None
+
+let across (f: coq_function) (live_in: BinNums.positive -> RS.t) : RS.t option =
+  match !bind, !fast_options with
+  | true, Some opts ->
+      let s = PTree.fold (fun s n _ -> RS.union s (live_in n)) (HWFast.fast_states opts f)
+          (RS.of_list f.fn_params) in
+      Some (PTree.fold (fun s n i ->
+          if HWFast.fast_upcall opts i then RS.union s (live_in n) else s) f.fn_code s)
+  | _ -> None
+
 let coalesce (f: coq_function) (live: Regset.t PMap.t) : BinNums.positive PTree.t =
   match RTLtyping.type_function f with
   | Errors.Error _ -> PTree.empty
@@ -88,6 +113,14 @@ let coalesce (f: coq_function) (live: Regset.t PMap.t) : BinNums.positive PTree.
               (RS.filter (fun r -> not (List.mem r ds)) (out f.fn_entrypoint)) in
       let ps = RS.union (RS.of_list f.fn_params) entry_in in
       List.iter (fun p -> RS.iter (fun r -> edge p r) ps) f.fn_params;
+      let live_in n =
+        match PTree.get n f.fn_code with
+        | None -> RS.empty
+        | Some i ->
+            let ds = defs i in
+            RS.union (RS.of_list (instr_uses i)) (RS.filter (fun r -> not (List.mem r ds)) (out n)) in
+      let cross = across f live_in in
+      let wire r = match cross with Some s -> not (RS.mem r s) | None -> false in
       (* base-address registers of the HWAddr prologue (a global's or the
          frame's address, defined once): each keeps a number of its own, so
          that the stub need not save them around calls (HWStub.stub_code_pro;
@@ -123,15 +156,34 @@ let coalesce (f: coq_function) (live: Regset.t PMap.t) : BinNums.positive PTree.
               | _ -> ()) code
         done
       end;
+      let n = !nregs in
+      let ty = Array.init n (fun k -> (env !names.(k), wire !names.(k))) in
+      (* -fhw-bind: merge the two sides of a copy, if nothing in one class
+         interferes with the other: [cls] is a representative *)
+      let cls = Array.init n Fun.id in
+      let rec find k = if cls.(k) = k then k else begin cls.(k) <- find cls.(k); cls.(k) end in
+      if cross <> None then
+        List.iter (fun (_, i) -> match i with
+            | Iop (Op.Omove, [a], b, _) ->
+                let x = find (Hashtbl.find idx a) and y = find (Hashtbl.find idx b) in
+                let pin k = Hashtbl.mem pinned !names.(k) in
+                if x <> y && ty.(x) = ty.(y) && not (pin x) && not (pin y)
+                   && not (List.exists (fun z -> z = y) (nbk x)) then begin
+                  (* [y] joins [x], with its edges *)
+                  cls.(y) <- x;
+                  List.iter (fun z -> let z = find z in edge_k x z) (nbk y)
+                end
+            | _ -> ()) code;
+      (* the neighbours that merged later are classes now *)
+      if cross <> None then
+        Array.iteri (fun k _ -> List.iter (fun z -> edge_k (find k) (find z)) (nbk k)) cls;
       (* greedy coloring, most constrained registers first (ties: in
          the order of the register names) *)
-      let n = !nregs in
       let deg = Array.init n (fun k -> List.length (nbk k)) in
       let order =
         List.stable_sort (fun a b -> compare deg.(b) deg.(a))
-          (List.sort (fun a b -> compare !names.(a) !names.(b)) (List.init n Fun.id)) in
+          (List.sort (fun a b -> compare !names.(a) !names.(b)) (List.filter (fun k -> find k = k) (List.init n Fun.id))) in
       let color = Array.make n None in
-      let ty = Array.init n (fun k -> env !names.(k)) in
       let stamp = Array.make (n + 1) (-1) in
       List.iter (fun k ->
           match Hashtbl.find_opt pinned !names.(k) with
@@ -145,12 +197,12 @@ let coalesce (f: coq_function) (live: Regset.t PMap.t) : BinNums.positive PTree.
           let rec pick c = if stamp.(c) = k then pick (c + 1) else c in
           color.(k) <- Some (pick 0))
         order;
-      let colr r = match color.(Hashtbl.find idx r) with Some c -> c | None -> assert false in
+      let colr r = match color.(find (Hashtbl.find idx r)) with Some c -> c | None -> assert false in
       let regs = List.sort compare (Array.to_list (Array.sub !names 0 n)) in
       (* each class (type, color) is renamed to its smallest member *)
-      let rep : (AST.typ * int, BinNums.positive) Hashtbl.t = Hashtbl.create 97 in
+      let rep : ((AST.typ * bool) * int, BinNums.positive) Hashtbl.t = Hashtbl.create 97 in
       List.iter (fun r ->
-          let k = (env r, colr r) in
+          let k = ((env r, wire r), colr r) in
           if not (Hashtbl.mem rep k) then Hashtbl.replace rep k r) regs;
-      List.fold_left (fun m r -> PTree.set r (Hashtbl.find rep (env r, colr r)) m)
+      List.fold_left (fun m r -> PTree.set r (Hashtbl.find rep ((env r, wire r), colr r)) m)
         PTree.empty regs

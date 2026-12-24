@@ -92,7 +92,7 @@ Variable pcw: nat.
 Definition cexits (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (n: node) : list node :=
   snd (chain0 opts f pcw fuel first env cd nb false n).
 
-Lemma fits_first cd env e w: fitx opts true cd env e w = true.
+Lemma fits_first cd n env e w: fitx opts f true cd n env e w = true.
 Proof. reflexivity. Qed.
 
 Lemma ckind_code fuel first env cd nb n:
@@ -111,11 +111,11 @@ Proof.
   destruct (fast_upcall0 opts i); [discriminate|].
   destruct i; intros K; try discriminate; cbn; rewrite ?(mem_addr_none opts NOMEM); cbn; auto.
   - destruct (tr_opx opts o l); [|cbn; auto].
-    destruct (fitx opts first cd _ _ _); [discriminate|cbn; auto].
+    destruct (fitx opts f first cd _ _ _ _); [discriminate|cbn; auto].
   - destruct (tr_loadx opts m a l); [|cbn; auto].
-    destruct (fitx opts first cd _ _ _); [discriminate|cbn; auto].
+    destruct (fitx opts f first cd _ _ _ _); [discriminate|cbn; auto].
   - destruct (tr_condition c l); [|cbn; auto].
-    destruct (fitx opts first cd _ _ _); cbn [negb]; [|cbn; auto].
+    destruct (fitx opts f first cd _ _ _ _); cbn [negb]; [|cbn; auto].
     destruct nb; discriminate.
 Qed.
 
@@ -127,9 +127,9 @@ Proof.
   destruct (fast_upcall0 opts i); [discriminate|].
   destruct i; try discriminate.
   - intros E; inv E; auto.
-  - destruct (tr_opx opts o l); [|discriminate]. destruct (fitx _ _ _ _ _ _); [|discriminate]. intros E; inv E; auto.
-  - destruct (tr_loadx opts m a l); [|discriminate]. destruct (fitx _ _ _ _ _ _); [|discriminate]. intros E; inv E; auto.
-  - destruct (tr_condition c l); [|discriminate]. destruct (fitx _ _ _ _ _ _); [|discriminate].
+  - destruct (tr_opx opts o l); [|discriminate]. destruct (fitx _ _ _ _ _ _ _ _); [|discriminate]. intros E; inv E; auto.
+  - destruct (tr_loadx opts m a l); [|discriminate]. destruct (fitx _ _ _ _ _ _ _ _); [|discriminate]. intros E; inv E; auto.
+  - destruct (tr_condition c l); [|discriminate]. destruct (fitx _ _ _ _ _ _ _ _); [|discriminate].
     destruct nb; [discriminate|]. intros E; inv E; auto.
 Qed.
 
@@ -155,11 +155,11 @@ Proof.
   - destruct i; try contradiction; cbn in U.
     + subst x'. cbn. split; auto. split; auto. split; auto. apply List.incl_refl.
     + destruct S as (e & v & TR & EV & ->). rewrite TR.
-      destruct (fitx opts first cd _ _ _); [|exact I]. cbn. split; auto. split; auto. split; auto. apply List.incl_refl.
+      destruct (fitx opts f first cd _ _ _ _); [|exact I]. cbn. split; auto. split; auto. split; auto. apply List.incl_refl.
     + destruct S as (e & va & v & TR & EA & LD & ->). rewrite TR.
-      destruct (fitx opts first cd _ _ _); [|exact I]. cbn. split; auto. split; auto. split; auto. apply List.incl_refl.
+      destruct (fitx opts f first cd _ _ _ _); [|exact I]. cbn. split; auto. split; auto. split; auto. apply List.incl_refl.
     + destruct S as (e & b & TR & EV & ->). rewrite TR.
-      destruct (fitx opts first cd _ _ _); cbn [negb]; [|exact I].
+      destruct (fitx opts f first cd _ _ _ _); cbn [negb]; [|exact I].
       destruct nb as [|nb].
       * cbn. intros _. destruct b; auto.
       * destruct (chain0 opts f pcw fuel false env _ nb false n) as [a1 x1] eqn:E1.

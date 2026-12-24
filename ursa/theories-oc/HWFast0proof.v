@@ -59,15 +59,15 @@ Proof.
   - (* Inop *) apply IH.
   - (* Iop *)
     destruct (tr_opx opts o l) eqn:T; try discriminate.
-    match goal with |- context [if fitx ?o ?a ?b ?c ?d ?e then _ else _] => destruct (fitx o a b c d e) end;
+    match goal with |- context [if fitx ?o ?f ?a ?b ?n ?c ?d ?e then _ else _] => destruct (fitx o f a b n c d e) end;
       [apply IH | rewrite flush_eq; auto].
   - (* Iload *)
     destruct (tr_loadx opts m a l) eqn:T; try discriminate.
-    match goal with |- context [if fitx ?o ?a ?b ?c ?d ?e then _ else _] => destruct (fitx o a b c d e) end;
+    match goal with |- context [if fitx ?o ?f ?a ?b ?n ?c ?d ?e then _ else _] => destruct (fitx o f a b n c d e) end;
       [apply IH | rewrite flush_eq; auto].
   - (* Icond *)
     destruct (tr_condition c l) eqn:T; try discriminate.
-    match goal with |- context [negb (fitx ?o ?a ?b ?c ?d ?e)] => destruct (fitx o a b c d e) end;
+    match goal with |- context [negb (fitx ?o ?f ?a ?b ?n ?c ?d ?e)] => destruct (fitx o f a b n c d e) end;
       simpl; [|rewrite flush_eq; auto].
     destruct nb as [|nb'].
     + rewrite flush_eq. auto.

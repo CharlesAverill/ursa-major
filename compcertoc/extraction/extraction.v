@@ -129,6 +129,7 @@ Extract Constant HWRename.rename => "Urssched.rename".
 Extract Constant HWSched.schedule => "Urssched.schedule".
 Extract Constant HWInline.hw_inline_set => "Urshwinline.hw_inline_set".
 Extract Constant HWUnroll.unroll => "Ursunroll.unroll".
+Extract Constant HWFast.cut => "Urscut.cut".
 (* [max_reg_function], memoized for the last function (functions are
    immutable): HWFast computes its port numbers from it at every step *)
 Extract Constant HWFast.mrf =>

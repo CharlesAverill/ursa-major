@@ -23,7 +23,7 @@ Local Open Scope Z_scope.
 
 Definition no_narrow (opts: options) : options :=
   mkoptions (o_depth opts) (o_branches opts) (o_memport opts) (o_lports opts) (o_fports opts)
-            false (o_sports opts) (o_partition opts) (o_hwinline opts) (o_ext opts).
+            false (o_sports opts) (o_partition opts) (o_hwinline opts) (o_ext opts) (o_simp opts).
 
 (** * Values *)
 
@@ -205,13 +205,13 @@ Proof.
   destruct i; cbn [fast_upcall0] in U; rewrite ?NM in U; try discriminate.
   - apply IH.
   - cbn in U. destruct (tr_opx opts o l) eqn:T; try discriminate.
-    match goal with |- context [if fitx ?o ?a ?b ?c ?d ?e then _ else _] => destruct (fitx o a b c d e) end;
+    match goal with |- context [if fitx ?o ?f ?a ?b ?n ?c ?d ?e then _ else _] => destruct (fitx o f a b n c d e) end;
       [apply IH | exact (F env (goto pcw n) (n :: nil))].
   - cbn in U. rewrite part_access_none. destruct (tr_loadx opts m a l) eqn:T; try discriminate.
-    match goal with |- context [if fitx ?o ?a ?b ?c ?d ?e then _ else _] => destruct (fitx o a b c d e) end;
+    match goal with |- context [if fitx ?o ?f ?a ?b ?n ?c ?d ?e then _ else _] => destruct (fitx o f a b n c d e) end;
       [apply IH | exact (F env (goto pcw n) (n :: nil))].
   - cbn in U. destruct (tr_condition c l) eqn:T; try discriminate.
-    match goal with |- context [negb (fitx ?o ?a ?b ?c ?d ?e)] => destruct (fitx o a b c d e) end;
+    match goal with |- context [negb (fitx ?o ?f ?a ?b ?n ?c ?d ?e)] => destruct (fitx o f a b n c d e) end;
       cbn [negb]; [|exact (F env (goto pcw n) (n :: nil))].
     destruct nb as [|nb'].
     + apply (F env _ (n0 :: n1 :: nil)).

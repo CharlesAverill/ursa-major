@@ -58,7 +58,7 @@ Fixpoint chain0 (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (sme
     (flush0 env
        (match xstore opts i with
         | Some (_, _, _, _, _, ea) =>
-            KAseq (goto pcw n) (KAseq (KAwrite KRret (subst env ea)) (set_status st_idle))
+            KAseq (goto pcw n) (KAseq (KAwrite KRret (sb opts env ea)) (set_status st_idle))
         | None => KAseq (goto pcw n) (set_status st_upcall)
         end), nil)
   else
@@ -67,18 +67,18 @@ Fixpoint chain0 (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (sme
   | Iop op args res s =>
       match tr_opx opts op args with
       | Some e =>
-          let e' := w64 (subst env e) in
-          if fitx opts first cd env e w64 then chain0 fuel' false (PTree.set res e' env) cd nb smem s else stop
+          let e' := w64 (sb opts env e) in
+          if fitx opts f first cd n env e w64 then chain0 fuel' false (PTree.set res e' env) cd nb smem s else stop
       | None => stop
       end
   | Icond c args s1 s2 =>
       match tr_condition c args with
       | Some e =>
-          let e' := subst env e in
-          if negb (fitx opts first cd env e (fun x => x)) then stop else
+          let e' := sb opts env e in
+          if negb (fitx opts f first cd n env e (fun x => x)) then stop else
           match nb with
           | S nb' =>
-              let cd' := S (Nat.max cd (edepth e')) in
+              let cd' := S (Nat.max cd (dep opts e')) in
               let (a1, x1) := chain0 fuel' false env cd' nb' smem s1 in
               let (a2, x2) := chain0 fuel' false env cd' nb' smem s2 in
               (KAif e' a1 a2, x1 ++ x2)
@@ -110,8 +110,8 @@ Fixpoint chain0 (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (sme
   | Iload ch a args dst s =>
       match tr_loadx opts ch a args with
       | Some e =>
-          if fitx opts first cd env e w64
-          then chain0 fuel' false (PTree.set dst (w64 (subst env e)) env) cd nb smem s else stop
+          if fitx opts f first cd n env e w64
+          then chain0 fuel' false (PTree.set dst (w64 (sb opts env e)) env) cd nb smem s else stop
       | None =>
       (* only reached when not first: issue the load, wait in its state *)
       match mem_addr opts a args with

@@ -23,8 +23,9 @@ export URSA_MEM_LATENCY=${URSA_MEM_LATENCY:-2}
 # say that this changes nothing, for the CPU of the model (correctness.md 6).
 export URSA_JITTER=${URSA_JITTER:-1}
 fast="-fhw-fast -fhw-load-ports=4 -fhw-inline -fhw-inline-loops -fhw-unroll -fhw-sched -fhw-narrow"
+small="$fast -fhw-simp -fhw-cut-loops -fhw-bind -fhw-chain=12"
 st=0
-for flags in "" "-fhw-fast" "$fast"; do
+for flags in "" "-fhw-fast" "$fast" "$small"; do
   echo "== unit tests [$flags]"
   # shellcheck disable=SC2086
   for t in "$here"/unit/*.c; do sh "$here/difftest.sh" "$t" $flags || st=1; done
@@ -32,4 +33,6 @@ done
 [ $# -gt 0 ] || set -- --only crypto/sha256,crypto/aes,dsp/fir2dim,compcert/chomp
 echo "== corpus [$fast]"
 python3 "$here/fuzz/fuzz.py" --mode each -j "${JOBS:-4}" "--hw-flags=$fast" "$@" || st=1
+echo "== corpus [$small]"
+python3 "$here/fuzz/fuzz.py" --mode each -j "${JOBS:-4}" "--hw-flags=$small" "$@" || st=1
 exit $st
