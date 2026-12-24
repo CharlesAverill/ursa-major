@@ -13,14 +13,15 @@ these. [models.md](models.md) says which system each theorem is about.
 
 ### Contributions
 
-1. **Units whose timing is proved not to depend on secrets.** `ct_sound` and
+1. **Units whose timing is proved not to depend on secrets.** `ct_run` and
    `ct_calls` ([UrsaCTNet.v](../ursa/theories-oc/UrsaCTNet.v)): if a checker
    accepts a design, then two runs of its netlist with equal public inputs
-   have the same status, state and memory requests in every clock cycle,
-   whatever the secrets, the loaded data and what earlier calls have left in
-   the registers. `ct_wrapper`: also when the wrapper stops the unit's clock
-   for memory. The checker runs on each design, so no pass of the compiler
-   has to preserve anything. SHA-3 with a secret message is accepted.
+   have the same status, state and memory requests in every clock cycle that
+   the unit runs, up to the end and through its calls to the CPU, whatever the
+   secrets, the loaded data and what earlier calls have left in the registers.
+   `ct_wrapper`: also when the wrapper stops the unit's clock for memory. The
+   checker runs on each design, so no pass of the compiler has to preserve
+   anything. SHA-3 with a secret message is accepted.
 2. **One theorem from CompCert C to a program next to its circuits.**
    `ursa_hardware` and `ursa_hardware_endless`
    ([UrsaMain.v](../ursa/theories-oc/UrsaMain.v)) join three
@@ -125,9 +126,8 @@ Other uses of the same theorems, none of them built: running a function in
 both software and hardware and comparing, where a difference means a fault and
 not a miscompilation; and exact cycle counts for real-time code.
 
-What the position still needs: the guarantee through calls to the CPU (in
-progress), a kernel in constant time that someone would deploy, and the CPU's
-side of the secret, which is outside of the theorem.
+What the position still needs: a kernel in constant time that someone would
+deploy, and the CPU's side of the secret, which is outside of the theorem.
 
 ### Evidence for the fallback
 
