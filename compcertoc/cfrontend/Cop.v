@@ -1860,7 +1860,29 @@ Qed.
 
 End ArithConv.
 
+(** * Results of functions that other compilers compiled *)
 
+(** The calling conventions say nothing of the upper bits of a register that
+    holds a [char], a [short] or a [_Bool] result.  So a function called
+    through the environment may return any integer, and what the program gets
+    is its low bits, extended as the type of the function says.  This is the
+    meaning of a call in CompCert C and in Clight ([after_external] there).
+    A result that is in the range of its type is not changed
+    ([foreign_result_wt] in Ctyping.v). *)
 
+Definition foreign_result (v: val) (t: type) : val :=
+  match t with
+  | Tint IBool _ _ => Val.zero_ext 8 v
+  | Tint I8 Signed _ => Val.sign_ext 8 v
+  | Tint I8 Unsigned _ => Val.zero_ext 8 v
+  | Tint I16 Signed _ => Val.sign_ext 16 v
+  | Tint I16 Unsigned _ => Val.zero_ext 16 v
+  | _ => v
+  end.
 
-
+Lemma foreign_result_inject f v1 v2 t:
+  Val.inject f v1 v2 -> Val.inject f (foreign_result v1 t) (foreign_result v2 t).
+Proof.
+  intros I. unfold foreign_result.
+  destruct t; auto; destruct i; try destruct s; auto; inv I; simpl; auto.
+Qed.

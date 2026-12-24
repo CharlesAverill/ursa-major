@@ -3325,8 +3325,8 @@ Qed.
 Lemma external_states_simulation:
   forall gw S R q1, match_states gw S R -> at_external ge S q1 ->
   exists wx q2, at_external tge R q2 /\ gw *-> wx /\ cc_c_query injp wx q1 q2 /\ match_stbls injp wx se tse /\
-  forall r1 r2 S' gw'', wx o-> gw'' -> (cc_c_reply injp) gw'' r1 r2 -> after_external S r1 S' ->
-  exists R', after_external R r2 R' /\ match_states gw'' S' R'.
+  forall r1 r2 S' gw'', wx o-> gw'' -> (cc_c_reply injp) gw'' r1 r2 -> after_external ge S r1 S' ->
+  exists R', after_external tge R r2 R' /\ match_states gw'' S' R'.
 Proof.
   intros gw S R q1 HSR Hq1.
   destruct Hq1; inv HSR.
@@ -3345,7 +3345,9 @@ Proof.
     + inv GE. eapply Mem.sup_include_trans; eauto.
       rewrite <- H2 in ACCE. inv ACCE. destruct H14 as [_ H14]. inversion H14. auto.
   - inv H0.
-    inv H1. inv H3. inv H. eexists. split.
+    inv H1.
+    match goal with F: Genv.find_funct ge vf = Some (External _ _ ?t _) |- _ => assert (t = tres) by congruence; subst t; clear F end.
+    inv H3. inv H. eexists. split.
     + econstructor; eauto.
     + inversion H11. inversion H12. simpl in *. econstructor; eauto.
       intros. apply match_cont_incr_bounds with (Mem.support m) (Mem.support tm).

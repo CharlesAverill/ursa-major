@@ -3,7 +3,7 @@
 ; the Cuttlesim models of their Koika units) -- and must print the same
 ; output and exit with the same status.
 
-(data_only_dirs multi)
+(data_only_dirs multi foreign)
 
 ; Hand-written tests (ursa/tests/unit/*.c)
 (rule
@@ -39,6 +39,24 @@
     URSA_HWGEN
     %{workspace_root}/dist/bin/ursa-hwgen
     (run sh %{dep:run-multi.sh})))))
+
+; Results of functions that the system's C compiler made (ursa/tests/foreign)
+(rule
+ (alias runtest)
+ (deps
+  (glob_files foreign/*.c)
+  %{workspace_root}/dist)
+ (action
+  (setenv
+   CCOMP
+   %{workspace_root}/dist/bin/ccomp
+   (setenv
+    STDLIB
+    %{workspace_root}/dist/lib/compcert
+    (setenv
+     URSA_HWGEN
+     %{workspace_root}/dist/bin/ursa-hwgen
+     (run sh %{dep:run-foreign.sh}))))))
 
 ; Constant time: verdicts of the checker, and runs with random secrets
 (rule
@@ -158,6 +176,8 @@
   difftest.sh
   run-unit.sh
   run-multi.sh
+  run-foreign.sh
+  (glob_files foreign/*.c)
   run-ct.sh
   (glob_files ct/*)
   run-fuzz.sh
@@ -180,6 +200,8 @@
   difftest.sh
   run-unit.sh
   run-multi.sh
+  run-foreign.sh
+  (glob_files foreign/*.c)
   run-fuzz.sh
   (glob_files unit/*.c)
   (glob_files multi/*.c)

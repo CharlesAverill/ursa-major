@@ -703,11 +703,12 @@ Inductive at_external: state -> c_query -> Prop :=
         (cq vf sg vargs m).
 
 Inductive after_external: state -> c_reply -> state -> Prop :=
-  | after_external_intro vf vargs k m vres m':
+  | after_external_intro name sg targs tres cconv vf vargs k m vres m':
+      Genv.find_funct ge vf = Some (External (EF_external name sg) targs tres cconv) ->
       after_external
         (Callstate vf vargs k m)
         (cr vres m')
-        (Returnstate vres k m').
+        (Returnstate (foreign_result vres tres) k m').
 
 Inductive final_state: state -> c_reply -> Prop :=
   | final_state_intro: forall r m,
@@ -745,10 +746,10 @@ Definition step2 (ge: genv) := step ge (function_entry2 ge).
 (** Wrapping up these definitions in two small-step semantics. *)
 
 Definition semantics1 (p: program) :=
-  Semantics_gen step1 initial_state at_external (fun _ => after_external) (fun _ => final_state) globalenv p.
+  Semantics_gen step1 initial_state at_external after_external (fun _ => final_state) globalenv p.
 
 Definition semantics2 (p: program) :=
-  Semantics_gen step2 initial_state at_external (fun _ => after_external) (fun _ => final_state) globalenv p.
+  Semantics_gen step2 initial_state at_external after_external (fun _ => final_state) globalenv p.
 
 (** This semantics is receptive to changes in events. *)
 
