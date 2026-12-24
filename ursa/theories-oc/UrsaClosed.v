@@ -101,7 +101,7 @@ Proof.
   - intros q t1 r1 t2. apply env_c_receptive.
   - intros q t r. apply env_c_length.
   - apply reserve_receptive. apply Clight.semantics_receptive.
-  - intros s q [v m] [AT _]. inv AT. eexists. constructor.
+  - intros s q [v m] [AT _]. inv AT. eexists. econstructor. eassumption.
 Qed.
 
 Lemma compiled_whole_determinate lib p L: determinate L -> Closed.determinate (compiled_whole lib p L).

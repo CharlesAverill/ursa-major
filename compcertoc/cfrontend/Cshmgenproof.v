@@ -1086,24 +1086,25 @@ Proof.
   eapply make_store_bitfield_correct; eauto.
 Qed.
 
+(** The normalization computes [foreign_result], for any value. *)
 Lemma make_normalization_correct:
   forall e le m a v t,
   eval_expr ge e le m a v ->
-  wt_val v t ->
-  eval_expr ge e le m (make_normalization t a) v.
+  eval_expr ge e le m (make_normalization t a) (foreign_result v t).
 Proof.
-  intros. destruct t; simpl; auto. inv H0.
-- destruct i; simpl in H3.
-  + destruct s; econstructor; eauto; simpl; congruence.
-  + destruct s; econstructor; eauto; simpl; congruence.
-  + auto.
-  + econstructor; eauto. destruct H3; subst n; reflexivity.
-- auto.
-- destruct i.
-  + destruct s; econstructor; eauto. 
-  + destruct s; econstructor; eauto.
-  + auto.
-  + econstructor; eauto.
+  intros. destruct t; simpl; auto; destruct i; try destruct s; auto; econstructor; eauto.
+Qed.
+
+Lemma foreign_result_undef:
+  forall t, foreign_result Vundef t = Vundef.
+Proof.
+  intros. destruct t; auto; destruct i; try destruct s; auto.
+Qed.
+
+Lemma small_result_foreign:
+  forall v t, small_result t = false -> foreign_result v t = v.
+Proof.
+  intros. destruct t; auto; destruct i; try discriminate; auto.
 Qed.
 
 End CONSTRUCTORS.
@@ -1513,20 +1514,25 @@ Inductive match_cont: composite_env -> type -> nat -> nat -> Clight.cont -> Csha
       transl_function cu.(prog_comp_env) f = OK tf ->
       match_env e te ->
       match_cont cu.(prog_comp_env) (Clight.fn_return f) nbrk' ncnt' k tk ->
+      id = None \/ small_result tyret = false ->
       match_cont ce tyret nbrk ncnt
                  (Clight.Kcall id f e le k)
-                 (Kcall id tf te le tk).
-(*
-  | match_Kcall_normalize: forall ce tyret nbrk ncnt nbrk' ncnt' f e k id a tf te le tk cu,
+                 (Kcall id tf te le tk)
+  | match_Kcall_normalize: forall ce tyret nbrk ncnt nbrk' ncnt' f e k id tf te le tk cu,
       linkorder cu prog ->
       transl_function cu.(prog_comp_env) f = OK tf ->
       match_env e te ->
       match_cont cu.(prog_comp_env) (Clight.fn_return f) nbrk' ncnt' k tk ->
-      (forall v e le m, wt_val v tyret -> le!id = Some v -> eval_expr tge e le m a v) ->
       match_cont ce tyret nbrk ncnt
                  (Clight.Kcall (Some id) f e le k)
-                 (Kcall (Some id) tf te le (Kseq (Sset id a) tk)).
-*)
+                 (Kcall (Some id) tf te le (Kseq (Sset id (make_normalization tyret (Evar id))) tk)).
+
+(** The result of a call in Clight, and here before its normalization.  They
+    are the same if the function was not called through the environment.  The
+    function that the environment called is not external. *)
+Inductive match_result (tres: type) (k: Clight.cont) : val -> val -> Prop :=
+  | match_result_same v: foreign_result v tres = v -> match_result tres k v v
+  | match_result_foreign v: k <> Clight.Kstop -> match_result tres k (foreign_result v tres) v.
 
 Inductive match_states: Clight.state -> Csharpminor.state -> Prop :=
   | match_state:
@@ -1548,15 +1554,16 @@ Inductive match_states: Clight.state -> Csharpminor.state -> Prop :=
           (MK: match_cont ce tres 0%nat 0%nat k tk)
           (ISCC: Clight.is_call_cont k)
           (TY: type_of_fundef fd = Tfunction targs tres cconv)
-          (CASTED: Val.has_argtype_list args (List.map argtype_of_type targs)),
+          (CASTED: Val.has_argtype_list args (List.map argtype_of_type targs))
+          (NSTOP: k = Clight.Kstop -> exists f, fd = Internal f),
       match_states (Clight.Callstate vf args k m)
                    (Callstate vf args tk m)
   | match_returnstate:
-      forall res tres k m tk ce
-          (MK: match_cont ce tres 0%nat 0%nat k tk),
-          (* (WT: wt_val res tres), *)
+      forall res res' tres k m tk ce
+          (MK: match_cont ce tres 0%nat 0%nat k tk)
+          (RES: match_result tres k res res'),
       match_states (Clight.Returnstate res k m)
-                   (Returnstate res tk m).
+                   (Returnstate res' tk m).
 
 Remark match_states_skip:
   forall f e le te nbrk ncnt k tf tk m cu,
@@ -1618,7 +1625,7 @@ Proof.
 - (* call *)
   simpl in TR. destruct (classify_fun (typeof e)); monadInv TR.
   unfold make_funcall.
-  destruct o; auto; destruct Conventions1.return_value_needs_normalization; auto.
+  destruct o; auto; destruct small_result; auto.
 - (* builtin *)
   auto.
 - (* seq *)
@@ -1683,7 +1690,7 @@ Proof.
   induction 1; simpl; auto.
 - apply match_Kstop.
 - eapply match_Kcall; eauto.
-(* - eapply match_Kcall_normalize; eauto. *)
+- eapply match_Kcall_normalize; eauto.
 Qed.
 
 Lemma match_cont_is_call_cont:
@@ -1695,7 +1702,7 @@ Proof.
   intros. inv H; simpl in H0; try contradiction; simpl.
   split; auto; apply match_Kstop.
   split; auto; eapply match_Kcall; eauto.
-  (* split; auto; eapply match_Kcall_normalize; eauto. *)
+  split; auto; eapply match_Kcall_normalize; eauto.
 Qed.
 
 (** The simulation proof *)
@@ -1742,18 +1749,16 @@ Proof.
   assert (SIG: funsig tfd = sg).
   { unfold sg; erewrite typlist_of_arglist_eq by eauto.
     eapply transl_fundef_sig1; eauto. rewrite H3; auto. }
-(*  assert (EITHER: tk' = tk /\ ts' = Scall optid sg x x0).
+  assert (EITHER: tk' = tk /\ ts' = Scall optid sg x x0 /\ (optid = None \/ small_result tres = false)
                \/ exists id, optid = Some id /\
                   tk' = tk /\ ts' = Sseq (Scall optid sg x x0)
                                          (Sset id (make_normalization tres (Evar id)))).
   { unfold make_funcall in MTR.
-    destruct optid. destruct Conventions1.return_value_needs_normalization.
+    destruct optid. destruct (small_result tres) eqn:SR.
     inv MTR. right; exists i; auto.
     inv MTR; auto.
     inv MTR; auto. }
-  destruct EITHER as [(EK & ES) | (id & EI & EK & ES)]; rewrite EK, ES.
-  *)
-  unfold make_funcall in MTR. inv MTR.
+  destruct EITHER as [(EK & ES & SR) | (id & EI & EK & ES)]; rewrite EK, ES.
   + (* without normalization of return value *)
     econstructor; split.
     apply plus_one. eapply step_call; eauto.
@@ -1763,6 +1768,19 @@ Proof.
     eapply match_Kcall with (ce := prog_comp_env cu') (cu := cu); eauto.
     exact I.
     eapply transl_arglist_typed; eauto.
+    discriminate.
+  + (* with normalization of return value *)
+    subst optid.
+    econstructor; split.
+    eapply plus_two. apply step_seq. eapply step_call; eauto.
+    eapply transl_expr_correct with (cunit := cu); eauto.
+    eapply transl_arglist_correct with (cunit := cu); eauto.
+    traceEq.
+    econstructor; eauto.
+    eapply match_Kcall_normalize with (ce := prog_comp_env cu') (cu := cu); eauto.
+    exact I.
+    eapply transl_arglist_typed; eauto.
+    discriminate.
 
 - (* builtin *)
   monadInv TR. inv MTR.
@@ -1858,7 +1876,7 @@ Proof.
   eapply match_env_free_blocks; eauto.
   eapply match_returnstate with (ce := prog_comp_env cu); eauto.
   eapply match_cont_call_cont. eauto.
-  (* constructor. *)
+  constructor. apply foreign_result_undef.
 
 - (* return some *)
   monadInv TR. inv MTR.
@@ -1868,7 +1886,7 @@ Proof.
   eapply match_env_free_blocks; eauto.
   eapply match_returnstate with (ce := prog_comp_env cu); eauto.
   eapply match_cont_call_cont. eauto.
-  (* apply wt_val_casted. eapply cast_val_is_casted; eauto. *)
+  constructor. apply foreign_result_wt. apply wt_val_casted. eapply cast_val_is_casted; eauto.
 
 - (* skip call *)
   monadInv TR. inv MTR.
@@ -1877,7 +1895,7 @@ Proof.
   apply plus_one. apply step_skip_call. auto.
   eapply match_env_free_blocks; eauto.
   eapply match_returnstate with (ce := prog_comp_env cu); eauto.
-  (* constructor. *)
+  constructor. apply foreign_result_undef.
 
 - (* switch *)
   monadInv TR.
@@ -1951,24 +1969,29 @@ Proof.
   econstructor; split.
   apply plus_one. econstructor; eauto.
   eapply match_returnstate with (ce := ce); eauto.
-  (* apply has_rettype_wt_val. 
-  replace (rettype_of_type tres0) with (sig_res (ef_sig ef)).
+  constructor. apply foreign_result_wt. apply has_rettype_wt_val.
+  match goal with E: ef_sig ef = signature_of_type _ _ _ |- Val.has_rettype _ ?r =>
+    replace r with (sig_res (ef_sig ef)) by (rewrite E; simpl; simpl in TY; congruence) end.
   eapply external_call_well_typed_gen; eauto.
-  rewrite H5. simpl. simpl in TY. congruence. *)
 
 - (* returnstate *)
   inv MK.
   + (* without normalization *)
+    assert (E: set_opttemp optid v le = set_opttemp optid res' le).
+    { destruct optid as [id|]; auto.
+      match goal with N: Some id = None \/ _ |- _ => destruct N as [|SR]; [discriminate|] end.
+      inv RES; auto. rewrite small_result_foreign by auto. auto. }
+    rewrite E.
     econstructor; split.
     apply plus_one. constructor.
     econstructor; eauto. simpl; reflexivity. constructor.
-(*  + (* with normalization *)
+  + (* with normalization *)
+    assert (E: v = foreign_result res' tres) by (inv RES; auto).
     econstructor; split.
     eapply plus_three. econstructor. econstructor. constructor.
-    simpl. apply H13. eauto. apply PTree.gss.
+    simpl. apply make_normalization_correct. constructor. apply PTree.gss.
     traceEq.
-    simpl. rewrite PTree.set2. econstructor; eauto. simpl; reflexivity. constructor.
-*)
+    simpl. rewrite PTree.set2, <- E. econstructor; eauto. simpl; reflexivity. constructor.
 Qed.
 
 Lemma transl_initial_states:
@@ -1987,21 +2010,26 @@ Qed.
 Lemma transl_external:
   forall S R q, match_states S R -> Clight.at_external ge S q ->
   at_external tge R q /\
-  forall r S', Clight.after_external S r S' ->
+  forall r S', Clight.after_external ge S r S' ->
   exists R', after_external R r R' /\ match_states S' R'.
 Proof.
   intros S R q HSR Hq. destruct Hq. inv HSR.
   assert (fd = f) by congruence; subst fd f. inv TR.
   split. econstructor; eauto. intros r S' HS'. inv HS'.
   eexists. split. econstructor; eauto.
-  econstructor; eauto.
+  simpl in TY.
+  match goal with
+  | |- match_states (Clight.Returnstate (foreign_result _ ?t) _ _) _ => assert (t = tres0) by congruence; subst t
+  end.
+  econstructor; eauto. constructor.
+  intros E. destruct (NSTOP E) as (f' & X). discriminate.
 Qed.
 
 Lemma transl_final_states:
   forall S R r,
   match_states S R -> Clight.final_state S r -> final_state R r.
 Proof.
-  intros. inv H0. inv H. inv MK. constructor.
+  intros. inv H0. inv H. inv MK. inv RES; [constructor | congruence].
 Qed.
 
 End CORRECTNESS.

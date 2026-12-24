@@ -80,7 +80,7 @@ Proof.
     + pose proof (env_c_length _ _ _ _ _ H0) as LN. destruct t1; [|cbn in LN; lia].
       destruct (env_c_receptive _ _ _ _ _ _ H0 M) as ([v2 m2] & E2).
       destruct H as [A NM]. inv A. eexists _, nil. eapply cstep_env; [split; [econstructor; eauto|exact NM] | exact E2 |].
-      constructor.
+      econstructor; eassumption.
   - intros s t s' ST. inv ST; [exact (W _ _ _ _ H)|].
     pose proof (env_c_length _ _ _ _ _ H0) as LN. destruct t as [|e [|]]; cbn in *; auto; lia.
 Qed.

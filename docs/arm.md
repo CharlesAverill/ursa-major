@@ -22,17 +22,9 @@ The compiler of the theorems is the one in CompCertOC, on AArch64.
 unit tests, the constant-time tests and the fuzzer's smoke test with it, under
 QEMU. No board has run it.
 
-Until 2026-12-24 `dist-aarch64` was the same passes on plain CompCert. Two
-things are lost, as in the default compiler:
-
-* **Small results of foreign code.** CompCert extends the result of a call
-  that returns a `char`, a `short` or a `_Bool`, because other compilers leave
-  the upper bits of the register undefined. CompCertOC doesn't. So
-  `signed char f(int x) { return x; }`, compiled by GCC and called with 300
-  from code compiled by Ursa Major, gives 300 and not 44. Declare such a
-  function to return `int`, and cast. Between functions compiled by Ursa Major
-  nothing changes.
-* The pass that removes unused static globals.
+Until 2026-12-24 `dist-aarch64` was the same passes on plain CompCert. One
+thing is lost, as in the default compiler: the pass that removes unused static
+globals.
 
 The CPU is CompCert's: one instruction after the other, on a memory where
 every load sees the last store. Arm's weak memory order, the attributes of
@@ -118,8 +110,5 @@ extension, which they need, `Asmselfsim.v` has it.
 
 ## Next
 
-1. Results of foreign code (above): make the calling convention for C
-   (`wt_c`) say that a result has the range of its type, and not only its
-   register type. Then `Cshmgen.v` can extend it again, on both CPUs.
-2. RV64, by the same steps.
-3. Barriers: say which ones the MMIO functions of a board need.
+1. RV64, by the same steps.
+2. Barriers: say which ones the MMIO functions of a board need.

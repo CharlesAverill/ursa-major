@@ -768,6 +768,12 @@ Hint Extern 1 (Transport _ _ _ _ _) =>
 Hint Extern 1 (Transport _ _ _ _ _) =>
   set_le_transport @step2 : typeclass_instances.
 
+Global Instance foreign_result_rel f:
+  Monotonic foreign_result (Val.inject f ++> - ==> Val.inject f).
+Proof.
+  intros v1 v2 V t. apply foreign_result_inject; auto.
+Qed.
+
 Lemma semantics1_rel p R:
   forward_simulation (cc_c R) (cc_c R) (Clight.semantics1 p) (Clight.semantics1 p).
 Proof.
@@ -822,8 +828,10 @@ Proof.
       clear -H6. induction H6; constructor; eauto.
     + rauto.
     + intros r1 r2 s1' (w'' & Hw'' & Hr) Hs1'. destruct Hr. inv Hs1'.
+      transport H14.
+      assert (E: tres0 = tres) by (unfold f in *; congruence). subst tres0.
       eexists. split.
-      * constructor.
+      * econstructor. eassumption.
       * exists w''. split; [rauto | ].
         repeat rstep. eapply genv_match_acc; eauto.
   - intros s1 t s1' Hstep s2 (w' & Hw' & Hge & Hs). cbn [fst snd] in *.

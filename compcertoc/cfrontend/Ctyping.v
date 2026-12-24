@@ -1787,6 +1787,14 @@ Proof.
 - destruct v; contradiction || constructor.
 Qed.
 
+Lemma foreign_result_wt:
+  forall v ty, wt_val v ty -> foreign_result v ty = v.
+Proof.
+  intros. inv H; try reflexivity.
+- destruct sz; simpl in *; [destruct sg | destruct sg | | destruct H0]; subst; auto; simpl; congruence.
+- destruct ty; auto; destruct i; try destruct s; auto.
+Qed.
+
 Lemma wt_rred:
   forall ge tenv a m t a' m',
   rred ge a m t a' m' -> wt_rvalue ge tenv a -> wt_rvalue ge tenv a'.
