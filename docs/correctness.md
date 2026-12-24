@@ -28,6 +28,8 @@ open programs, other CPUs.
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
 | **`ursa_board`** | CompCert C, and the assembly next to the netlists in their wrappers, with one flat memory behind a bus that takes any time (`-fhw-fast`, no floating point) | whole programs, finite runs |
 | **`ursa_board_endless`** | the same as `ursa_board`: what a fair infinite run does is a behavior of the source | whole programs, infinite runs with fair clocks and buses |
+| `ursa_board_one`, `ursa_board_one_endless` | `ursa_board_erase` and `ursa_board_endless`, with the wrapper that `ursa-hwgen` prints for a unit that makes at most one load in a cycle | whole programs, finite and infinite runs |
+| `ursa_board_words` | `ursa_board_ct`, where the CPU has written the same words to the public registers | whole programs, finite runs |
 | `ursa_board_runs` | `ursa_board_ct` and `ursa_board_endless`, with one strategy for both, and that there are fair runs | whole programs, finite and infinite runs |
 | `ursa_one_memory` | the hardware, and the hardware with one flat array of bytes for the CPU and the units | whole programs, finite runs |
 | `ursa_circuits` | CompCert C, and the assembly next to the circuits, clocked while the CPU waits | whole programs, all behaviors |
@@ -1533,11 +1535,15 @@ about programs of one file.
   and outputs with the machine of the proofs, computed by Rocq, in every
   clock cycle of a unit with loads and stores of all sizes. If no cycle of a
   unit makes two loads (mostly so with `-fhw-load-ports=1`), the wrapper keeps
-  one answer instead of one per load of the program; what the proofs call
-  `r_lat k` is then that answer if `done[k]`, and else 0. That there is only
-  one is decided by `single_load` in `hwgen.ml`, which is not proved.
-  The reads, and so the clock cycles, are those of the machine; `board.sh`
-  compares this wrapper with it too, in every clock cycle. Not in the
+  one answer instead of one per load of the program. This is proved too:
+  `single_ok` (`UrsaOneReq.v`), which `ursa-hwgen` runs, accepts a design only
+  if in every state at most one of its loads has an address (`single_sound`);
+  then the wrapper with one answer (`UrsaOneAnswer.step1`) and the machine
+  above are in the same state in every clock cycle (`one_same`), and what is
+  proved of the board holds with it: `ursa_board_one` (correctness, timing,
+  erasure), `ursa_board_one_endless` (infinite runs). `board.sh`
+  compares the printed text with `step1` too, in every clock cycle, and also the
+  wrapper of a unit without loads and stores. Not in the
   model: floating point; errors from the memory (the unit stops for good,
   and the CPU's reads get SLVERR); the slave side's response channels.
   *Tested*: `ursa/tests/verilog.sh` runs programs with the
@@ -1666,6 +1672,8 @@ files above have copies there):
 | `UrsaCpuFront.v`, `UrsaCpu.v`, `UrsaCpuWhole.v` | what the proof needs of a CPU; x86-64 and AArch64 are instances (`UrsaCpuName.v`): **`ursa_open_cpu`**, **`ursa_circuits_cpu`** | ✅ no admits, axioms checked by the build |
 | `UrsaCT.v`, `UrsaCTNet.v`, `UrsaCTPort.v`, `UrsaCTStart.v` | timing that does not depend on secrets: **`ct_run`**, **`ct_calls`**, `ct_wrapper`, `ct_start` | ✅ no admits, axioms checked by the build |
 | `UrsaBoardCT.v` | correctness and constant time of the same system: **`ursa_board_ct`**, `ursa_boards_ct` | ✅ no admits, axioms checked by the build |
+| `UrsaOneReq.v`, `UrsaOneAnswer.v`, `UrsaBoardOne.v`, `UrsaBoardOneEndless.v` | the wrapper that keeps one answer: `single_sound`, `one_same`, **`ursa_board_one`**, `ursa_board_one_endless` | ✅ no admits, axioms checked by the build |
+| `UrsaPublic.v`, `UrsaStubArgs.v`, `UrsaBoardArgs.v` | the public registers, from the arguments of a call: `public_same`, `split_stubs`, `ursa_board_words` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapterLive.v`, `UrsaBoardEndless.v` | infinite runs of the board, with fair clocks and buses: **`ursa_board_endless`**, `ursa_board_runs`, `ursa_board_ends`, `fair_signals` | ✅ no admits, axioms checked by the build |
 | `UrsaRoom.v` | addresses for the blocks of a run, with a bound on what is in use at a time: `room_in_use`, `circuits_have_room_in_use`, `board_has_room` | ✅ no admits, axioms checked by the build |
 | `UrsaErase.v`, `UrsaBoardErase.v` | what a call leaves in the unit's registers: **`ursa_board_erase`** | ✅ no admits, axioms checked by the build |

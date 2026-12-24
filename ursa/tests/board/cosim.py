@@ -37,8 +37,9 @@ top = src[src.index('_top('):]
 name = re.search(r'module (\w+_top)\(', src)[1]
 nq = len(re.findall(r'assign need\[', top))
 xs = re.findall(r'wire\[63:0\] x(\d+);', top)
-SAME = 'SAME' in os.environ.get('DEFS', '')
-P, N = 1024, 8                      # the arguments: an address, a number
+SAME, NONE = ('-D' + x in os.environ.get('DEFS', '') for x in ('SAME', 'NONE'))
+P, N = 1024, 8                      # the arguments: an address, a number; their registers:
+RP, RN = re.search(r'\(params (\d+) (\d+)\)', open('loads.kir').read()).groups()
 FIELDS = '''u.fsm u.was_busy u.cur u.addr u.wdat u.size u.second u.low marv mawv mwv u.waiting u.reading u.ridx u.held
  u.o_cmd u.status u.pc u.ret u.ctl u.dat u.ce marr mrv mrd mawr mwr mbv (awv&&!bv) aw[18:3] wd (arv&&!rv) ar[18:3]
  u.latch'''.split()
@@ -77,11 +78,15 @@ task get(input integer r); begin @(posedge CLK); #1 ar=r*8; arv=1; @(negedge CLK
  while(!arr) begin @(negedge CLK); #2; end @(posedge CLK); #1 arv=0; @(negedge CLK); #2
  while(!rv) begin @(negedge CLK); #2; end got=rd; @(posedge CLK); end endtask
 initial begin for(i=0;i<4096;i=i+1) mem[i]=i*7; %s u.cur=0;u.addr=0;u.wdat=0;u.size=0;u.low=0;
- rnd; repeat(3) @(posedge CLK); #1 RST_N=1; put(18,%d); put(17,%d); put(0,1); got=1;
+ rnd; repeat(3) @(posedge CLK); #1 RST_N=1; put(16+%s,%d); put(16+%s,%d); put(0,1); got=1;
  while(got!=3) get(1); get(3); $display("RET %%0d",got); $finish; end
-endmodule''' % (name, seed, ' %0d' * len(row), ','.join(row), zero, P, N))
+endmodule''' % (name, seed, ' %0d' * len(row), ','.join(row), zero, RP, P, RN, N))
 
 def software():                     # loads.c
+    if NONE:
+        s = P
+        for i in range(4 * N): s = (s * 3 + (s >> 5 ^ i)) % 2**64
+        return s
     mem = [(i * 7) & 255 for i in range(4096)]
     R = lambda a, n: int.from_bytes(bytes(mem[a:a+n]), 'little', signed=True)
     def W(a, n, x): mem[a:a+n] = list((x % 2**(8*n)).to_bytes(n, 'little'))
@@ -132,7 +137,7 @@ Definition chk1 (r n: list Z) : list bool := nil.'''
 From compcert.ursa Require Import KIR UrsaAdapterData UrsaAdapterFsm.
 Local Open Scope Z_scope. Import ListNotations.
 Definition stores : list (positive*(memory_chunk*positive*positive)) := [%s].
-Definition codes := [%s].
+Definition codes : list Z := [%s].
 Definition rows : list (list Z) := %s.
 Definition buses : list (list Z) := %s.
 Definition g (r: list Z) (k: nat) := nth k r 0.

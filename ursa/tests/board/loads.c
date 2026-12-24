@@ -1,10 +1,17 @@
 /* Loads of all sizes, unaligned, and stores; a load in each arm of a
    condition; with SAME, a loaded value that is used twice and once more
-   under a condition that depends on it.  cosim.py has the same function in
-   Python. */
+   under a condition that depends on it.  With NONE, a function without loads
+   and stores.  cosim.py has the same functions in Python. */
 #include <stdio.h>
 #include <string.h>
 #include "ursa.h"
+#ifdef NONE
+HARDWARE long f(char *p, long n) {
+  unsigned long s = (unsigned long)p;
+  for (long i = 0; i < 4 * n; i++) s = s * 3 + (s >> 5 ^ i);
+  return s;
+}
+#else
 HARDWARE long f(char *p, long n) {
   long s = 0, t = 0;
   for (long i = 0; i < n; i++) {
@@ -21,5 +28,6 @@ HARDWARE long f(char *p, long n) {
   }
   return s;
 }
+#endif
 static union { long l[64]; char c[512]; } b;
 int main(void) { for (int i = 0; i < 512; i++) b.c[i] = i * 7; printf("%ld\n", f(b.c, 20)); return 0; }

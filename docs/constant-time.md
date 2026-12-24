@@ -50,9 +50,11 @@ of the upcalls, and list `pub` of public registers with
 | `ct_start` (`UrsaCTStart.v`) | the same from START, without any assumption on what earlier calls have left in the unit and the wrapper, `status` and `pc` included |
 | **`ursa_board_ct`** (`UrsaBoardCT.v`) | the same in a run of the compiled program, next to its correctness (below) |
 | `ursa_board_erase` (`UrsaBoardErase.v`) | with `-fhw-erase`, also: at DONE all registers that can be read are the same, but for `ret` |
+| `ursa_board_one` (`UrsaBoardOne.v`) | all of this for the wrapper that keeps one answer, which `ursa-hwgen` prints for a unit that makes at most one load in a cycle |
+| `ursa_board_words` (`UrsaBoardArgs.v`) | `ursa_board_ct`, if the CPU has written the same words to the public registers |
 
 The first four use no axioms, `ct_wrapper` and `ct_start` only functional
-extensionality. The last two use the axioms of `ursa_board`.
+extensionality. The last four use the axioms of `ursa_board`.
 
 ### Upcalls
 
@@ -199,6 +201,9 @@ ccomp -fhw-fast -fhw-constant-time=FUNC:public=n,p prog.c
 - `public=x,y`: the public parameters, by name or by position from 1. All
   others are secret. Addresses of globals and of the stack frame, which the
   CPU sends before START, are public.
+  The tool prints which parameters it takes for public and which for secret,
+  with their positions and C declarations: check this line. For example,
+  `public parameters: 5 (unsigned int n), 6 (unsigned long long *h); secret: ...`.
 - `mem=x+k`: what the unit loads from the address `x+k` is public, `x` being a
   public parameter, or `&g` for a global `g`. `mem=x` is `x+0`, and
   `mem=x+k..l` a range of addresses. This is an assumption (above).
@@ -220,10 +225,31 @@ there (registers are reused, so this differs from state to state). This
 certificate is computed in OCaml and not trusted. The extracted `ct_errors`
 checks it.
 
-Trusted, beyond the proofs: the extraction of the checker, and the OCaml code
-that maps parameters to registers, describes the upcalls (`PrintKIR.service`,
+**From the parameters to the registers.** The theorems are about a list `pub`
+of registers. The tool computes it with the extracted `public_regs`
+(`UrsaPublic.v`): the registers in `fn_params` of the RTL function, at the
+public positions, and those that the CPU sets to addresses. Why these are the
+right ones is proved in two parts:
+
+- `public_same` (`UrsaStubArgs.v`), about the stub in RTL: the register at
+  position k gets argument k of the call before START. If two calls have the
+  same arguments at the public positions, and the globals and the stack frame
+  are at the same addresses, the units have the same in all of `pub`.
+  `split_stubs`: the stubs that the compiler makes are such stubs.
+- `ursa_board_words` (`UrsaBoardArgs.v`), about the board: a register holds the
+  word that the CPU has written to it last. So `secret_free` holds if the CPU has
+  written the same words to the registers of `pub`.
+
+No proof connects the two: that the writes of the assembly are those of the
+stub in RTL. The compiler's correctness is proved through such a relation, but
+its theorems about whole programs do not state it.
+
+Trusted, beyond the proofs: this connection; the extraction of the checker; the
+OCaml code that maps a name to a position (printed), that writes `fn_params` and
+the base registers to the `.kir` and reads them (`PrintKIR.ml`, `hwgen.ml`),
+that describes the upcalls (`PrintKIR.service`,
 from the functions with which the stub is made) and passes this to the
-checker (`ursa/hwgen/ct.ml`, `hwgen.ml`). `writeback_serves` shows that the
+checker (`ursa/hwgen/ct.ml`). `writeback_serves` shows that the
 writes of the stub are a service as in the theorem; that the stub does these
 writes is not connected to it by a proof.
 
@@ -565,7 +591,7 @@ nothing that matters:
   glitches within a clock cycle, and faults.
 - **Below the netlist**: the Verilog printer, synthesis, and place and route
   are trusted, as they are for correctness. The board's wrapper is proved as
-  a state machine (`UrsaAdapterFsm.v`); its Verilog text is printed by hand.
+  a state machine (`UrsaAdapterFsm.v`, `UrsaOneAnswer.v`); its Verilog text is printed by hand.
 - **Values.** It is no statement that the result, or the data of loads and
   stores, does not reveal the secret.
 - **The public inputs.** The time may depend on them in any way.

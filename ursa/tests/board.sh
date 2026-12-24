@@ -30,7 +30,9 @@ cp "$here/board/loads.c" .
 # all of them (board.ml, single), but not if a request is there twice.
 # -DTWICE: the same request several times in a cycle, which ccomp does not make
 # (cosim.py same).
-for conf in "2 -DSAME" "1 -DSAME" "1 -DTWICE" "2 -DTWICE"; do
+# -DNONE: a unit without loads and stores.  It has the same wrapper, and runs
+# only while the CPU waits.
+for conf in "2 -DSAME" "1 -DSAME" "1 -DTWICE" "2 -DTWICE" "1 -DNONE"; do
 ports=${conf% *}; export DEFS=${conf#* }
 for reread in false true; do
   [ $reread = true ] && export URSA_REREAD=1 || export URSA_REREAD=0
