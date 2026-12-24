@@ -1,7 +1,7 @@
 # The open theorems for AArch64
 
 `ursa/arch/aarch64/UrsaCpuName.v`, checked by `dune build @aarch64-proof`
-(about half an hour from scratch; not part of the default build):
+(some ten minutes from scratch, with two jobs; not part of the default build):
 
 * `aarch64 : cpu` and `aarch64_run : cpu_run aarch64`;
 * `ursa_open_aarch64`: every behavior of the assembly program next to its
