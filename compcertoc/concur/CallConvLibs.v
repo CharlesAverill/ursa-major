@@ -7,7 +7,8 @@ Require Import Maps Stacklayout.
 
 Require Import CallconvBig CallConvAlgebra VCompBig.
 Require Import Injp Ext.
-Require Import StackingproofC CallConv PregClass Conventions2.
+Require Import StackingproofC CallConv PregClass.
+Require Export Conventions2.
 Import GS.
 
 Section TRANS.

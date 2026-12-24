@@ -19,7 +19,7 @@ Require Import Integers AST Linking.
 Require Import Values Memory Separation Events Globalenvs Smallstep.
 Require Import CallconvBig Injp.
 Require Import LTL Op Locations Linear Mach.
-Require Import Bounds Conventions Stacklayout Lineartyping.
+Require Import Bounds Conventions Conventions2 Stacklayout Lineartyping.
 Require Import Stacking.
 Require Import LanguageInterface Invariant cklr.Inject cklr.InjectFootprint.
 
@@ -2617,14 +2617,19 @@ Proof.
   eapply Mem.inject_nothread_inv. split. apply SEP. eauto.
   assert (ACCTL: injp_acc_tl (injpw j m m'0 Hm) (injpw j m' m1' Hm')).
   eapply injp_acc_tl_storev. apply H0. apply C. eauto.
+  assert (AGREGS1: agree_regs j (LTL.undef_regs (destroyed_by_store chunk addr) rs)
+            (undef_regs (destroyed_by_store (simplify_store chunk) (transl_addr (make_env (function_bounds f)) addr)) rs0)).
+  { rewrite transl_destroyed_by_store, simplify_store_destroyed. apply agree_regs_undef_regs; auto. }
+  assert (AGLOCST1: agree_unused_rs f
+            (undef_regs (destroyed_by_store (simplify_store chunk) (transl_addr (make_env (function_bounds f)) addr)) rs0) (parent_rs lrs)).
+  { apply agree_unused_rs_undef_regs; auto. all: apply destroyed_by_store_caller_save. }
+  assert (AGLOCS1: agree_locs f (LTL.undef_regs (destroyed_by_store chunk addr) rs) (parent_locset s)).
+  { apply agree_locs_undef_locs; auto. all: apply destroyed_by_store_caller_save. }
   econstructor; split.
   apply plus_one. econstructor; eauto using simplify_store_correct.
   econstructor; eauto.
   rewrite <- (Mem.support_storev _ _ _ _ _ H0). eauto.
-  rewrite transl_destroyed_by_store, simplify_store_destroyed. apply agree_regs_undef_regs; auto.
-  apply agree_unused_rs_undef_regs; auto. apply destroyed_by_store_caller_save.
-  apply agree_locs_undef_locs. auto. apply destroyed_by_store_caller_save.
-  auto. eauto with coqlib.
+  eauto with coqlib.
   rewrite globalenv_support in SEP.
   eapply frame_undef_regs; eauto.
   rewrite <- (Mem.support_storev _ _ _ _ _ H0). eauto.
@@ -2912,7 +2917,7 @@ Proof.
   auto.
   intros. 
   transitivity ((undef_caller_save_regs rs) r).
-  generalize (CallConv.loc_result_always_one (ef_sig ef)).
+  generalize (Conventions2.loc_result_always_one (ef_sig ef)).
   intros [r0 Hr]. rewrite Hr. simpl. rewrite Regmap.gso. reflexivity.
   generalize (loc_result_caller_save (ef_sig ef)).
   intro Hcs. rewrite Hr in Hcs. simpl in Hcs. congruence.

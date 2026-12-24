@@ -28,7 +28,8 @@ Require Import CKLR Inject InjectFootprint Extends.
 Require Import Mach Locations Conventions Asm.
 Require Import ValueAnalysis.
 Require Import Allocproof Lineartyping Asmgenproof0.
-Require Import Maps Stacklayout PregClass Conventions2.
+Require Import Maps Stacklayout PregClass.
+Require Export Conventions2.
 Unset Program Cases.
 
 Coercion cc_c : cklr >-> callconv.
