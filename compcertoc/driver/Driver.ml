@@ -131,7 +131,8 @@ let compile_c_file sourcename ifile ofile =
                  HWFast.o_sports = Camlcoq.Nat.of_int !Ursaaux.option_hw_sports;
                  HWFast.o_partition = Camlcoq.Nat.of_int !Ursaaux.option_hw_partition;
                  HWFast.o_hwinline = !Ursaaux.option_hw_inline;
-                 HWFast.o_ext = !Ursaaux.option_hw_ext && not !Ursaaux.option_hw_memport } csyntax
+                 HWFast.o_ext = !Ursaaux.option_hw_ext && not !Ursaaux.option_hw_memport;
+                 HWFast.o_erase = !Ursaaux.option_hw_erase } csyntax
            else UrsaCompiler.transf_c_program_hw csyntax) with
     | Errors.OK (asm, designs) ->
         begin match Asmexpand.expand_program asm with
@@ -311,6 +312,7 @@ Ursa Major (heterogeneous compilation) options:
                  (0: one instruction per cycle)
   -fhw-branches=<n>  Like -fhw-fast; a cycle goes through up to <n> nested
                  branches (both sides computed, if-conversion) [2]
+  -fhw-erase     Like -fhw-fast; a unit writes 0 to its registers when a call ends
   -fno-hw-ext    Like -fhw-fast; loads, stores and floating-point operations stay on
                  the CPU
   -fhw-memport   Like -fhw-fast; the unit has memory ports, for loads and
@@ -575,6 +577,8 @@ let cmdline_actions =
       Prefix "-fhw-sched-window=", Self (fun s ->
         Urssched.window := max 1 (int_of_string (String.sub s 18 (String.length s - 18))));
       Exact "-fno-hw-sched", Self (fun _ -> Urssched.enabled := false);
+      Exact "-fhw-erase", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_erase := true);
+      Exact "-fno-hw-erase", Self (fun _ -> Ursaaux.option_hw_erase := false);
       Exact "-fno-hw-ext", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_ext := false);
       Exact "-fno-hw-memport", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := false);
       Prefix "-fhardware-functions=", Self (fun s ->

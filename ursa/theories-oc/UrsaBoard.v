@@ -246,7 +246,7 @@ Inductive phase (kd: kdesign) (e: kenv kd) (S: wsys kd) (o: option (memory_chunk
       o = None -> image base m (s_m _ S) -> bytes (s_m _ S) -> rest _ S -> posted _ (uview_of kd) S = false ->
       c_waiting (s_c _ S) = false -> c_reading (s_c _ S) = true -> ix (c_idx (s_c _ S)) -> port_rel kd (s_u _ S) e -> jw kd e (r_busy (s_r _ S)) ->
       (forall e2 z xt, port_rel kd e2 e -> latched kd (s_u _ S) = latched kd (ncyc (bus_design kd) (UrsaBusNet.words (w_idle j) z xt) e2)) ->
-      phase kd e S o m j
+      c_idx (s_c _ S) = j -> phase kd e S o m j
   (* it gets the status 0, of the unit that has stored *)
   | ph_done ch src nx za zd pm0:
       o = Some (ch, za, zd) -> image base m pm0 -> bytes pm0 -> s_m _ S = flat_write pm0 za (size_chunk ch) zd ->
@@ -328,6 +328,7 @@ Proof.
     + intros e2 z xt P2. subst j. change (s_u _ S') with (uc (w_ctl U vw true i S) (w_dat U vw (kd_stores kd) i S) (given U vw S) (s_u _ S)).
       rewrite (idle_word U vw true i S CE WE). destruct (idle_fields _ X) as (I1 & I2 & I3).
       eapply (port_same kd OK); try eassumption; try reflexivity. exact (idles_port kd OK _ _ e (li_u _ _ _ _ _ LI) PR).
+    + congruence.
   - destruct (waits_on U uc vw (kd_stores kd) hold true i S W LA) as (C1 & C2 & C3). fold (wcycle kd i S) in C1, C2, C3. fold S' in C1, C2, C3.
     eapply ph_wait with (s0 := s0); eauto; try (rewrite MM; assumption); try congruence.
 Qed.
@@ -1156,7 +1157,13 @@ Record faithful_board (src: Closed.semantics) base designs asm lib p1 hold (pi: 
   fb_memory: b_own asm (bnow asm h) = None -> image base (b_mem asm (bnow asm h)) (b_pm asm (bnow asm h))
 }.
 
-Theorem ursa_board opts p asm designs:
+(** With the state of [words] behind each state of a run ([backed]), which
+    [UrsaBoardCT] needs. *)
+Definition backed base designs asm lib p1 (pi: bstrategy asm) (h: bhist asm) : Prop :=
+  (designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2) /\
+  exists n, facts base designs asm lib p1 (pi h) n /\ brel base designs asm p1 n (bnow asm h).
+
+Theorem ursa_board_backed opts p asm designs:
   proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
   (* ursa-hwgen checks these; units with floating point are left out *)
   (forall kd f, In (kd, f) designs -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
@@ -1166,7 +1173,7 @@ Theorem ursa_board opts p asm designs:
       (forall beh, program_behaves src beh -> not_wrong beh) ->
       exists pi: bstrategy asm, let B := board base designs asm lib p1 hold pi in
         forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B) (Closed.globalenv B) h0 t h ->
-          faithful_board src base designs asm lib p1 hold pi t h.
+          faithful_board src base designs asm lib p1 hold pi t h /\ backed base designs asm lib p1 pi h.
 Proof.
   intros PV T OKS.
   assert (BOK: forall kd f, In (kd, f) designs -> bus_ok kd = true) by (intros kd f IN; exact (proj1 (OKS _ _ IN))).
@@ -1181,7 +1188,7 @@ Proof.
   destruct (shadow_run base designs asm lib p1 hold BOK ROK NOF NREP RW pw FC h0 t h ST w0 w0 E0 S0 B0 IW (star_refl _ _ _)) as (w & SH & RW1 & BR).
   destruct (FA _ _ _ IW RW1) as [[A E _ _ _] FW]. change (E0 ** t) with t in *.
   assert (PI: on_board base designs asm lib p1 pw h = pw w) by (unfold on_board; rewrite SH; reflexivity).
-  constructor.
+  split; [|split; [exact RW | exists (now asm w); rewrite PI; auto]]. constructor.
   - exact A.
   - intros r (rr & F1 & F2). apply E. exists rr. split; [exact F1|]. rewrite (proj1 BR). exact F2.
   - intros WIN. rewrite PI. destruct (board_cpu base designs asm lib p1 hold RW (pw w) _ _ FW BR WIN) as [C|[C|[C|C]]]; auto.
@@ -1190,4 +1197,20 @@ Proof.
     destruct (board_clocks base designs asm lib p1 hold RW (pw w) _ _ u kd ww i FW BR IU WU CA AR) as (l & b' & S1 & _ & S2 & S3). eauto.
   - intros O. destruct BR as [_ [(_ & IM & _)|(u & kd & f & ww & e2 & e & rs & m & j & _ & _ & _ & _ & AT & _ & _ & _ & PH)]]; [exact IM|].
     unfold b_mem. rewrite (at_mem asm _ _ _ AT). inversion PH; try congruence; assumption.
+Qed.
+
+Theorem ursa_board opts p asm designs:
+  proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
+  (* ursa-hwgen checks these; units with floating point are left out *)
+  (forall kd f, In (kd, f) designs -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
+  exists p1,
+    SimplExpr.transl_program p = OK p1 /\
+    forall base lib hold, let src := source_c lib p in
+      (forall beh, program_behaves src beh -> not_wrong beh) ->
+      exists pi: bstrategy asm, let B := board base designs asm lib p1 hold pi in
+        forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B) (Closed.globalenv B) h0 t h ->
+          faithful_board src base designs asm lib p1 hold pi t h.
+Proof.
+  intros PV T OKS. destruct (ursa_board_backed opts p asm designs PV T OKS) as (p1 & P1 & X). exists p1. split; [exact P1|].
+  intros base lib hold src SAFE. destruct (X base lib hold SAFE) as (pi & Y). exists pi. intros B h0 t h I ST. exact (proj1 (Y h0 t h I ST)).
 Qed.

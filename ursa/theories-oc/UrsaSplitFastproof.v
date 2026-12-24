@@ -1676,7 +1676,7 @@ Proof.
       apply NATIVE; [reflexivity | congruence].
     + (* Ireturn *)
       match type of FR with Mem.free _ ?bb _ _ = Some ?m2 => rename bb into blk; rename m2 into mret end.
-      set (x2 := mkvunit st_done (vu_cmd x) (vu_pc x) (regmap_optget or Vundef (vu_regs x)) (vu_regs x)).
+      set (x2 := mkvunit st_done (vu_cmd x) (vu_pc x) (regmap_optget or Vundef (vu_regs x)) (Regmap.init Vundef)).
       assert (T: xtick opts ff m x x2) by (apply xtick_return; auto).
       destruct (CYCLE x2) as (d2 & S2 & O2 & E2).
       { eapply vchain_end; eauto. }

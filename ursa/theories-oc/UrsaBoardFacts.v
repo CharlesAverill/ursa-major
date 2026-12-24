@@ -122,6 +122,9 @@ Record facts (a: prov) (n: nstate) : Prop := {
       that are ready *)
   fc_acc: forall q u j o kd f, Smallstep.at_external L (fst n) q -> access q u j o -> dunit_of designs u = Some (kd, f) ->
     idx_on kd (Int.unsigned j) /\ (o <> None -> kready (whole (snd n u)) /\ 0 <= Int.unsigned j < 2 ^ 31);
+  (** and before that it only reads the status *)
+  fc_wait: forall q u j o kd f, Smallstep.at_external L (fst n) q -> access q u j o -> dunit_of designs u = Some (kd, f) ->
+    kready (whole (snd n u)) \/ (o = None /\ Int.unsigned j = kreg_index KRstatus);
   fc_tick: forall q u j kd f e' e xt, Smallstep.at_external L (fst n) q -> access q u j None -> dunit_of designs u = Some (kd, f) ->
     snd n u = existT _ kd e' -> port_rel kd e' e -> ~ kready (existT _ kd e) -> adapter_ok base (snd q) xt ->
     (exists st, krel kd st e /\ kcycle (kreg_width kd) (kd_rule kd) (with_ext xt st) <> None) /\
@@ -221,6 +224,7 @@ Proof.
   - exact GO.
   - intros q2 u j o kd f AT AC DU. destruct (CASE _ _ _ _ _ _ AT AC DU) as (q1 & _ & _ & [(o1 & _ & _ & ON & N & _)|(_ & -> & IX & _ & _)]); [auto|].
     split; [|congruence]. intros r M E. rewrite IX in E. destruct r as [| | | |q|]; try reflexivity. exfalso. unfold kreg_index in E. lia.
+  - intros q2 u j o kd f AT AC DU. destruct (CASE _ _ _ _ _ _ AT AC DU) as (q1 & _ & _ & [(o1 & _ & _ & _ & _ & RW2 & _)|(_ & O & IX & _)]); auto.
   - intros q2 u j kd f e' e xt AT AC DU PU PR2 NR AO. destruct (CASE _ _ _ _ _ _ AT AC DU) as (q1 & A1 & QL & [(o1 & _ & _ & _ & _ & RW2 & _)|(AC1 & _ & _ & HOL & _)]).
     + exfalso. rewrite PU in RW2. apply NR. apply (whole_ready _ _ _ PR2). exact RW2.
     + destruct HOL as (kd3 & e3 & e3' & P3 & K3 & X3). rewrite PU in P3. pose proof (f_equal (@projT1 _ _) P3) as EK. cbn [projT1] in EK. subst kd3.
