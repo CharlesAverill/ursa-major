@@ -253,27 +253,22 @@ let rec ext_codes (s: S.t) : int list =
   | S.List l -> List.concat_map ext_codes l
   | S.Atom _ -> []
 
-(* Does a cycle of the unit never make loads with two different addresses?
+(* Does a cycle of the unit never make two loads?  Then the wrapper keeps one
+   answer (Board.top ~single), and still makes one read per request, like
+   UrsaAdapterFsm.step.  Two requests with the same text count as two.
    The two sides of a condition are not both made, but for a condition that
-   itself loads: KIRopt.gand does not guard with it.  All expressions of a
-   cycle read the registers as they were before it (KIR.exec_kaction), so
-   equal texts have equal addresses.  [None]: perhaps.  [Some l]: on every
-   path at most one of [l]. *)
+   itself loads: KIRopt.gand does not guard with it.  [go s]: at most how
+   many requests a path through [s] makes, 2 for more. *)
 let single_load (rule: S.t) : bool =
-  let both a b = match a, b with
-    | Some [], x | x, Some [] -> x
-    | Some [x], Some [y] when S.equal x y -> a
-    | _ -> None in
-  let either a b = match a, b with Some x, Some y -> Some (List.sort_uniq S.compare (x @ y)) | _ -> None in
   let rec go (s: S.t) = match s with
     | S.List [S.Atom ("if" | "mux"); c; a; b] ->
-        let c' = go c and a = go a and b = go b in
-        if c' = Some [] then either a b else both c' (both a b)
-    | S.List (S.Atom "ext" :: _ :: l) ->
-        if List.for_all (fun e -> go e = Some []) l then Some [s] else None
-    | S.List l -> List.fold_left (fun x e -> both x (go e)) (Some []) l
-    | S.Atom _ -> Some [] in
-  go rule <> None
+        let c = go c and a = go a and b = go b in
+        if c = 0 then max a b else 2
+    | S.List (S.Atom "ext" :: _ :: l) -> 1 + sum l
+    | S.List l -> sum l
+    | S.Atom _ -> 0
+  and sum l = min 2 (List.fold_left (fun n e -> n + go e) 0 l) in
+  go rule <= 1
 
 (* A unit whose Verilog, with its board wrapper (board.ml), runs in
    Verilator (URSA_VERILATOR=1, for tests): the same read and write

@@ -8,14 +8,35 @@ cosim.py check WRAPPER.v trace HOLD REREAD > Cosim.v    a Rocq file that
     computes, for every cycle, what UrsaAdapterFsm.step makes of the
     registers and compares it with those of the next one.  It prints how many
     cycles differ (0), and how many there were in each state.
+cosim.py same < f.kir > g.kir    each load E becomes E | E, and the one after it
+    (E odd ? E : E): the same function, that makes the same request twice or
+    more in a cycle.  ccomp makes no such circuit: it puts a loaded value in a
+    register, and uses that.
 """
-import re, sys
+import collections, os, re, sys
 
+def same(t):
+    out, i, n = '', 0, 0
+    while (j := t.find('(ext ', i)) >= 0:
+        k, d = j, 0
+        while True:                 # the end of this expression
+            d += (t[k] == '(') - (t[k] == ')')
+            k += 1
+            if d == 0: break
+        e = t[j:k]
+        out += t[i:j] + ('(or %s %s)' % (e, e) if n % 2 == 0 else '(mux (eq (slice 0 1 %s) (const 1 1)) %s %s)' % (e, e, e))
+        i, n = k, n + 1
+    return out + t[i:]
+
+if sys.argv[1] == 'same':
+    sys.stdout.write(same(sys.stdin.read()))
+    sys.exit()
 src = open(sys.argv[2]).read()
 top = src[src.index('_top('):]
 name = re.search(r'module (\w+_top)\(', src)[1]
 nq = len(re.findall(r'assign need\[', top))
 xs = re.findall(r'wire\[63:0\] x(\d+);', top)
+SAME = 'SAME' in os.environ.get('DEFS', '')
 P, N = 1024, 8                      # the arguments: an address, a number
 FIELDS = '''u.fsm u.was_busy u.cur u.addr u.wdat u.size u.second u.low marv mawv mwv u.waiting u.reading u.ridx u.held
  u.o_cmd u.status u.pc u.ret u.ctl u.dat u.ce marr mrv mrd mawr mwr mbv (awv&&!bv) aw[18:3] wd (arv&&!rv) ar[18:3]
@@ -66,6 +87,13 @@ def software():                     # loads.c
     s = 0
     for i in range(N):
         s += R(P+i, 8) + R(P+2*i+1, 2) + R(P+3*i, 4) + R(P+i, 1)
+        t = R(P+6*i+5, 4) if i & 1 else R(P+4*i+1, 2)
+        s ^= t
+        if SAME:
+            x = R(P+8*i+3, 8)
+            s += x; t ^= x
+            if x & 1: t += x
+            s += t
         W(P+40+9*i, 8, s); W(P+7*i+3, 2, i); W(P+5*i+2, 4, s); W(P+i, 1, 3)
     return s % 2**64
 
@@ -77,6 +105,12 @@ def check(trace, hold, reread):
         if t[0] == 'ROW': rows.append([num(x) for x in t[1:]])
         if t[0] == 'BUS': bus.append([num(x) for x in t[1:]])
         if t[0] == 'RET': ret = int(t[1])
+    # which requests the unit makes in one clock cycle of it
+    qs = [[r[F0 + len(xs) + 3 * k] for k in range(nq)] for r in rows if r[21]]
+    qs = [[a for a in q if a] for q in qs]
+    print('   %d requests in the design, %s; clock cycles of the unit by the number of loads in them: %s; with the same address twice: %d' % (
+        nq, 'one answer kept' if 'reg[63:0] answer' in top else 'an answer kept for each',
+        dict(sorted(collections.Counter(map(len, qs)).items())), sum(len(set(q)) < len(q) for q in qs)), file=sys.stderr)
     if ret != software(): sys.exit('cosim: the unit returns %s, the program %d' % (ret, software()))
     sizes = [int(x) for x in re.findall(r"cur <= 16'd\d+; addr <= q\d+\[127:64\]; size <= 4'd(\d+)", src)] or [int(x) for x in re.findall(r"// a load of (\d) bytes", src)]
     st = re.findall(r"'d(\d+): begin st_data = x(\d+); st_size = 4'd(\d+); st_next = \d+'d(\d+)", src)

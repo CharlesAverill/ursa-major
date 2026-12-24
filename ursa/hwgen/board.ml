@@ -38,8 +38,8 @@
    Trusted: correctness.md section 6.  Tested against the C++ model by
    running programs with it (URSA_VERILATOR, tests/verilog.sh).
 
-   With [single] (hwgen.ml, [single_load]: no cycle has requests with two
-   different addresses, as with -fhw-load-ports=1), one register holds the
+   With [single] (hwgen.ml, [single_load]: no cycle has two requests,
+   as mostly with -fhw-load-ports=1), one register holds the
    answer for all the loads, and [lat] and the choice of the request are
    wires: lat[k] is that register if done[k], and else 0, which is what the
    registers lat[k] of the general wrapper hold.  This saves 64 flip-flops
