@@ -24,7 +24,7 @@ uint32_t is_even_and_print_hello(uint32_t x) {
 
 The observable behavior (CompCert event trace: `printf`s, volatile
 accesses, …) of the HW/SW program is that of the original C program. This is
-proved for x86-64 ([correctness.md](correctness.md)). [models.md](models.md)
+proved for x86-64 and AArch64 ([correctness.md](correctness.md)). [models.md](models.md)
 says what "the HW/SW program" is in the theorem.
 
 ## 1. Pipeline
