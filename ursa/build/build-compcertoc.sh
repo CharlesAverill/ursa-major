@@ -151,6 +151,13 @@ if [ -f UrsaMain.v ]; then
   [ ! -f UrsaOneMemory.v ] || check_axioms ursa_one_memory UrsaOneMemory "$work/choice-allowed-fast.txt"
   fast="$fast; ursa_hardware checked"
 fi
+# Constant time.
+if [ -f UrsaCTNet.v ]; then
+  check_axioms ct_sound UrsaCTNet "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ct_calls UrsaCTNet "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ct_wrapper UrsaCTPort "$src/ursa/build/allowed-axioms.txt"
+  fast="$fast; constant time checked"
+fi
 # What the units ask the CPU for.
 if [ -f UrsaNative.v ]; then
   check_axioms unit_upcall UrsaNative "$src/ursa/build/allowed-axioms.txt"

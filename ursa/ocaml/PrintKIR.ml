@@ -172,6 +172,11 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
   fprintf oc " (regs";
   List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) d.kd_regs;
   fprintf oc ")\n";
+  (* the registers of the parameters, in order; those that the stub sets to
+     addresses of the frame and of globals (for ursa-hwgen -constant-time) *)
+  let regs name l = fprintf oc " (%s" name; List.iter (fun r -> fprintf oc " %ld" (P.to_int32 r)) l; fprintf oc ")\n" in
+  regs "params" f.RTL.fn_params;
+  if !Ursaaux.option_hw_fast then regs "bases" (List.map fst (fst (HWFast.prologue_of f)));
   if !Ursaaux.option_hw_fast && !Ursaaux.option_hw_memport then begin
     let mp = HWFast.mport_of f in
     let r x = P.to_int32 x in

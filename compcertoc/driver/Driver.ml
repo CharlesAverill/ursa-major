@@ -71,7 +71,8 @@ let ursa_process_designs sourcename designs =
     eprintf "Ursa Major: %d hardware function(s) -> %s\n"
       (List.length designs) hwdir;
   let rc = command ([ursa_hwgen (); kirfile; "-o"; hwdir]
-                    @ (if !Ursaaux.option_no_verilog then ["-no-verilog"] else [])) in
+                    @ (if !Ursaaux.option_no_verilog then ["-no-verilog"] else [])
+                    @ List.concat_map (fun x -> ["-constant-time"; x]) (List.rev !Ursaaux.option_hw_constant_time)) in
   if rc <> 0 then command_error "ursa-hwgen" rc;
   if not !option_S then begin
     let obj = tmp_file ".o" in
@@ -303,6 +304,8 @@ Ursa Major (heterogeneous compilation) options:
   -fhw-fast      Fast hardware units: operations chained into one cycle, loads,
                  stores and floating point in the unit (verified:
                  ursa/theories-oc/UrsaFastEnd.v) [off]
+  -fhw-constant-time=<f>[:public=1,2,...][:upto-cpu]  Check that the cycles
+                 and the addresses of unit f depend on these parameters only
   -fhw-chain=<n>  Like -fhw-fast, with combinational depth <n> per cycle [8]
                  (0: one instruction per cycle)
   -fhw-branches=<n>  Like -fhw-fast; a cycle goes through up to <n> nested
@@ -534,6 +537,9 @@ let cmdline_actions =
       Exact "-fno-hw-inline-loops", Unset Ursaaux.option_hw_inline_loops;
       Exact "-fhw-fast", Set Ursaaux.option_hw_fast;
       Exact "-fno-hw-fast", Unset Ursaaux.option_hw_fast;
+      Prefix "-fhw-constant-time=", Self (fun s ->
+        let n = String.length "-fhw-constant-time=" in
+        Ursaaux.option_hw_constant_time := String.sub s n (String.length s - n) :: !Ursaaux.option_hw_constant_time);
       Prefix "-fhw-chain=", Self (fun s ->
         Ursaaux.option_hw_fast := true;
         Ursaaux.option_hw_depth := int_of_string (String.sub s 11 (String.length s - 11)));

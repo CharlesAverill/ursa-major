@@ -384,8 +384,10 @@ Leakage-Free Systems" (Athalye, Corrigan-Gibbs, Kaashoek, Tassarotti,
 Zeldovich, doi:10.1145/3694715.3695956).
 * Security modules whose software and processor (Ibex, PicoRV32) are verified
   together, down to the wires in each cycle: nothing leaks, not by timing
-  either. Parfait compiles the C with CompCert. We say nothing about timing
-  or leaks. Their hardware is fixed and given; there is no generated circuit.
+  either. Parfait compiles the C with CompCert. For units we only check that
+  their cycles and addresses don't depend on secrets
+  ([constant-time.md](constant-time.md)), and say nothing about the CPU's
+  side. Their hardware is fixed and given; there is no generated circuit.
 
 ### Correct hardware/software partitioning by algebra
 * Silva, Sampaio & Barros, "A Constructive Approach to Hardware/Software

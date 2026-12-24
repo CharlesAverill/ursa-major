@@ -40,6 +40,25 @@
     %{workspace_root}/dist/bin/ursa-hwgen
     (run sh %{dep:run-multi.sh})))))
 
+; Constant time: verdicts of the checker, and runs with random secrets
+(rule
+ (alias runtest)
+ (deps
+  (glob_files ct/*)
+  (glob_files unit/sha3*.c)
+  %{workspace_root}/dist)
+ (action
+  (setenv
+   CCOMP
+   %{workspace_root}/dist/bin/ccomp
+   (setenv
+    STDLIB
+    %{workspace_root}/dist/lib/compcert
+    (setenv
+     URSA_HWGEN
+     %{workspace_root}/dist/bin/ursa-hwgen
+     (run sh %{dep:run-ct.sh}))))))
+
 ; Fuzzing smoke test: one program per domain of the corpus (downloaded on
 ; first use; skipped when offline).  The full campaign: dune build @fuzz
 (rule
