@@ -12,44 +12,91 @@ time gets from C to the circuit. If a pass breaks it, the check fails.
 
 ## The notion
 
-Two runs of the same netlist, one step per clock cycle
-(`ursa/theories-oc/UrsaCTNet.v`).
+Two runs of the same netlist (`ursa/theories-oc/UrsaCTNet.v`). A run has one
+step for each clock cycle of the unit, and one for each instruction that the
+CPU executes for it.
 
-**What is observed** of each cycle (`leak`), from the state at its beginning:
+**What is observed** of each step (`leak`), from the state at its beginning:
 - `cmd`, `status` and `pc`, the state of the unit. A real observer sees less;
   this makes the claim stronger, and some rejections unnecessary;
 - the wires of every request: its code (the size of a load) and both
   operands (a load's address, 0 if the load is not made; the operands of a
   floating-point operation);
-- the address and the size of a posted store, not its data.
+- the address and the size of a posted store, not its data;
+- at an upcall, what the software gets from the unit (below).
 
 **What may differ** between the runs: every register that is not listed as
 public (secret parameters, and what earlier calls have left: units are not
-reset between calls), and every answer to a load, in every cycle.
+reset between calls), every answer to a load, in every cycle, and what the
+CPU writes back at an upcall, unless it is public.
 
 **What must be the same** (`started`): the public parameters, and `cmd`,
 `status` and `pc` when the CPU has just written START.
 
-**Theorems.** All are about any design `d`, certificate `c` and list `pub` of
-public registers with `ct_check d c pub = true`.
+**Theorems.** All are about any design `d`, certificate `c`, description `y`
+of the upcalls, and list `pub` of public registers with
+`ct_check d y c pub = true`.
 
 | theorem | says |
 |---|---|
-| `ct_sound` | for two units that are `started`, and any answers, the leakage of cycle n is the same, for every n |
-| `ct_same_end` | so the units have the same status in every cycle: both stop in the same one, or neither stops |
-| `ct_no_cpu` | with `no_cpu c = true`, the unit never asks the CPU for anything |
-| `ct_calls` | after two sequences of calls from reset with equal public inputs, and any secrets, the next call with equal public inputs leaks the same. `status` and `pc` are no assumption any more, nor are leftovers |
-| `ct_wrapper` (`UrsaCTPort.v`) | the unit with its bus port, in its wrapper: if the bus has the same timing in both runs, the wires of the bus are the same in every clock cycle, but for data |
+| `ct_run` | two runs that start from `started` units, with any answers and with the same services of the CPU (`same_service`, below): the leakage of step n is the same, for every n |
+| `ct_same_end` | so both have the same status and state at every step: both stop at the same one, or neither stops |
+| `ct_sound` | for a unit that never asks the CPU (`no_cpu`), without any assumption on software |
+| `ct_calls` | after the same calls from reset, and with calls within calls, the next call with equal public inputs leaks the same. `status` and `pc` are no assumption any more, nor are leftovers |
+| `ct_wrapper` (`UrsaCTPort.v`) | the unit with its bus port, in its wrapper, from START or RESUME to its next stop for the CPU: if the bus has the same timing in both runs, its wires are the same in every clock cycle, but for data |
 
-`ct_sound` and `ct_calls` use no axioms, `ct_wrapper` only functional
+None of them uses axioms, except that `ct_wrapper` uses functional
 extensionality.
+
+### Upcalls
+
+A unit stops with status UPCALL at an instruction that it leaves to the CPU.
+The stub reads the operands from the unit, executes the instruction, writes
+the results back, and resumes the unit at the next instruction.
+
+What is secret between the two is decided in two definitions of `UrsaCT.v`,
+`result_public` and `handed`. The defaults:
+
+1. **What the CPU writes back is secret.** The user can declare the results
+   of a call public. The result of an operation (a division, the address of a
+   global) is public without that: it is a function of its operands, which
+   have to be public.
+2. **The operands have to be public**, since the theorem does not say what the
+   software does with them. For a condition, they decide where the unit goes
+   on, and for a division, how long the CPU takes.
+3. **The data of a store may be secret**, its address not. The CPU reads the
+   word from the unit and moves it to memory, where it goes in any case. A
+   store that the adapter makes is treated in the same way.
+4. **What the stub keeps around a call has to be public.** The registers that
+   are live after a call are kept on the CPU's stack, and written back. This
+   is only moved too, so the unit's timing is not at risk; but a secret that
+   was only in the unit is then in memory. The option `keep` allows it, and
+   the tool lists these registers.
+
+`same_service` is what is assumed of the software in the two runs: it resumes
+the unit at the same instruction and with the same status, and the results
+that count as public are the same. The operands are not assumed: that they are
+the same is a part of the theorem, and why this assumption is reasonable. How
+long the software takes may differ; the theorem counts the unit's steps.
+
+**Calls that use the unit again.** During a call, the unit can serve other
+calls, of itself too. So after a call every register that the stub does not
+keep is taken to be arbitrary (and secret), and the status may be DONE. What
+it keeps has the value and the label that it had. The inner call is a run of
+its own: `ct_calls` covers it, from a unit that is stopped at an upcall
+(`after_stop`). Its public inputs have to be the same in both runs.
+
+**Release.** The user can declare the operands of a call public at this point,
+for instance a hash that is to be published. Then the theorem is about pairs
+of runs in which these operands are equal. This is an assumption on the
+secrets, not a check: a wrong declaration hides a leak.
 
 ### On the bus
 
 The wrapper stops the unit's clock while it makes loads, and makes the
 posted stores. `ct_wrapper` assumes that in each clock cycle the bus is
 ready, and answers, in both runs or in neither (`same_timing`), and that the
-CPU only reads while the unit works. The data on the bus and the contents of
+CPU only reads while the unit works (between two stops for the CPU). The data on the bus and the contents of
 the memory may differ. Then these are the same in each clock cycle (`seen`):
 the unit's clock enable, the valid and ready signals that the wrapper
 drives, the addresses, the byte strobes, when a read of the CPU is answered,
@@ -60,25 +107,29 @@ each posted store (with status 0), after a fixed waiting time, and when the
 unit stops. The number of these answers and their clock cycles do not depend
 on secrets. The answers to reads of `ret` and of other registers do.
 
-It is about one call, with the units given. It is for designs that pass
-`bus_ok` and `reqs_ok`, which `ursa-hwgen` checks when it prints Verilog, and
-without floating point (`no_fpu`, not checked by the tool).
+It covers the clock cycles from START or RESUME to the next stop for the CPU.
+The writes of the CPU in between are not in it. The designs have to pass
+`bus_ok`, `reqs_ok` and `no_fpu` (no floating point); the tool checks this.
 
 ## How to use it
 
 ```
-ccomp -fhw-fast -fhw-constant-time=FUNC:public=1,3 prog.c
+ccomp -fhw-fast -fhw-constant-time=FUNC:public=n,p prog.c
 ```
 
-- The parameters are given by position, from 1. All others are secret.
-  Addresses of globals and of the stack frame, which the CPU sends before
-  START, are public.
+- `public=x,y`: the public parameters, by name or by position from 1. All
+  others are secret. Addresses of globals and of the stack frame, which the
+  CPU sends before START, are public.
+- `result=g`: the results of the calls of `g` are public.
+- `release=g`: the operands of the calls of `g` are public at that point.
+- `keep`: calls may keep secrets on the CPU's stack.
+
+  In `result` and `release`, an upcall is given by the function that is
+  called, by its kind (`load`, `call`, `builtin`), or by its state. A function
+  that is inlined is not called: see `-fno-inline`.
 - The build fails if the check fails, or if the file has no unit `FUNC`. The
   message has the state and a register that made it fail. The message is a
   guess at the reason; the verdict is not.
-- A unit that can stop for the CPU is rejected, because the theorem says
-  nothing of what follows. `FUNC:public=...:upto-cpu` accepts it, for the
-  cycles up to the first stop.
 - `-fhw-memport` is refused: its adapter writes registers while the unit runs.
 - `ursa-hwgen -constant-time SPEC` is the same on a `.kir` file.
 
@@ -87,9 +138,12 @@ there (registers are reused, so this differs from state to state). This
 certificate is computed in OCaml and not trusted. The extracted `ct_errors`
 checks it.
 
-Trusted, beyond the proofs: the extraction of the checker, and the few lines
-that map positions of parameters to registers and pass the design to it
-(`ursa/hwgen/ct.ml`, `hwgen.ml`, `PrintKIR.ml`).
+Trusted, beyond the proofs: the extraction of the checker, and the OCaml code
+that maps parameters to registers, describes the upcalls (`PrintKIR.service`,
+from the functions with which the stub is made) and passes this to the
+checker (`ursa/hwgen/ct.ml`, `hwgen.ml`). `writeback_serves` shows that the
+writes of the stub are a service as in the theorem; that the stub does these
+writes is not connected to it by a proof.
 
 ## Verdicts
 
@@ -99,9 +153,13 @@ that map positions of parameters to registers and pass the design to it
 |---|---|---|
 | SHA-3 chain, with the flags of [performance.md](performance.md) | count, pointer | accepted, 16 states; also with its round constants in a table |
 | the same | pointer only | rejected: the count decides when it ends |
-| SHA-3 with checkpoints | all but the message | rejected: it calls the CPU; accepted with `upto-cpu` |
+| SHA-3 with checkpoints, `-fno-inline` | all but the message | rejected: the call that records a hash gets a secret; accepted with `release=record` |
 | x^e with a mask (`select.c`) | number of bits | accepted |
 | swap of two arrays (`cswap.c`) | pointers, length | accepted |
+| the same, without `-fhw-fast` (the CPU loads and stores) | pointers, length | accepted; with a secret pointer rejected |
+| words of input from a call (`absorb`, `calls.c`) | number of words | rejected: the state is kept on the stack; accepted with `keep` |
+| a branch on the result of a call (`retry`) | none | rejected; accepted with `result=more:keep` |
+| a unit that calls itself (`depth`) | depth | accepted with `keep` |
 | x^e with a branch on a bit of e (`power.c`) | number of bits | accepted: CompCert makes the branch a conditional move |
 | the same with two statements under the branch (`branch.c`) | number of bits | rejected: the branch stays, and one side needs more cycles |
 | multiplication in GF(2^64) with a branch (`gf.c`) | number of bits | accepted with `-fhw-fast -fhw-branches=1`; rejected with the default |
@@ -121,8 +179,10 @@ branches is the safer way, and the check is needed in both cases.
 
 **Runs.** `ursa/tests/ct/sample.py` runs a unit's Cuttlesim model with random
 secrets and random values in all other registers, and compares status, state
-and store addresses in each cycle (not load addresses). SHA-3 chain, 100,000
-runs for each length: one trace each; 65, 161 and 977 cycles for 1, 3 and 20
+and store addresses in each cycle (not load addresses). At an upcall it
+answers with random results, after a call it changes all registers that are
+not kept, and it compares the operands. SHA-3 chain, 100,000
+runs for each length: one trace each; 61, 157 and 973 cycles for 1, 3 and 20
 hashes. The rejected `branch.c` takes 47 to 57 cycles, and `leftover.c` 6 to
 254 with the same input.
 
@@ -133,6 +193,11 @@ nothing that matters:
 
 - **All loaded data is secret.** A loop bound or a pointer that is loaded
   from memory is rejected, even if it is public. Pass it as a parameter.
+  (`result=load` declares all loads public that the CPU makes, but not those
+  that the unit makes.)
+- **Secret arguments of a call** are rejected, even if the function called is
+  constant time itself, for instance another unit. There is no option for it;
+  `release` would be a wrong declaration.
 - **Secrets that cancel**: `(s ^ t ^ s ^ t) + n` is secret. There is no
   algebra; only constants are computed.
 - **The same address on both sides of a secret branch.** Each load has its
@@ -140,8 +205,9 @@ nothing that matters:
   two may look the same.
 - **Two loops of equal length on the sides of a secret branch.** They have
   different states, and the state is observed.
-- **Floating point** on secrets, because the operands are observed. Whether a
-  floating-point unit takes the same time for all operands is not known here.
+- **Floating point.** The tool refuses units with floating-point operations.
+  Whether a floating-point unit takes the same time for all operands is not
+  known here.
 - **What two sides of a secret branch write** stays public only if it is the
   same constant or the same expression.
 
@@ -150,8 +216,14 @@ nothing that matters:
 - **The CPU's side.** Before START, the CPU computes and sends the
   parameters; after DONE, it uses the result. That code can leak like any
   other, and has to be constant time by itself.
-- **Upcalls.** Nothing is said from the first stop for the CPU on. The CPU
-  reads registers of the unit there, and executes an instruction on them.
+- **What the software does at an upcall.** It gets nothing secret in the
+  operands, but the time it takes, and what it does with secrets in memory,
+  are not covered.
+- **Secrets in memory.** A unit may store secrets, and call a function with a
+  pointer to them. The pointer is public, so this is accepted. SHA-3 with
+  checkpoints shows it: if the function that records a hash is inlined, the
+  unit stores the hash in the stack frame and calls the one that prints it,
+  and it is accepted with `keep`, without `release`.
 - **Memory whose latency depends on data**, or on what else uses it, such as
   a cache or DRAM that others share. `ct_wrapper` assumes equal timing. The
   addresses are the same in both runs, so a memory whose latency depends on
