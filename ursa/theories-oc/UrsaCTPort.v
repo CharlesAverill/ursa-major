@@ -214,6 +214,18 @@ Proof.
   destruct (kmap d r) eqn:K; [reflexivity | destruct (kmap_mapped d r M K)].
 Qed.
 
+(** With the same answers in both, no declaration is needed. *)
+Lemma request_same p s1 s2 f a b: bad_point d y c (wires d) p = nil -> prel p s1 s2 -> In (f, a, b) (wires d) ->
+  wf_kexpr (kreg_width d) (kd_mapped d) a = true -> hasext a = false ->
+  eval_kexpr (kreg_width d) s1 a = eval_kexpr (kreg_width d) s2 a.
+Proof.
+  intros B P IN WF H. set (xt := fun _ _ _: Z => 0).
+  assert (X: forall s, eval_kexpr (kreg_width d) (with_ext xt s) a = eval_kexpr (kreg_width d) s a).
+  { intros s. apply (noext_eval (kreg_width d) (kd_mapped d)); [|exact WF | exact H]. intros r M. destruct r; try reflexivity. discriminate. }
+  rewrite <- (X s1), <- (X s2). refine (proj1 (point_requests d y c p B _ _ (prel_ext p _ _ xt xt P) _ f a b IN)).
+  intros g a0 b0 _ Ea Eb. cbn [eval_kexpr with_ext]. rewrite Ea, Eb. reflexivity.
+Qed.
+
 Lemma view_same p u1 u2 e1 e2: bad_point d y c (wires d) p = nil -> prel p (V e1) (V e2) -> port_rel d u1 e1 -> port_rel d u2 e2 ->
   v_cmd (vw u1) = v_cmd (vw u2) /\ v_status (vw u1) = v_status (vw u2) /\ v_pc (vw u1) = v_pc (vw u2) /\ v_reqs (vw u1) = v_reqs (vw u2).
 Proof.
@@ -224,7 +236,7 @@ Proof.
   destruct (gate_ok d RO NF _ _ _ IN L) as (_ & WF & H & _).
   rewrite (noext_eval (kreg_width d) _ (stB d u1) (V e1) a (fun r M => stB_regs u1 e1 r R1 M) WF H).
   rewrite (noext_eval (kreg_width d) _ (stB d u2) (V e2) a (fun r M => stB_regs u2 e2 r R2 M) WF H).
-  destruct (point_requests d y c p B _ _ P f a b (load_wire d _ IN L)) as [-> _]. reflexivity.
+  rewrite (request_same p _ _ f a b B P (load_wire d _ IN L) WF H). reflexivity.
 Qed.
 
 (** The control signals. *)
@@ -246,11 +258,17 @@ Qed.
 
 (** *** One clock cycle *)
 
+Lemma point_run p xt s: bad_point d y c (wires d) p = nil -> prel p s s -> kcycle (kreg_width d) (kd_rule d) (with_ext xt s) <> None.
+Proof.
+  intros B P. destruct (point_cycle d y c p B _ _ (prel_ext p _ _ xt xt P) (fun f a b _ _ _ => eq_refl)) as (x1 & x2 & q & K1 & _). rewrite K1. discriminate.
+Qed.
+
+Lemma prel_self p s1 s2: prel p s1 s2 -> prel p s1 s1 /\ prel p s2 s2.
+Proof. intros P. split; intros r; specialize (P r); unfold rrel in *; destruct (at_point p r); intuition auto. Qed.
+
 Lemma point_runs p xt1 xt2 e1 e2: bad_point d y c (wires d) p = nil -> prel p (V e1) (V e2) ->
   kcycle (kreg_width d) (kd_rule d) (with_ext xt1 (V e1)) <> None /\ kcycle (kreg_width d) (kd_rule d) (with_ext xt2 (V e2)) <> None.
-Proof.
-  intros B P. destruct (point_cycle d y c p B _ _ (prel_ext p _ _ xt1 xt2 P)) as (x1 & x2 & q & K1 & K2 & _). rewrite K1, K2. split; discriminate.
-Qed.
+Proof. intros B P. destruct (prel_self _ _ _ P). split; apply (point_run p); auto. Qed.
 
 Lemma ctl_on r: r = KRpc \/ r = KRcmd -> idx_on d (kreg_index r).
 Proof. intros R r0 M E. destruct r0; auto. exfalso. unfold kreg_index in E. destruct R; subst r; lia. Qed.
@@ -323,9 +341,18 @@ Qed.
 
 End ONE.
 
-Lemma units_step i1 i2 s1 s2: same s1 s2 -> same_timing i1 i2 -> units (r_fsm (s_r _ (cy i1 s1))) (r_busy (s_r _ (cy i1 s1))) (s_u _ (cy i1 s1)) (s_u _ (cy i2 s2)).
+(** The loads that the user declares public have the same data: in a clock
+    cycle of the units, the answers that the two wrappers give to them are
+    the same.  Without such a declaration this says nothing ([no_data]). *)
+Definition same_data (s1 s2: sys U) : Prop :=
+  ce _ vw reread s1 = true -> forall e, port_rel d (s_u _ s1) e -> same_loads d y (given _ vw s1) (given _ vw s2) e.
+
+Lemma no_data s1 s2: y_loads y = nil -> same_data s1 s2.
+Proof. intros H _ e _ f a b IN. rewrite H in IN. destruct IN. Qed.
+
+Lemma units_step i1 i2 s1 s2: same s1 s2 -> same_timing i1 i2 -> same_data s1 s2 -> units (r_fsm (s_r _ (cy i1 s1))) (r_busy (s_r _ (cy i1 s1))) (s_u _ (cy i1 s1)) (s_u _ (cy i2 s2)).
 Proof.
-  intros SM T. destruct (ctl_same s1 s2 SM) as (_ & RN & CE & ID). destruct SM as [(p & e1 & e2 & B & P & BC & UN) SR SC SB IX _].
+  intros SM T SD. destruct (ctl_same s1 s2 SM) as (_ & RN & CE & ID). destruct SM as [(p & e1 & e2 & B & P & BC & UN) SR SC SB IX _].
   destruct T as [_ _ _ _ _ W1 W2 _ _ I1 I2]. pose proof (sr_fsm _ _ SR) as F.
   assert (IX2: ix (c_idx (s_c _ s2))) by (rewrite <- SC; exact IX).
   assert (OKP: forall q, In q c -> bad_point d y c (wires d) q = nil) by (intros q IN; apply (proj2 (ct_points _ _ _ _ OK)); auto).
@@ -337,7 +364,7 @@ Proof.
     destruct UN as [R1 R2]. destruct (ID eq_refl) as (PO & NE & ST). clear ID.
     destruct (ce _ vw reread s1) eqn:C.
     + (* the unit has a clock cycle *)
-      destruct (tick_together d y c pub OK p e1 e2 (given _ vw s1) (given _ vw s2) B P) as (q & IN & Q & Q0).
+      destruct (tick_together d y c pub OK p e1 e2 (given _ vw s1) (given _ vw s2) B P (SD C e1 R1)) as (q & IN & Q & Q0).
       destruct (point_runs p (given _ vw s1) (given _ vw s2) e1 e2 B P) as [K1 K2].
       assert (X: UrsaAdapterFsm.posted _ vw s1 = false /\ run _ vw reread s1 = true /\ needed _ vw s1 = None).
       { unfold ce in C. rewrite !andb_true_iff in C. destruct C as [[[_ C1] C2] C3]. apply negb_true_iff in C2.
@@ -486,9 +513,9 @@ Proof.
   repeat match goal with |- context [kreg_eq ?a ?b] => destruct (kreg_eq a b); [discriminate|] end. rewrite Pk, Ps. reflexivity.
 Qed.
 
-Lemma same_step i1 i2 s1 s2: same s1 s2 -> same_timing i1 i2 -> same (cy i1 s1) (cy i2 s2).
+Lemma same_step i1 i2 s1 s2: same s1 s2 -> same_timing i1 i2 -> same_data s1 s2 -> same (cy i1 s1) (cy i2 s2).
 Proof.
-  intros SM T. constructor.
+  intros SM T SD. constructor.
   - apply units_step; auto.
   - apply regs_step; auto.
   - apply cpu_step; auto.
@@ -502,7 +529,7 @@ Qed.
 (** The units are at the same step of two runs of [UrsaCTNet.ct_run]: they
     have just got START, or RESUME after an upcall. *)
 Definition stage (e1 e2: kenv d) : Prop :=
-  exists xs1 xs2 f1 f2 N, started d pub (f1 O) (f2 O) /\ is_run d y xs1 f1 N /\ is_run d y xs2 f2 N /\ same_service d y f1 f2 N /\
+  exists xs1 xs2 f1 f2 N, started d pub (f1 O) (f2 O) /\ is_run d y xs1 f1 N /\ is_run d y xs2 f2 N /\ same_service d y xs1 xs2 f1 f2 N /\
     e1 = f1 N /\ e2 = f2 N.
 
 (** So they are, and the machines make no transfer. *)
@@ -544,12 +571,12 @@ Qed.
 (** Two runs of the wrapper, on any memories, whose bus has the same
     timing: what can be seen of a clock cycle is the same. *)
 Theorem ct_wrapper s1 s2 inp1 inp2: wrapped s1 s2 -> (forall n, same_timing (inp1 n) (inp2 n)) ->
-  forall n, let st1 := steps U (ucyc_of d) vw (kd_stores d) hold reread inp1 s1 n in
-            let st2 := steps U (ucyc_of d) vw (kd_stores d) hold reread inp2 s2 n in
-    seen d st1 reread = seen d st2 reread.
+  let st1 := steps U (ucyc_of d) vw (kd_stores d) hold reread inp1 s1 in
+  let st2 := steps U (ucyc_of d) vw (kd_stores d) hold reread inp2 s2 in
+  forall n, (forall m, (m < n)%nat -> same_data (st1 m) (st2 m)) -> seen d (st1 n) reread = seen d (st2 n) reread.
 Proof.
-  intros WR T n st1 st2. apply same_seen.
-  subst st1 st2. induction n as [|n IH]; [exact (wrapped_same _ _ WR) | exact (same_step _ _ _ _ IH (T n))].
+  intros WR T st1 st2 n SD. apply same_seen.
+  induction n as [|n IH]; [exact (wrapped_same _ _ WR)|]. exact (same_step _ _ _ _ (IH (fun m L => SD m (Nat.lt_lt_succ_r _ _ L))) (T n) (SD n (Nat.lt_succ_diag_r n))).
 Qed.
 
 End DESIGN.

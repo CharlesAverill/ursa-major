@@ -188,7 +188,7 @@ Proof.
       { induction l as [|x l IH]; intros H; cbn [fold_right]; [rewrite PTree.gempty; exact I|]. rewrite PTree.gsspec.
         destruct (peq r x) as [->|]; [apply H; left; auto | apply IH; intros; apply H; right; auto]. }
       specialize (X pub PB). destruct (PTree.get r _); auto. }
-  destruct (point_cycle d y c p (PT p (or_introl IP)) _ _ P) as (s1 & s2 & q & K1 & K2 & IN & Q & _). exists q. split; [exact IN|].
+  destruct (point_cycle d y c p (PT p (or_introl IP)) _ _ P (fun f a b (H: said y p (KEext f a b) = true) => False_ind _ (Bool.diff_false_true H))) as (s1 & s2 & q & K1 & K2 & IN & Q & _). exists q. split; [exact IN|].
   (* the second one, with the status and [pc] of the first *)
   assert (S2: forall r, match r with KRext _ _ _ => True | _ => s2 r = begun e2 r end).
   { pose proof SO as S. unfold start_ok in S. rewrite forallb_forall in S. specialize (S _ (fresh_in _ F1)). apply andb_prop in S. destruct S as [S _].
@@ -388,10 +388,10 @@ Proof.
   intros [T1 T2 T3 T4 T5 T6] [W1 [I1 _] _] [W2 [I2 _] _]. constructor; auto; split; auto; unfold ix; cbn; lia.
 Qed.
 
-Theorem ongoing_step i1 i2 s1 s2: ongoing s1 s2 -> same_bus i1 i2 -> polls i1 s1 -> polls i2 s2 -> ongoing (cy i1 s1) (cy i2 s2).
+Theorem ongoing_step i1 i2 s1 s2: ongoing s1 s2 -> same_bus i1 i2 -> polls i1 s1 -> polls i2 s2 -> same_data d y reread s1 s2 -> ongoing (cy i1 s1) (cy i2 s2).
 Proof.
-  intros [S|S] T P1 P2; [apply starting_step; auto|]. right. rewrite (cy_status i1 s1 (po_idx _ _ P1)), (cy_status i2 s2 (po_idx _ _ P2)).
-  apply (same_step d y c pub OK BO RO NF hold reread); [exact S | exact (same_timing_of _ _ _ _ T P1 P2)].
+  intros [S|S] T P1 P2 SD; [apply starting_step; auto|]. right. rewrite (cy_status i1 s1 (po_idx _ _ P1)), (cy_status i2 s2 (po_idx _ _ P2)).
+  apply (same_step d y c pub OK BO RO NF hold reread); [exact S | exact (same_timing_of _ _ _ _ T P1 P2) | exact SD].
 Qed.
 
 Theorem ongoing_seen s1 s2: ongoing s1 s2 -> seen d s1 reread = seen d s2 reread.
@@ -406,14 +406,15 @@ Proof.
 Qed.
 
 (** From START on: whatever the calls before have left in the unit and in
-    its wrapper. *)
+    its wrapper.  ([same_data]: of the loads that the user declares public;
+    nothing if there are none.) *)
 Theorem ct_start s1 s2 inp1 inp2: starting s1 s2 ->
   let st1 := steps U (ucyc_of d) vw (kd_stores d) hold reread inp1 s1 in
   let st2 := steps U (ucyc_of d) vw (kd_stores d) hold reread inp2 s2 in
-  (forall n, same_bus (inp1 n) (inp2 n) /\ polls (inp1 n) (st1 n) /\ polls (inp2 n) (st2 n)) ->
+  (forall n, same_bus (inp1 n) (inp2 n) /\ polls (inp1 n) (st1 n) /\ polls (inp2 n) (st2 n) /\ same_data d y reread (st1 n) (st2 n)) ->
   forall n, seen d (st1 n) reread = seen d (st2 n) reread.
 Proof.
-  intros SG st1 st2 T n. apply ongoing_seen. induction n as [|n IH]; [left; exact SG|]. destruct (T n) as (T1 & T2 & T3). exact (ongoing_step _ _ _ _ IH T1 T2 T3).
+  intros SG st1 st2 T n. apply ongoing_seen. induction n as [|n IH]; [left; exact SG|]. destruct (T n) as (T1 & T2 & T3 & T4). exact (ongoing_step _ _ _ _ IH T1 T2 T3 T4).
 Qed.
 
 End DESIGN.

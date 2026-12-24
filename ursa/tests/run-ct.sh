@@ -97,4 +97,12 @@ expect "depends on a secret" ct/compare.c compare:public=1,2,3 -fhw-fast
 expect "address of a load" ct/sbox.c sub -fhw-fast
 expect "depends on a secret" ct/leftover.c leftover:public=1 -fhw-fast
 sample many leftover.c leftover 0 -n 50
+# A length in memory: secret, if it is not declared.
+for fast in -fhardware -fhw-fast; do expect "a secret" ct/length.c cadd:public=a,b:with-calls $fast; done
+expect "accepted under an assumption (8 states), assuming that 1 load gets public data (a)" ct/length.c cadd:public=a,b:mem=a -fhw-fast
+expect "no load is of the declared memory" ct/length.c cadd:public=a,b:mem=a+4 -fhw-fast
+expect "no load is of the declared memory" ct/length.c cadd:public=b:mem=a -fhw-fast
+# A check of nothing.
+if "$CCOMP" ${STDLIB:+-stdlib "$STDLIB"} -S -fhw-constant-time=f:public=x "$here/ct/nounit.c" -o out.s 2>/dev/null
+then echo "FAIL ct/nounit.c: a check without a unit has passed"; status=1; else echo "PASS ct/nounit.c: no unit"; fi
 exit $status

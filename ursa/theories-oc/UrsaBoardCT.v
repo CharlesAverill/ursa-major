@@ -70,15 +70,16 @@ Definition says_done (x: bus_wires) : Prop := w_answer x = true /\ w_state x = S
 End UNIT.
 
 (** A unit that never asks the CPU needs no description of upcalls. *)
-Definition no_upcalls : policy := mkpolicy nil false.
+Definition no_upcalls : policy := mkpolicy nil false nil.
 
-Lemma check_no_upcalls d y c pub: ct_check d y c pub = true -> no_cpu c = true -> ct_check d no_upcalls c pub = true.
+Lemma check_no_upcalls d y c pub: y_loads y = nil -> ct_check d y c pub = true -> no_cpu c = true -> ct_check d no_upcalls c pub = true.
 Proof.
-  intros OK NC. destruct (ct_points _ _ _ _ OK) as [WF PT].
+  intros NL OK NC. destruct (ct_points _ _ _ _ OK) as [WF PT].
+  assert (SD: forall p, said y p = said no_upcalls p) by (intros p; unfold said; rewrite NL; reflexivity).
   assert (E: ct_errors d no_upcalls c pub = nil).
   { unfold ct_errors. rewrite WF. cbn [app]. cbv zeta.
     assert (X: forall p, In p (start_points pub ++ c) -> bad_point d no_upcalls c (wires d) p = nil).
-    { intros p IN. pose proof (PT p (in_app_or _ _ _ IN)) as B. unfold bad_point in *.
+    { intros p IN. pose proof (PT p (in_app_or _ _ _ IN)) as B. unfold bad_point, bad_request, bad_cycle in *. rewrite <- SD.
       apply app_eq_nil in B. destruct B as [-> B]. apply app_eq_nil in B. destruct B as [-> B]. apply app_eq_nil in B. destruct B as [-> _].
       cbn [app]. unfold bad_upcall.
       apply in_app_or in IN. destruct IN as [IN|IN].
@@ -481,9 +482,11 @@ End WATCH.
 (** ** Two boards *)
 
 (** What ursa-hwgen -constant-time accepts, for units that never stop for
-    the CPU: a design [kd] with the public registers [pub]. *)
+    the CPU, and without the option [mem], which assumes something of the
+    memory ([UrsaCTNet.same_loads]; for those there is [UrsaCTStart.ct_start]
+    only): a design [kd] with the public registers [pub]. *)
 Definition accepted (kd: kdesign) (pub: list positive) : Prop :=
-  exists y c, ct_check kd y c pub = true /\ no_cpu c = true /\ start_ok kd = true.
+  exists y c, y_loads y = nil /\ ct_check kd y c pub = true /\ no_cpu c = true /\ start_ok kd = true.
 
 (** Two lists of clock cycles.  As long as the bus has had the same timing
     ([same_bus]), and the CPU has not got the answer DONE, the same is seen
@@ -543,8 +546,8 @@ Qed.
 
 Theorem boards_secret_free hold Y1 Y2: sound hold Y1 -> sound hold Y2 -> secret_free hold Y1 Y2.
 Proof.
-  intros [K1 O1] [K2 O2] u1 u2 kd f1 f2 pub D1 D2 (y & c & CK & NC & SO) h1 h2 S1 S2 PB cs1 h1' cs2 h2' W1 W2.
-  pose proof (check_no_upcalls _ _ _ _ CK NC) as OK. destruct (O1 _ _ (in_designs _ _ _ _ D1)) as (BO & RO & NF).
+  intros [K1 O1] [K2 O2] u1 u2 kd f1 f2 pub D1 D2 (y & c & NL & CK & NC & SO) h1 h2 S1 S2 PB cs1 h1' cs2 h2' W1 W2.
+  pose proof (check_no_upcalls _ _ _ _ NL CK NC) as OK. destruct (O1 _ _ (in_designs _ _ _ _ D1)) as (BO & RO & NF).
   destruct (started_ongoing hold Y1 Y2 K1 O1 K2 O2 u1 u2 kd f1 f2 c pub D1 D2 h1 h2 S1 S2 PB) as (w1 & w2 & A1 & A2 & ON & _ & _).
   clear S1 S2 PB CK. intros n. revert cs1 cs2 h1 h2 w1 w2 W1 W2 A1 A2 ON.
   induction n as [|n IH]; intros [|c1 cs1] [|c2 cs2] h1 h2 w1 w2 W1 W2 A1 A2 ON x1 i1 x2 i2 N1 N2 T; try discriminate;
@@ -557,7 +560,7 @@ Proof.
     pose proof (ongoing_fsm kd c pub _ _ (ON pm1 pm2)) as FF.
     destruct (X1 (fun F => proj1 (ongoing_own kd c pub _ _ (ON pm1 pm2) F))) as [P1 [D|(w1' & A1' & Q1)]]; [contradiction|].
     destruct (X2 (fun F => proj2 (ongoing_own kd c pub _ _ (ON pm1 pm2) (eq_trans FF F)))) as [P2 [D|(w2' & A2' & Q2)]]; [exfalso; apply ND; rewrite E1, SE, <- E2; exact D|].
-    pose proof (ongoing_step kd no_upcalls c pub OK SO BO RO NF hold true j1 j2 _ _ (ON pm1 pm2) T0 P1 P2) as ON'.
+    pose proof (ongoing_step kd no_upcalls c pub OK SO BO RO NF hold true j1 j2 _ _ (ON pm1 pm2) T0 P1 P2 (no_data kd no_upcalls true _ _ eq_refl)) as ON'.
     apply (IH cs1 cs2 g1' g2' w1' w2' W1' W2' A1' A2') with (i1 := i1) (i2 := i2); auto.
     + intros q1 q2. rewrite Q1, Q2. exact (ongoing_mem kd c pub _ _ q1 q2 ON').
     + intros k z1 k1 z2 k2 L M1 M2. exact (T (S k) z1 k1 z2 k2 ltac:(lia) M1 M2).

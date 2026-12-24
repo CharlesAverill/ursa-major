@@ -85,8 +85,8 @@ Definition nothing_left (hold: Z) (Y1 Y2: system) : Prop :=
 
 Theorem boards_nothing_left hold Y1 Y2: sound hold Y1 -> sound hold Y2 -> nothing_left hold Y1 Y2.
 Proof.
-  intros [K1 O1] [K2 O2] u1 u2 kd f1 f2 pub D1 D2 (y & c & CK & NC & SO) EO h1 h2 S1 S2 PB cs1 h1' cs2 h2' W1 W2 T ND DN.
-  pose proof (check_no_upcalls _ _ _ _ CK NC) as OK. destruct (O1 _ _ (in_designs _ _ _ _ D1)) as (BO & RO & NF).
+  intros [K1 O1] [K2 O2] u1 u2 kd f1 f2 pub D1 D2 (y & c & NL & CK & NC & SO) EO h1 h2 S1 S2 PB cs1 h1' cs2 h2' W1 W2 T ND DN.
+  pose proof (check_no_upcalls _ _ _ _ NL CK NC) as OK. destruct (O1 _ _ (in_designs _ _ _ _ D1)) as (BO & RO & NF).
   destruct (started_ongoing hold Y1 Y2 K1 O1 K2 O2 u1 u2 kd f1 f2 c pub D1 D2 h1 h2 S1 S2 PB) as (w1 & w2 & A1 & A2 & ON & CM1 & CM2).
   assert (CL: forall w, (forall pm, stB kd (s_u _ (with_mem kd w pm)) KRcmd <> cmd_none /\ exists e, port_rel kd (s_u _ (with_mem kd w pm)) e) -> forall pm, clean kd (with_mem kd w pm)).
   { intros w H pm. destruct (H pm) as (N & e & P). exists e. split; [exact P|]. intros _ C. exfalso. apply N. rewrite (stB_regs kd _ e KRcmd P eq_refl). exact C. }
@@ -103,7 +103,7 @@ Proof.
     pose proof (ongoing_fsm kd c pub _ _ (ON pm1 pm2)) as FF. pose proof (ND x1 (or_introl eq_refl)) as N1.
     destruct (X1 (fun F => proj1 (ongoing_own kd c pub _ _ (ON pm1 pm2) F))) as [P1 [D|(w1' & A1' & Q1)]]; [contradiction|].
     destruct (X2 (fun F => proj2 (ongoing_own kd c pub _ _ (ON pm1 pm2) (eq_trans FF F)))) as [P2 [D|(w2' & A2' & Q2)]]; [exfalso; apply N1; rewrite E1, SE, <- E2; exact D|].
-    pose proof (ongoing_step kd no_upcalls c pub OK SO BO RO NF hold true _ _ _ _ (ON pm1 pm2) T0 P1 P2) as ON'.
+    pose proof (ongoing_step kd no_upcalls c pub OK SO BO RO NF hold true _ _ _ _ (ON pm1 pm2) T0 P1 P2 (no_data kd no_upcalls true _ _ eq_refl)) as ON'.
     apply (IH ltac:(intros x I; apply ND; right; exact I) g1' g2' w1' w2' W1' W2' A1' A2').
     + intros q1 q2. rewrite Q1, Q2. exact (ongoing_mem kd c pub _ _ q1 q2 ON').
     + intros q. rewrite Q1. exact (clean_step kd no_upcalls c pub OK SO EO BO hold true _ _ _ (ON pm1 pm2) P1 (C1 pm1)).

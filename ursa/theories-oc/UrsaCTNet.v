@@ -78,6 +78,15 @@ Record serves (d: kdesign) (u: service) (e e': kenv d) : Prop := {
   sv_kept: forall r, preserved u r = true -> regs_of d e' (KRpseudo r) = regs_of d e (KRpseudo r)
 }.
 
+(** The answers [xt1] and [xt2] to the requests of two units, in the state
+    [e] of the first, are the same for each request whose answer the user
+    declares public.  Of memory, this says: the declared loads find the
+    same data in both runs. *)
+Definition same_loads (d: kdesign) (y: policy) (xt1 xt2: Z -> Z -> Z -> Z) (e: kenv d) : Prop :=
+  forall f a b, In (regs_of d e KRpc, KEext f a b) (y_loads y) ->
+  let value x := snd (eval_kexpr (kreg_width d) (with_ext xt1 (regs_of d e)) x) in
+  xt1 f (value a) (value b) = xt2 f (value a) (value b).
+
 (** One step of a unit next to software. *)
 Definition advance (d: kdesign) (y: policy) (xt: Z -> Z -> Z -> Z) (e e': kenv d) : Prop :=
   match upcall d y e with Some u => serves d u e e' | None => e' = nstep d xt e end.
@@ -90,8 +99,10 @@ Definition is_run (d: kdesign) (y: policy) (xs: nat -> Z -> Z -> Z -> Z) (f: nat
 (** What has to be the same of the software in two runs: at each upcall,
     the operands that the user releases; where it resumes the unit (for a
     condition, a function of the operands), and the status then; and the
-    results that are public.  How long it takes can differ. *)
-Record same_service (d: kdesign) (y: policy) (f1 f2: nat -> kenv d) (N: nat) : Prop := {
+    results that are public.  How long it takes can differ.  And of the
+    memory: the answers that are declared public. *)
+Record same_service (d: kdesign) (y: policy) (xs1 xs2: nat -> Z -> Z -> Z -> Z) (f1 f2: nat -> kenv d) (N: nat) : Prop := {
+  ss_loads: forall n, (n <= N)%nat -> same_loads d y (xs1 n) (xs2 n) (f1 n);
   ss_release: forall n u, (n <= N)%nat -> upcall d y (f1 n) = Some u -> u_release u = true ->
     forall r, In r (u_ops u) -> regs_of d (f1 n) (KRpseudo r) = regs_of d (f2 n) (KRpseudo r);
   ss_next: forall n u, (n < N)%nat -> upcall d y (f1 n) = Some u ->
@@ -155,11 +166,19 @@ Hypothesis OK: ct_check d y c pub = true.
 (** The two units are at the same point. *)
 Definition together (e1 e2: kenv d) : Prop := exists p, In p c /\ prel p (V e1) (V e2).
 
-Lemma tick_together p e1 e2 xt1 xt2: bad_point d y c (wires d) p = nil -> prel p (V e1) (V e2) ->
+Lemma same_agree p e1 e2 xt1 xt2: prel p (V e1) (V e2) -> same_loads d y xt1 xt2 e1 ->
+  agree W y p (with_ext xt1 (V e1)) (with_ext xt2 (V e2)).
+Proof.
+  intros P S f a b H Ea Eb. destruct (said_in _ _ _ H) as (n & Q & IN). pose proof (P KRpc) as Pn. unfold rrel in Pn. cbn [at_point] in Pn.
+  rewrite Q in Pn. destruct Pn as [Pn _]. rewrite <- Pn in IN. pose proof (S f a b IN) as X. cbv zeta in X.
+  cbn [eval_kexpr with_ext]. rewrite <- Ea, <- Eb, X. reflexivity.
+Qed.
+
+Lemma tick_together p e1 e2 xt1 xt2: bad_point d y c (wires d) p = nil -> prel p (V e1) (V e2) -> same_loads d y xt1 xt2 e1 ->
   exists q, In q c /\ prel q (V (ncyc d xt1 e1)) (V (ncyc d xt2 e2)) /\ p_cmd q = cmd_none.
 Proof.
-  intros B P. destruct (ct_points _ _ _ _ OK) as [WF _].
-  destruct (point_cycle d y c p B _ _ (prel_ext p _ _ xt1 xt2 P)) as (s1 & s2 & q & K1 & K2 & IN & R & K0). exists q. split; [exact IN|]. split; [|exact K0].
+  intros B P SL. destruct (ct_points _ _ _ _ OK) as [WF _].
+  destruct (point_cycle d y c p B _ _ (prel_ext p _ _ xt1 xt2 P) (same_agree _ _ _ _ _ P SL)) as (s1 & s2 & q & K1 & K2 & IN & R & K0). exists q. split; [exact IN|]. split; [|exact K0].
   assert (X: forall xt e s, kcycle W (kd_rule d) (with_ext xt (V e)) = Some s -> krel d s (ncyc d xt e)).
   { intros xt e s K. rewrite <- kcyc_ncyc. eapply krel_cycle; [exact WF | exact K | reflexivity|].
     intros r i M. unfold with_ext. destruct r; try exact (krel_regs e _ _ M). rewrite kmap_ext in M. discriminate. }
@@ -190,16 +209,16 @@ Proof.
   - cbn [at_point] in *. destruct (PTree.get r (p_regs q)); [|exact I]. destruct (PTree.get r (p_regs p)); [exact Pr | destruct Q4; congruence].
 Qed.
 
-Lemma step_together p e1 e2 xt1 xt2: bad_point d y c (wires d) p = nil -> prel p (V e1) (V e2) ->
+Lemma step_together p e1 e2 xt1 xt2: bad_point d y c (wires d) p = nil -> prel p (V e1) (V e2) -> same_loads d y xt1 xt2 e1 ->
   together (nstep d xt1 e1) (nstep d xt2 e2).
 Proof.
-  intros B P. unfold nstep.
+  intros B P SL. unfold nstep.
   assert (S: posted d (V e1 KRcmd) (V e1 KRstatus) (V e1 KRpc) = posted d (V e2 KRcmd) (V e2 KRstatus) (V e2 KRpc)).
   { pose proof (P KRcmd) as Pk. pose proof (P KRstatus) as Ps. pose proof (P KRpc) as Pn. unfold rrel in *. cbn [at_point] in *.
     destruct Pk as [-> ->], Ps as [-> ->]. destruct (p_pc p); [destruct Pn as [-> ->] | rewrite Pn]; reflexivity. }
   rewrite <- S. destruct (posted d (V e1 KRcmd) (V e1 KRstatus) (V e1 KRpc)) as [[sz nx]|] eqn:E.
   - apply (store_together p e1 e2 _ B P E).
-  - destruct (tick_together p e1 e2 xt1 xt2 B P) as (q & IN & R & _). exists q. auto.
+  - destruct (tick_together p e1 e2 xt1 xt2 B P SL) as (q & IN & R & _). exists q. auto.
 Qed.
 
 (** At an upcall. *)
@@ -225,16 +244,16 @@ Proof.
   - exists q. auto.
 Qed.
 
-Lemma leak_same p e1 e2 xt1 xt2: bad_point d y c (wires d) p = nil -> prel p (V e1) (V e2) ->
+Lemma leak_same p e1 e2 xt1 xt2: bad_point d y c (wires d) p = nil -> prel p (V e1) (V e2) -> same_loads d y xt1 xt2 e1 ->
   (forall u, upcall d y e1 = Some u -> u_release u = true -> forall r, In r (u_ops u) -> V e1 (KRpseudo r) = V e2 (KRpseudo r)) ->
   leak d y xt1 e1 = leak d y xt2 e2.
 Proof.
-  intros B P RL. pose proof (P KRcmd) as Pk. pose proof (P KRstatus) as Ps. pose proof (P KRpc) as Pn. unfold rrel in *. cbn [at_point] in *.
+  intros B P SL RL. pose proof (P KRcmd) as Pk. pose proof (P KRstatus) as Ps. pose proof (P KRpc) as Pn. unfold rrel in *. cbn [at_point] in *.
   assert (Q1: V e1 KRcmd = V e2 KRcmd) by (destruct Pk; congruence). assert (Q2: V e1 KRstatus = V e2 KRstatus) by (destruct Ps; congruence).
   assert (Q3: V e1 KRpc = V e2 KRpc) by (destruct (p_pc p); [destruct Pn; congruence | exact Pn]).
   unfold leak. cbn [with_ext]. f_equal; auto.
   - apply map_ext_in. intros [[f a] b] IN. cbn [fst snd].
-    destruct (point_requests d y c p B _ _ (prel_ext p _ _ xt1 xt2 P) f a b IN) as [-> ->]. reflexivity.
+    destruct (point_requests d y c p B _ _ (prel_ext p _ _ xt1 xt2 P) (same_agree _ _ _ _ _ P SL) f a b IN) as [-> ->]. reflexivity.
   - rewrite <- Q1, <- Q2, <- Q3. destruct (posted d (V e1 KRcmd) (V e1 KRstatus) (V e1 KRpc)) as [[sz nx]|] eqn:E; [|reflexivity].
     destruct (store_together p e1 e2 _ B P E) as [-> _]. reflexivity.
   - rewrite <- Q1, <- Q2, <- Q3. destruct (called y (V e1 KRcmd) (V e1 KRstatus) (V e1 KRpc)) as [u|] eqn:E; [|reflexivity].
@@ -259,10 +278,10 @@ Proof.
     specialize (X pub R). destruct (PTree.get r _); auto.
 Qed.
 
-Lemma run_together xs1 xs2 f1 f2 N: started d pub (f1 O) (f2 O) -> is_run d y xs1 f1 N -> is_run d y xs2 f2 N -> same_service d y f1 f2 N ->
+Lemma run_together xs1 xs2 f1 f2 N: started d pub (f1 O) (f2 O) -> is_run d y xs1 f1 N -> is_run d y xs2 f2 N -> same_service d y xs1 xs2 f1 f2 N ->
   forall n, (n <= N)%nat -> exists p, (In p (start_points pub) \/ In p c) /\ (n <> O -> In p c) /\ prel p (V (f1 n)) (V (f2 n)).
 Proof.
-  intros ST R1 R2 [RL NX RS]. destruct (ct_points _ _ _ _ OK) as [_ B]. induction n as [|n IH]; intros L.
+  intros ST R1 R2 [SL RL NX RS]. destruct (ct_points _ _ _ _ OK) as [_ B]. induction n as [|n IH]; intros L.
   - destruct (started_at _ _ ST) as (p & IN & P). exists p. split; [auto|]. split; [congruence | exact P].
   - destruct (IH ltac:(lia)) as (p & IN & _ & P). specialize (B p IN).
     assert (T: together (f1 (S n)) (f2 (S n))).
@@ -273,7 +292,7 @@ Proof.
       rewrite E in X2. destruct (upcall d y (f1 n)) as [u|] eqn:U.
       - destruct (called_point p _ _ u B P U) as (_ & _ & H). destruct (H (RL n u ltac:(lia) U)) as [_ H2].
         destruct (NX n u ltac:(lia) U) as [N1 N2]. apply H2; auto. exact (RS n u ltac:(lia) U).
-      - rewrite X1, X2. eapply step_together; eauto. }
+      - rewrite X1, X2. eapply step_together; eauto. apply SL. lia. }
     destruct T as (q & IN' & P'). exists q. auto.
 Qed.
 
@@ -281,16 +300,16 @@ End DESIGN.
 
 (** What can be seen of a unit does not depend on what is secret. *)
 Theorem ct_run d y c pub: ct_check d y c pub = true ->
-  forall xs1 xs2 f1 f2 N, started d pub (f1 O) (f2 O) -> is_run d y xs1 f1 N -> is_run d y xs2 f2 N -> same_service d y f1 f2 N ->
+  forall xs1 xs2 f1 f2 N, started d pub (f1 O) (f2 O) -> is_run d y xs1 f1 N -> is_run d y xs2 f2 N -> same_service d y xs1 xs2 f1 f2 N ->
   forall n, (n <= N)%nat -> leak d y (xs1 n) (f1 n) = leak d y (xs2 n) (f2 n).
 Proof.
   intros OK xs1 xs2 f1 f2 N ST R1 R2 SS n L. destruct (run_together d y c pub OK xs1 xs2 f1 f2 N ST R1 R2 SS n L) as (p & IN & _ & P).
-  destruct (ct_points _ _ _ _ OK) as [_ B]. apply (leak_same d y c p _ _ _ _ (B p IN) P). exact (fun u => ss_release _ _ _ _ _ SS n u L).
+  destruct (ct_points _ _ _ _ OK) as [_ B]. apply (leak_same d y c p _ _ _ _ (B p IN) P (ss_loads _ _ _ _ _ _ _ SS n L)). exact (fun u => ss_release _ _ _ _ _ _ _ SS n u L).
 Qed.
 
 (** Both units have a given status at the same steps. *)
 Corollary ct_same_end d y c pub: ct_check d y c pub = true ->
-  forall xs1 xs2 f1 f2 N, started d pub (f1 O) (f2 O) -> is_run d y xs1 f1 N -> is_run d y xs2 f2 N -> same_service d y f1 f2 N ->
+  forall xs1 xs2 f1 f2 N, started d pub (f1 O) (f2 O) -> is_run d y xs1 f1 N -> is_run d y xs2 f2 N -> same_service d y xs1 xs2 f1 f2 N ->
   forall n, (n <= N)%nat -> regs_of d (f1 n) KRstatus = regs_of d (f2 n) KRstatus /\ regs_of d (f1 n) KRpc = regs_of d (f2 n) KRpc.
 Proof.
   intros OK xs1 xs2 f1 f2 N ST R1 R2 SS n L. pose proof (ct_run d y c pub OK xs1 xs2 f1 f2 N ST R1 R2 SS n L) as E.
@@ -302,16 +321,17 @@ Qed.
 Definition no_cpu (c: list point) : bool := forallb (fun p => negb (Z.eqb (p_status p) st_upcall)) c.
 
 (** Then a run is a function of the first state and the answers ([nrun]),
-    and nothing is assumed of the software. *)
+    and nothing is assumed of the software; of the memory, only what the
+    user has declared ([y_loads], nothing by default). *)
 Theorem ct_sound d y c pub: ct_check d y c pub = true -> no_cpu c = true ->
   forall e1 e2, started d pub e1 e2 ->
-  forall xs1 xs2 n, leak d y (xs1 n) (nrun d xs1 e1 n) = leak d y (xs2 n) (nrun d xs2 e2 n).
+  forall xs1 xs2 n, (forall m, (m <= n)%nat -> same_loads d y (xs1 m) (xs2 m) (nrun d xs1 e1 m)) -> leak d y (xs1 n) (nrun d xs1 e1 n) = leak d y (xs2 n) (nrun d xs2 e2 n).
 Proof.
-  intros OK NC e1 e2 ST xs1 xs2 n. destruct (ct_points _ _ _ _ OK) as [_ B].
+  intros OK NC e1 e2 ST xs1 xs2 n SL. destruct (ct_points _ _ _ _ OK) as [_ B].
   assert (T: exists p, (In p (start_points pub) \/ In p c) /\ prel p (regs_of d (nrun d xs1 e1 n)) (regs_of d (nrun d xs2 e2 n))).
-  { induction n as [|n (p & IN & P)]; cbn [nrun]; [destruct (started_at _ _ _ _ ST) as (p & IN & P); eauto|].
-    destruct (step_together d y c pub OK p _ _ (xs1 n) (xs2 n) (B p IN) P) as (q & IN' & P'). eauto. }
-  destruct T as (p & IN & P). apply (leak_same d y c p _ _ _ _ (B p IN) P). intros u U _. exfalso.
+  { induction n as [|n IH]; [|destruct IH as (p & IN & P); [intros m L; apply SL; lia|]]; cbn [nrun]; [destruct (started_at _ _ _ _ ST) as (p & IN & P); eauto|].
+    destruct (step_together d y c pub OK p _ _ (xs1 n) (xs2 n) (B p IN) P (SL n (Nat.le_succ_diag_r n))) as (q & IN' & P'). eauto. }
+  destruct T as (p & IN & P). apply (leak_same d y c p _ _ _ _ (B p IN) P (SL n (le_n n))). intros u U _. exfalso.
   destruct (called_point d y c p _ _ u (B p IN) P U) as (K & S & _). destruct IN as [IN|IN].
   - unfold start_points in IN. apply in_map_iff in IN. destruct IN as (s & <- & _). discriminate.
   - unfold no_cpu in NC. rewrite forallb_forall in NC. specialize (NC p IN). rewrite S in NC. discriminate.
@@ -351,11 +371,11 @@ Inductive after : kenv d -> kenv d -> Prop :=
   | after_reset: after (kreset d) (kreset d)
   | after_done e1 e2 ws1 ws2 xs1 xs2 f1 f2 N1 N2:
       after e1 e2 -> f1 O = start e1 ws1 -> f2 O = start e2 ws2 -> same_public (f1 O) (f2 O) ->
-      is_run d y xs1 f1 N1 -> is_run d y xs2 f2 N2 -> same_service d y f1 f2 (Nat.min N1 N2) ->
+      is_run d y xs1 f1 N1 -> is_run d y xs2 f2 N2 -> same_service d y xs1 xs2 f1 f2 (Nat.min N1 N2) ->
       ends f1 N1 -> ends f2 N2 -> after (f1 N1) (f2 N2)
   | after_stop e1 e2 ws1 ws2 xs1 xs2 f1 f2 N:
       after e1 e2 -> f1 O = start e1 ws1 -> f2 O = start e2 ws2 -> same_public (f1 O) (f2 O) ->
-      is_run d y xs1 f1 N -> is_run d y xs2 f2 N -> same_service d y f1 f2 N ->
+      is_run d y xs1 f1 N -> is_run d y xs2 f2 N -> same_service d y xs1 xs2 f1 f2 N ->
       V (f1 N) KRstatus = st_upcall -> after (f1 N) (f2 N).
 
 Lemma pseudo_widx p: kreg_of_widx (kreg_index (KRpseudo p)) = Some (KRpseudo p).
@@ -427,7 +447,7 @@ Qed.
     inputs: what can be seen of the call is the same.  Nothing is assumed
     of the secrets of any call, nor of the registers. *)
 Theorem ct_calls e1 e2 ws1 ws2 xs1 xs2 f1 f2 N: after e1 e2 -> f1 O = start e1 ws1 -> f2 O = start e2 ws2 -> same_public (f1 O) (f2 O) ->
-  is_run d y xs1 f1 N -> is_run d y xs2 f2 N -> same_service d y f1 f2 N ->
+  is_run d y xs1 f1 N -> is_run d y xs2 f2 N -> same_service d y xs1 xs2 f1 f2 N ->
   forall n, (n <= N)%nat -> leak d y (xs1 n) (f1 n) = leak d y (xs2 n) (f2 n).
 Proof.
   intros A F1 F2 PB. destruct (after_same e1 e2 A) as (N0 & S & P). apply (ct_run d y c pub OK).

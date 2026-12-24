@@ -742,6 +742,17 @@ static const char* ursa_status_name(std::uint64_t s) {
 
 (* ---------- constant time (ct.ml) ---------- *)
 
+(* the registers that the CPU sets to addresses of globals: name, register,
+   offset (from the text of the instruction, PrintRTL) *)
+let globals_of (d: design) =
+  let re = Str.regexp "[^x]*x\\([0-9]+\\) = &?\\([A-Za-z_$][A-Za-z0-9_$.]*\\)\\( [+] \\(-?[0-9]+\\)\\)?" in
+  List.filter_map (fun (_, s) ->
+      if Str.string_match re s 0 then
+        let r = int_of_string (Str.matched_group 1 s) and g = Str.matched_group 2 s in
+        let o = try int_of_string (Str.matched_group 4 s) with Not_found -> 0 in
+        if List.mem r d.bases && g <> "stack" then Some (g, r, o) else None
+      else None) d.descs
+
 let constant_time specs (ds: design list) =
   let fail m = fail "%s" m in
   try
@@ -755,7 +766,7 @@ let constant_time specs (ds: design list) =
               let chunk = function 1 -> K.Mint8unsigned | 2 -> K.Mint16unsigned | 4 -> K.Mint32 | _ -> K.Mint64 in
               let kd = { (kdesign_of d) with K.kd_stores =
                 List.map (fun (n, z, r, s) -> (pos_of_int n, ((chunk z, pos_of_int r), pos_of_int s))) d.stores } in
-              match Ct.check kd ~pos:pos_of_int ~params:d.params ~names:d.names ~bases:d.bases ~services:d.services sp with
+              match Ct.check kd ~pos:pos_of_int ~params:d.params ~names:d.names ~bases:d.bases ~globals:(globals_of d) ~services:d.services sp with
               | Ok m -> Printf.printf "%s: %s\n%!" d.name m
               | Error m -> fail (Printf.sprintf "%s: constant time: rejected: %s" d.name m)) l)
     specs
@@ -769,7 +780,7 @@ let () =
   Arg.parse
     [ "-o", Arg.Set_string outdir, "DIR output directory";
       "-no-verilog", Arg.Clear verilog, " do not generate Verilog";
-      "-constant-time", Arg.String (fun s -> ct := s :: !ct), "FUNC[:public=x,y,...][:result=g,...][:release=g,...][:keep][:with-calls] check that the cycles and the addresses of a unit, and what it gives to the CPU, depend on these parameters only (docs/constant-time.md)";
+      "-constant-time", Arg.String (fun s -> ct := s :: !ct), "FUNC[:public=x,y,...][:mem=x+k,...][:result=g,...][:release=g,...][:keep][:with-calls] check that the cycles and the addresses of a unit, and what it gives to the CPU, depend on these parameters only (docs/constant-time.md)";
       "-no-reread", Arg.Clear reread, " the board wrapper goes on under the same read of the CPU after a store of a unit: fewer reads, not covered by ursa_board (board.ml; also URSA_REREAD=0)" ]
     (fun s -> input := s) "ursa-hwgen prog.kir -o DIR";
   if !input = "" || !outdir = "" then fail "usage: ursa-hwgen prog.kir -o DIR";

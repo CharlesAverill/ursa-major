@@ -142,7 +142,10 @@ let compile_c_file sourcename ifile ofile =
     | Errors.Error msg ->
       let loc = file_loc sourcename in
         fatal_error loc "%a"  print_error msg in
-  if designs <> [] then begin PrintKIR.set_program asm; PrintKIR.set_params csyntax; ursa_process_designs sourcename designs end;
+  if designs <> [] then begin PrintKIR.set_program asm; PrintKIR.set_params csyntax; ursa_process_designs sourcename designs end
+  (* a check that has nothing to check has not passed *)
+  else if !Ursaaux.option_hw_constant_time <> [] then
+    fatal_error no_loc "-fhw-constant-time: %s has no hardware function" sourcename;
   (* Dump Asm in binary and JSON format *)
   AsmToJSON.print_if asm sourcename;
   (* Print Asm in text form *)
@@ -305,7 +308,7 @@ Ursa Major (heterogeneous compilation) options:
   -fhw-fast      Fast hardware units: operations chained into one cycle, loads,
                  stores and floating point in the unit (verified:
                  ursa/theories-oc/UrsaFastEnd.v) [off]
-  -fhw-constant-time=<f>[:public=x,y,...]  Check that the cycles and the
+  -fhw-constant-time=<f>[:public=x,y,...][:mem=x+k,...]  Check that the cycles and the
                  addresses of unit f, and what it gives to the CPU, depend
                  on these parameters only (docs/constant-time.md)
   -fhw-chain=<n>  Like -fhw-fast, with combinational depth <n> per cycle [8]

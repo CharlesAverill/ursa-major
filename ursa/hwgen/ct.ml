@@ -15,13 +15,28 @@ type spec = {
   public: string list;   (* the public parameters: names, or positions from 1 *)
   result: string list;   (* upcalls whose results are public *)
   release: string list;  (* upcalls whose operands are public, by declaration *)
+  mem: (string * int * int) list;  (* what is loaded from parameter + i, for i in this range, is public, by declaration *)
   keep: bool;            (* a call may keep secrets on the CPU's stack *)
   calls: bool            (* a unit that can stop for the CPU is allowed *)
 }
 
-(* FUNC[:public=x,y][:result=g,...][:release=g,...][:keep][:with-calls].  An upcall is
-   given by the function that is called, by its kind (load, call, builtin),
-   or by its state. *)
+(* X, X+K or X+K..L, where X is a parameter, or &G for a global *)
+let parse_mem s =
+  let num x = match int_of_string_opt x with Some n when n >= 0 -> n | _ -> fail (Printf.sprintf "-constant-time: bad offset in mem=%s" s) in
+  match String.index_opt s '+' with
+  | None -> (s, 0, 0)
+  | Some i ->
+      let o = String.sub s (i + 1) (String.length s - i - 1) in
+      (String.sub s 0 i,
+       match Str.split_delim (Str.regexp_string "..") o with
+       | [a] -> num a, num a
+       | [a; b] -> num a, num b
+       | _ -> fail (Printf.sprintf "-constant-time: bad offset in mem=%s" s))
+      |> fun (x, (a, b)) -> (x, a, b)
+
+(* FUNC[:public=x,y][:mem=x+k,...][:result=g,...][:release=g,...][:keep][:with-calls].
+   An upcall is given by the function that is called, by its kind (load,
+   call, builtin), or by its state. *)
 let parse_spec s =
   match String.split_on_char ':' s with
   | fn :: opts when fn <> "" ->
@@ -29,13 +44,14 @@ let parse_spec s =
           let items l = List.filter ((<>) "") (String.split_on_char ',' l) in
           match String.split_on_char '=' o with
           | ["public"; l] -> { sp with public = sp.public @ items l }
+          | ["mem"; l] -> { sp with mem = sp.mem @ List.map parse_mem (items l) }
           | ["result"; l] -> { sp with result = sp.result @ items l }
           | ["release"; l] -> { sp with release = sp.release @ items l }
           | ["keep"] -> { sp with keep = true }
           | ["with-calls"] -> { sp with calls = true }
           | _ -> fail (Printf.sprintf "-constant-time: bad option %s" o))
-        { fn; public = []; result = []; release = []; keep = false; calls = false } opts
-  | _ -> fail "-constant-time FUNC[:public=x,y,...][:result=g,...][:release=g,...][:keep][:with-calls]"
+        { fn; public = []; mem = []; result = []; release = []; keep = false; calls = false } opts
+  | _ -> fail "-constant-time FUNC[:public=x,y,...][:mem=x+k,...][:result=g,...][:release=g,...][:keep][:with-calls]"
 
 let rec zpos : K.positive -> Z.t = function
   | K.XH -> Z.one | K.XO p -> Z.shift_left (zpos p) 1 | K.XI p -> Z.succ (Z.shift_left (zpos p) 1)
@@ -43,17 +59,64 @@ let zz : K.z -> Z.t = function K.Z0 -> Z.zero | K.Zpos p -> zpos p | K.Zneg p ->
 
 let ptree regs = List.fold_left (fun t p -> K.PTree.set p () t) K.PTree.empty regs
 
-let states_of (d: K.kdesign) (p: K.point) =
+(* ---------- loads of public data ----------
+
+   The user declares that what the unit loads from a parameter plus a
+   constant is public ([mem]).  The theorem speaks of requests in the design
+   (UrsaCT.y_loads): these are found here, by following "parameter + constant"
+   through the registers.  This is not proved; the theorem is about the
+   requests that are listed. *)
+
+type place = int * Z.t          (* parameter, offset *)
+
+let nothing : place -> bool = fun _ -> false
+let is_const w a said e = match K.aeval w a said e with K.AK (_, v) -> Some (zz v) | _ -> None
+
+(* the place that an address is, if it is one *)
+let rec place w a said (env: K.positive -> place option) (e: K.kexpr) : place option =
+  let go = place w a said env in
+  match e with
+  | K.KEread (K.KRpseudo x) -> env x
+  | K.KEunop ((K.KZExt 64 | K.KSExt 64 | K.KSlice (0, 64)), e1) -> go e1
+  | K.KEbinop (K.KPlus, e1, e2) ->
+      (match go e1, is_const w a said e2, go e2, is_const w a said e1 with
+       | Some (x, o), Some k, _, _ | _, _, Some (x, o), Some k -> Some (x, Z.signed_extract (Z.add o k) 0 64)
+       | _ -> None)
+  | K.KEbinop (K.KMinus, e1, e2) ->
+      (match go e1, is_const w a said e2 with Some (x, o), Some k -> Some (x, Z.signed_extract (Z.sub o k) 0 64) | _ -> None)
+  | K.KEmux (c, e1, e2) ->
+      (match is_const w a said c with
+       | Some v -> go (if Z.equal v Z.zero then e2 else e1)
+       | None -> (match go e1, go e2 with Some p, Some q when p = q -> Some p | _ -> None))
+  | _ -> None
+
+let outcomes (d: K.kdesign) said (p: K.point) =
   let a = K.at_point p in
-  match K.aexec (K.kreg_width d) a [] (K.cinit a) [] d.K.kd_rule with K.Stuck _ -> [] | K.Outs l -> List.map (fun o -> o.K.o_c) l
+  match K.aexec (K.kreg_width d) a said [] (K.cinit a) [] d.K.kd_rule with K.Stuck _ -> [] | K.Outs l -> l
 
 (* The greatest certificate: start from the outcomes of START, and remove
-   registers from a state's public ones until nothing changes. *)
-let certificate (d: K.kdesign) (y: K.policy) (pub: K.positive list) : K.point list =
+   registers from a state's public ones until nothing changes.  With it, the
+   requests that load declared data ([declared]: is this place?). *)
+let certificate (d: K.kdesign) (y: K.policy) (pub: K.positive list) (params: K.positive list) (declared: place -> bool)
+  : K.point list * (K.z * K.kexpr) list =
+  let w = K.kreg_width d in
   let tbl : (K.z * K.z * K.z, K.point) Hashtbl.t = Hashtbl.create 97 in
+  let places : (K.z, (K.positive * place) list) Hashtbl.t = Hashtbl.create 97 in   (* by pc *)
+  let loads : (K.z, K.kexpr list) Hashtbl.t = Hashtbl.create 97 in
   let order = ref [] and todo = Queue.create () in
-  let reach key ret (is_pub: K.positive -> bool) =
+  let follow = declared != nothing in
+  let reach key ret (is_pub: K.positive -> bool) (at: K.positive -> place option) =
     let (k, s, n) = key in
+    if follow then begin
+      let l = match Hashtbl.find_opt places n with
+        | None -> List.filter_map (fun x -> Option.map (fun p -> (x, p)) (at x)) d.K.kd_regs
+        | Some old -> List.filter (fun (x, p) -> at x = Some p) old in
+      match Hashtbl.find_opt places n with
+      | Some old when List.compare_lengths old l = 0 -> ()
+      | _ ->
+          Hashtbl.replace places n l;
+          Hashtbl.iter (fun ((_, _, m) as key) _ -> if m = n then Queue.add key todo) tbl
+    end;
     let put ret regs =
       Hashtbl.replace tbl key { K.p_cmd = k; p_status = s; p_pc = Some n; p_ret = ret; p_regs = ptree regs };
       Queue.add key todo in
@@ -64,28 +127,51 @@ let certificate (d: K.kdesign) (y: K.policy) (pub: K.positive list) : K.point li
         let regs = List.filter is_pub old in
         if List.length regs <> List.length old || (q.K.p_ret && not ret) then put (q.K.p_ret && ret) regs in
   let from (p: K.point) =
-    List.iter (fun c ->
+    let a = K.at_point p in
+    let env = match p.K.p_pc with
+      | None -> fun x -> List.find_map (fun (q, k) -> if q = x then Some (k, Z.zero) else None) (List.mapi (fun k q -> (q, k)) params)
+      | Some n -> let l = Option.value ~default:[] (Hashtbl.find_opt places n) in fun x -> List.assoc_opt x l in
+    let found = ref [] in
+    let rec said e =
+      match e, p.K.p_pc with
+      | K.KEext (f, e1, _), Some _ when follow && Z.geq (zz f) (Z.of_int 256) ->
+          (match place w a said env e1 with
+           | Some q when declared q -> if not (List.mem e !found) then found := e :: !found; true
+           | _ -> false)
+      | _ -> false in
+    List.iter (fun o ->
+        let c = o.K.o_c in
         let pub r = c r <> K.CS in
+        let at x = match c (K.KRpseudo x) with
+          | K.CE e -> place w a said env e
+          | K.CP when not (List.mem (K.KRpseudo x) o.K.o_w) -> env x
+          | _ -> None in
         match c K.KRcmd, c K.KRstatus, c K.KRpc with
-        | K.CK k, K.CK s, K.CK n -> reach (k, s, n) (pub K.KRret) (fun x -> pub (K.KRpseudo x))
-        | _ -> ()) (states_of d p);
+        | K.CK k, K.CK s, K.CK n -> reach (k, s, n) (pub K.KRret) (fun x -> pub (K.KRpseudo x)) at
+        | _ -> ()) (outcomes d said p);
     match p.K.p_pc with
     | Some n ->
+        Hashtbl.replace loads n (!found @ List.filter (fun e -> not (List.mem e !found)) (Option.value ~default:[] (Hashtbl.find_opt loads n)));
         (match K.posted d p.K.p_cmd p.K.p_status n with
          | Some (_, nx) ->
              reach (K.cmd_resume, K.st_idle, K.mask d.K.kd_pc_width (K.Zpos nx)) p.K.p_ret
-               (fun x -> K.PTree.get x p.K.p_regs <> None)
+               (fun x -> K.PTree.get x p.K.p_regs <> None) env
          | None -> ());
         (match K.called y p.K.p_cmd p.K.p_status n with
          | Some u ->
              List.iter (fun m -> List.iter (fun s ->
-                 reach (K.cmd_resume, s, K.mask d.K.kd_pc_width (K.Zpos m)) false (fun x -> K.public_after p u (K.KRpseudo x)))
+                 reach (K.cmd_resume, s, K.mask d.K.kd_pc_width (K.Zpos m)) false (fun x -> K.public_after p u (K.KRpseudo x))
+                   (fun x -> if K.preserved u x then env x else None))
                  (K.statuses u)) u.K.u_succs
          | None -> ())
     | None -> () in
   List.iter from (K.start_points pub);
   while not (Queue.is_empty todo) do from (Hashtbl.find tbl (Queue.pop todo)) done;
-  List.rev_map (Hashtbl.find tbl) !order
+  (* only the requests that are still at a declared place *)
+  Hashtbl.reset loads;
+  let c = List.rev_map (Hashtbl.find tbl) !order in
+  if follow then List.iter from c;
+  (c, Hashtbl.fold (fun n l acc -> List.map (fun e -> (n, e)) l @ acc) loads [])
 
 (* ---------- messages ---------- *)
 
@@ -106,33 +192,33 @@ let describe params r =
       Printf.sprintf "register x%d%s" n (pos 1 params)
 
 (* A secret that makes the value of [e] secret. *)
-let rec blame w a (e: K.kexpr) : K.kreg option =
-  let secret e = K.aeval w a e = K.AS in
-  let first l = List.find_map (fun e -> if secret e then blame w a e else None) l in
+let rec blame w a said (e: K.kexpr) : K.kreg option =
+  let secret e = K.aeval w a said e = K.AS in
+  let first l = List.find_map (fun e -> if secret e then blame w a said e else None) l in
   match e with
   | K.KEconst _ -> None
   | K.KEread r -> if a r = K.RS then Some r else None
-  | K.KEunop (_, e1) -> blame w a e1
+  | K.KEunop (_, e1) -> blame w a said e1
   | K.KEbinop (_, e1, e2) -> first [e1; e2]
-  | K.KEmux (c, e1, e2) -> if secret c then blame w a c else first [e1; e2]
+  | K.KEmux (c, e1, e2) -> if secret c then blame w a said c else first [e1; e2]
   | K.KEext (f, _, _) -> Some (K.KRext (f, K.Z0, K.Z0))
 
 (* A secret condition that is evaluated at the point. *)
-let rec secret_if w a (act: K.kaction) : K.kreg option =
+let rec secret_if w a said (act: K.kaction) : K.kreg option =
   match act with
   | K.KAskip -> None
-  | K.KAwrite (K.KRpc, e) -> if List.exists (fun (_, x) -> x = K.AS) (K.alts w a e) then blame w a e else None
+  | K.KAwrite (K.KRpc, e) -> if List.exists (fun (_, x) -> x = K.AS) (K.alts w a said e) then blame w a said e else None
   | K.KAwrite _ -> None
-  | K.KAseq (a1, a2) -> (match secret_if w a a1 with None -> secret_if w a a2 | r -> r)
+  | K.KAseq (a1, a2) -> (match secret_if w a said a1 with None -> secret_if w a said a2 | r -> r)
   | K.KAif (c, a1, a2) ->
-      (match K.aeval w a c with
-       | K.AK (_, v) -> secret_if w a (if v = K.Z0 then a2 else a1)
-       | K.AS -> blame w a c
-       | K.AP -> (match secret_if w a a1 with None -> secret_if w a a2 | r -> r))
+      (match K.aeval w a said c with
+       | K.AK (_, v) -> secret_if w a said (if v = K.Z0 then a2 else a1)
+       | K.AS -> blame w a said c
+       | K.AP -> (match secret_if w a said a1 with None -> secret_if w a said a2 | r -> r))
 
-let message params upcall_name (d: K.kdesign) (e: K.why) =
+let message params upcall_name (y: K.policy) (d: K.kdesign) (e: K.why) =
   let w = K.kreg_width d in
-  let on p e = match blame w (K.at_point p) e with Some r -> ": " ^ describe params r | None -> "" in
+  let on p e = match blame w (K.at_point p) (K.said y p) e with Some r -> ": " ^ describe params r | None -> "" in
   match e with
   | K.Wsized -> "the design is not well-sized"
   | K.Wtwice (p, r) -> Printf.sprintf "%s: %s can be written twice in a cycle" (state p) (describe params r)
@@ -143,7 +229,7 @@ let message params upcall_name (d: K.kdesign) (e: K.why) =
   | K.Wcontrol (p, r) ->
       Printf.sprintf "%s: the next %s depends on a secret%s" (state p)
         (match r with K.KRpc -> "state" | r -> describe params r)
-        (match secret_if w (K.at_point p) d.K.kd_rule with Some r -> ": " ^ describe params r | None -> "")
+        (match secret_if w (K.at_point p) (K.said y p) d.K.kd_rule with Some r -> ": " ^ describe params r | None -> "")
   | K.Wpoint (p, _, _, n) -> Printf.sprintf "%s: the next state, %s, is not in the certificate" (state p) (Z.to_string (zz n))
   | K.Wreg (p, n, r) -> Printf.sprintf "%s: %s is secret, but public in state %s" (state p) (describe params r) (Z.to_string (zz n))
   | K.Wservice p -> Printf.sprintf "%s: an upcall that the .kir does not describe" (state p)
@@ -155,8 +241,9 @@ let message params upcall_name (d: K.kdesign) (e: K.why) =
 
 (* [params], [names]: the registers and the names of the parameters;
    [bases]: the registers that the CPU sets to addresses of the stack frame
-   and of globals before START; [services]: the upcalls (PrintKIR.service). *)
-let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~services (sp: spec) =
+   and of globals before START; [globals]: of these, those of globals, with
+   the name and the offset; [services]: the upcalls (PrintKIR.service). *)
+let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~globals ~services (sp: spec) =
   if not (K.no_fpu d) then fail (Printf.sprintf "%s: constant time: the unit has floating-point operations" sp.fn);
   if not (K.bus_ok d && K.reqs_ok d) then fail (Printf.sprintf "%s: constant time: the design cannot have a bus port" sp.fn);
   let rec index k x = function [] -> None | y :: l -> if x = y then Some k else index (k + 1) x l in
@@ -177,9 +264,25 @@ let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~servic
           u_ops = ops; u_data = data; u_saves = saves; u_defs = defs; u_succs = succs;
           u_result = List.exists (fun x -> names_it x s) sp.result; u_release = List.exists (fun x -> names_it x s) sp.release })
     | _ -> fail (Printf.sprintf "%s: constant time: bad service in the .kir" sp.fn) in
-  let y = { K.y_svcs = List.map service services; y_keep = sp.keep } in
+  let y0 = { K.y_svcs = List.map service services; y_keep = sp.keep; y_loads = [] } in
   let pub = List.map pos (List.map reg sp.public @ bases) in
-  let c = certificate d y pub in
+  let places = params @ List.map (fun (_, r, _) -> r) globals in
+  let mem = List.concat_map (fun (x, a, b) ->
+      if x <> "" && x.[0] = '&' then
+        match List.filter (fun (g, _, _) -> "&" ^ g = x) globals with
+        | [] -> fail (Printf.sprintf "%s: constant time: the unit gets no address %s" sp.fn x)
+        | l -> List.map (fun (_, r, o) -> (Option.get (index 0 r places), a - o, b - o)) l
+      else [(Option.get (index 0 (reg x) places), a, b)]) sp.mem in
+  let declared = if mem = [] then nothing else
+    fun (x, o) -> List.exists (fun (q, a, b) -> q = x && Z.leq (Z.of_int a) o && Z.leq o (Z.of_int b)) mem in
+  let (c, loads) = certificate d y0 pub (List.map pos places) declared in
+  let y = { y0 with K.y_loads = loads } in
+  if mem <> [] && loads = [] then fail (Printf.sprintf "%s: constant time: no load is of the declared memory" sp.fn);
+  let assuming = if loads = [] then "" else
+    Printf.sprintf ", assuming that %d load%s public data (%s), in state%s %s" (List.length loads) (if List.length loads = 1 then " gets" else "s get")
+      (String.concat ", " (List.map (fun (x, a, b) -> x ^ (if b > a then Printf.sprintf "+%d..%d" a b else if a > 0 then Printf.sprintf "+%d" a else "")) sp.mem))
+      (if List.length loads = 1 then "" else "s")
+      (String.concat ", " (List.map string_of_int (List.sort_uniq compare (List.map (fun (n, _) -> Z.to_int (zz n)) loads)))) in
   let service_at (p: K.point) = match p.K.p_pc with Some n -> K.called y p.K.p_cmd p.K.p_status n | None -> None in
   let upcall_name (p: K.point) =
     let n = match p.K.p_pc with Some n -> Z.to_int (zz n) | None -> 0 in
@@ -189,7 +292,7 @@ let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~servic
     | None -> "the CPU" in
   match K.ct_errors d y c pub with
   | e :: _ -> let name p r = (upcall_name p, match service_at p with Some u -> not (List.mem r u.K.u_ops) | None -> false) in
-      Error (message params name d e)
+      Error (message params name y d e)
   | [] when not (K.ct_check d y c pub) -> Error "not accepted"
   (* UrsaCTStart: what earlier calls have left in status and pc has no effect *)
   | [] when not (K.start_ok d) -> Error "the first clock cycle after START depends on what was before"
@@ -206,15 +309,17 @@ let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~servic
          to DONE.  With stops, the theorem is about the unit's own cycles and
          what it hands over; the time that the software takes is not ours. *)
       if K.no_cpu c then
-        Ok (Printf.sprintf "constant time: accepted (%d states)%s" (List.length c)
-              (* UrsaBoardErase.nothing_left *)
-              (if K.erase_ok d then "; it clears its registers at the end" else "; its registers keep what a call leaves in them"))
+        (* UrsaBoardErase.nothing_left *)
+        let left = if K.erase_ok d then "; it clears its registers at the end" else "; its registers keep what a call leaves in them" in
+        Ok (if loads = [] then Printf.sprintf "constant time: accepted (%d states)%s" (List.length c) left
+            (* UrsaCTPort.ct_wrapper, and not UrsaBoardCT.ursa_board_ct, whose [accepted] has no declared loads *)
+            else Printf.sprintf "constant time: accepted under an assumption (%d states)%s%s" (List.length c) assuming left)
       else
         let ups = String.concat ", " (List.sort_uniq compare
           (List.filter_map (fun p -> if service_at p <> None then Some (upcall_name p) else None) c)) in
         if not sp.calls then
           Error (Printf.sprintf "the unit stops for the CPU (%s), whose time is not checked; with-calls checks the unit's side only" ups)
         else
-          Ok (Printf.sprintf "no leak through the unit (%d states), but constant time only if the software is, which is not checked: %s%s"
-                (List.length c) ups
+          Ok (Printf.sprintf "no leak through the unit (%d states)%s, but constant time only if the software is, which is not checked: %s%s"
+                (List.length c) assuming ups
                 (if kept = [] then "" else "; secrets on the CPU's stack: " ^ String.concat "; " (List.sort_uniq compare kept)))

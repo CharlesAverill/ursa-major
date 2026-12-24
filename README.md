@@ -8,14 +8,16 @@ So nearly any C function can be marked: [evaluation.md](docs/evaluation.md) coun
 
 There is a proof that the program still does what its source does, down to the circuit's netlist.
 A circuit has no cache or branch predictor, so its timing can be proved too.
-[constant-time.md](docs/constant-time.md) describes a check that a circuit's timing doesn't depend on its secrets, for circuits that don't call the CPU. [docs/threat-model.md](docs/threat-model.md) says against whom.
+[constant-time.md](docs/constant-time.md) describes a check that a circuit's timing doesn't depend on its secrets, for circuits that don't call the CPU.
+X25519, ML-KEM decryption and bitsliced AES pass it, the first after small changes to the source.
+[threat-model.md](docs/threat-model.md) says what this protects against.
 Few functions get faster: [performance.md](docs/performance.md).
 
 [UrsaWords.v](ursa/theories-oc/UrsaWords.v) contains the main theorem: next to its hardware, the compiled program does what a well-defined source does, unless it runs out of addresses.
 If the hardware's clocks are fair, it only runs forever if the source does.
 The hardware is the generated netlists with their bus ports.
 [UrsaBoard.v](ursa/theories-oc/UrsaBoard.v) adds the wrappers that connect them to memory.
-[UrsaCTNet.v](ursa/theories-oc/UrsaCTNet.v) contains the theorem about timing.
+[UrsaBoardCT.v](ursa/theories-oc/UrsaBoardCT.v) adds timing: next to that memory, a call to a checked circuit looks the same on the bus for any secrets.
 They are for sequential one-file programs on x86-64, built atop CompCertOC, on CompCert 3.18.
 The bus, the memory and the FPU behind it, and the Verilog printer are trusted.
 [UrsaTheorem.v](ursa/theories-oc/UrsaTheorem.v) contains the theorems for open programs and linked files.

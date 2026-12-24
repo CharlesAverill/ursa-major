@@ -7,9 +7,11 @@ each design. `-fhw-constant-time` does it; a checker proved sound in Rocq
 decides, on the design that is made into the netlist. Against whom this
 helps, and what else is needed: [threat-model.md](threat-model.md).
 
-No pass of the compiler is involved. Simulations do not preserve properties
-of two runs, so nothing is claimed about the C code, or about how constant
-time gets from C to the circuit. If a pass breaks it, the check fails.
+No pass of the compiler is involved. Our simulations are about one run, so
+nothing is claimed about the C code, or about how constant time gets from C to
+the circuit. If a pass breaks it, the check fails. A proof that the compiler
+preserves it is possible, with another kind of simulation: see
+[related work](#related-work).
 
 ## The notion
 
@@ -95,6 +97,28 @@ for instance a hash that is to be published. Then the theorem is about pairs
 of runs in which these operands are equal. This is an assumption on the
 secrets, not a check: a wrong declaration hides a leak.
 
+### Public data in memory
+
+What a unit loads is secret. For lengths and pointers in memory, the user can
+declare that what is loaded from a parameter plus a constant is public
+(`mem=`, below). **This is an assumption on the contents of memory, and the
+check does not look at them**:
+
+- `same_loads` (`UrsaCTNet.v`): each declared request gets the same answer in
+  both runs, if it has the same address. It is a hypothesis of `ct_run`,
+  `ct_sound`, `ct_calls`, and as `same_data` of `ct_wrapper` and `ct_start`.
+  Without a declaration there is nothing to assume (`no_data`).
+- `ursa_board_ct` and `ursa_board_erase` **do not cover** units that were
+  accepted in this way: `accepted` asks for a certificate without
+  declarations. The tool gives them another verdict, *accepted under an
+  assumption*, and lists the states with such loads.
+- The theorems are about requests in the design. The tool finds those that
+  belong to "parameter plus constant" by following addresses through the
+  registers. This is OCaml code and not proved: it decides what the
+  assumption is about, so read the list.
+- The assumption is false if the unit itself stores a secret at such an
+  address and loads it again. Nothing warns of this.
+
 ### On the bus
 
 The wrapper stops the unit's clock while it makes loads, and makes the
@@ -170,6 +194,9 @@ ccomp -fhw-fast -fhw-constant-time=FUNC:public=n,p prog.c
 - `public=x,y`: the public parameters, by name or by position from 1. All
   others are secret. Addresses of globals and of the stack frame, which the
   CPU sends before START, are public.
+- `mem=x+k`: what the unit loads from the address `x+k` is public, `x` being a
+  public parameter, or `&g` for a global `g`. `mem=x` is `x+0`, and
+  `mem=x+k..l` a range of addresses. This is an assumption (above).
 - `result=g`: the results of the calls of `g` are public.
 - `release=g`: the operands of the calls of `g` are public at that point.
 - `keep`: calls may keep secrets on the CPU's stack.
@@ -215,6 +242,7 @@ writes is not connected to it by a proof.
 | multiplication in GF(2^64) with a branch (`gf.c`) | number of bits | accepted with `-fhw-fast -fhw-branches=1`; rejected with the default |
 | comparison that stops at a difference (`compare.c`) | pointers, length | rejected |
 | S-box in memory (`sbox.c`) | none | rejected: the address of the load |
+| addition of numbers with their length in word 0 (`length.c`) | pointers | rejected; with `mem=a`, accepted under an assumption |
 | loop bound that is not initialized (`leftover.c`) | its only parameter | rejected: the register holds what the last call left |
 
 **If-conversion.** `-fhw-fast` computes both sides of a branch in one cycle
@@ -236,13 +264,167 @@ runs for each length: one trace each; 61, 157 and 973 cycles for 1, 3 and 20
 hashes. The rejected `branch.c` takes 47 to 57 cycles, and `leftover.c` 6 to
 254 with the same input.
 
+## On real code
+
+112 functions of Monocypher, BearSSL, OpenSSL, the reference ML-KEM and
+ML-DSA, tiny-AES-c, crypto-algorithms and TACLeBench, each compiled alone as a
+unit (`ursa/perf/ct_study.py`; results in `ursa/perf/results/ct_study.json`).
+Labels and public parameters (`ct_cases.py`) are from the documentation and
+the source, and were committed before the check was run (b92e3507): 80
+functions are constant time by design; 8 branch on something that is public
+by its use, but is marked secret here; 24 are known not to be constant time
+(tables, early exits, division). Only proved settings, no `-fhw-memport`.
+
+**Flags only: 42 of the 80 are accepted.** With changes to the source, 62.
+Another 11 are accepted under an assumption about memory.
+
+| the 80 that are constant time by design | accepted | stops for the CPU | rejected |
+|---|---|---|---|
+| flags only (`-fhw-fast -fhw-inline -fhw-inline-loops -fhw-sched`) | **42** | 19 | 19 |
+| and `memcpy`, `memset`, `memmove` in C, no `volatile`, no limit on inlining | 62 | 2 | 16 |
+| and public data in memory declared (`mem=`) | 62, and 11 **under an assumption** | 3 | 4 |
+
+| the others, flags only | accepted | stops for the CPU | rejected |
+|---|---|---|---|
+| 8 that branch on public data | 1 (`use_hint`, below) | 1 | 6 |
+| 24 that are not constant time | 2 (division by q, below) | 0 | 22 |
+
+Every function compiled to a unit. Accepted with flags only are among others
+Monocypher's comparisons and field multiplication, BearSSL's bitsliced AES
+and DES, OpenSSL's inverse NTT,
+all 14 functions of ML-KEM with this label, up to the whole decryption
+(`indcpa_dec`), and all 7 of ML-DSA.
+
+**"No leak through the unit" is not a pass.** Three AES implementations with an
+S-box in a table (`br_aes_small_encrypt`, crypto-algorithms, tiny-AES-c) get
+this verdict if they are compiled without inlining. Their secret-dependent
+loads are in a function that the unit leaves to the CPU. The unit leaks
+nothing, and the program leaks the key as before. With inlining the loads are
+in the unit, and it is rejected. The verdict names the calls that remain, and
+says nothing about them. It is counted as not accepted here.
+
+**Why 38 of the 80 are not accepted with flags only**, by what is in the way:
+
+| cause | functions | what helps |
+|---|---|---|
+| a public length, number of rounds or pointer is loaded from memory | 12 | `mem=`: 11 accepted under the assumption; the 12th then stops for a call through a pointer |
+| the code calls `memcpy` or `memset` | 8 | their source in C in the same file |
+| `volatile`: wipes, barriers against the compiler | 6 | without it (below) |
+| callees over the size limit of `-fhw-inline`, mostly with one of the last two | 6 | a larger `-fhw-inline-size` |
+| public data that the code keeps in its own stack frame, next to secrets (block counter, buffer index) | 4 | nothing yet: the checker would have to know what is in the frame |
+| a call through a pointer | 1 | nothing |
+| copies of structures (`p256_mul`) | 1 | copying the fields, or units that do it |
+
+Not among the causes: comparisons that a unit lacks, and if-conversion that
+ends in different states. They occur in code with branches on secrets.
+
+**Changes to the source** for the 62. `memcpy`, `memset` and `memmove` are
+byte loops, with the same results. `-Dvolatile=` removes the word `volatile`
+in the whole file, and this is not harmless in general. Its purpose in
+`crypto_wipe` is that the compiler must not remove the wipe. Without it,
+nothing guarantees the wipe any more. In the unit of `fe_tobytes` it is still
+there (40 stores, seen in the RTL); the others were not looked at. In
+OpenSSL's `value_barrier` it keeps a compiler from making a branch of a mask.
+Here that is checked: a branch would be rejected. In `CRYPTO_memcmp` it is
+such a guard too. OpenSSL's `OPENSSL_cleanse` was replaced by `memset`.
+
+**False accepts.** None was found. Each accepted unit was run in the setting
+in which it was accepted, with random secrets (also all 0 and all 1), random
+memory but for what is public, and random values in the registers that the CPU
+does not write: 400 calls, 60 for the largest. Cycles, states, and the
+addresses of loads and stores were the same in all calls, for 75 of the 76.
+Ed25519's base multiplication was not run: its model is too large for g++. Runs of the 22 rejected functions that are not
+constant time do show a difference for 20. The other two are
+`check_equation`, whose model was too large to compile, and a division
+(below). So the runs would notice an ordinary leak.
+
+### Where C and the circuit disagree
+
+By the usual rule, no branch on a secret and no secret index, 83 of the 112
+functions are clean. Flags only, 44 of these are accepted, and 39 not, for the
+causes above and one more. Of the 29 others, one is accepted.
+
+- **A division that is none.** Older versions of ML-KEM divide a secret by
+  q = 3329 (KyberSlash). In `poly_tomsg` and `poly_compress`, C's promotions
+  make it a signed division, and CompCert makes a multiplication of it
+  (`mulhs` in the RTL). The unit has a multiplier and no division: accepted,
+  1602 and 1666 cycles in all runs. So the label is about what some compilers
+  do, not about this circuit.
+- **The same division, and it stays.** In `polyvec_compress` it is unsigned.
+  CompCert's method needs a multiplier of at most 32 bits, and for 3329 it
+  would take 33, so the instruction stays (`x47 /u x23`). Units have no
+  division: this one stops, and would give the secret to the CPU's divider.
+  Rejected, although the C code has no branch and no index. The runs do not
+  show it, since the time of the CPU is not in them. The corrected versions of
+  all three are accepted.
+- **A branch that is none.** ML-DSA's `use_hint` branches on its input. With
+  `-fhw-chain=16` all sides fit in one cycle and end in the same state:
+  accepted, 3 cycles in 400 runs. With the default depth it is rejected, and
+  takes 4 or 5 cycles.
+- In none of the 80 did the compiler or the schedule of the unit make the time
+  variable. The check is still what shows this.
+
+### Primitives, end to end
+
+Units for a whole primitive, that never stop for the CPU. The first two are
+accepted with the source changes above, the others with flags only (they were
+run with the changes too).
+
+| unit | states | cycles | loads | output |
+|---|---|---|---|---|
+| X25519, Monocypher (`crypto_x25519`) | 3922 | 274,141 | 87,538 | 3 vectors of RFC 7748, right |
+| X25519, BearSSL (`ec_c25519_m31.c`) | 1755 | 855,075 | 244,265 | the same, right |
+| ML-KEM-768 decryption (`indcpa_dec`) | 199 | 71,677 | 21,116 | no published vector for this function; 3 random messages encrypted and decrypted, right |
+| bitsliced AES-128, BearSSL (two blocks) | 197 | 1,237 | 408 | FIPS 197, C.1, right |
+
+Cycles are of the unit's clock, with one for each store, and without the time
+that the bus takes for loads. OpenSSL's X25519 (1949 states), Ed25519's base
+multiplication and Elligator's map (Monocypher) are accepted too, and were
+not compared with vectors.
+
+**None of them has been placed and routed.** For AES, Yosys gives 36,533 LUTs
+and 6,326 flip-flops (15 minutes, 11 GB), and nextpnr did not route it on an
+ECP5-85k in 12 minutes with any of six seeds. For ML-KEM, Yosys ran out of the
+10 GB that it was allowed. For BearSSL's X25519 it was stopped, and
+Monocypher's was not tried. So there is no clock
+rate, and nothing here is a claim about speed.
+
+### What was changed after the first verdicts
+
+- No label, no `view` and no set of public parameters. Two functions
+  (`crypto_verify32`, `crypto_x25519`) had been checked before the labels were
+  committed, to try the tools.
+- The declarations (`decl`) are new, and written after the rejections. That
+  the data is public was in the table before (`mem`), except for ChaCha20's
+  pointer to its constant, which was found by the rejection.
+- Harness: the names of the functions of ML-KEM and ML-DSA got their prefix
+  (there was no unit before, and the driver said nothing; this is now an
+  error); `crypto_eddsa_mul_add` names its parameters by position; BearSSL's
+  X25519 got the file with `br_ccopy`, and OpenSSL's an `OPENSSL_cleanse`; the
+  address range in the declaration for TACLeBench's AES. The settings with
+  source changes were added after the first round.
+- The verdicts are from before `-fhw-erase`. With the compiler of today, which
+  turns it on, 472 of them were computed again: the settings `inline`, `libc`,
+  `novol` and `chain16` for all functions, `mem` where there is a declaration,
+  and `big` for 9. All are the same, but for two of BearSSL's X25519, which
+  were from before the added file; it was checked again in all settings.
+
+### Not covered
+
+Functions with many structures or function tables (TLS records, RSA with
+padding, whole signatures), P-256 beyond the stops above, HACL*, floating
+point, and a real square-and-multiply with branches: none is in the corpora
+(`power.c` above is our own). One reader made the labels.
+
 ## Precision
 
 The check is sound, not complete. Rejected although nothing leaks, or
 nothing that matters:
 
 - **All loaded data is secret.** A loop bound or a pointer that is loaded
-  from memory is rejected, even if it is public. Pass it as a parameter.
+  from memory is rejected, even if it is public. Pass it as a parameter, or
+  declare it with `mem=`. Public data that the code keeps in its own stack
+  frame and loads again can't be declared.
   (`result=load` declares all loads public that the CPU makes, but not those
   that the unit makes.)
 - **Secret arguments of a call** are rejected, even if the function called is
@@ -296,26 +478,47 @@ nothing that matters:
 
 ## Related work
 
-- **Constant-time preservation in CompCert** (Barthe, Blazy, Grégoire, Hutin,
-  Laporte, Pichardie, Trieu, "Formal Verification of a Constant-Time
-  Preserving C Compiler", POPL 2020, doi:10.1145/3371075). They prove, with a
-  simulation technique for two runs, that a version of CompCert keeps
-  constant time: a source that is constant time gives assembly that is. That
-  is a theorem about all programs, and the programmer can reason about C.
-  Ours is a check of each circuit after compilation, and can fail for a good
-  source. Their observations are branches and addresses in the assembly;
-  what a processor makes of them in cycles is outside. Ours are the cycles
-  of the netlist, for the part of the program that is in the unit. The rest
-  of the program is compiled without any such guarantee here.
-- **Iodine and Xenon** check the same kind of property on Verilog, and an HLS
-  compiler of 2018 enforces it (Jiang et al., ICCAD; see
-  [related-work.md](related-work.md) for these and others). So the property,
-  and checking it for circuits made from C, are not new. New is that the
-  checker is proved, about the output of a proved compiler, for a circuit
-  whose correctness is proved from the same C.
-- **Knox and Parfait** (see [related-work.md](related-work.md)) prove more:
-  that a whole security module, software and processor, reveals nothing on
-  its wires beyond its specification. This includes the processor's code and
-  the result. We have no such specification: the leakage of a unit is only
-  said not to depend on what is marked secret, and the CPU is left out. On
-  the other hand, the check here needs no proof for each program.
+Checkers for hardware, Knox and Parfait are compared in
+[related-work.md](related-work.md).
+
+**Proving that the compiler preserves it.** Ordinary simulations do not carry
+properties of two runs, but CT-simulations do
+([Barthe, Grégoire, Laporte, CSF 2018](https://members.loria.fr/VLaporte/files/CSF2018_ConstantTimePreservation.pdf)).
+They relate two source and two target runs: equal leakage of the source steps
+gives equal leakage, and an equal number of steps, in the target. The source
+must be safe and deterministic.
+[CompCert-CT](https://doi.org/10.1145/3371075) (POPL 2020) does this in Coq for
+a modified CompCert, down to branches and addresses in assembly.
+
+This could work from RTL to our circuits; we have not tried.
+- *It would give* a contract: C without secret branches and addresses becomes
+  a constant-time unit, whatever the flags. The CPU's code would be covered
+  down to assembly.
+- *It fits*: a source step may take no target step (chaining) or many. The
+  CSF paper treats loop peeling, and reordering by an untrusted pass with a
+  proved checker, so our scheduling oracle is no obstacle in principle.
+- *It needs* a leakage semantics for RTL and each pass, memory whose answers
+  are not deterministic ([Conoly et al., PLDI 2025](https://arxiv.org/abs/2504.15550)
+  allow that in a compiler to RISC-V), and CompCertOC's passes redone. To accept secret
+  branches that become multiplexers (`gf.c`), the source model must say which
+  do. That depends on flags and on what fits in a cycle.
+
+We check the result instead. The check needs no safe source, accepts such
+branches, and covers all passes at once. Parfait too uses the standard
+CompCert and checks the circuit. What is lost: the contract. A good source
+can be refused, the verdict can change with flags or versions, and the error
+is about a state of the circuit, not a line of C.
+
+**Constant-time software on a CPU** is the alternative to a unit. It needs a
+promise about the CPU.
+- *Contracts* ([Guarnieri et al., S&P 2021](https://arxiv.org/abs/2006.03841)):
+  runs with equal contract traces look the same to an attacker who sees
+  caches, predictors and the reorder buffer. Proved for a model of a
+  processor. [LeaVe](https://arxiv.org/abs/2305.06979) checks contracts on
+  RISC-V cores in Verilog; Granite proves one in Rocq.
+- *Modes*: [Intel's DOITM](https://www.intel.com/content/www/us/en/developer/articles/technical/software-security-guidance/best-practices/data-operand-independent-timing-isa-guidance.html)
+  makes the latency of listed instructions independent of their data.
+  Addresses still show, speculation needs its own care, and data-dependent
+  prefetching "might" go off. Arm's
+  DIT is similar, for loaded and stored data and some instructions (from
+  secondary sources). These are vendors' promises, not proofs.
