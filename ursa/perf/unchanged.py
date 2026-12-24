@@ -145,33 +145,35 @@ def signature(src, fn, work):
     return ret, params
 
 
-def wrapper(src, fn, work):
+def wrapper(src, fn, work, low=False):
     """C text of [TOP]: pointers and structures go through 64-bit integers."""
     ret, params = signature(src, fn, work)
     ps, args = [], []
+
+    def kind(k, t):                             # 5: pointer, 12: structure
+        f = os.path.join(work, "kind.c")
+        open(f, "w").write(open(src).read() + f"\n_Static_assert(__builtin_classify_type(*({t} *)0) == {k}, \"\");\n")
+        return fb.sh(["clang-16", "-fsyntax-only", "-w", f], work, 60, bambu_env())[0] == 0
     for i, (q, dq) in enumerate(params):
         plain = re.sub(r"\b(const|volatile|restrict)\b", "", dq).strip()
         q1 = re.sub(r"\s*\b(const|volatile|restrict)$", "", q)
         if "*" in dq:
             ps.append(f"unsigned long p{i}")
             args.append(f"({q1})p{i}")
-        elif re.match(r"(struct|union) ", plain):
+        elif re.match(r"(struct|union) ", plain) or not scalar(dq) and (kind(12, q1) or kind(13, q1)):
             ps.append(f"unsigned long p{i}")
             args.append(f"*({q1} *)p{i}")
         else:
-            ps.append(f"{q1} p{i}")
+            ps.append(f"{(scalar(dq) or 'int') if low else q1} p{i}")
             args.append(f"p{i}")
     call = f"{fn}({', '.join(args)})"
-    probe = f"typedef __typeof__({fn}) unchanged_fn;\n"
+
     if ret == "void":
         body, rt = call + ";", "void"
-    elif "*" in ret:
+    elif "*" in ret or kind(5, ret):
         body, rt = f"return (unsigned long){call};", "unsigned long"
     else:
-        s = os.path.join(work, "isstruct.c")
-        open(s, "w").write(open(src).read() + f"\n{ret} *unchanged_x; int unchanged_y[__builtin_classify_type(*unchanged_x) >= 12 ? -1 : 1];\n")
-        rc, _, _ = fb.sh(["clang-16", "-fsyntax-only", "-w", s], work, 60, bambu_env())
-        if rc == 0:
+        if not kind(12, ret) and not kind(13, ret):
             body, rt = f"return {call};", ret
         else:
             ps.insert(0, "unsigned long ret")
@@ -231,7 +233,7 @@ def reason(log):
             ("front end", r"^\S+\.c:\d+:\d+: (error: .*)"),
             ("interface", r"(Top function .*? by value|Unable to infer the .*? of parameter '.*?')"),
             ("opaque structure", r"(RequireCompleteType)"),
-            ("static function", r"File not found: \S*(external-symbols.txt)"),
+            ("static function", r"File not found: \S*(external-symbols.txt)|(Function \S+ not found in IR)"),
             ("pointer result", r"(get_ret_node.*failed)"),
             ("tool crash", r"([^ ]*:\d+: .*Assertion .* failed|Segmentation fault|Illegal instruction|Aborted|PLEASE submit a bug report)"),
             ("recursion", r"(Recursive functions not yet supported.*)"),
@@ -337,23 +339,34 @@ def slice_file(src, roots, out):
     return used
 
 
+def slices(srcs, fn):
+    used, n = {fn}, 0
+    while n != len(used):                                # the files call each other
+        n = len(used)
+        for x in srcs:
+            used |= slice_file(x, used, x[:-2] + "s.c")
+    return [x[:-2] + "s.c" for x in srcs]
+
+
+def common(c, r):
+    """What the program itself needs from any compiler."""
+    return ["-fcommon"] if "-fcommon" in c.unit(r["program"], r["file"]).cmd else []
+
+
 def accept_bambu(c, r, work, timeout, keep=False):
     """The tries of the protocol; the one that worked is the last."""
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
     tries, fn, done = [], r["function"], []
-    top, flags, libm, wrap = fn, BAMBU, [], None        # libm only when needed: it adds 20 s to a run
+    top, flags, wrap = fn, BAMBU, None
+    libm = common(c, r)                                  # -lm only when needed: it adds 20 s to a run
     try:
         rels = [r["file"]] + c.files(r)
         full = [c.preprocessed(r, f, work, i) for i, f in enumerate(rels)]
         srcs = list(full)
 
         def cut():
-            used, new = {fn}, []
-            for i, s in enumerate(full):
-                new.append(s[:-2] + "s.c")
-                used |= slice_file(s, used, new[-1])
-            return new
+            return slices(full, fn)
         x = {"cls": None}
         for _ in range(12):
             x = bambu_run(srcs, top, flags + libm, os.path.join(work, "out"), timeout)
@@ -364,8 +377,8 @@ def accept_bambu(c, r, work, timeout, keep=False):
                 break
             if cls == "missing function":                # more files, by what is missing
                 more = {c.file_of(r, f) for f in x["why"]} - {None} - set(rels)
-                if any(MATH.fullmatch(f) for f in x["why"]) and not libm:
-                    libm = ["-lm"]
+                if any(MATH.fullmatch(f) for f in x["why"]) and "-lm" not in libm:
+                    libm = libm + ["-lm"]
                 elif more:
                     for f in sorted(more):
                         full.append(c.preprocessed(r, f, work, len(rels)))
@@ -866,7 +879,7 @@ def build_program(c, r, work, tool, whole, circ):
 
     def enum(q):                          # a typedef of an anonymous enum
         f = os.path.join(work, "isenum.c")
-        open(f, "w").write(text + f"\n_Static_assert(__builtin_classify_type(*({q} *)0) == 3 && sizeof({q}) == 4, \"\");\n")
+        open(f, "w").write(text + f"\n_Static_assert(__builtin_classify_type(*({q} *)0) <= 4 && sizeof({q}) == 4, \"\");\n")
         return "int" if fb.sh(["clang-16", "-fsyntax-only", "-w", f], work, 60, bambu_env())[0] == 0 else None
     ts = [scalar(dq) or enum(q) for q, dq in params]
     if rt is None or None in ts:
@@ -943,20 +956,16 @@ def run_ursa(c, r, work, whole, ref):
             shutil.rmtree(work, ignore_errors=True)
 
 
-def config(c, r, b, work):
+def config(c, r, b, work, low=False):
     """Sources, top and flags of the try that worked."""
     os.makedirs(work, exist_ok=True)
     how = b["how"].split("+")
     srcs = [c.preprocessed(r, f, work, i) for i, f in enumerate(b["files"])]
-    first, top, flags = srcs[0], r["function"], list(BAMBU2 if "O1" in how else BAMBU)
+    first, top, flags = srcs[0], r["function"], list(BAMBU2 if "O1" in how else BAMBU) + common(c, r)
     if "slice" in how:
-        used, new = {top}, []
-        for s in srcs:
-            new.append(s[:-2] + "s.c")
-            used |= slice_file(s, used, new[-1])
-        srcs = new
-    if "wrapper" in how:
-        w = wrapper(first, top, work)
+        srcs = slices(srcs, top)
+    if "wrapper" in how or low:
+        w = wrapper(first, top, work, low)
         open(srcs[0], "a").write(w["text"])
         top = TOP
     if any(MATH.fullmatch(f) for f in r["closure"]["left"].get("libs", [])):
@@ -964,12 +973,12 @@ def config(c, r, b, work):
     return srcs, top, flags
 
 
-def run_bambu(c, r, b, work, whole, ref, timeout):
+def run_bambu(c, r, b, work, whole, ref, timeout, low=False):
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
     x = {}
     try:
-        srcs, top, flags = config(c, r, b, os.path.join(work, "k"))
+        srcs, top, flags = config(c, r, b, os.path.join(work, "k"), low)
         p, exe = build_program(c, r, os.path.join(work, "p"), "bambu", whole, top)
         out = os.path.join(work, "out")
         os.makedirs(out)
@@ -988,6 +997,9 @@ def run_bambu(c, r, b, work, whole, ref, timeout):
         x["output_ok"] = bool(ref[1].strip()) and ref[1].strip() in tb or None if not ref[1].strip() else ref[1].strip() in tb
         if rc != 0 or x["open"] or not x["calls"]:
             x["log"] = ANSI.sub("", (o + e + tb)).strip()[-600:]
+            if not low and any(f.endswith("launch.log") and "mdpi_wrapper.cpp.o] Error" in open(f).read() for f in logs):
+                # Bambu's testbench compiles the source as C++ to get at a parameter's type
+                return dict(run_bambu(c, r, b, work, whole, ref, timeout, True), low=True)
         return x
     except (RuntimeError, ValueError) as e:
         return dict(x, error=str(e)[:400])
@@ -1043,6 +1055,117 @@ def cmd_run(args, out):
         todo = [f for f in called if f["bambu"]["verdict"] == "accepted"][:args.sample or None]
         list(pool.map(bambu, todo))
     print(len(todo), "through Bambu,", sum(bool(f["bambu_run"].get("n_bad")) for f in todo), "different")
+
+
+# ------------------------------------------------------------------- report
+
+def refusal(f):
+    """Why Bambu refuses: its last message, and what the function reaches."""
+    b, clo = f["bambu"], f["closure"]
+    if b["verdict"] == "timeout":
+        return "timeout"
+    t = b["tries"][-1] if b["tries"] else {"cls": "other", "why": b.get("why", "")}
+    k, why = t.get("cls"), str(t.get("why", ""))
+    if k == "recursion" or k == "tool crash" and "Segmentation fault" in why:
+        return "recursion" if "recursion" in clo else "function pointer" if "indirect" in clo else "crash"
+    if k == "missing function":
+        return "library function: " + ("input, output, system" if any(fb.lib_class(x) == "system" for x in t["why"]) else
+                                       "malloc" if any(x in fb.HEAP for x in t["why"]) else "computation")
+    return {"tool crash": "crash", "opaque structure": "crash: pointer to an incomplete structure",
+            "type": "unsupported type"}.get(k, k)
+
+
+def changed(f):
+    """The strongest change of meaning of an accepted function, or None."""
+    m = f.get("meaning", {})
+    for k in ("dropped", "heap", "indirect", "globals"):
+        if m.get(k):
+            return k
+    return None
+
+
+def outcome(x, whole):
+    if x is None:
+        return "not run"
+    if x.get("error"):
+        return "no harness"
+    if not x["calls"]:
+        return "not called" if x.get("rc") == 0 else "no simulation"
+    if x["n_bad"]:
+        return "different"
+    if x["open"] or x["rc"] == "timeout":
+        return "no end"
+    if whole:
+        return "right" if x["output_ok"] else "output differs"
+    return "right"
+
+
+CHANGED = [("dropped", "a call does nothing (`printf`, `exit`)"), ("heap", "own heap"),
+           ("indirect", "calls a function pointer: waits for hardware at that address"),
+           ("globals", "own copy of a global variable that other code uses")]
+
+
+def cmd_report(args):
+    d = json.load(open(args.file))
+    fs = d["accept"]["functions"]
+    n = len(fs)
+    acc = [f for f in fs if f["bambu"]["verdict"] == "accepted"]
+    ch = collections.Counter(changed(f) for f in acc)
+    v = collections.Counter(f["vericert"] for f in fs)
+    u = collections.Counter(f["ursa"]["verdict"] for f in fs)
+    to = sum(f["bambu"]["verdict"] == "timeout" for f in fs)
+    print(f"{n} functions of {d['accept']['of']}\n")
+    fb.table(["tool", "accepted unchanged", "accepted, meaning changed", "refused", "timeout"], [
+        ["Ursa Major", u["accepted"], 0, n - u["accepted"] - u["timeout"], u["timeout"]],
+        ["Bambu", ch[None], len(acc) - ch[None], n - len(acc) - to, to],
+        ["Vericert", v["accepted"], 0, n - v["accepted"] - v["timeout"], v["timeout"]]])
+    fb.table(["how Bambu took it", "functions"], collections.Counter(f["bambu"]["how"] for f in acc).most_common())
+    any_ = collections.Counter(k for f in acc for k, _ in CHANGED if f.get("meaning", {}).get(k))
+    fb.table(["accepted, meaning changed", "functions", "with this one at all"], [[t, ch[k], any_[k]] for k, t in CHANGED])
+    print("no analysis:", sum("error" in f.get("meaning", {"error": 1}) for f in acc), "\n")
+    fb.table(["refused because", "functions"], collections.Counter(refusal(f) for f in fs if f not in acc).most_common())
+    dom = collections.defaultdict(collections.Counter)
+    for f in fs:
+        k = "changed" if f in acc and changed(f) else f["bambu"]["verdict"]
+        dom[f["domain"]][k] += 1
+    fb.table(["domain", "functions", "unchanged", "meaning changed", "refused", "timeout"],
+             [[k, sum(c.values()), c["accepted"], c["changed"], c["refused"], c["timeout"]]
+              for k, c in sorted(dom.items(), key=lambda x: -sum(x[1].values()))])
+    if not any("ursa_run" in f for f in fs):
+        return 0
+
+    def whole(f):
+        return any(fb.lib_class(x) == "system" for x in f["libs"])
+    kinds = ["right", "different", "output differs", "no end", "no simulation", "no harness", "not called"]
+    rows = []
+    run = [f for f in fs if "bambu_run" in f]
+    for name, g, k in [("Ursa Major, all with a caller", [f for f in fs if "ursa_run" in f], "ursa_run"),
+                       ("Ursa Major, those of the next rows", run, "ursa_run"),
+                       ("Bambu, meaning unchanged", [f for f in run if not changed(f)], "bambu_run")] + \
+            [("Bambu, " + t, [f for f in run if changed(f) == k0], "bambu_run") for k0, t in CHANGED]:
+        c = collections.Counter(outcome(f[k], whole(f)) for f in g)
+        rows.append([name, len(g)] + [c[x] for x in kinds])
+    fb.table(["run", "functions"] + kinds, rows)
+    print("calls compared:", {k: sum(f[k]["calls"] for f in run if f[k].get("calls")) for k in ("ursa_run", "bambu_run")})
+    print("\nmeaning unchanged, not right:\n")
+    fb.table(["program", "function", "Bambu", "evidence"],
+             [[f["program"], f["function"], outcome(f["bambu_run"], whole(f)),
+               str(f["bambu_run"].get("bad") or f["bambu_run"].get("error") or f["bambu_run"].get("log", ""))[-200:].replace("\n", " ")]
+              for f in run if not changed(f) and outcome(f["bambu_run"], whole(f)) != "right"])
+    both = [f for f in run if outcome(f["bambu_run"], whole(f)) == "right" == outcome(f["ursa_run"], whole(f))
+            and f["bambu_run"].get("cycles") and f["ursa_run"].get("starts")]
+    if both:
+        import statistics
+
+        def per(f, k):
+            return f[k]["cycles"] / f[k]["starts"]
+        for t, g in (("no upcalls", [f for f in both if not f["ursa_run"]["upcalls"]]),
+                     ("upcalls", [f for f in both if f["ursa_run"]["upcalls"]])):
+            if g:
+                q = [per(f, "ursa_run") / max(per(f, "bambu_run"), 1) for f in g]
+                print(f"cycles, Ursa Major / Bambu, {t}: {len(g)} functions, geometric mean {statistics.geometric_mean(q):.2f}, "
+                      f"median {statistics.median(q):.2f}, Ursa Major fewer in {sum(x < 1 for x in q)}")
+    return 0
 
 
 def main():
