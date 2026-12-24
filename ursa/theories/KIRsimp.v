@@ -78,9 +78,19 @@ Definition sunop (op: kunop) (e: kexpr) : kexpr :=
   | _, _ => KEunop op e
   end.
 
-(** [e * c] for a constant [c > 0], with at most [fuel] sums. *)
+(** [e * 2^k].  A shift by the width or more is 0, and is written so: it is 0
+    in Kôika's semantics and in Verilog, but not in the C++ of Kôika's
+    simulator, where such a shift is undefined.  [x * -1] is [0 - x], not
+    [(x << 64) - x]. *)
 Definition shl (e: kexpr) (k: Z) : option kexpr :=
-  if Z.leb 0 k && Z.ltb k 128 then Some (KEbinop KLsl e (KEconst 7 k)) else None.
+  match swidth e with
+  | Some w =>
+      if Z.leb (Z.of_nat w) k then Some (KEconst w 0) else
+      if Z.leb 0 k && Z.ltb k 128 then Some (KEbinop KLsl e (KEconst 7 k)) else None
+  | None => None
+  end.
+
+(** [e * c] for a constant [c > 0], with at most [fuel] sums. *)
 
 Fixpoint mulc (fuel: nat) (e: kexpr) (c: Z) : option kexpr :=
   let l := Z.log2 c in
@@ -272,10 +282,17 @@ Qed.
 Lemma shl_ok e k e': shl e k = Some e' ->
   0 <= k /\ ev e' = (fst (ev e), mask (fst (ev e)) (snd (ev e) * 2 ^ k)).
 Proof.
-  unfold shl. destruct (Z.leb_spec 0 k), (Z.ltb_spec k 128); cbn [andb]; intros E; inv E.
-  split; auto. cbn [eval_kexpr]. destruct (ev e) as [w x]. cbn.
-  replace (mask 7 k) with k by (unfold mask; rewrite tpn; symmetry; apply Z.mod_small; cbn; lia).
-  rewrite Z.shiftl_mul_pow2 by lia. auto.
+  unfold shl. destruct (swidth e) as [w0|] eqn:SW; [|discriminate]. apply swidth_ok in SW.
+  destruct (Z.leb_spec (Z.of_nat w0) k).
+  - intros E; inv E. split; [lia|]. cbn [eval_kexpr]. f_equal. unfold mask. rewrite tpn.
+    set (w := fst (ev e)) in *.
+    replace (snd (ev e) * 2 ^ k) with (snd (ev e) * 2 ^ (k - Z.of_nat w) * 2 ^ Z.of_nat w).
+    + rewrite Z.mod_mul by (apply Z.pow_nonzero; lia). apply Z.mod_0_l. apply Z.pow_nonzero; lia.
+    + rewrite <- Z.mul_assoc, <- Z.pow_add_r by lia. do 2 f_equal. lia.
+  - destruct (Z.leb_spec 0 k), (Z.ltb_spec k 128); cbn [andb]; intros E; inv E.
+    split; auto. cbn [eval_kexpr]. destruct (ev e) as [w x]. cbn.
+    replace (mask 7 k) with k by (unfold mask; rewrite tpn; symmetry; apply Z.mod_small; cbn; lia).
+    rewrite Z.shiftl_mul_pow2 by lia. auto.
 Qed.
 
 Lemma mulc_ok fuel e: forall c e', mulc fuel e c = Some e' ->

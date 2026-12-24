@@ -10,4 +10,8 @@ status=0
 for t in unit/*.c; do
   sh ./difftest.sh "$t" || status=1
 done
+# the options that make smaller circuits, all proved
+for t in unit/*.c; do
+  sh ./difftest.sh "$t" -fhw-fast -fhw-sched -fhw-narrow -fhw-simp -fhw-cut-loops -fhw-bind -fhw-chain=12 || status=1
+done
 exit $status
