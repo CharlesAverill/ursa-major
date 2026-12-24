@@ -262,3 +262,7 @@ Proof.
         try (eapply notin_loc_arguments_elf64_x_int; try apply Hz; lia);
       try (eapply notin_loc_arguments_elf64_y_float; try apply Hz; lia).
 Qed.
+
+(** After [unfold loc_arguments]: one goal for each variant of the ABI, in
+    which the locations of the arguments of a given signature compute. *)
+Ltac loc_arguments_abi := change Archi.ptr64 with true; cbv iota; destruct Archi.win64.

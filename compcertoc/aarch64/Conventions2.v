@@ -120,3 +120,7 @@ Proof.
         pose proof (list_nth_z_index _ float_param_regs_norepet _ _ _ N M); lia end. }
   destruct ty; auto.
 Qed.
+
+(** After [unfold loc_arguments]: one goal for each variant of the ABI, in
+    which the locations of the arguments of a given signature compute. *)
+Ltac loc_arguments_abi := unfold fixed_arguments; destruct Archi.abi.

@@ -35,7 +35,8 @@ Require Import UrsaKAsm UrsaKAsmProof UrsaBus UrsaBusAsm UrsaBusWhole UrsaLayout
 Require Import ClosedSmallstep ClosedBehaviors UrsaClose UrsaCloseCC UrsaCloseInit UrsaClosed UrsaFromC.
 Require Import UrsaCircuitsWhole UrsaBusPort UrsaBusNet UrsaPorts UrsaRuns UrsaClock UrsaTheorem UrsaMain UrsaDecode.
 Require Import UrsaFrontOC UrsaBackOC UrsaSplitFastproof UrsaFastEnd.
-Require Asm Asmrel Clight RTLtyping UrsaStubspecPro.
+Require Asm Asmrel Asmselfsim Clight RTLtyping UrsaStubspecPro.
+Require Import PregClass.
 Require KoikaUnit.
 Import KoikaUnit.
 From Stdlib Require Import Classical ClassicalEpsilon.
@@ -73,33 +74,9 @@ Lemma cpu_step s1 t s1' s2:
   Smallstep.step L (Smallstep.globalenv L) s1 t s1' -> cpu_le s1 s2 ->
   exists s2', Smallstep.step L (Smallstep.globalenv L) s2 t s2' /\ cpu_le s1' s2'.
 Proof.
-  intros ST LE. inv LE. rename H into RS. rename H0 into ME. destruct s1' as [nb' a1']. destruct ST as [ST ->].
-  set (w := extw m1 m2 ME).
-  assert (NB: Asmrel.init_nb_match ext w nb nb).
-  { intros v1 v2 V. unfold Asm.inner_sp. apply val_inject_id in V. inv V; [destruct v2; constructor; reflexivity | constructor]. }
-  assert (RI: Asmrel.regset_inject ext w rs1 rs2) by (intros r; apply val_inject_id; apply RS).
-  inv ST; match goal with P: rs1 Asm.PC = _ |- _ => pose proof (regs_le_ptr _ _ _ _ _ RS P) as PC2 end.
-  - (* an instruction *)
-    assert (RI': Asmrel.regset_inject' ext w rs1 rs2).
-    { intros r. split; [intros _; exact (RI r)|]. intros ->. match goal with P: rs1 Asm.PC = _ |- _ => rewrite P end. rewrite PC2. constructor. reflexivity. }
-    pose proof (Asmrel.exec_instr_match ext w nb nb NB (Genv.globalenv se asm) (Genv.globalenv se asm) (Genv.match_stbls_id _) f i rs1 rs2 RI' m1 m2 (ext_match_mem_intro _ _ ME)) as (w' & _ & OM).
-    match goal with E: Asm.exec_instr _ _ _ _ _ _ = _ |- _ => change (Smallstep.globalenv L) with (Genv.globalenv se asm) in E; rewrite E in OM end. inversion OM as [x y RS' u v MM' l1 l2 EQ|]; subst. inv MM'.
-    eexists (nb, _). split; [split; [eapply Asm.exec_step_internal; eauto; symmetry; eassumption | reflexivity]|]. constructor; [|assumption].
-    intros r. apply val_inject_id. exact (RS' r).
-  - (* a builtin *)
-    exploit (eval_builtin_args_rel ext w); [exact (Genv.match_stbls_id _) | exact RI | exact (RI (Asm.IR Asm.RSP)) | exact (ext_match_mem_intro _ _ ME) | eassumption |].
-    intros (vargs' & EV2 & VL). apply val_inject_list_lessdef in VL.
-    exploit external_call_mem_extends; [eassumption | exact ME | exact VL |]. intros (res' & m3 & CALL2 & V & ME2 & _ & _).
-    eexists (nb, _). split; [split; [eapply Asm.exec_step_builtin; eauto | reflexivity]|]. constructor; [|assumption].
-    intros r. apply val_inject_id. refine (_ r : Val.inject (mi ext w) _ _).
-    apply Asmrel.nextinstr_nf_inject. apply Asmrel.set_res_inject; [apply val_inject_id; exact V | apply Asmrel.undef_regs_inject; exact RI].
-  - (* a runtime function *)
-    exploit (Asmrel.extcall_arguments_inject ext w); [exact RI | exact (ext_match_mem_intro _ _ ME) | eassumption |].
-    intros (vargs' & EV2 & VL). apply val_inject_list_lessdef in VL.
-    exploit external_call_mem_extends; [eassumption | exact ME | exact VL |]. intros (res' & m3 & CALL2 & V & ME2 & _ & _).
-    eexists (nb, _). split; [split; [eapply Asm.exec_step_external; eauto; eapply inner_sp_le; [apply RS | eassumption] | reflexivity]|]. constructor; [|assumption].
-    intros r. apply val_inject_id. refine (_ r : Val.inject (mi ext w) _ _).
-    apply Asmrel.set_inject; [exact (RI Asm.RA)|]. apply Asmrel.set_pair_inject; [apply val_inject_id; exact V | apply Asmrel.under_caller_save_regs_inject; exact RI].
+  intros ST LE. inv LE. destruct s1' as [nb' a1']. destruct ST as [ST ->].
+  destruct (Asmselfsim.asm_step_le _ _ _ _ _ _ _ _ rs2 m2 ST) as (rs1' & m1' & l' & rs2' & m2' & -> & ST' & RS' & ME'); auto.
+  exists (nb, Asm.State rs2' m2' l'). split; [split; [exact ST' | reflexivity] | constructor; auto].
 Qed.
 
 Lemma cpu_receptive s t1 s1 t2:
@@ -187,14 +164,14 @@ Proof.
 Qed.
 
 (** It leaves the stack pointer alone. *)
-Lemma asm_ret_sp sg v rs: asm_ret sg v rs (Asm.IR Asm.RSP) = rs (Asm.IR Asm.RSP).
+Lemma asm_ret_sp sg v rs: asm_ret sg v rs preg_sp = rs preg_sp.
 Proof.
   destruct (loc_result_one sg) as (r0 & E & CS). unfold asm_ret. rewrite E. cbn. unfold Asm.Pregmap.set.
   destruct (Asm.PregEq.eq _ _) as [X|_]; [destruct r0; discriminate X | reflexivity].
 Qed.
 
-Lemma asm_lib_ret_sp sg v rs: asm_lib_ret sg v rs (Asm.IR Asm.RSP) = rs (Asm.IR Asm.RSP).
-Proof. transitivity (asm_ret sg v (Asm.undef_caller_save_regs rs) (Asm.IR Asm.RSP)); [reflexivity | rewrite asm_ret_sp; reflexivity]. Qed.
+Lemma asm_lib_ret_sp sg v rs: asm_lib_ret sg v rs preg_sp = rs preg_sp.
+Proof. transitivity (asm_ret sg v (Asm.undef_caller_save_regs rs) preg_sp); [reflexivity | rewrite asm_ret_sp; reflexivity]. Qed.
 
 Lemma args_ints2 sg rs1 rs2 m1 m2 u i:
   regs_le rs1 rs2 -> Mem.extends m1 m2 -> asm_args sg rs1 m1 = Vint u :: Vint i :: nil -> asm_args sg rs2 m2 = Vint u :: Vint i :: nil.

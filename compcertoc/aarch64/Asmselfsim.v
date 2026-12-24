@@ -360,9 +360,9 @@ Ltac vl :=
     end
   | solve [ vlessdef ] ].
 
-Lemma exec_instr_lessdef f i rs1 rs2 m1 m2 (Hm: Mem.extends m1 m2) rs1' m1' b:
-  exec_instr init_sup ge f i rs1 m1 = Next' rs1' m1' b -> regset_lessdef rs1 rs2 ->
-  exists rs2' m2' Hm', exec_instr init_sup ge f i rs2 m2 = Next' rs2' m2' b /\ regset_lessdef rs1' rs2' /\
+Lemma exec_instr_lessdef isup f i rs1 rs2 m1 m2 (Hm: Mem.extends m1 m2) rs1' m1' b:
+  exec_instr isup ge f i rs1 m1 = Next' rs1' m1' b -> regset_lessdef rs1 rs2 ->
+  exists rs2' m2' Hm', exec_instr isup ge f i rs2 m2 = Next' rs2' m2' b /\ regset_lessdef rs1' rs2' /\
     ext_acci (extw m1 m2 Hm) (extw m1' m2' Hm').
 Proof.
   intros E R.
@@ -479,20 +479,22 @@ Proof.
     exists (v' :: vs'). split; constructor; auto.
 Qed.
 
-Lemma step_correct:
-  forall s1 t s2, step init_sup ge s1 t s2 ->
-  forall wp s1' (MS : match_states wp s1 s1'),
-  exists s2', step init_sup ge s1' t s2' /\ match_states wp s2 s2'. 
+(** One step, for any [isup]. *)
+Lemma step_extends isup s1 t s2:
+  step isup ge s1 t s2 ->
+  forall rs m live rs'0 m'0 (Hm: Mem.extends m m'0), s1 = State rs m live -> regset_lessdef rs rs'0 ->
+  exists rs1 m1 live1 rs2 m2 Hm', s2 = State rs1 m1 live1 /\
+    step isup ge (State rs'0 m'0 live) t (State rs2 m2 live1) /\ regset_lessdef rs1 rs2 /\
+    ext_acci (extw m m'0 Hm) (extw m1 m2 Hm').
 Proof.
-  induction 1; intros; inv MS.
+  induction 1; intros rsx mx livex rs'0 m'0 Hm EQ RLD; inv EQ.
   - (* internal steps *)
     exploit exec_instr_lessdef; [exact EXEC | exact RLD |].
     intros (rs2' & m2' & Hm' & EX & RLD' & ACCI).
-    eexists. split.
-    + eapply exec_step_internal; eauto using regset_lessdef_ptr.
-    + econstructor; eauto. etransitivity; eauto. etransitivity; eauto.
+    eexists _, _, _, _, _, Hm'. split; [reflexivity|]. split; [|split; [exact RLD' | exact ACCI]].
+    eapply exec_step_internal; eauto using regset_lessdef_ptr.
   - (* builtin steps *)
-    exploit (eval_builtin_args_rel ext (extw m m'0 Hm)); simpl.
+    exploit (eval_builtin_args_rel ext (extw mx m'0 Hm)); simpl.
     instantiate (1:= se). eapply Genv.match_stbls_id.
     red. intros. 
     eapply val_inject_id. apply RLD. eapply val_inject_id.
@@ -501,24 +503,37 @@ Proof.
     exploit external_call_mem_extends; eauto.
     apply val_inject_list_lessdef; eauto.
     intros (res' & m'1 & CALL' & A & B & C & D).
-    assert (ACCI: ext_acci (extw m m'0 Hm) (extw m' m'1 B)).
+    assert (ACCI: ext_acci (extw mx m'0 Hm) (extw m' m'1 B)).
     econstructor; eauto using external_call_tid, external_call_support.
     red. intros. eauto using external_call_max_perm.
     red. intros. eauto using external_call_max_perm.
-    eexists. split. eapply exec_step_builtin; eauto using regset_lessdef_ptr.
-    econstructor; eauto; [rs_lessdefs | etransitivity; eauto | etransitivity; eauto].
+    eexists _, _, _, _, _, B. split; [reflexivity|]. split; [|split; [|exact ACCI]].
+    eapply exec_step_builtin; eauto using regset_lessdef_ptr.
+    rs_lessdefs.
   - (* external function *)
     exploit extcall_arguments_extends; eauto. intros [args' [ARGS' Hll]].
     exploit external_call_mem_extends; eauto.
     intros (res' & m'1 & CALL' & A & B & C & D).
-    assert (ACCI: ext_acci (extw m m'0 Hm) (extw m' m'1 B)).
+    assert (ACCI: ext_acci (extw mx m'0 Hm) (extw m' m'1 B)).
     econstructor; eauto using external_call_tid, external_call_support.
     red. intros. eauto using external_call_max_perm.
     red. intros. eauto using external_call_max_perm.
-    eexists. split. eapply exec_step_external; eauto using regset_lessdef_ptr.
+    eexists _, _, _, _, _, B. split; [reflexivity|]. split; [|split; [|exact ACCI]].
+    eapply exec_step_external; eauto using regset_lessdef_ptr.
     unfold inner_sp in *. destr_in ISP. exploit regset_lessdef_ptr.
-    eauto. apply Heqv. intro. rewrite H0. rewrite ISP. reflexivity.
-    econstructor; eauto; [rs_lessdefs | etransitivity; eauto | etransitivity; eauto].
+    eauto. apply Heqv. intro PTR. rewrite PTR. rewrite ISP. reflexivity.
+    rs_lessdefs.
+Qed.
+
+Lemma step_correct:
+  forall s1 t s2, step init_sup ge s1 t s2 ->
+  forall wp s1' (MS : match_states wp s1 s1'),
+  exists s2', step init_sup ge s1' t s2' /\ match_states wp s2 s2'.
+Proof.
+  intros s1 t s2 ST wp s1' MS. inv MS.
+  exploit step_extends; [exact ST | reflexivity | exact RLD |].
+  intros (rs1 & m1 & live1 & rs2 & m2 & Hm' & -> & ST' & RLD' & ACCI).
+  eexists. split; [exact ST'|]. econstructor; eauto; etransitivity; eauto.
 Qed.
 
 Lemma initial_correct:
@@ -585,6 +600,20 @@ Proof.
 Qed.
 
 End EXT.
+
+(** One step, for a module entered with any memory: a more defined state
+    does the same (used by ursa/theories-oc/UrsaWords.v). *)
+Lemma asm_step_le prog se nb rs1 m1 l t s1' rs2 m2:
+  step nb (Genv.globalenv se prog) (State rs1 m1 l) t s1' ->
+  (forall r, Val.lessdef (rs1 r) (rs2 r)) -> Mem.extends m1 m2 ->
+  exists rs1' m1' l' rs2' m2', s1' = State rs1' m1' l' /\
+    step nb (Genv.globalenv se prog) (State rs2 m2 l) t (State rs2' m2' l') /\
+    (forall r, Val.lessdef (rs1' r) (rs2' r)) /\ Mem.extends m1' m2'.
+Proof.
+  intros ST RS ME.
+  destruct (step_extends _ _ _ _ _ _ ST _ _ _ _ _ ME eq_refl RS) as (rs1' & m1' & l' & rs2' & m2' & ME' & -> & ST' & RS' & _).
+  exists rs1', m1', l', rs2', m2'. auto.
+Qed.
 
 Theorem Asm_ext_selfsim prog :
   GS.forward_simulation (asm_ext) (Asm.semantics prog) (Asm.semantics prog).

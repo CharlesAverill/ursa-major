@@ -160,7 +160,7 @@ Proof.
 Qed.
 
 Lemma read_same k1 k2 rs m: asm_args (mmio_read_sig k1) rs m = asm_args (mmio_read_sig k2) rs m.
-Proof. unfold asm_args, Conventions1.loc_arguments. change Archi.ptr64 with true. cbv iota. destruct k1, k2, Archi.win64; reflexivity. Qed.
+Proof. unfold asm_args, Conventions1.loc_arguments; loc_arguments_abi; destruct k1, k2; reflexivity. Qed.
 
 Lemma stand_facts HINV h k:
   (forall x, HINV x -> exists b, prel designs (snd x) b) ->
