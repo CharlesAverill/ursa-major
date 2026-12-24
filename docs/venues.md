@@ -39,7 +39,9 @@ these. [models.md](models.md) says which system each theorem is about.
    tests the unproved code around the checker. It accepts two divisions by a
    constant that the compiler makes multiplications, and rejects one that
    stays (KyberSlash). ([constant-time.md](constant-time.md), "On real code")
-3. **An upcall protocol, proved re-entrant.** A hardware function can stop
+3. **A proof of upcalls, with re-entry.** The idea is not new: Comrade (2007)
+   and Nymble (2013) call it software services
+   ([related-work.md](related-work.md)). A hardware function can stop
    anywhere, have the CPU execute an instruction for it, and go on. The
    instruction can be a call that comes back into the same unit.
    - `ursa_split_correct` and `ursa_split_fast_correct` prove the stub and

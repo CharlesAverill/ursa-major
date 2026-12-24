@@ -365,13 +365,28 @@ Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/ver
   axioms and an `Admitted` instance (seen 2026-12-23). The CPU is the ISA's
   semantics, not a processor.
 
+### Comrade and Nymble — Lange & Koch (FPL 2007); Huthmann, Liebig, Oppermann, Koch (ReCoSoC 2013)
+[Comrade](https://www.esa.informatik.tu-darmstadt.de/assets/publications/materials/2007/aisle_fpl07.pdf),
+[Nymble](https://www.esa.informatik.tu-darmstadt.de/assets/publications/materials/2013/02_Hardwaresoftwareco-compilationwiththeNymblesystem.pdf).
+C compilers for a CPU next to an FPGA. **Our upcalls are their "software
+services"**: the accelerator halts and keeps its state, the CPU runs an
+operation or a call for it, and the accelerator goes on. The reasons are ours
+too: rare or unsuitable operations, libraries and the operating system, and a
+program that always runs while it is moved to hardware piece by piece.
+* Nymble marks regions, not only whole functions, shares memory through
+  caches, and pipelines loops. We do none of the three.
+* **What is left as ours:** the proof, and re-entry: neither paper speaks of
+  recursion, or of a service that calls the same accelerator again.
+* Garp's compiler (Callahan, Hauser, Wawrzynek, 2000) leaves the array for the
+  CPU on rare paths, and comes back at the next iteration of the loop.
+
 ### Verified emulation of a missing instruction — Gruetter, Bourgeat, Chlipala (ITP 2024)
 "Verifying Software Emulation of an Unsupported Hardware Instruction",
 doi:10.4230/LIPIcs.ITP.2024.17.
 * A RISC-V machine without a multiplier traps, and a handler computes the
   product. Programs behave as on a machine that has it. In Coq, down to
   machine code.
-* **The closest prior work to our upcalls:** hardware that hands an
+* **The closest verified work to our upcalls:** hardware that hands an
   instruction to software and goes on, proved transparent. There, one
   instruction of a fixed CPU, whose handler is handwritten and runs on that
   same CPU. Here, any RTL instruction of a generated circuit, calls

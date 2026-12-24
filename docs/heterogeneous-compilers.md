@@ -23,11 +23,34 @@ against the full paper.
 | **Nios II C2H** (Altera, 2006–2009) | whole functions, chosen by the user | Avalon slave (arguments, start, done) | **an Avalon master per pointer**: the accelerator reads and writes system memory itself, concurrently | pipelined loops, depth set by memory latency | no |
 | **SDSoC / Vitis HLS** (Xilinx/AMD) | whole functions (`sds++` / Vitis kernels) | AXI4-Lite control registers (args, `ap_start`, `ap_done`) | arrays **copied** by generated DMA data movers, or `zero_copy`/`m_axi` masters on shared DDR with bursts; local arrays in BRAM, partitioned | static, pragmas: pipeline II, unroll, array partition, dataflow | no |
 | **Bambu / PandA** (Polimi) | whole functions, research platform for HW/SW co-design | minimal memory interface, AXI4-Lite/AXI4-Master, handshake (mostly Vitis-compatible) | external or local memories | static, chaining, pipelining | no |
-| **Nymble** (TU Darmstadt, 2013) | *sub-function*: hardware/software co-compilation inside functions | shared memory | shared | static | no |
+| **Comrade**, **Nymble** (TU Darmstadt, 2007, 2013) | *sub-function*: marked regions, and parts of them back to software | registers and an interrupt; **software services**: the accelerator halts, the CPU runs a call or an operation for it, and it goes on | shared, through caches; local arrays in block RAM | Nymble: static, pipelined loops | no |
 | **Dynamatic** (EPFL, FPGA 2018+) | whole kernel | — | load-store queues for unpredictable accesses | **dynamic**: elastic (dataflow) circuits, no central FSM | no |
 | **Calyx** (ASPLOS 2021) | IR for accelerator generators (not a C partitioner) | — | — | structural groups + a control language lowered to FSMs | no |
 | **Vericert** (OOPSLA 2021; Herklotz PhD 2024, PLDI 2024) | **whole program**: `main` is hardware; no external calls, no I/O | none (no CPU) | stack frame in one on-chip RAM | FSMD from CompCert RTL, one instruction per state; later **hyperblock scheduling** (if-conversion + list scheduling, translation-validated) | **yes** (Coq) |
 | **Ursa Major** (this repo) | whole functions (`__attribute((hardware))` or `-fhardware-functions=`) | MMIO registers; **upcalls**: the unit stops, the CPU runs one instruction for it (call, printf, unsupported op), resumes | default: every memory access is an upcall. `-fhw-fast`: loads and stores on CPU memory, through an adapter | default: one RTL instruction per cycle. `-fhw-fast`: blocks chained into one cycle, branches if-converted (depth budget) | **yes** for both on x86-64 (`ursa_hardware`, on CompCertOC), but not `-fhw-memport`'s port registers |
+
+## Why people build and use them
+
+From the papers' own introductions (read 2026-12-24).
+
+| reason | who says it | does Ursa Major give it? |
+|---|---|---|
+| **Speed** of hot loops, while the rest stays software | LegUp, Garp, Nymble, Twill, warp processing | hardly: one kernel, by estimate |
+| **Energy**, also where nothing gets faster | conservation cores (ASPLOS 2010): up to 16× less for a function, 2.1× for a program, on irregular code that is a poor candidate for acceleration; LegUp | not measured |
+| **No hardware expertise**: C in, interfaces generated | all of them | yes |
+| **The program always runs.** What does not fit or can't be compiled stays on the CPU, and one moves code piece by piece | Comrade, Nymble, LegUp | yes, and proved |
+| **Libraries and the operating system** from hardware | Nymble; hthreads, ReconOS, BORPH | yes, by upcalls |
+| **Hardware for the common case only**, the CPU for the rest | Garp (rare paths), HeteroRefactor (ICSE 2020: inputs outside of the observed range) | no |
+| **Moving a task** between hardware and CPU, against faults or to share an FPGA | France-Pillois et al. 2026 | no |
+
+What they leave open is that the result is right. HLS tools reject recursion,
+`malloc` and most pointers, so people rewrite the code by hand.
+HeteroGen (ASPLOS 2022) repairs it automatically and tests the result,
+"as opposed to static verification": no compiler "guarantees semantic
+equivalence between C programs and HLS-C versions". HeteroRefactor counts 185
+more lines for a recursive program of 175. Ursa Major needs no rewriting and
+has the proof. That is where it adds something to this list, and not in
+speed or in the fallback as such.
 
 ## 2. Strategies compared
 
@@ -37,6 +60,7 @@ arguments into control registers, start, wait for done. The differences
 are in what a hardware function may do. LegUp-derived flows reject
 recursion and function pointers *(Twill abstract: "the same limitations on
 the input C files as LegUp")*; HLS kernels may not call software at all.
+Comrade and Nymble let them, by halting as we do.
 Ursa Major accepts any function CompCert accepts: what the unit cannot
 do it upcalls, including calls back into software (printf, callbacks,
 recursion through the CPU). That generality has a price measured below:
