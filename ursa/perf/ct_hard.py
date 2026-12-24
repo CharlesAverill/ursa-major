@@ -116,18 +116,23 @@ def run(name):
 def pnr(name):
     c, w, cmd = build(name, True)
     oss = os.environ["OSS_CAD"] + "/bin/"
+    if os.environ.get("HARD_NETLIST"):      # synthesized before
+        return route(name, w, oss)
     rc, out = s.sh(cmd + ["-S", "t.c", "-o", "t.s"], w)
     if rc != 0:
         return put(name, error=out[-300:])
     top = next(f for f in os.listdir(w + "/t.ursa") if f.endswith("_top.v"))
     mod = re.findall(r"^module *(\w+)", open(w + "/t.ursa/" + top).read(), re.M)[-1]
     rc, out = s.sh([oss + "yosys", "-p", "read_verilog -defer -sv %s; hierarchy -top %s; synth_ecp5 -top %s -json %s/syn.json; stat" % (top, mod, mod, w)],
-                   w + "/t.ursa", timeout=3600, mem_gb=10)
+                   w + "/t.ursa", timeout=7200, mem_gb=64)      # 8 GB for aes-bear
     cells = {k: int(n) for k, n in re.findall(r"^ +(LUT4|TRELLIS_FF|MULT18X18D|CCU2C|PFUMX) +(\d+) *$", out[out.rfind("Number of cells"):], re.M)}
     cells.update({k: int(n) for n, k in re.findall(r"^ +(\d+) +(LUT4|TRELLIS_FF|MULT18X18D|CCU2C|PFUMX) *$", out[-3000:], re.M)})
     put(name, yosys=cells or str(rc) + out[-200:])
-    if rc != 0:
-        return
+    if rc == 0:
+        route(name, w, oss)
+
+
+def route(name, w, oss):
     seeds = {}
     for seed in SEEDS:
         try:

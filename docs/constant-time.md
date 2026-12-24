@@ -95,6 +95,28 @@ for instance a hash that is to be published. Then the theorem is about pairs
 of runs in which these operands are equal. This is an assumption on the
 secrets, not a check: a wrong declaration hides a leak.
 
+### Public data in memory
+
+What a unit loads is secret. For lengths and pointers in memory, the user can
+declare that what is loaded from a parameter plus a constant is public
+(`mem=`, below). **This is an assumption on the contents of memory, and the
+check does not look at them**:
+
+- `same_loads` (`UrsaCTNet.v`): each declared request gets the same answer in
+  both runs, if it has the same address. It is a hypothesis of `ct_run`,
+  `ct_sound`, `ct_calls`, and as `same_data` of `ct_wrapper` and `ct_start`.
+  Without a declaration there is nothing to assume (`no_data`).
+- `ursa_board_ct` and `ursa_board_erase` **do not cover** units that were
+  accepted in this way: `accepted` asks for a certificate without
+  declarations. The tool gives them another verdict, *accepted under an
+  assumption*, and lists the states with such loads.
+- The theorems are about requests in the design. The tool finds those that
+  belong to "parameter plus constant" by following addresses through the
+  registers. This is OCaml code and not proved: it decides what the
+  assumption is about, so read the list.
+- The assumption is false if the unit itself stores a secret at such an
+  address and loads it again. Nothing warns of this.
+
 ### On the bus
 
 The wrapper stops the unit's clock while it makes loads, and makes the
@@ -170,6 +192,9 @@ ccomp -fhw-fast -fhw-constant-time=FUNC:public=n,p prog.c
 - `public=x,y`: the public parameters, by name or by position from 1. All
   others are secret. Addresses of globals and of the stack frame, which the
   CPU sends before START, are public.
+- `mem=x+k`: what the unit loads from the address `x+k` is public, `x` being a
+  public parameter, or `&g` for a global `g`. `mem=x` is `x+0`, and
+  `mem=x+k..l` a range of addresses. This is an assumption (above).
 - `result=g`: the results of the calls of `g` are public.
 - `release=g`: the operands of the calls of `g` are public at that point.
 - `keep`: calls may keep secrets on the CPU's stack.
@@ -215,6 +240,7 @@ writes is not connected to it by a proof.
 | multiplication in GF(2^64) with a branch (`gf.c`) | number of bits | accepted with `-fhw-fast -fhw-branches=1`; rejected with the default |
 | comparison that stops at a difference (`compare.c`) | pointers, length | rejected |
 | S-box in memory (`sbox.c`) | none | rejected: the address of the load |
+| addition of numbers with their length in word 0 (`length.c`) | pointers | rejected; with `mem=a`, accepted under an assumption |
 | loop bound that is not initialized (`leftover.c`) | its only parameter | rejected: the register holds what the last call left |
 
 **If-conversion.** `-fhw-fast` computes both sides of a branch in one cycle
@@ -242,7 +268,9 @@ The check is sound, not complete. Rejected although nothing leaks, or
 nothing that matters:
 
 - **All loaded data is secret.** A loop bound or a pointer that is loaded
-  from memory is rejected, even if it is public. Pass it as a parameter.
+  from memory is rejected, even if it is public. Pass it as a parameter, or
+  declare it with `mem=`. Public data that the code keeps in its own stack
+  frame and loads again can't be declared.
   (`result=load` declares all loads public that the CPU makes, but not those
   that the unit makes.)
 - **Secret arguments of a call** are rejected, even if the function called is

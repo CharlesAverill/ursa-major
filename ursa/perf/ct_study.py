@@ -219,7 +219,7 @@ def sample(c, setting, runs, work):
     env = dict(os.environ, URSA_HWGEN=work + "/hwgen.sh", CT_HWGEN=HWGEN, CT_PATCH=os.path.abspath(__file__))
     what = ["t.c", "-o", "t"]
     if c["root"] == "openssl":
-        what += [os.path.join(OB, "libcrypto.a")]
+        what += [os.path.join(OB, "libcrypto.a"), "-WUl,-no-pie"]      # (built without PIC)
     elif os.path.exists(os.path.join(LIBS, c["root"] + ".a")):
         what += [os.path.join(LIBS, c["root"] + ".a")]
     what += ["-Wl,-z,muldefs"]

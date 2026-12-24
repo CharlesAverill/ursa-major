@@ -5,6 +5,14 @@
   "exit": 0,
   "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000",
   "loads": 408,
+  "pnr": {
+   "1": "not routed in 12 minutes",
+   "3": "not routed in 12 minutes",
+   "5": "not routed in 12 minutes",
+   "7": "not routed in 12 minutes",
+   "9": "not routed in 12 minutes",
+   "11": "not routed in 12 minutes"
+  },
   "stores": 320,
   "unit": "br_aes_ct_bitslice_encrypt",
   "upcalls": 0,
