@@ -348,12 +348,12 @@ Proof.
       rewrite (B _ _ (gfind_items _ _ _ G)); cbn [ival]; unfold Genv.symbol_address at 1;
       destruct (Genv.find_symbol se i) eqn:F;
       [rewrite eval_aplus | rewrite eval_aplus_undef];
-      unfold eval_addressing, Genv.symbol_address, ge; rewrite ?P64; cbn; rewrite F; auto
+      unfold eval_addressing, ge; rewrite ?P64; cbn; rewrite ?P64; unfold Genv.symbol_address; rewrite F; auto
   | _ =>
       destruct (p_sp pl) as [r|] eqn:P; inv H;
       assert (V: rs'#r = Vptr b Ptrofs.zero)
         by (rewrite (B r (Oaddr_stack Ptrofs.zero)); [reflexivity | unfold items; rewrite P; cbn; auto]);
-      cbn [map]; rewrite V, eval_aplus; unfold eval_addressing; rewrite ?P64; cbn; rewrite ?Ptrofs.add_zero_l; auto
+      cbn [map]; rewrite V, eval_aplus; unfold eval_addressing; rewrite ?P64; cbn; rewrite ?P64, ?Ptrofs.add_zero_l; auto
   end.
 Qed.
 
