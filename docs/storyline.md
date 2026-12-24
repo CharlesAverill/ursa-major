@@ -1,14 +1,12 @@
 # Storyline
 
-Ursa Major is a CompCert fork. C functions marked `__attribute((hardware))` are compiled to Kôika circuits, and the rest to assembly, with machine-checked proofs. It was built from 2026-12-18 by the author directing Claude Code. As of 2026-12-23 the default compiler and `-fhw-fast` have end-to-end theorems on x86-64 with no admits, ARM and RISC-V builds exist without end-to-end proofs, and seven simulated PLDI-style reviews have each returned weak reject.
+Ursa Major is a CompCert fork. C functions marked `__attribute((hardware))` are compiled to Kôika circuits, and the rest to assembly, with machine-checked proofs. It was built from 2026-12-18 by the author directing Claude Code. As of 2026-12-23 the default compiler and `-fhw-fast` have end-to-end theorems on x86-64 with no admits, ARM and RISC-V builds exist without end-to-end proofs, and eight simulated PLDI-style reviews have each returned weak reject.
 
 Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the author's transcript, in local time (UTC-6). See the last line for how to find it.
 
 ## 2026-12-18: fork and proof of concept
 - The author set the goal at the start: fork CompCert, vendor Kôika, reuse related work, show a simulated proof of concept, then proofs (chat, 12-18 15:20).
 - Within 30 minutes: fork and vendoring ([8112f150](https://github.com/CharlesAverill/ursa-major/commit/8112f150d858e8ee605666298f152438ed5ac43a), [c1d35b32](https://github.com/CharlesAverill/ursa-major/commit/c1d35b32feccdee94db23fbf9c489b932d224c65), [19965002](https://github.com/CharlesAverill/ursa-major/commit/199650027128b2068a5faea742d82cd44dbf934e)), the KIR IR and RTL-to-KIR translation ([32144aea](https://github.com/CharlesAverill/ursa-major/commit/32144aea84ccdd41d4c2592a21d4a05b5908a2b8)), and a working demo with generated Kôika, Cuttlesim and Verilog ([919ca728](https://github.com/CharlesAverill/ursa-major/commit/919ca72868e49b54943d704b49278271af27e62c)).
-- Then differential tests ([bcf3c949](https://github.com/CharlesAverill/ursa-major/commit/bcf3c94924d8c4b806567eac2c754f819b99dbd1)), a proof plan ([fdc45290](https://github.com/CharlesAverill/ursa-major/commit/fdc45290998d4f79121ddb8dad434a5c3acfbb6e)), re-entrant units and multi-file programs ([edcfc1ad](https://github.com/CharlesAverill/ursa-major/commit/edcfc1ad1339fc4c83a7cdfb2060dc8a91ba0407)), and a first proved lemma on conditions ([d162f22a](https://github.com/CharlesAverill/ursa-major/commit/d162f22a8186e77d5619779b6dce7c71258c727c)).
-- Docs: [design.md](design.md), [correctness.md](correctness.md), [related-work.md](related-work.md), [venues.md](venues.md).
 
 ## 2026-12-18: fuzzing finds the first bugs
 - The author asked for OpenSSL as a fuzzing target (chat, 12-18 16:54). Fuzzing used TACLeBench, ROSACE, Monocypher and OpenSSL ([d524c9a6](https://github.com/CharlesAverill/ursa-major/commit/d524c9a622f7bb6ab227efc129d96f3185516eb8), [754475a7](https://github.com/CharlesAverill/ursa-major/commit/754475a700bac4328bdef19e279545bd91459c13)).
@@ -69,6 +67,14 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 - The memory adapter's state machine is modelled and proved, and a missing size check was found ([2ce4f826](https://github.com/CharlesAverill/ursa-major/commit/2ce4f82605a50fa7f4e645bf57b852578a9bc119)).
 - PolyBench again with the smaller port: 22 of 27 designs route instead of 15; Vericert takes 1.39x the time on those ([158820d1](https://github.com/CharlesAverill/ursa-major/commit/158820d1e6e2c67bbab55df6052607200c709654)).
 
+## 2026-12-23 afternoon: review 8 and the framing
+- `ursa_words` ([dc9d4c82](https://github.com/CharlesAverill/ursa-major/commit/dc9d4c825f45eb2c2f605efd97971dde192582b4), 15:42): the CPU's reads decode the circuit's bits instead of returning a recorded value, for every compiler setting, finite and infinite runs. The chat ties it to review 7's top objection (chat, 12-23 15:26). What the bits don't say, number or address, is given by a strategy that cannot change a bit.
+- Review 8, weak reject (chat, 12-23 15:46): CPU reads fell to a minor point. It asked for a proved setting that is useful; a CPU other than x86-64; memory assumed inside the model; and said the free-running clock is not a contribution. The claims were changed the same hour: memory is assumed inside the model, the free clock is a lemma ([cdb3188b](https://github.com/CharlesAverill/ursa-major/commit/cdb3188b80e3f3bd0871b7cdef45ff3d7d75d98a)).
+- Counting how often a function needs the CPU, over 1573 functions ([5752afc9](https://github.com/CharlesAverill/ursa-major/commit/5752afc968556ae0ecd0d394a83ba117b000471d), [evaluation.md](evaluation.md) section 8): with `-fhw-fast` and inlining 48% run fully in hardware; 38% would still stop for the CPU with every call inlined, 14% for something that needs software. Vericert accepts 7%. The count was first reported as 38% needing software, and corrected to 14% (chat, 12-23 16:28).
+- One of 627 runs looked like a wrong output. It was a crash in the measuring script, not the compiler or the circuits (chat, 12-23 16:28).
+- Board wrapper fixes ([f816fcd1](https://github.com/CharlesAverill/ursa-major/commit/f816fcd19ae3f34abdad8be753ba8a87c5bdaf35)): units whose registers don't fit the 16-bit port index are refused; the CPU is answered after each store. `ursa_board` ([8b01fa1b](https://github.com/CharlesAverill/ursa-major/commit/8b01fa1b0c9725bdb17d9c6722f25067f5a6562e)) joins the program, the wrappers and one flat memory, for finite runs of `-fhw-fast` without floating point. The Verilog matched the proved wrapper model in 9,327 cycles compared (chat, 12-23 16:29).
+- The author's decisions in the evening (chat, 12-23 17:46 to 17:52): the framing is that any C function can be put in verified hardware by marking it, with the CPU as fallback; the main use is constant-time units. The author doubted a naive proof and chose noninterference on the final circuit: two runs with equal public inputs show the same leakage trace each cycle. A first core theorem was reported at 20:15, not yet merged.
+
 ## Milestones
 
 | Date | Milestone | Commit |
@@ -88,13 +94,16 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 | 12-23 | `ursa_hardware` | [24a518d0](https://github.com/CharlesAverill/ursa-major/commit/24a518d03f4b9cef5713300933169a31d27940eb) |
 | 12-23 | No memory premise; CPU always steps | [ada2235a](https://github.com/CharlesAverill/ursa-major/commit/ada2235a6a72fda58d01ef353a97f92ae4ee20c4), [1845bc82](https://github.com/CharlesAverill/ursa-major/commit/1845bc824c2acb54f8bc5fce5a387d45d1d4cc78) |
 | 12-23 | Memory adapter state machine proved | [2ce4f826](https://github.com/CharlesAverill/ursa-major/commit/2ce4f82605a50fa7f4e645bf57b852578a9bc119) |
+| 12-23 | PolyBench again: 22 of 27 route | [158820d1](https://github.com/CharlesAverill/ursa-major/commit/158820d1e6e2c67bbab55df6052607200c709654) |
+| 12-23 | `ursa_words`: CPU reads decode the bits | [dc9d4c82](https://github.com/CharlesAverill/ursa-major/commit/dc9d4c825f45eb2c2f605efd97971dde192582b4) |
+| 12-23 | Count of functions that need the CPU | [5752afc9](https://github.com/CharlesAverill/ursa-major/commit/5752afc968556ae0ecd0d394a83ba117b000471d) |
+| 12-23 | `ursa_board`: wrappers and one memory | [8b01fa1b](https://github.com/CharlesAverill/ursa-major/commit/8b01fa1b0c9725bdb17d9c6722f25067f5a6562e) |
 
 ## Open now
-- Tie the value that a CPU read returns to the hardware's bits (review 7's main point).
-- Join the wrapper's memory state machine to `ursa_hardware`; fix wrapper mismatches.
-- Circuit quality against Bambu.
-- How often functions need the CPU.
-- The author's decision: position the work as verified hardware compilation with a software fallback, or not ([venues.md](venues.md)).
-- Then review 8. No ARM or RISC-V end-to-end proof; no real board run yet.
+- Constant-time units by noninterference: core theorem and netlist version reported, not merged. Open points: the shared starting state, behavior after an upcall, memory stalls, the result register.
+- Repositioning of the README and paper docs to the new framing, after that proof lands ([venues.md](venues.md)).
+- A workload with memory traffic and CPU calls: it works and routes, but no verdict against the ARM core yet.
+- Making the CPU side generic so ARM and RISC-V have end-to-end proofs; guarantees for programs that libraries call back into.
+- Circuit quality against Bambu. A ninth review. No real board run yet.
 
 To find a chat message, search the transcript of session a0e7c0d0-d55d-463e-a35a-718093e155f0 for its UTC `timestamp` (local time plus 6 hours).
