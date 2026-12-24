@@ -378,16 +378,98 @@ run with the changes too).
 | bitsliced AES-128, BearSSL (two blocks) | 197 | 1,237 | 408 | FIPS 197, C.1, right |
 
 Cycles are of the unit's clock, with one for each store, and without the time
-that the bus takes for loads. OpenSSL's X25519 (1949 states), Ed25519's base
+that the bus takes for loads; the verdicts and cycles are from the default two load
+ports. OpenSSL's X25519 (1949 states), Ed25519's base
 multiplication and Elligator's map (Monocypher) are accepted too, and were
 not compared with vectors.
 
-**None of them has been placed and routed.** For AES, Yosys gives 36,533 LUTs
-and 6,326 flip-flops (15 minutes, 11 GB), and nextpnr did not route it on an
-ECP5-85k in 12 minutes with any of six seeds. For ML-KEM, Yosys ran out of the
-10 GB that it was allowed. For BearSSL's X25519 it was stopped, and
-Monocypher's was not tried. So there is no clock
-rate, and nothing here is a claim about speed.
+**On an FPGA: AES and X25519 fit after rewriting their source. As they are,
+none routes in the 12 minutes that we allow; BearSSL's AES does in 20.** `aes-fit` and `x25519-fit` compute the same functions, are whole
+primitives like the others (no call to the CPU), and use proved options only.
+Place and route on an ECP5-85k with the board wrapper, 12 minutes per seed,
+the seeds of [performance.md](performance.md); the first is reported, and the
+range over all six. All six routed, for both.
+
+| | `aes-fit`, two blocks | `x25519-fit` |
+|---|---|---|
+| options, after those above | `-fhw-load-ports=1 -fhw-erase -fhw-chain=16` | `-fhw-load-ports=1 -fhw-erase -fhw-chain=6 -fhw-branches=1` |
+| verdict | accepted, 54 states, clears its registers | accepted, 68 states, clears its registers |
+| 400 calls with random secrets | equal cycles, states and addresses | equal |
+| vectors, on the model and on the Verilog | FIPS 197 C.1, right | 3 of RFC 7748, right |
+| loads, stores | 96, 8 | 64, 32 |
+| LUTs, flip-flops, multipliers (18 × 18) | 12,610, 1,620, 0 | 42,023, 6,446, 42 |
+| clock (range) | 42.8 MHz (38.7 to 45.2) | 31.0 MHz (27.2 to 31.5) |
+| cycles at L = 2, 10, 20 | 821, 1,653, 2,693 | 119,001, 119,773, 120,733 |
+| time | 19, 39, 63 µs | 3.84, 3.87, 3.90 ms |
+| constant-time software, Cortex-A53 at 1.33 GHz | 0.42 µs | 0.11 ms |
+| **the unit is slower by** | **46, 92, 150 times** | **35 times** |
+
+Cycles include the stalls for loads (L is the memory's latency in cycles) and
+the stores, in Verilator. The bus accesses of a call are left out. Software:
+bit-sliced AES at 17.5 cycles per byte, from the header of OpenSSL's
+`vpaes-armv8.pl` (it needs 8 blocks at once; `vpaes` does one block at a time
+at 21.5), and X25519 in about 145,000 cycles, which
+[its author](https://github.com/Emill/X25519-AArch64) reports. The A53's AES
+instructions take 1.32 cycles per byte (`aesv8-armx.pl`), another 13 times
+less. So these units are no accelerators. For AES most of the time is the loading of
+the expanded key, one 32-bit word at a time. For X25519 the number of cycles
+is below that of the software, and the clock is 43 times slower.
+
+**What was changed in the source.** This is more than flags, and the
+verdicts and vectors above are for the changed code.
+- `aes-fit`: `ct_hard.py` makes it from BearSSL's text (`aes_scalars`). The
+  state `q[8]` is in eight variables instead of memory, `shift_rows`' loop is
+  unrolled, and the last round is in the loop, with a test of the round number
+  in front of `mix_columns`.
+- `x25519-fit`: `ursa/perf/ct_fit/x25519.c`, written by us after Monocypher:
+  its limbs, sums and ladder. Field elements are in variables. There is one
+  multiplication, in a loop of ten products per turn, and a public counter
+  chooses the operands. Carries are in a loop. The inverse is a plain
+  square-and-multiply with p − 2. It agrees with Monocypher on 2000 random
+  inputs. This is C written for a circuit, not a library compiled as it is.
+
+**The others, unchanged.**
+
+| | LUTs, flip-flops (Yosys) | |
+|---|---|---|
+| AES, BearSSL | 24,328, 1,773 (`-fhw-chain=16`) | not placed in this setting; with `-fhw-chain=2 -fhw-branches=1` (26,110, 1,867) seed 1 does not route in 12 minutes, but in 20: 30,136 LUTs, 29.4 MHz |
+| ML-KEM-768 decryption | 22,584, 1,490 (`-fhw-chain=8`) | seeds 1 and 9 do not route in 12 minutes; nor seed 1 with `-fhw-chain=4 -fhw-branches=1` (21,388) |
+| X25519, Monocypher and BearSSL | not finished | 4.6 and 1.5 MB of Verilog, field multiplication inlined at every call |
+
+All with `-fhw-load-ports=1 -fhw-erase`. The other seeds were not tried.
+They are about a third of the device, and `x25519-fit` is larger and routes,
+so what is hard is the wiring and not the number of LUTs.
+
+**Where the area goes.** Yosys, with the wrapper kept apart (total larger than
+above, since nothing is optimized across):
+
+| LUTs, flip-flops | unit | wrapper |
+|---|---|---|
+| AES, BearSSL | 24,022, 1,615 | 7,562, 414 |
+| `aes-fit` | 10,610, 1,547 | 3,048, 361 |
+| ML-KEM decryption | 20,516, 1,310 | 6,371, 404 |
+| `x25519-fit` | 34,410, 6,192 | 845, 316 |
+
+- *The wrapper had 64 flip-flops per load in the program* (at 80 loads 5,120 of 6,326 for
+  AES), and Yosys took them for a memory with several write ports per load.
+  With 8 GB it ran out of memory. Now a unit that makes at most one load per
+  cycle has one register for the answer (`board.ml`), and Yosys needs a minute
+  and 0.8 GB for AES or ML-KEM. Units with two loads per cycle (the default)
+  still have a register per load, and Yosys did not finish AES in 30 minutes. This changes no clock cycle: `board.sh`
+  compares it with the proved machine.
+- *Each load has its own address adder*, and its own input to the
+  wrapper's choice of the address: 78 for AES, 83 for ML-KEM.
+- *Few registers with many sources.* Register allocation makes the number of
+  registers small: 21 for the whole ML-KEM decryption, one of them with a
+  multiplexer of over 150 inputs of 64 bits. That is likely why it does not
+  route. There is no option to share less.
+- *Chaining copies operations into every state that may start with them*:
+  `x25519-fit` has one multiplication by ten in the source, and 333 `*` in the
+  Verilog. Yosys shares them
+  again, down to 42 multipliers. Its longest path starts at the state and goes through the
+  condition of a load to the clock enable of all registers.
+- `-fhw-narrow` saves flip-flops for some units, but then the check cannot see that the
+  registers are cleared (it says so); it is not used.
 
 ### What was changed after the first verdicts
 
