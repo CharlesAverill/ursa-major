@@ -1061,6 +1061,9 @@ Each optimization is a ccomp flag. The default compiler is the one
 | scheduling | `-fhw-sched` | sha256 853 → 363 cycles (with ports) | **proved** (validated: `HWRenameproof`, `HWSchedproof`, in `ursa_fast_correct`) |
 | loop unrolling | `-fhw-unroll` | matrix1 2112 → 1202 cycles (with ports) | **proved** (validated: `HWUnrollproof`, in `ursa_fast_correct`) |
 | 32-bit registers | `-fhw-narrow` | area | **proved** (`HWNarrowproof`, in `ursa_fast_correct`) |
+| simplified expressions in a cycle | `-fhw-simp` | SHA-3 48 → 25 cycles per hash (with the next) | **proved** (`KIRsimp`, `HWFastproof.ssubst_eval`, in `ursa_fast_correct`) |
+| a cycle ends at a loop's header | `-fhw-cut-loops` | about half the LUTs on PolyBench, up to 38% more cycles | **proved**: where a cycle ends is an oracle (`HWFast.cut`), and any answer is correct |
+| names of registers by lifetime | `-fhw-bind` | SHA-3 −9% LUTs, ML-KEM −9% | **proved** (validated: `HWCoalesceproof` checks any names) |
 | if-conversion | `-fhw-branches=N` | 5–10% | as chaining (same proof) |
 | loads, stores and floating point in the unit | `-fhw-fast` | sha256 6611 → 724 cycles and 474 → 0 upcalls, matrix1 17352 → 2002 | **proved** (`UrsaAdapter`, `UrsaXtick`, `UrsaKAsmStore`, in `ursa_fast_correct`) |
 | memory and FPU ports (loads in flight across cycles, on-chip memories) | `-fhw-memport` | sha256 724 → 363 | not proved |
@@ -1667,6 +1670,7 @@ files above have copies there):
 | `HWCoalesce.v`, `HWCoalesceproof.v` | validated register coalescing; `transf_program_correct` | ✅ no admits |
 | `KoikaPackage.v` | the Kôika package of a unit, extracted for `ursa-hwgen` (`ursa/hwgen/pkg`) | ✅ (definitions) |
 | `UrsaEnd.v` | **`ursa_correct`** (end to end) | ✅ no admits, axioms checked by the build |
+| `KIRsimp.v` | expressions composed with simplification, and their depth (`-fhw-simp`) | ✅ no admits |
 | `HWFast0.v`, `HWFast0proof.v` | the reference model of `-fhw-fast` without ports, FPU or narrowing; `HWFast` coincides with it there | ✅ no admits |
 | `HWFastproof.v` | fast units at the circuit level (`vfast_cycle`, `fast_design_vfast`) | ✅ no admits |
 | `HWKnown.v`, `HWUnrollCert.v`, `HWUnroll.v`, `HWUnrollproof.v` | loop unrolling, validated from a certificate | ✅ no admits |
