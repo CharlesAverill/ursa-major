@@ -353,8 +353,9 @@ cycle t + `URSA_MEM_LATENCY`.
 
 **Erasing** (`-fhw-erase`, off by default; `HWFast.last_env`). The cycle in
 which a call returns writes 0 to every register of the function, instead of
-what it has computed for them. It costs a multiplexer input for each
-register. The proof allows it for every unit: what the registers hold after
+what it has computed for them. The cost is small: for
+`cswap.c`, `select.c` and the SHA-3 chain 5% more, 16% fewer and 1% fewer
+LUTs (yosys for ECP5, not placed), and the same registers and cycles. The proof allows it for every unit: what the registers hold after
 a return is not specified (`UrsaXtick.xtick_return`), since the stub sends
 all registers that are live at the entry before each START, and writes back
 those that it kept around a call before RESUME. What it is for:
