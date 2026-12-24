@@ -226,6 +226,14 @@ Proof.
 Qed.
 
 (** An address, for the units that load and store themselves. *)
+Lemma tr_addressing64_range a args ea:
+  tr_addressing64 a args = Some ea -> mask 64 (snd (eval_kexpr W st ea)) = snd (eval_kexpr W st ea).
+Proof.
+  destruct a; cbn [tr_addressing64]; try discriminate;
+  destruct args as [|a1 [|a2 [|]]]; try discriminate; intros E; inv E;
+  unfold bin, rd, z64c; cbn [eval_kexpr eval_binop snd]; rewrite !W64; apply mask_mask.
+Qed.
+
 Lemma tr_addressing64_correct m a args ea (rs: regset) va:
   realizes base m ->
   tr_addressing64 a args = Some ea ->

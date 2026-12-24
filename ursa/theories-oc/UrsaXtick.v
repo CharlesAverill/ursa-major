@@ -172,14 +172,6 @@ Proof.
   eapply (ao_fpu _ _ _ ADAPT); eauto; apply ENC; tauto.
 Qed.
 
-Lemma tr_addressing64_range a args ea:
-  tr_addressing64 a args = Some ea -> mask 64 (snd (eval_kexpr W st ea)) = snd (eval_kexpr W st ea).
-Proof.
-  destruct a; cbn [tr_addressing64]; try discriminate;
-  destruct args as [|a1 [|a2 [|]]]; try discriminate; intros E; inv E;
-  unfold bin, rd, z64c; cbn [eval_kexpr eval_binop snd]; rewrite !W64; apply mask_mask.
-Qed.
-
 Lemma tr_loadx_correct opts ch a args e (rs: regset) va v:
   tr_loadx opts ch a args = Some e ->
   (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
@@ -193,7 +185,7 @@ Proof.
   { eapply (tr_addressing64_correct base W W64 st); eauto. }
   destruct va as [| | | | |b o]; try discriminate.
   set (z := snd (eval_kexpr W st ea)) in *.
-  assert (EA': penc base b o z) by (unfold z; rewrite <- (tr_addressing64_range _ _ _ TA); exact EA).
+  assert (EA': penc base b o z) by (unfold z; rewrite <- (tr_addressing64_range W W64 st _ _ _ TA); exact EA).
   apply enc_mask.
   replace (snd (eval_kexpr W st (load_ext ch (KEext (load_code ch) ea (KEconst 64 0)))))
     with (load_val ch (mask 64 (st (KRext (load_code ch) z 0)))).

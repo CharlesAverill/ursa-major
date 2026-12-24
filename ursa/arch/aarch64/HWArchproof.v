@@ -112,6 +112,16 @@ Proof.
 Qed.
 
 (** An address, for the units that load and store themselves. *)
+Lemma tr_addressing64_range a args ea:
+  tr_addressing64 a args = Some ea -> mask 64 (snd (eval_kexpr W st ea)) = snd (eval_kexpr W st ea).
+Proof.
+  destruct a; cbn [tr_addressing64]; try discriminate;
+  destruct args as [|a1 [|a2 [|]]]; try discriminate; intros E; inv E;
+  unfold ext64, bin, rd, c32, c64;
+  try match goal with x: extension |- _ => destruct x end;
+  cbn [eval_kexpr eval_binop snd]; rewrite !W64; apply mask_mask.
+Qed.
+
 Lemma tr_addressing64_correct m a args ea (rs: regset) va:
   realizes base m ->
   tr_addressing64 a args = Some ea ->
@@ -120,11 +130,11 @@ Lemma tr_addressing64_correct m a args ea (rs: regset) va:
   enc va (mask 64 (snd (eval_kexpr W st ea))).
 Proof.
   intros REAL TA ENC EV.
-  destruct a; try discriminate.
+  destruct a as [n| |s|x s|id o|o]; try discriminate.
   - eapply tr_operation_correct with (op := Oaddlimm n); eauto.
   - eapply tr_operation_correct with (op := Oaddl); eauto.
-  - eapply tr_operation_correct with (op := Oaddlshift Slsl a); eauto.
-  - eapply tr_operation_correct with (op := Oaddlext x a); eauto.
+  - eapply tr_operation_correct with (op := Oaddlshift Slsl s); eauto.
+  - eapply tr_operation_correct with (op := Oaddlext x s); eauto.
 Qed.
 
 End DATAPATH.

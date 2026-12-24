@@ -3,7 +3,7 @@
 Require Import Coqlib Maps Errors AST Linking Integers.
 Require Import Values Memory Globalenvs Events LanguageInterface Smallstep.
 Require Import Op Registers RTL.
-Require Import HWKnown HWUnrollCert HWUnroll.
+Require Import HWKnown HWUnrollCert HWUnroll HWArchaddr.
 
 Definition match_fundef (ctx: program) (f tf: fundef) : Prop :=
   tf = f \/ tf = transf_fundef f.
@@ -27,15 +27,6 @@ Proof.
   intros K. revert vl. induction args as [|r l IH]; cbn; intros vl E. inv E; auto.
   destruct (k!r) eqn:R; [|discriminate]. destruct (kargs k l); [|discriminate]. inv E.
   rewrite (K _ _ R), (IH _ eq_refl); auto.
-Qed.
-
-Lemma cop_ok op vl v ge sp m: cop op vl = Some v -> eval_operation ge sp op vl m = Some v.
-Proof.
-  assert (A32: forall a, caddr32 a vl = Some v -> eval_addressing32 ge sp a vl = Some v).
-  { intros a. destruct a; cbn; try discriminate; auto. }
-  assert (A64: forall a, caddr64 a vl = Some v -> eval_addressing64 ge sp a vl = Some v).
-  { intros a. destruct a; cbn; try discriminate; auto. }
-  destruct op; cbn; try discriminate; auto.
 Qed.
 
 Lemma ccond_ok c vl b m: ccond c vl = Some b -> eval_condition c vl m = Some b.
