@@ -38,6 +38,13 @@
    Trusted: correctness.md section 6.  Tested against the C++ model by
    running programs with it (URSA_VERILATOR, tests/verilog.sh).
 
+   With [single] (hwgen.ml, [single_load]: no cycle has requests with two
+   different addresses, as with -fhw-load-ports=1), one register holds the
+   answer for all the loads, and [lat] and the choice of the request are
+   wires: lat[k] is that register if done[k], and else 0, which is what the
+   registers lat[k] of the general wrapper hold.  This saves 64 flip-flops
+   and a multiplexer input per load of the program.
+
    The circuit's text is not changed, but for wires in place of the
    instances of ext_N (the inputs of the design), and ports. *)
 
@@ -55,7 +62,7 @@ let bus_ctl = 512 and bus_dat = 513
 
 (* [stores]: node, size, register, next node; [rd]: the register that
    latches what the CPU reads (UrsaBusPort.rdreg) *)
-let top ?(reread=true) ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : string =
+let top ?(reread=true) ?(single=false) ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : string =
   let lines = String.split_on_char '\n' text in
   let reqs = ref [] in
   let body = Buffer.create 65536 in
@@ -97,8 +104,11 @@ let top ?(reread=true) ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (t
   let nq1 = max nq 1 in
   let fpu = Array.exists (fun r -> r.code < 256) reqs in
   let loads = List.filter (fun k -> reqs.(k).code >= 256) (List.init nq Fun.id) in
+  let single = single && nq > 0 && not fpu in
+  let bytes k = reqs.(k).code - 256 in
+  let any f = String.concat " | " (List.init nq f) in   (* at most one is not 0 *)
   (* no answer is there any more: [done] and [lat] of the loads *)
-  let clear ind = List.iter (fun k -> p "%slat[%d] <= 64'b0;\n" ind k) loads in
+  let clear ind = if single then p "%sanswer <= 64'b0;\n" ind else List.iter (fun k -> p "%slat[%d] <= 64'b0;\n" ind k) loads in
   p "module %s_top(input wire CLK, input wire RST_N,\n" name;
   p "\t// AXI4-Lite slave: the unit's registers\n";
   p "\tinput wire[18:0] s_awaddr, input wire s_awvalid, output wire s_awready,\n\tinput wire[63:0] s_wdata, input wire[7:0] s_wstrb, input wire s_wvalid, output wire s_wready,\n\toutput wire[1:0] s_bresp, output reg s_bvalid, input wire s_bready,\n";
@@ -109,7 +119,15 @@ let top ?(reread=true) ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (t
   p "\twire ce, latch, run;\n\twire[1:0] o_cmd;\n\twire[%d:0] pc;\n\treg[%d:0] st_next;\n\twire[1:0] status;\n\twire[63:0] ret;\n" (pcw - 1) (pcw - 1);
   List.iter (fun r -> p "\twire[63:0] x%d;\n" r) srcs;
   for k = 0 to nq - 1 do p "\twire[127:0] q%d;\n" k done;
-  p "\treg[63:0] lat[0:%d];      // the answers\n\treg[127:0] key[0:%d];     // operands of the last operation (floating point)\n\treg[%d:0] done;\n" (nq1 - 1) (nq1 - 1) (nq1 - 1);
+  if single then begin
+    p "\treg[63:0] answer;        // of the one load of this cycle\n\treg[%d:0] done;\n\twire[63:0] lat[0:%d];     // the answers\n" (nq - 1) (nq - 1);
+    List.iter (fun k ->
+        if bytes k = 8 then p "\tassign lat[%d] = done[%d] ? answer : 64'b0;   // a load of 8 bytes\n" k k
+        else p "\tassign lat[%d] = {%d'b0, done[%d] ? answer[%d:0] : %d'b0};   // a load of %d bytes\n" k (64 - 8 * bytes k) k (8 * bytes k - 1) (8 * bytes k) (bytes k)) loads
+  end else
+  (* mem2reg: Yosys would take [lat] for a memory with several write ports
+     per load, and needs time and space for their square *)
+  p "\t(* mem2reg *) reg[63:0] lat[0:%d];      // the answers\n\t(* mem2reg *) reg[127:0] key[0:%d];     // operands of the last operation (floating point)\n\treg[%d:0] done;\n" (nq1 - 1) (nq1 - 1) (nq1 - 1);
   p "\n\t// CPU side: one write and one read at a time.  A read is latched by the\n\t// circuit, and given to the CPU in the next cycle.\n";
   p "\treg[2:0] fsm;\n\tlocalparam IDLE = 3'd0, READ = 3'd1, WRITE = 3'd2, FPU = 3'd3, NEXT = 3'd4, RESUME = 3'd5;\n";
   p "\twire wr = s_awvalid && s_wvalid && !s_bvalid && fsm == IDLE;\n\tassign s_awready = wr;\n\tassign s_wready = wr;\n\tassign s_bresp = 2'b00;\n";
@@ -165,6 +183,12 @@ let top ?(reread=true) ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (t
   clear "\t\t\t\t\t";
   p "\t\t\t\tend else if (posted) begin\n";
   p "\t\t\t\t\tfsm <= WRITE; addr <= ret; wdat <= st_data; size <= st_size; second <= 1'b0;\n\t\t\t\t\tm_awvalid <= 1'b1; m_wvalid <= 1'b1;\n\t\t\t\tend\n";
+  if single then begin
+    p "\t\t\t\telse if (run && need != %d'b0) begin\n\t\t\t\t\tfsm <= READ; second <= 1'b0; m_arvalid <= 1'b1;\n" nq;
+    p "\t\t\t\t\tcur <= %s;\n" (any (fun k -> Printf.sprintf "(need[%d] ? 16'd%d : 16'd0)" k k));
+    p "\t\t\t\t\taddr <= %s;\n" (any (fun k -> Printf.sprintf "q%d[127:64]" k));
+    p "\t\t\t\t\tsize <= %s;\n\t\t\t\tend\n" (any (fun k -> Printf.sprintf "(need[%d] ? 4'd%d : 4'd0)" k (bytes k)))
+  end else
   Array.iteri (fun k r ->
       if r.code >= 256 then
         p "\t\t\t\telse if (run && need[%d]) begin\n\t\t\t\t\tfsm <= READ; cur <= 16'd%d; addr <= q%d[127:64]; size <= 4'd%d; second <= 1'b0; m_arvalid <= 1'b1;\n\t\t\t\tend\n" k k k (r.code - 256)
@@ -172,13 +196,15 @@ let top ?(reread=true) ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (t
         p "\t\t\t\telse if (run && need[%d]) begin\n\t\t\t\t\tfsm <= FPU; cur <= 16'd%d; op <= 8'd%d; op_a <= q%d[127:64]; op_b <= q%d[63:0]; key[%d] <= q%d; fpu_start <= 1'b1;\n\t\t\t\tend\n" k k r.code k k k k) reqs;
   (* a load is answered anew in every cycle; an operation is not *)
   p "\t\t\t\telse if (ce) begin   // a clock cycle of the unit\n\t\t\t\t\twas_busy <= status == 2'd1;\n";
-  List.iter (fun k -> p "\t\t\t\t\tdone[%d] <= 1'b0;\n" k) loads;
+  if single then p "\t\t\t\t\tdone <= %d'b0;\n" nq
+  else List.iter (fun k -> p "\t\t\t\t\tdone[%d] <= 1'b0;\n" k) loads;
   clear "\t\t\t\t\t";
   p "\t\t\t\tend\n\t\t\tREAD: begin\n\t\t\t\tif (m_arready) m_arvalid <= 1'b0;\n\t\t\t\tif (m_rvalid) begin\n";
-  p "\t\t\t\t\tif (twoword && !second) begin low <= m_rdata; second <= 1'b1; m_arvalid <= 1'b1; end\n\t\t\t\t\telse begin lat[cur] <= loaded; done[cur] <= 1'b1; fsm <= IDLE; end\n\t\t\t\tend\n\t\t\tend\n";
+  p "\t\t\t\t\tif (twoword && !second) begin low <= m_rdata; second <= 1'b1; m_arvalid <= 1'b1; end\n\t\t\t\t\telse begin %s; fsm <= IDLE; end\n\t\t\t\tend\n\t\t\tend\n"
+    (if single then "answer <= loaded; done <= done | need" else "lat[cur] <= loaded; done[cur] <= 1'b1");
   p "\t\t\tWRITE: begin\n\t\t\t\tif (m_awready) m_awvalid <= 1'b0;\n\t\t\t\tif (m_wready) m_wvalid <= 1'b0;\n\t\t\t\tif (m_bvalid) begin\n";
   p "\t\t\t\t\tif (twoword && !second) begin second <= 1'b1; m_awvalid <= 1'b1; m_wvalid <= 1'b1; end\n\t\t\t\t\telse fsm <= NEXT;\n\t\t\t\tend\n\t\t\tend\n";
-  p "\t\t\tFPU: if (fpu_done) begin lat[cur] <= fpu_res; done[cur] <= 1'b1; fsm <= IDLE; end\n";
+  if not single then p "\t\t\tFPU: if (fpu_done) begin lat[cur] <= fpu_res; done[cur] <= 1'b1; fsm <= IDLE; end\n";
   p "\t\t\tNEXT: fsm <= RESUME;\n\t\t\tRESUME: begin\n\t\t\t\twas_busy <= 1'b0; done <= {%d{1'b0}}; fsm <= IDLE;\n" nq1;
   clear "\t\t\t\t";
   p "\t\t\tend\n\t\t\tdefault: fsm <= IDLE;\n\t\t\tendcase\n\t\tend\nendmodule\n";

@@ -24,7 +24,8 @@ F0 = len(FIELDS)
 
 def gen(seed, hold):
     row = FIELDS + ['u.x' + x for x in xs] + [t % k for k in range(nq) for t in ('u.q%d[127:64]', 'u.done[%d]', 'u.lat[%d]')]
-    zero = ''.join('u.lat[%d]=0;' % k for k in range(nq))
+    # (one register for all answers: lat[k] are wires, board.ml, [single])
+    zero = 'u.answer=0;' if 'reg[63:0] answer' in top else ''.join('u.lat[%d]=0;' % k for k in range(nq))
     print('''`timescale 1ns/1ps
 module tb;
 reg CLK=0,RST_N=0; reg[18:0] aw=0,ar=0; reg awv=0,arv=0; reg[63:0] wd=0; wire bv,rv,awr,arr; wire[63:0] rd;
@@ -77,7 +78,7 @@ def check(trace, hold, reread):
         if t[0] == 'BUS': bus.append([num(x) for x in t[1:]])
         if t[0] == 'RET': ret = int(t[1])
     if ret != software(): sys.exit('cosim: the unit returns %s, the program %d' % (ret, software()))
-    sizes = [int(x) for x in re.findall(r"cur <= 16'd\d+; addr <= q\d+\[127:64\]; size <= 4'd(\d+)", src)]
+    sizes = [int(x) for x in re.findall(r"cur <= 16'd\d+; addr <= q\d+\[127:64\]; size <= 4'd(\d+)", src)] or [int(x) for x in re.findall(r"// a load of (\d) bytes", src)]
     st = re.findall(r"'d(\d+): begin st_data = x(\d+); st_size = 4'd(\d+); st_next = \d+'d(\d+)", src)
     ch = {'1': 'Mint8unsigned', '2': 'Mint16unsigned', '4': 'Mint32', '8': 'Mint64'}
     L = lambda rs: '[%s]' % ';\n'.join('[' + ';'.join(map(str, r)) + ']' for r in rs)

@@ -253,6 +253,28 @@ let rec ext_codes (s: S.t) : int list =
   | S.List l -> List.concat_map ext_codes l
   | S.Atom _ -> []
 
+(* Does a cycle of the unit never make loads with two different addresses?
+   The two sides of a condition are not both made, but for a condition that
+   itself loads: KIRopt.gand does not guard with it.  All expressions of a
+   cycle read the registers as they were before it (KIR.exec_kaction), so
+   equal texts have equal addresses.  [None]: perhaps.  [Some l]: on every
+   path at most one of [l]. *)
+let single_load (rule: S.t) : bool =
+  let both a b = match a, b with
+    | Some [], x | x, Some [] -> x
+    | Some [x], Some [y] when S.equal x y -> a
+    | _ -> None in
+  let either a b = match a, b with Some x, Some y -> Some (List.sort_uniq S.compare (x @ y)) | _ -> None in
+  let rec go (s: S.t) = match s with
+    | S.List [S.Atom ("if" | "mux"); c; a; b] ->
+        let c' = go c and a = go a and b = go b in
+        if c' = Some [] then either a b else both c' (both a b)
+    | S.List (S.Atom "ext" :: _ :: l) ->
+        if List.for_all (fun e -> go e = Some []) l then Some [s] else None
+    | S.List l -> List.fold_left (fun x e -> both x (go e)) (Some []) l
+    | S.Atom _ -> Some [] in
+  go rule <> None
+
 (* A unit whose Verilog, with its board wrapper (board.ml), runs in
    Verilator (URSA_VERILATOR=1, for tests): the same read and write
    functions as the C++ model, as AXI transactions; the memory answers from
@@ -805,7 +827,7 @@ let () =
         let m = modname d in
         let text = In_channel.with_open_text (Filename.concat !outdir (m ^ ".v")) In_channel.input_all in
         Out_channel.with_open_text (Filename.concat !outdir (m ^ "_top.v")) (fun oc ->
-            output_string oc (Board.top ~reread:!reread ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg (kdesign_of d))) ~stores:d.stores text))
+            output_string oc (Board.top ~reread:!reread ~single:(single_load d.rule) ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg (kdesign_of d))) ~stores:d.stores text))
       end)
     designs;
   let verilated =
