@@ -197,6 +197,122 @@ The time that the CPU takes to print is left out on both sides. So on this
 estimate the calls pay off from about 7 hashes (300 cycles of the unit)
 per call. The programs below stop for the CPU much more often than that.
 
+### With data: a log that is hashed from memory or through the CPU (2026-12-23)
+
+The question: does a unit in a proved setting, with real memory traffic or
+real calls to the CPU, beat the CPU next to the FPGA? **Yes, by little, and
+only where the unit computes for long between two accesses: at best 1.2× with
+loads and 1.6× with calls, for a SHA-3 chain that software can't
+parallelize. A unit that streams a buffer from memory loses.** All times
+are estimates; nothing here ran on a board.
+
+**Why streaming loses.** The wrapper loads one 64-bit word at a time and the
+unit's clock stops meanwhile: L + 6 cycles, for a memory latency of L cycles.
+At 60 MHz and L = 20, an A53 executes 72 cycles per byte in that time. So a
+kernel that costs software less than that loses, however fast its logic.
+SHA3-256 of a buffer costs 13. `ursa/perf/workload_model.py` estimates, with
+60 MHz for every unit (optimistic, see below):
+
+| speedup against the A53 | software, cycles per byte | L=2 | L=10 | L=20 | L=40 |
+|---|---|---|---|---|---|
+| SHA3-256 of a buffer | 13 | 0.43 | 0.25 | 0.16 | 0.10 |
+| Keccak sponge that reads and writes | 13 | 0.17 | 0.11 | 0.07 | 0.05 |
+| Ascon-Hash256 | 18 (e) | 0.45 | 0.29 | 0.20 | 0.12 |
+| CRC-64, any polynomial | 2 (e) | 0.08 | 0.04 | 0.03 | 0.02 |
+| PRESENT-80 CBC-MAC | 49 (e) | 1.10 | 0.73 | 0.52 | 0.33 |
+| 3DES CBC-MAC | 88 (e) | 1.58 | 1.13 | 0.83 | 0.54 |
+
+(e): our estimate, not published. None was built. What is left are kernels
+that compute much per word.
+
+**The kernels.** A log with ticks: h = SHA3-256(h, record), then
+h = SHA3-256(h), ticks − 1 times. The ticks bound how fast the log can have
+been written (the idea of Solana's proof of history, which uses SHA-256).
+
+* `ursa/tests/unit/sha3log.c`: the unit loads 32-byte records from memory,
+  four loads each, and calls the CPU after every so many records to publish
+  the hash.
+* `ursa/tests/unit/sha3events.c`: the unit has no loads. After each 8-byte
+  event it calls the CPU, which publishes the hash and returns the next event.
+
+Both agree with Python's `hashlib`, on the Verilog with random timing. The
+options are proved ones: `-fhw-fast -fhw-load-ports=1 -fhw-sched
+-fhw-chain=16`.
+
+| | cycles per hash | clock | LUTs | per record or event |
+|---|---|---|---|---|
+| sha3log | 48 | 44.3 MHz | 12,205 | 29, 62, 103, 185 cycles at L = 2, 10, 20, 40 |
+| sha3events | 48 | 59.7 MHz | 8,497 | 6 cycles, 17 bus accesses |
+
+**Speedup against the A53** (OpenSSL's assembly, 1768 cycles per hash at
+1.33 GHz: 1.33 µs), stalls and bus included. sha3log, 40 records per call, no
+publishing:
+
+| hashes per record | L=2 | L=10 | L=20 | L=40 |
+|---|---|---|---|---|
+| 1 | 0.74 | 0.52 | 0.38 | 0.25 |
+| 4 | 1.05 | 0.92 | 0.79 | 0.62 |
+| 16 | 1.18 | 1.13 | 1.08 | 0.99 |
+| 64 | 1.21 | 1.20 | 1.19 | 1.16 |
+
+* L = 20 is 450 ns at this clock. We assume 10 to 20 for a board; we found no
+  published figure for a single load through a port of the KV260.
+* Size of a call (16 hashes per record, L = 20): 1 record 0.88, 4 records
+  1.03, 10 records 1.06.
+* Publishing after every record: 0.93; every 4: 1.04; every 10: 1.06 (the
+  same).
+* The unit breaks even at about 3, 6, 10 and 17 hashes per record for
+  L = 2, 10, 20, 40, without the cost of the call. At 16 hashes it reads
+  1.6 MB/s: this is memory traffic, but not much.
+
+sha3events, a call to the CPU per event (L does not matter: 0.01 at most):
+
+| hashes per event | 1 | 4 | 6 | 10 | 16 | 64 | 256 |
+|---|---|---|---|---|---|---|---|
+| speedup | 0.38 | 0.90 | 1.06 | 1.24 | 1.37 | 1.57 | 1.63 |
+
+It breaks even at 5 to 6 hashes, 270 cycles of the unit, per call.
+
+**Where the numbers come from.** Cycles and bus accesses:
+`ursa/perf/sha3log.py cycles`, Verilator, stalls included. The bus: 150 ns per
+access (an estimate), with one read of the status after each of the four
+stores at the end of a call. The clock: `sha3log.py pnr`, the first of the
+seeds 1, 9, 5, 3, 7, 11 that routes within 12 minutes, which is seed 1 for
+both. Seed 9 routes for neither, and the others were not tried with this
+setting, so how much the clock varies is not known (below 36 MHz, no number of
+hashes per record would win). That needs nextpnr's `--router2-alt-weights`, which the
+measurements above did not use. Without it, sha3events did not route with seeds 1, 9 and
+5, nor sha3checkpoints with seed 1 (the only one tried since the wrapper
+changed).
+
+**What the loads cost besides stalls.** The clock: 44 MHz instead of 60. In
+the build with `-fhw-chain=12`, whose timing report we read, the longest path
+goes from a loop's counter through the condition of a load and the wrapper's
+stall to the clock enable of the registers. That build runs at 45.5 MHz with 72
+cycles per hash, and loses at every latency (0.84× at best).
+
+**What was rewritten for the unit.** The state of Keccak is in 25 scalar
+variables and the round constants are computed. The ordinary formulation
+(`-DORDINARY`: the state in an array, tables for constants and rotations)
+takes 212,000 cycles per hash at L = 20 instead of 48, since the array and
+the tables stay in memory: over a thousand times slower than software.
+`-fhw-unroll -fhw-narrow -fhw-inline` still leaves 178,000.
+
+**What the comparison leaves out.**
+
+* `gcc -O3` on the A53 needs at least 1776 cycles per hash (above), so the
+  assembly is the baseline. A desktop CPU (i7-9700K, 0.28 µs) is 3 to 4×
+  faster than the units.
+* The A53's crypto instructions have no SHA-3, so they don't change these
+  numbers. But who can choose the hash would take SHA-256, at 2.38 cycles per
+  byte with them (OpenSSL's `sha512-armv8.pl`): about 300 cycles for a record
+  and the hash, six times fewer than SHA-3. Both units lose to that.
+* A chain is serial, but several logs are not: four cores compute four.
+* The CPU's instructions for an upcall, beyond the bus accesses, and its cache
+  misses for the records are not counted.
+* The clock is that of an ECP5, not of the KV260's FPGA. Power is not
+  measured.
+
 ## Fewer reads of the status (2026-12-23)
 
 The board wrapper holds the CPU's read of the status while a `-fhw-fast`
