@@ -243,3 +243,54 @@ the Cuttlesim models, all with the right output. With inlining:
 So the fallback is rarely a rare path here: a function that needs the CPU
 needs it in nearly every call (a median of 16 upcalls per call by default,
 and 1 with `-fhw-fast`). It makes the function correct, not fast.
+
+## 9. The same functions, unchanged, given to Bambu (2026-12-24)
+
+The claim to test: C functions move into hardware without rewriting them and
+without breaking the program. Bambu (PandA 2026.11) is a mature open-source HLS
+compiler. How much of section 8's corpus does it take as it is, and is what it
+makes right? `ursa/perf/unchanged.py` measures; results in
+`ursa/perf/results/unchanged-2026-12-24.json`.
+
+### 9.1 Protocol (written before the measurement)
+
+**Input.** The 1573 distinct functions of section 8, one at a time, as the top
+function. Every tool gets the same source, preprocessed by our compiler.
+
+**Accepted unchanged** means: exit status 0, a netlist for the function, and a
+definition in it for every module that it instantiates.
+
+**Every reasonable chance for Bambu.** A function counts as accepted if one of
+these works. `-O2 -m64 -lm` (its libm) and a 64-bit address bus always; soft
+floating point is its default.
+
+1. The file of the function. Bambu has no CPU to call, so the other files of the
+   program (or of libcrypto) that define the functions it calls are added.
+2. If it can't take the interface (`void *`, a structure by value): a wrapper
+   that the script writes, with the pointers as 64-bit integers. The function
+   itself is unchanged. These are counted apart.
+3. If it fails otherwise: `-O1 --memory-allocation-policy=NO_BRAM`.
+4. If its C front end complains: the original source, with Bambu's own headers.
+
+Limits: 120 s and 6 GB of address space for each run.
+
+**Accepted, meaning changed.** Bambu makes whole-hardware circuits. Some of
+what it accepts means something else in a program that stays software around the
+circuit. These are not miscompilations, and are counted apart:
+
+* *dropped*: a call whose hardware does nothing. `printf`, `exit`, `abort` and
+  `assert` become modules whose effect is between `synthesis translate_off` and
+  `translate_on`: it exists in simulation only;
+* *own heap*: `malloc` and `free` work on a pool inside of the circuit;
+* *own globals*: a global variable that the function reads and other code
+  writes, or the reverse. The circuit has a copy, with the initial value
+  of the C source. Someone has to write the code that keeps the two equal.
+
+**Right or wrong.** The programs' own calls are the test. The program runs as
+Bambu's testbench (`--simulate`, Verilator, `--tb-memory-mapping=SHARED`), and
+the calls of the function go to the circuit. Around each call, up to a limit,
+the harness saves the program's memory, calls the C function, saves what it did,
+restores, calls the circuit, and compares the result and all of that memory.
+The same harness runs Ursa Major's units.
+
+**Refused** functions are classified by the reason.
