@@ -23,7 +23,7 @@ Local Open Scope Z_scope.
 
 Definition no_narrow (opts: options) : options :=
   mkoptions (o_depth opts) (o_branches opts) (o_memport opts) (o_lports opts) (o_fports opts)
-            false (o_sports opts) (o_partition opts) (o_hwinline opts) (o_ext opts).
+            false (o_sports opts) (o_partition opts) (o_hwinline opts) (o_ext opts) (o_erase opts).
 
 (** * Values *)
 
@@ -228,7 +228,7 @@ Proof.
       intros (A2 & X2 & K2). cbn [fst snd] in A2, X2, K2. subst x2 k2.
       split; [|split]; cbn [fst snd]; auto. constructor; auto. rewrite map_app; auto.
   - apply (F env _ l).
-  - apply (F env _ nil).
+  - apply (F _ _ nil).
 Qed.
 
 Lemma block_arel fuel key n:

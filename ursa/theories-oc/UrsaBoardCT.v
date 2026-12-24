@@ -140,6 +140,12 @@ Proof.
   constructor; [|assumption..]. exists e1, e2. split; [constructor; [constructor|..]; assumption|]. split; [constructor; [constructor|..]; assumption | exact PB].
 Qed.
 
+Lemma ongoing_fsm d c pub s1 s2: ongoing d no_upcalls c pub s1 s2 -> r_fsm (s_r _ s1) = r_fsm (s_r _ s2).
+Proof.
+  intros [[(e1 & e2 & X & Z & _) _ _ _]|S]; [|exact (sr_fsm _ _ (sm_regs _ _ _ _ _ S))].
+  rewrite (id_fsm _ _ (ab_idle _ _ _ X)), (id_fsm _ _ (ab_idle _ _ _ Z)). reflexivity.
+Qed.
+
 (** ** One board *)
 
 Section BOARD.
@@ -502,10 +508,21 @@ Definition sound (hold: Z) (Y: system) : Prop :=
   (forall h, reached hold Y h -> backed (y_base Y) (y_designs Y) (y_asm Y) (y_lib Y) (y_prog Y) (y_pi Y) h) /\
   (forall kd f, In (kd, f) (y_designs Y) -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true).
 
-Theorem boards_secret_free hold Y1 Y2: sound hold Y1 -> sound hold Y2 -> secret_free hold Y1 Y2.
+(** Two units that have just got START are at the beginning of [ongoing]. *)
+Lemma started_ongoing hold Y1 Y2:
+  (forall h, reached hold Y1 h -> backed (y_base Y1) (y_designs Y1) (y_asm Y1) (y_lib Y1) (y_prog Y1) (y_pi Y1) h) ->
+  (forall kd f, In (kd, f) (y_designs Y1) -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
+  (forall h, reached hold Y2 h -> backed (y_base Y2) (y_designs Y2) (y_asm Y2) (y_lib Y2) (y_prog Y2) (y_pi Y2) h) ->
+  (forall kd f, In (kd, f) (y_designs Y2) -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
+  forall u1 u2 kd f1 f2 c pub, dunit_of (y_designs Y1) u1 = Some (kd, f1) -> dunit_of (y_designs Y2) u2 = Some (kd, f2) ->
+  forall h1 h2, just_started hold Y1 u1 h1 -> just_started hold Y2 u2 h2 ->
+  (forall r, In r pub -> holds_reg Y1 u1 h1 r = holds_reg Y2 u2 h2 r) ->
+  exists w1 w2, at_work hold Y1 u1 kd h1 w1 /\ at_work hold Y2 u2 kd h2 w2 /\
+    (forall pm1 pm2, ongoing kd no_upcalls c pub (with_mem kd w1 pm1) (with_mem kd w2 pm2)) /\
+    (forall pm, stB kd (s_u _ (with_mem kd w1 pm)) KRcmd <> cmd_none /\ exists e, port_rel kd (s_u _ (with_mem kd w1 pm)) e) /\
+    (forall pm, stB kd (s_u _ (with_mem kd w2 pm)) KRcmd <> cmd_none /\ exists e, port_rel kd (s_u _ (with_mem kd w2 pm)) e).
 Proof.
-  intros [K1 O1] [K2 O2] u1 u2 kd f1 f2 pub D1 D2 (y & c & CK & NC & SO) h1 h2 S1 S2 PB cs1 h1' cs2 h2' W1 W2.
-  pose proof (check_no_upcalls _ _ _ _ CK NC) as OK. destruct (O1 _ _ (in_designs _ _ _ _ D1)) as (BO & RO & NF).
+  intros K1 O1 K2 O2 u1 u2 kd f1 f2 c pub D1 D2 h1 h2 S1 S2 PB.
   destruct (started_work hold Y1 K1 O1 u1 kd f1 h1 D1 S1) as (w1 & e1 & A1 & B1).
   destruct (started_work hold Y2 K2 O2 u2 kd f2 h2 D2 S2) as (w2 & e2 & A2 & B2).
   assert (ON: forall pm1 pm2, ongoing kd no_upcalls c pub (with_mem kd w1 pm1) (with_mem kd w2 pm2)).
@@ -517,7 +534,19 @@ Proof.
     { intros u e P. destruct (kd_mapped kd (KRpseudo r)) eqn:MP; [symmetry; exact (stB_regs kd u e _ P MP)|].
       unfold regs_of. destruct (kmap kd (KRpseudo r)) as [i|] eqn:KM; [|reflexivity]. rewrite (kmap_is_mapped _ _ _ KM) in MP. discriminate. }
     rewrite (M _ _ P1), (M _ _ P2). destruct (kd_mapped kd (KRpseudo r)); [exact PB | reflexivity]. }
-  clear S1 S2 PB B1 B2 e1 e2 CK. intros n. revert cs1 cs2 h1 h2 w1 w2 W1 W2 A1 A2 ON.
+  assert (CM: forall w e, (forall pm, let S := with_mem kd w pm in at_begin kd S e /\ c_waiting (s_c _ S) = false /\ c_reading (s_c _ S) = false) ->
+            forall pm, stB kd (s_u _ (with_mem kd w pm)) KRcmd <> cmd_none /\ exists e, port_rel kd (s_u _ (with_mem kd w pm)) e).
+  { intros w e H pm. destruct (H pm) as (AB & _). split; [|exists e; exact (ab_port _ _ _ AB)].
+    rewrite (stB_regs kd _ e KRcmd (ab_port _ _ _ AB) eq_refl), (proj1 (ab_fresh _ _ _ AB)). discriminate. }
+  exists w1, w2. split; [exact A1|]. split; [exact A2|]. split; [exact ON|]. split; [exact (CM w1 e1 B1) | exact (CM w2 e2 B2)].
+Qed.
+
+Theorem boards_secret_free hold Y1 Y2: sound hold Y1 -> sound hold Y2 -> secret_free hold Y1 Y2.
+Proof.
+  intros [K1 O1] [K2 O2] u1 u2 kd f1 f2 pub D1 D2 (y & c & CK & NC & SO) h1 h2 S1 S2 PB cs1 h1' cs2 h2' W1 W2.
+  pose proof (check_no_upcalls _ _ _ _ CK NC) as OK. destruct (O1 _ _ (in_designs _ _ _ _ D1)) as (BO & RO & NF).
+  destruct (started_ongoing hold Y1 Y2 K1 O1 K2 O2 u1 u2 kd f1 f2 c pub D1 D2 h1 h2 S1 S2 PB) as (w1 & w2 & A1 & A2 & ON & _ & _).
+  clear S1 S2 PB CK. intros n. revert cs1 cs2 h1 h2 w1 w2 W1 W2 A1 A2 ON.
   induction n as [|n IH]; intros [|c1 cs1] [|c2 cs2] h1 h2 w1 w2 W1 W2 A1 A2 ON x1 i1 x2 i2 N1 N2 T; try discriminate;
     destruct (next_cycle hold Y1 K1 O1 u1 kd f1 _ _ _ _ _ D1 W1 A1) as (pm1 & g1 & g1' & G1 & _ & W1' & E1 & X1);
     destruct (next_cycle hold Y2 K2 O2 u2 kd f2 _ _ _ _ _ D2 W2 A2) as (pm2 & g2 & g2' & G2 & _ & W2' & E2 & X2);
@@ -525,8 +554,7 @@ Proof.
   - cbn in N1, N2. injection N1 as ->. injection N2 as ->. cbn [fst] in *. congruence.
   - cbn [nth_error] in N1, N2. destruct c1 as [y1 j1], c2 as [y2 j2]. cbn [fst snd] in *.
     destruct (T O y1 j1 y2 j2 ltac:(lia) eq_refl eq_refl) as [T0 ND].
-    assert (FF: r_fsm (s_r _ (with_mem kd w1 pm1)) = r_fsm (s_r _ (with_mem kd w2 pm2))).
-    { destruct (ON pm1 pm2) as [[(e1 & e2 & X & Z & _) _ _ _]|S]; [rewrite (id_fsm _ _ (ab_idle _ _ _ X)), (id_fsm _ _ (ab_idle _ _ _ Z)); reflexivity | exact (sr_fsm _ _ (sm_regs _ _ _ _ _ S))]. }
+    pose proof (ongoing_fsm kd c pub _ _ (ON pm1 pm2)) as FF.
     destruct (X1 (fun F => proj1 (ongoing_own kd c pub _ _ (ON pm1 pm2) F))) as [P1 [D|(w1' & A1' & Q1)]]; [contradiction|].
     destruct (X2 (fun F => proj2 (ongoing_own kd c pub _ _ (ON pm1 pm2) (eq_trans FF F)))) as [P2 [D|(w2' & A2' & Q2)]]; [exfalso; apply ND; rewrite E1, SE, <- E2; exact D|].
     pose proof (ongoing_step kd no_upcalls c pub OK SO BO RO NF hold true j1 j2 _ _ (ON pm1 pm2) T0 P1 P2) as ON'.

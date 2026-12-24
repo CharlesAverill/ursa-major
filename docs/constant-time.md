@@ -4,7 +4,8 @@ A unit is a circuit with its own state machine: it has no cache, no branch
 predictor and no other program on it. How long it runs, and where it reads
 and writes memory, is decided by its design alone. This can be checked for
 each design. `-fhw-constant-time` does it; a checker proved sound in Rocq
-decides, on the design that is made into the netlist.
+decides, on the design that is made into the netlist. Against whom this
+helps, and what else is needed: [threat-model.md](threat-model.md).
 
 No pass of the compiler is involved. Simulations do not preserve properties
 of two runs, so nothing is claimed about the C code, or about how constant
@@ -44,9 +45,12 @@ of the upcalls, and list `pub` of public registers with
 | `ct_sound` | for a unit that never asks the CPU (`no_cpu`), without any assumption on software |
 | `ct_calls` | after the same calls from reset, and with calls within calls, the next call with equal public inputs leaks the same. `status` and `pc` are no assumption any more, nor are leftovers |
 | `ct_wrapper` (`UrsaCTPort.v`) | the unit with its bus port, in its wrapper, from START or RESUME to its next stop for the CPU: if the bus has the same timing in both runs, its wires are the same in every clock cycle, but for data |
+| `ct_start` (`UrsaCTStart.v`) | the same from START, without any assumption on what earlier calls have left in the unit and the wrapper, `status` and `pc` included |
+| **`ursa_board_ct`** (`UrsaBoardCT.v`) | the same in a run of the compiled program, next to its correctness (below) |
+| `ursa_board_erase` (`UrsaBoardErase.v`) | with `-fhw-erase`, also: at DONE all registers that can be read are the same, but for `ret` |
 
-None of them uses axioms, except that `ct_wrapper` uses functional
-extensionality.
+The first four use no axioms, `ct_wrapper` and `ct_start` only functional
+extensionality. The last two use the axioms of `ursa_board`.
 
 ### Upcalls
 
@@ -110,6 +114,36 @@ on secrets. The answers to reads of `ret` and of other registers do.
 It covers the clock cycles from START or RESUME to the next stop for the CPU.
 The writes of the CPU in between are not in it. The designs have to pass
 `bus_ok`, `reqs_ok` and `no_fpu` (no floating point); the tool checks this.
+
+### In the program
+
+`ursa_board` says that the compiled program, next to the wrappers of its
+units and one flat memory (`board`), does what its source does.
+`ursa_board_ct` says that and, of the same system under the same strategy,
+`secret_free`:
+
+- Take two runs, up to a point where a unit has just got START, and on from
+  there. The unit is of an accepted design, and never stops for the CPU.
+- Its public registers are the same in both. Nothing is asked of the runs
+  before (other inputs, other calls, with other secrets, or none), of the
+  other registers, or of the memories.
+- As long as the bus has the same timing, and the CPU asks for the status in
+  the same clock cycles of the wrapper (`same_bus`), what is seen of each
+  cycle is the same (`seen`), up to the one in which the CPU gets DONE. So
+  it gets DONE in the same cycle.
+
+`ursa_boards_ct` is the same for two programs, or one compiled in two ways.
+
+Two things that `ct_wrapper` assumes are proved here. The CPU only reads the
+status while the unit works, and writes nothing (`works_on`): this comes from
+the invariants of `ursa_board`. And leftovers have no effect: the first cycle
+after START writes constants to `pc`, `status` and `cmd`, makes no request
+and does not depend on what was there. The tool checks this of the design
+(`start_ok`).
+
+That the CPU asks in the same cycles stays an assumption. The board's CPU has
+no clock; how long the stub's few instructions take between two reads is not
+in the model.
 
 ## Two results
 
@@ -247,8 +281,10 @@ nothing that matters:
   the same too.
 - **Registers on the port.** Software that can access the unit's bus window
   can read `ret`, `pc` and the registers of `kd_port`, with what a call has
-  left in them. Nothing is erased after a call. Access has to be restricted,
-  by the MMU or on the bus.
+  left in them. With `-fhw-erase` the last cycle of a call writes 0 to all
+  registers of the function, and only `ret` is left (`nothing_left`); the
+  verdict then says so (`erase_ok`). During a call, and for `ret`, access has
+  to be restricted, by the MMU or on the bus.
 - **Physical observation**: power, electromagnetic emission, temperature,
   glitches within a clock cycle, and faults.
 - **Below the netlist**: the Verilog printer, synthesis, and place and route
