@@ -41,12 +41,13 @@ DEFAULT = {"monocypher": MONO, "bearssl": BEAR, "kyber": KYB, "kyber-old": KYB, 
 
 # ---- Monocypher
 m = group("monocypher", "src/monocypher.c", "-fstruct-passing")
+CC = "a pointer to a constant, in a global that is not const"
 m("mono/verify16", "crypto_verify16", "a,b", "crypto_verify16(B0,B1)")
 m("mono/verify32", "crypto_verify32", "a,b", "crypto_verify32(B0,B1)")
 m("mono/verify64", "crypto_verify64", "a,b", "crypto_verify64(B0,B1)")
 m("mono/wipe", "crypto_wipe", "secret,size", "crypto_wipe(B0,100)")
-m("mono/chacha20_h", "crypto_chacha20_h", "out,key,in", "crypto_chacha20_h(B0,B1,B2)")
-m("mono/chacha20_djb", "crypto_chacha20_djb", "cipher_text,plain_text,text_size,key,nonce,ctr", "crypto_chacha20_djb(B0,B1,150,B2,B3,1)")
+m("mono/chacha20_h", "crypto_chacha20_h", "out,key,in", "crypto_chacha20_h(B0,B1,B2)", mem=CC, decl="&chacha20_constant")
+m("mono/chacha20_djb", "crypto_chacha20_djb", "cipher_text,plain_text,text_size,key,nonce,ctr", "crypto_chacha20_djb(B0,B1,150,B2,B3,1)", mem=CC, decl="&chacha20_constant")
 m("mono/poly1305", "crypto_poly1305", "mac,message,message_size,key", "crypto_poly1305(B0,B1,100,B2)")
 m("mono/blake2b", "crypto_blake2b", "hash,hash_size,msg,msg_size", "crypto_blake2b(B0,64,B1,200)")
 m("mono/fe_cswap", "fe_cswap", "f,g", "fe_cswap((i32*)B0,(i32*)B1,R64()&1)")

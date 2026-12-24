@@ -20,7 +20,7 @@ type spec = {
   calls: bool            (* a unit that can stop for the CPU is allowed *)
 }
 
-(* X, X+K or X+K..L *)
+(* X, X+K or X+K..L, where X is a parameter, or &G for a global *)
 let parse_mem s =
   let num x = match int_of_string_opt x with Some n when n >= 0 -> n | _ -> fail (Printf.sprintf "-constant-time: bad offset in mem=%s" s) in
   match String.index_opt s '+' with
@@ -241,8 +241,9 @@ let message params upcall_name (y: K.policy) (d: K.kdesign) (e: K.why) =
 
 (* [params], [names]: the registers and the names of the parameters;
    [bases]: the registers that the CPU sets to addresses of the stack frame
-   and of globals before START; [services]: the upcalls (PrintKIR.service). *)
-let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~services (sp: spec) =
+   and of globals before START; [globals]: of these, those of globals, with
+   the name and the offset; [services]: the upcalls (PrintKIR.service). *)
+let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~globals ~services (sp: spec) =
   if not (K.no_fpu d) then fail (Printf.sprintf "%s: constant time: the unit has floating-point operations" sp.fn);
   if not (K.bus_ok d && K.reqs_ok d) then fail (Printf.sprintf "%s: constant time: the design cannot have a bus port" sp.fn);
   let rec index k x = function [] -> None | y :: l -> if x = y then Some k else index (k + 1) x l in
@@ -265,10 +266,16 @@ let check (d: K.kdesign) ~(pos: int -> K.positive) ~params ~names ~bases ~servic
     | _ -> fail (Printf.sprintf "%s: constant time: bad service in the .kir" sp.fn) in
   let y0 = { K.y_svcs = List.map service services; y_keep = sp.keep; y_loads = [] } in
   let pub = List.map pos (List.map reg sp.public @ bases) in
-  let mem = List.map (fun (x, a, b) -> let r = reg x in (Option.get (index 0 r params), a, b)) sp.mem in
+  let places = params @ List.map (fun (_, r, _) -> r) globals in
+  let mem = List.concat_map (fun (x, a, b) ->
+      if x <> "" && x.[0] = '&' then
+        match List.filter (fun (g, _, _) -> "&" ^ g = x) globals with
+        | [] -> fail (Printf.sprintf "%s: constant time: the unit gets no address %s" sp.fn x)
+        | l -> List.map (fun (_, r, o) -> (Option.get (index 0 r places), a - o, b - o)) l
+      else [(Option.get (index 0 (reg x) places), a, b)]) sp.mem in
   let declared = if mem = [] then nothing else
     fun (x, o) -> List.exists (fun (q, a, b) -> q = x && Z.leq (Z.of_int a) o && Z.leq o (Z.of_int b)) mem in
-  let (c, loads) = certificate d y0 pub (List.map pos params) declared in
+  let (c, loads) = certificate d y0 pub (List.map pos places) declared in
   let y = { y0 with K.y_loads = loads } in
   if mem <> [] && loads = [] then fail (Printf.sprintf "%s: constant time: no load is of the declared memory" sp.fn);
   let assuming = if loads = [] then "" else

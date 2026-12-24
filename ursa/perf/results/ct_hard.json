@@ -14,6 +14,22 @@
   ],
   "verdict": "accepted (197 states)"
  },
+ "mlkem-dec": {
+  "calls": 3,
+  "cycles": 71677,
+  "exit": 0,
+  "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000",
+  "loads": 21116,
+  "stores": 14752,
+  "unit": "pqcrystals_kyber768_ref_indcpa_dec",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right",
+   "right"
+  ],
+  "verdict": "accepted (199 states)"
+ },
  "x25519-bear": {
   "calls": 3,
   "cycles": 855075,
@@ -31,8 +47,19 @@
   "verdict": "accepted (1755 states)"
  },
  "x25519-mono": {
+  "calls": 3,
+  "cycles": 274141,
+  "exit": 0,
   "flags": "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched LIBC -Dvolatile= -fhw-inline-size=1000000",
+  "loads": 87538,
+  "stores": 60500,
   "unit": "crypto_x25519",
+  "upcalls": 0,
+  "vectors": [
+   "right",
+   "right",
+   "right"
+  ],
   "verdict": "accepted (3922 states)"
  }
 }
