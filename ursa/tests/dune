@@ -158,6 +158,8 @@
   difftest.sh
   run-unit.sh
   run-multi.sh
+  run-ct.sh
+  (glob_files ct/*)
   run-fuzz.sh
   (glob_files unit/*.c)
   (glob_files multi/*.c)

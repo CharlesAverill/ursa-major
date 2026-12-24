@@ -15,9 +15,24 @@ default build). The theorems are the ones of x86-64, with the same text:
 
 ## What they are about
 
-The compiler of the theorems is the one in CompCertOC, on AArch64. **It is
-not extracted yet.** The compiler that `dune build @aarch64` installs is the
-same passes on plain CompCert 3.18, and the theorems are not about it.
+The compiler of the theorems is the one in CompCertOC, on AArch64.
+`dune build @aarch64` extracts it, in the work tree of the proof
+(`ursa/build/build-ccomp-oc.sh`), and installs it as `dist-aarch64`, with
+`ursa-hwgen` and its constant-time check. `dune build @test-aarch64` runs the
+unit tests, the constant-time tests and the fuzzer's smoke test with it, under
+QEMU. No board has run it.
+
+Until 2026-12-24 `dist-aarch64` was the same passes on plain CompCert. Two
+things are lost, as in the default compiler:
+
+* **Small results of foreign code.** CompCert extends the result of a call
+  that returns a `char`, a `short` or a `_Bool`, because other compilers leave
+  the upper bits of the register undefined. CompCertOC doesn't. So
+  `signed char f(int x) { return x; }`, compiled by GCC and called with 300
+  from code compiled by Ursa Major, gives 300 and not 44. Declare such a
+  function to return `int`, and cast. Between functions compiled by Ursa Major
+  nothing changes.
+* The pass that removes unused static globals.
 
 The CPU is CompCert's: one instruction after the other, on a memory where
 every load sees the last store. Arm's weak memory order, the attributes of
@@ -44,7 +59,9 @@ and nothing else.
    `sym+ofs` right, and that the symbol is within 4 GB. That is trusted. A
    scaled load also needs an aligned low part, which neither semantics
    checks. The compiler uses that mode only for symbols that
-   `symbol_is_aligned` accepts.
+   `symbol_is_aligned` accepts. The compiler never computes the two parts:
+   it prints `adrp x, sym+ofs` and `#:lo12:sym+ofs`, and the extracted code
+   has no reference to either function.
 2. **Return** (`Pret`). In CompCert it is a jump to the register, and the
    program ends when the PC is null. Here a module can be called by code
    outside it, so the semantics must say when it returns to that code: when
@@ -101,7 +118,8 @@ extension, which they need, `Asmselfsim.v` has it.
 
 ## Next
 
-1. Extract the compiler for AArch64 from CompCertOC, as
-   `build-ccomp-oc.sh` does for x86-64, and run the tests with it. Then the
-   theorems are about the compiler that is used.
-2. RV64: the same steps. CompCert's `riscV` has no counterpart here.
+1. Results of foreign code (above): make the calling convention for C
+   (`wt_c`) say that a result has the range of its type, and not only its
+   register type. Then `Cshmgen.v` can extend it again, on both CPUs.
+2. RV64, by the same steps.
+3. Barriers: say which ones the MMIO functions of a board need.

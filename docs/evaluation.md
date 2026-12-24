@@ -28,12 +28,10 @@ Two precise points:
   designed to show that progression (§6), so it is informative also where
   the hypothesis fails.
 
-**The evaluation and the theorems are about different compilers.** The boards
-below have ARM or RISC-V cores. The end-to-end theorems are for x86-64 and
-AArch64, but the compiler that is installed for AArch64 is not yet the one
-that they are about ([arm.md](arm.md)). So what is measured on a board, or
-estimated for one, says something about the generated circuits and their
-interface, and nothing about a verified system.
+**What the theorems say about these boards.** The boards below have ARM or
+RISC-V cores. The end-to-end theorems are for x86-64 and AArch64, and the
+compiler for AArch64 is extracted from the proof ([arm.md](arm.md)). The
+theorems don't cover a board's bus and memory order, nor RISC-V.
 
 ## 2. Boards
 

@@ -96,9 +96,8 @@ A reviewer will say these, so the paper should say them first.
   programs (counted below).
 - **A verified system on a board.** The CPU is CompCert's assembly
   semantics. The bus, the memory system, the FPU and the Verilog printer are
-  trusted. The boards have ARM or RISC-V cores: the theorems cover AArch64,
-  but the compiler that is installed for it is not yet the one that they are
-  about ([arm.md](arm.md)). For RISC-V there is no end-to-end theorem.
+  trusted. The boards have ARM or RISC-V cores. The theorems cover AArch64,
+  without its memory order ([arm.md](arm.md)), and not RISC-V.
 - **Overlap, on-chip memory or pipelines.** While a unit runs, the CPU only
   polls. No verified unit has a memory of its own, or a pipeline.
 
@@ -125,7 +124,7 @@ timing must not depend on secrets, and not speed.
 | What does an HLS compiler do with a call to `printf`? | It refuses the program. Here the CPU does the call. All 1573 functions of the corpus compile; Vericert takes 118, though most of what it refuses is addresses and operations, not calls |
 | Isn't constant-time hardware known? | Yes: Iodine and Xenon check a similar property on Verilog, an HLS compiler of 2018 enforces one, and Parfait and Granite prove one for a processor with its program ([related-work.md](related-work.md)). New, as far as we found, is a proved checker on the output of a proved compiler, for a circuit that is proved correct against the same C |
 | Is it fast? | Mostly not. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 1.6×, also when it calls the CPU between long computations, and by 1.2× when it loads its data. Units that stream a buffer lose. Bambu's circuit for the chain is 2.3× faster than ours ([performance.md](performance.md)) |
-| Which CPUs? | x86-64 and AArch64. We ported CompCert's AArch64 back end to CompCertOC's open simulations, and all the theorems hold for both, `ursa_board_ct` included ([arm.md](arm.md)). The default compiler, for x86-64, is extracted from the proof. The one that is installed for AArch64 is not yet. RV64 is supported without an end-to-end theorem |
+| Which CPUs? | x86-64 and AArch64. We ported CompCert's AArch64 back end to CompCertOC's open simulations, and all the theorems hold for both, `ursa_board_ct` included ([arm.md](arm.md)). Both compilers are extracted from the proof. RV64 is supported without an end-to-end theorem |
 
 Other uses of the same theorems, none of them built: running a function in
 both software and hardware and comparing, where a difference means a fault and

@@ -96,9 +96,8 @@ how a call, its arguments and its return look there. x86-64 and AArch64 are
 instances (`ursa/arch/<cpu>/UrsaCpuName.v`, [arm.md](arm.md)). The other
 theorems of this section, with the bus port, the wrappers and constant time,
 are proved for both too (`dune build` for x86-64, `dune build @aarch64-proof`).
-The default compiler is extracted from the proof for x86-64. **The compiler
-that `dune build @aarch64` installs is not yet the one of the theorems**: it is
-the same passes on plain CompCert.
+Both compilers, the default one and the one of `dune build @aarch64`, are
+extracted from the proof.
 
 The sections below are about how these are proved, for each of the two
 compilers first (`ursa_correct`, `ursa_fast_correct`, and so on).
@@ -195,9 +194,8 @@ by an operator through which a verified compiler for the CPU side lifts
 
 **The build on plain CompCert.** A second `ccomp` (`dist-3.18`) is built
 from plain CompCert 3.18 (`compcert/`) and the same Ursa Major sources
-(`ursa/theories`). It is there for CPUs other than x86-64, which
-CompCertOC does not support. That
-copy contains an earlier, self-contained port of CompCertO's framework
+(`ursa/theories`). It is there for RV64, for which we have no back end on
+CompCertOC. That copy contains an earlier, self-contained port of CompCertO's framework
 (`LanguageInterface.v`, `OpenSmallstep.v`, `OpenLinking.v`,
 `RTLopen.v`) and checks Layers 1–3 at the RTL level against it
 (`ursa_split_koika_correct`). See §3.5 for what this means for the
@@ -727,23 +725,23 @@ holds because `tp` passes Allocation.
   (`Unusedglob`, which removes unreferenced static globals) and does not
   normalize the small-integer results of calls to code compiled by other
   compilers.
-* **The other build.** `dist-3.18` is plain CompCert 3.18 with the same
-  Ursa Major passes (`ursa/theories`), for AArch64 and RV64. The
-  end-to-end theorems are not about it; what is proved there is the split
+* **AArch64.** `dune build @aarch64` builds `dist-aarch64` in the same way,
+  from CompCertOC configured for AArch64 ([arm.md](arm.md)).
+  `dune build @test-aarch64` tests it under QEMU.
+* **The other build.** Plain CompCert 3.18 with the same Ursa Major passes
+  (`ursa/theories`) is used for RV64 (`dist-riscv64`), and for x86-64 as
+  `dist-3.18`. The end-to-end theorems are not about it; what is proved there is the split
   at the RTL level (`ursa_split_koika_correct`).
-* **AArch64 and RISC-V** (`dune build @aarch64 @riscv64`; `dist-aarch64`,
-  `dist-riscv64`). The part of the
+* **RISC-V** (`dune build @riscv64`). The part of the
   passes that depends on the CPU is `ursa/arch/<cpu>/HWArch.v`: the
   hardware meaning of its operations, conditions and addressing modes.
   `ursa/arch/<cpu>/HWArchproof.v` proves that they agree with CompCert's
-  `Op.v`, and `ursa_split_koika_correct` holds for both CPUs: the split
+  `Op.v`, and `ursa_split_koika_correct` holds for each CPU: the split
   at the RTL level, down to the Kôika circuits, for the default units. On
   RISC-V it assumes `Archi.ptr64 = true`, since CompCert treats RV32 and
-  RV64 in one development. For these two builds nothing more is
-  proved: not the step from RTL to assembly, nor `-fhw-fast`. The evidence
-  there is testing ([fuzzing.md](fuzzing.md)). For AArch64, both are proved
-  on CompCertOC ([arm.md](arm.md)), from which this compiler is not extracted
-  yet.
+  RV64 in one development. For RISC-V nothing more is proved:
+  not the step from RTL to assembly, nor `-fhw-fast`. The evidence there is
+  testing ([fuzzing.md](fuzzing.md)).
 * **`realizes`** (§2b.2): a tick of a circuit is specified only in
   memories where `base` keeps valid pointers non-null and distinct. This
   holds in every run whose allocations are apart (`UrsaLayout.v`).

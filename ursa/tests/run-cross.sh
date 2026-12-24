@@ -1,5 +1,6 @@
 #!/bin/sh
-# The unit tests, the multi-file test and the fuzzing smoke test with a
+# The unit tests, the multi-file test, for AArch64 the constant-time tests,
+# and the fuzzing smoke test with a
 # cross compiler (dune build @test-aarch64, @test-riscv64).  The programs
 # run under QEMU's user emulation, which has to be registered with the
 # kernel (Debian/Ubuntu: qemu-user-static or qemu-user-binfmt).
@@ -26,5 +27,7 @@ fi
 status=0
 sh ./run-unit.sh || status=1
 sh ./run-multi.sh || status=1
+# Constant time: the verdicts are for the units of one CPU's compiler.
+[ "$cpu" != aarch64 ] || sh ./run-ct.sh || status=1
 sh ./run-fuzz.sh --smoke || status=1
 exit $status

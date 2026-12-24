@@ -19,7 +19,7 @@ The hardware is the generated netlists with their bus ports.
 [UrsaBoard.v](ursa/theories-oc/UrsaBoard.v) adds the wrappers that connect them to memory.
 [UrsaBoardCT.v](ursa/theories-oc/UrsaBoardCT.v) adds timing: next to that memory, a call to a checked circuit looks the same on the bus for any secrets.
 They are for sequential one-file programs on x86-64 and AArch64, built atop CompCertOC, on CompCert 3.18.
-The default compiler is the one of the x86-64 theorems. For AArch64, the installed compiler is not yet the one of the theorems ([arm.md](docs/arm.md)).
+For both, the compiler that is installed is extracted from the proof. [arm.md](docs/arm.md) says what differs on AArch64.
 The bus, the memory and the FPU behind it, and the Verilog printer are trusted.
 [UrsaTheorem.v](ursa/theories-oc/UrsaTheorem.v) contains the theorems for open programs and linked files.
 [models.md](docs/models.md) describes the system that the theorems are about.
@@ -101,7 +101,7 @@ Currently-verified optimizations:
 ## Layout
 
 - [ursa/theories-oc](ursa/theories-oc/) - compiler passes and proofs
-- [ursa/theories](ursa/theories/) - the same passes for plain CompCert, the compiler that is installed for AArch64 and RV64 (no end-to-end theorem)
+- [ursa/theories](ursa/theories/) - the same passes for plain CompCert, the compiler for RV64 (no end-to-end theorem)
 - [ursa/arch](ursa/arch/) - what the passes need to know about each CPU: x86-64, AArch64, and RV64
 - [ursa/hwgen](ursa/hwgen/) - simulator and Verilog generation
 - [ursa/tests](ursa/tests/) - unit tests and fuzzer
