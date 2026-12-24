@@ -32,6 +32,8 @@ let unit_id_of (name: string) : int =
 
 (* -fno-hardware-verilog: generate only the simulation model (faster). *)
 let option_no_verilog = ref false
+(* -fhw-constant-time=SPEC: passed on to ursa-hwgen (ursa/hwgen/ct.ml) *)
+let option_hw_constant_time : string list ref = ref []
 
 (* -fhw-fast, -fhw-chain=N, -fno-hw-memport: the unverified fast
    translation (HWFast.v): chaining of up to depth N per cycle, memory

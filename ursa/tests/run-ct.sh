@@ -1,0 +1,73 @@
+#!/bin/sh
+# Constant time: the verdicts of ccomp -fhw-constant-time (ursa-hwgen
+# -constant-time, ursa/hwgen/ct.ml) on units that should pass, or not; and
+# runs of the models with random secrets (ct/sample.py).
+for v in CCOMP STDLIB URSA_HWGEN; do
+  eval "p=\${$v:-}"
+  case "$p" in ""|/*) ;; *) eval "$v=\$(cd \"\$(dirname \"\$p\")\" && pwd)/\$(basename \"\$p\")"; export $v ;; esac
+done
+set -u
+here=$(cd "$(dirname "$0")" && pwd)
+CCOMP=${CCOMP:-ccomp}
+work=$(mktemp -d "${TMPDIR:-/tmp}/ursa-ct.XXXXXX")
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+status=0
+
+# expect VERDICT FILE SPEC FLAGS...: VERDICT is a part of the message
+expect() {
+  want=$1; file=$2; spec=$3; shift 3
+  out=$("$CCOMP" ${STDLIB:+-stdlib "$STDLIB"} -S -fno-hardware-verilog "$@" "-fhw-constant-time=$spec" "$here/$file" -o out.s 2>&1); rc=$?
+  # a rejected unit is built without the check, for [sample]
+  [ $rc = 0 ] || "$CCOMP" ${STDLIB:+-stdlib "$STDLIB"} -S -fno-hardware-verilog "$@" "$here/$file" -o out.s
+  got=$(echo "$out" | grep "constant time:" | sed 's/.*constant time: //')
+  case "$want" in accepted*) ok=0 ;; *) ok=1 ;; esac
+  case "$got" in
+    *"$want"*) if [ $((rc != 0)) = $ok ]; then echo "PASS $file $* [$spec]: $got"; return; fi ;;
+  esac
+  echo "FAIL $file $* [$spec]: expected $want, got $got (exit $rc)"; status=1
+}
+# sample WANT FILE FUNC VALUES...: after an [expect] with the same flags
+sample() {
+  want=$1; file=$2; shift 2
+  got=$(python3 "$here/ct/sample.py" "$(basename "$file" .c)" "$@" 2>&1 | tail -1)
+  case "$got" in *", $want trace(s)"*) ;; *)
+    if [ "$want" = many ] && ! echo "$got" | grep -q ", 1 trace(s)" && echo "$got" | grep -q "trace(s)"; then :
+    else echo "FAIL $file: expected $want trace(s): $got"; status=1; return; fi ;;
+  esac
+  echo "PASS   $got"
+}
+
+# SHA-3: the message is secret; the number of hashes and the pointer are not.
+sha3="-fhw-fast -fhw-load-ports=1 -fhw-sched -fhw-chain=16"
+expect accepted unit/sha3chain.c sha3_chain:public=5,6 $sha3
+sample 1 sha3chain.c sha3_chain s s s s 3 p
+expect accepted unit/sha3chain.c sha3_chain:public=5,6 $sha3 -DTABLE
+expect "depends on a secret" unit/sha3chain.c sha3_chain:public=6 $sha3
+expect "stopped for the CPU" unit/sha3checkpoints.c sha3_chain:public=5,6,7 $sha3
+expect "accepted up to" unit/sha3checkpoints.c sha3_chain:public=5,6,7:upto-cpu $sha3
+# Without branches on secrets.
+expect accepted ct/select.c power:public=3 -fhw-fast
+expect accepted ct/select.c power:public=3
+expect accepted ct/cswap.c cswap:public=1,2,3 -fhw-fast
+sample 1 cswap.c cswap p p 9 s
+expect "address of a load" ct/cswap.c cswap:public=1,3 -fhw-fast
+# A branch that CompCert makes a conditional move.
+expect accepted ct/power.c power:public=3 -fhw-fast
+sample 1 power.c power s s 64
+# One that it keeps: each side takes its own time.
+expect "next state depends on a secret" ct/branch.c branch:public=3
+expect "depends on a secret" ct/branch.c branch:public=3 -fhw-fast
+sample many branch.c branch s s 64
+# One of which the unit computes both sides in a cycle.
+expect "depends on a secret" ct/gf.c gfmul:public=3
+expect "depends on a secret" ct/gf.c gfmul:public=3 -fhw-fast
+sample many gf.c gfmul s s 64
+expect accepted ct/gf.c gfmul:public=3 -fhw-fast -fhw-branches=1
+sample 1 gf.c gfmul s s 64
+# An early exit, a table, and a register that is not initialized.
+expect "depends on a secret" ct/compare.c compare:public=1,2,3 -fhw-fast
+expect "address of a load" ct/sbox.c sub -fhw-fast
+expect "depends on a secret" ct/leftover.c leftover:public=1 -fhw-fast
+sample many leftover.c leftover 0 -n 50
+exit $status

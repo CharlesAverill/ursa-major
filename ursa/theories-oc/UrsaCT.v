@@ -74,17 +74,20 @@ Fixpoint aeval (e: kexpr) : aval :=
   | KEext _ _ _ => AS
   end.
 
+(** What is known on a path: the outcome of a public condition. *)
+Definition fact : Type := (kexpr * bool)%type.
+
 (** The same, with a case for each side of a public multiplexer: the next
     [pc] is one of finitely many constants. *)
-Fixpoint alts (e: kexpr) : list aval :=
+Fixpoint alts (e: kexpr) : list (list fact * aval) :=
   match e with
   | KEmux c e1 e2 =>
       match aeval c with
       | AK v => if Z.eqb (snd v) 0 then alts e2 else alts e1
-      | AP => alts e1 ++ alts e2
-      | AS => aeval e :: nil
+      | AP => map (fun x => ((c, true) :: fst x, snd x)) (alts e1) ++ map (fun x => ((c, false) :: fst x, snd x)) (alts e2)
+      | AS => (nil, aeval e) :: nil
       end
-  | _ => aeval e :: nil
+  | _ => (nil, aeval e) :: nil
   end.
 
 (** Of a register, during a cycle: a constant, what a public expression
@@ -100,8 +103,9 @@ Definition written_val (r: kreg) (e: kexpr) : cval :=
 Definition alt_val (r: kreg) (a: aval) : cval :=
   match a with AK v => CK (mask (W r) (snd v)) | AP => CP | AS => CS end.
 
-(** What a rule can do: the registers it has written, and all registers. *)
-Definition out : Type := (list kreg * cenv)%type.
+(** What a rule can do: the registers it has written, all registers, and
+    the public conditions on the way. *)
+Record out : Type := mkout { o_w: list kreg; o_c: cenv; o_f: list fact }.
 Inductive res : Type := Stuck (r: kreg) | Outs (l: list out).
 
 Definition rapp (x y: res) : res :=
@@ -113,44 +117,48 @@ Fixpoint rbind (l: list out) (f: out -> res) : res :=
     different sides.  A register that one side writes is public only if
     both write the same constant, or the same public expression (reads
     are of the beginning of the cycle, so it has one value). *)
-Definition same_cval (x: cval) (o: out) (r: kreg) : bool :=
-  match x, snd o r with
+Definition same_cval (x y: cval) : bool :=
+  match x, y with
   | CK a, CK b => Z.eqb a b
   | CE a, CE b => if kexpr_eq a b then true else false
   | _, _ => false
   end.
 Definition isin (r: kreg) (w: list kreg) : bool := if in_dec kreg_eq r w then true else false.
-Definition merge (w: list kreg) (C: cenv) (l: list out) : out :=
-  (concat (map fst l) ++ w,
-   fun r =>
-     if isin r w then C r
-     else if existsb (fun o => isin r (fst o)) l then
-       match l with
-       | nil => CS
-       | o :: _ => if forallb (fun o' => same_cval (snd o r) o' r) l then snd o r else CS
-       end
-     else C r).
+Definition merge (w: list kreg) (C: cenv) (o1 o2: out) : out :=
+  mkout (o_w o1 ++ o_w o2)
+    (fun r => if isin r w then C r
+              else if isin r (o_w o1) || isin r (o_w o2)
+              then (if same_cval (o_c o1 r) (o_c o2 r) then o_c o1 r else CS)
+              else C r)
+    (o_f o1 ++ o_f o2).
+
+(** The public conditions have one value in both runs, so if the sides
+    test the same one, only the pairs that agree on it are possible. *)
+Definition compat (f1 f2: list fact) : bool :=
+  forallb (fun x => forallb (fun y => if kexpr_eq (fst x) (fst y) then Bool.eqb (snd x) (snd y) else true) f2) f1.
+Definition merges (w: list kreg) (C: cenv) (l1 l2: list out) : list out :=
+  flat_map (fun o1 => map (merge w C o1) (filter (fun o2 => compat (o_f o1) (o_f o2)) l2)) l1.
 
 (** Two writes to a register abort a rule: none may be possible. *)
-Fixpoint aexec (w: list kreg) (C: cenv) (a: kaction) : res :=
+Fixpoint aexec (w: list kreg) (C: cenv) (F: list fact) (a: kaction) : res :=
   match a with
-  | KAskip => Outs ((w, C) :: nil)
+  | KAskip => Outs (mkout w C F :: nil)
   | KAwrite r e =>
       if isin r w then Stuck r
-      else if kreg_eq r KRpc then Outs (map (fun v => (r :: w, cset C r (alt_val r v))) (alts e))
-      else Outs ((r :: w, cset C r (written_val r e)) :: nil)
+      else if kreg_eq r KRpc then Outs (map (fun x => mkout (r :: w) (cset C r (alt_val r (snd x))) (fst x ++ F)) (alts e))
+      else Outs (mkout (r :: w) (cset C r (written_val r e)) F :: nil)
   | KAseq a1 a2 =>
-      match aexec w C a1 with
-      | Outs l => rbind l (fun o => aexec (fst o) (snd o) a2)
+      match aexec w C F a1 with
+      | Outs l => rbind l (fun o => aexec (o_w o) (o_c o) (o_f o) a2)
       | Stuck r => Stuck r
       end
   | KAif c a1 a2 =>
       match aeval c with
-      | AK v => if Z.eqb (snd v) 0 then aexec w C a2 else aexec w C a1
-      | AP => rapp (aexec w C a1) (aexec w C a2)
-      | AS => match rapp (aexec w C a1) (aexec w C a2) with
-              | Outs l => Outs (merge w C l :: nil)
-              | Stuck r => Stuck r
+      | AK v => if Z.eqb (snd v) 0 then aexec w C F a2 else aexec w C F a1
+      | AP => rapp (aexec w C ((c, true) :: F) a1) (aexec w C ((c, false) :: F) a2)
+      | AS => match aexec w C F a1, aexec w C F a2 with
+              | Outs l1, Outs l2 => Outs (merges w C l1 l2)
+              | Stuck r, _ | _, Stuck r => Stuck r
               end
       end
   end.
@@ -186,15 +194,36 @@ Proof.
   - exact I.
 Qed.
 
-Lemma alts_ok e: exists a, In a (alts e) /\ vrel a (E1 e) (E2 e).
+Definition true_fact (x: fact) : Prop :=
+  Z.eqb (snd (E1 (fst x))) 0 = negb (snd x) /\ Z.eqb (snd (E2 (fst x))) 0 = negb (snd x).
+Definition facts (F: list fact) : Prop := forall x, In x F -> true_fact x.
+
+Lemma facts_cons x F: true_fact x -> facts F -> facts (x :: F).
+Proof. intros T H y [<-|I]; auto. Qed.
+Lemma facts_app F1 F2: facts F1 -> facts F2 -> facts (F1 ++ F2).
+Proof. intros H1 H2 x I. apply in_app_or in I. destruct I; auto. Qed.
+
+Lemma facts_compat F1 F2: facts F1 -> facts F2 -> compat F1 F2 = true.
 Proof.
+  intros H1 H2. apply forallb_forall. intros [e b] I1. apply forallb_forall. intros [e' b'] I2. cbn [fst snd].
+  destruct (kexpr_eq e e') as [<-|]; [|reflexivity]. destruct (H1 _ I1) as [T1 _], (H2 _ I2) as [T2 _]. cbn [fst snd] in *.
+  destruct b, b'; auto; cbn in *; congruence.
+Qed.
+
+Lemma alts_ok e: exists x, In x (alts e) /\ vrel (snd x) (E1 e) (E2 e) /\ facts (fst x).
+Proof.
+  assert (NF: facts nil) by (intros x []).
   induction e as [w v|r|op e1 IH1|op e1 IH1 e2 IH2|c IHc e1 IH1 e2 IH2|f e1 IH1 e2 IH2];
-    try (eexists; split; [left; reflexivity | apply aeval_ok]).
+    try (eexists; split; [left; reflexivity | split; [apply aeval_ok | exact NF]]).
   cbn [alts]. pose proof (aeval_ok c) as VC. destruct (aeval c) eqn:AC; cbn in VC.
   - cbn [eval_kexpr]. destruct VC as [-> ->]. destruct (Z.eqb (snd v) 0); auto.
-  - cbn [eval_kexpr]. rewrite VC. destruct IH1 as (x & I1 & V1), IH2 as (y & I2 & V2).
-    destruct (Z.eqb (snd (E2 c)) 0); [exists y | exists x]; (split; [apply in_or_app; auto | auto]).
-  - eexists. split; [left; reflexivity | apply aeval_ok].
+  - cbn [eval_kexpr]. rewrite VC. destruct IH1 as (x & I1 & V1 & F1), IH2 as (y & I2 & V2 & F2).
+    destruct (Z.eqb (snd (E2 c)) 0) eqn:T.
+    + exists ((c, false) :: fst y, snd y). split; [apply in_or_app; right; apply (in_map (fun x => ((c, false) :: fst x, snd x))); auto|].
+      split; [exact V2|]. apply facts_cons; [split; cbn; rewrite ?VC; auto | auto].
+    + exists ((c, true) :: fst x, snd x). split; [apply in_or_app; left; apply (in_map (fun x => ((c, true) :: fst x, snd x))); auto|].
+      split; [exact V1|]. apply facts_cons; [split; cbn; rewrite ?VC; auto | auto].
+  - eexists. split; [left; reflexivity | split; [apply (aeval_ok (KEmux c e1 e2)) | exact NF]].
 Qed.
 
 (** One run and its registers [t]. *)
@@ -211,8 +240,8 @@ Proof. intros R N. destruct (R r) as (H1 & H2 & H). unfold half in *. destruct (
 (** The rule does not abort, and does one of the outcomes. *)
 Definition does (w: list kreg) (l: list out) (t1 t2: kstate) (x1 x2: option (list kreg * kstate)) : Prop :=
   exists o u1 u2 t1' t2', In o l /\ x1 = Some (u1, t1') /\ x2 = Some (u2, t2') /\
-    incl u1 (fst o) /\ incl u2 (fst o) /\ incl w (fst o) /\ crel (snd o) t1' t2' /\
-    (forall r, In r w \/ ~ In r (fst o) -> t1' r = t1 r /\ t2' r = t2 r).
+    incl u1 (o_w o) /\ incl u2 (o_w o) /\ incl w (o_w o) /\ crel (o_c o) t1' t2' /\ facts (o_f o) /\
+    (forall r, In r w \/ ~ In r (o_w o) -> t1' r = t1 r /\ t2' r = t2 r).
 
 Lemma does_incl w l l' t1 t2 x1 x2: incl l l' -> does w l t1 t2 x1 x2 -> does w l' t1 t2 x1 x2.
 Proof. intros I (o & u1 & u2 & a & b & IN & R). exists o, u1, u2, a, b. split; auto. Qed.
@@ -231,41 +260,36 @@ Qed.
 Lemma isin_spec r w: isin r w = true <-> In r w.
 Proof. unfold isin. destruct (in_dec kreg_eq r w); split; auto; discriminate. Qed.
 
-Lemma same_cval_eq x o r: same_cval x o r = true -> x = snd o r /\ (match x with CK _ | CE _ => True | _ => False end).
+Lemma same_cval_eq x y: same_cval x y = true -> x = y /\ (match x with CK _ | CE _ => True | _ => False end).
 Proof.
-  unfold same_cval. destruct x, (snd o r); try discriminate; intros E.
+  destruct x, y; try discriminate; cbn; intros E.
   - apply Z.eqb_eq in E. subst; auto.
   - destruct (kexpr_eq e e0); [subst; auto | discriminate].
 Qed.
 
-(** The two runs took any of the outcomes. *)
-Lemma merge_ok w C t1 t2 l o1 o2 a1 a2 b1 b2:
-  crel C t1 t2 -> In o1 l -> In o2 l -> crel (snd o1) a1 a2 -> crel (snd o2) b1 b2 ->
-  (forall r, In r w \/ ~ In r (fst o1) -> a1 r = t1 r /\ a2 r = t2 r) ->
-  (forall r, In r w \/ ~ In r (fst o2) -> b1 r = t1 r /\ b2 r = t2 r) ->
-  crel (snd (merge w C l)) a1 b2 /\ (forall r, In r w \/ ~ In r (fst (merge w C l)) -> a1 r = t1 r /\ b2 r = t2 r).
+(** Each run took one of the two sides. *)
+Lemma merge_ok w C t1 t2 o1 o2 a1 a2 b1 b2 (s1' s2': bool):
+  crel C t1 t2 -> crel (o_c o1) a1 a2 -> crel (o_c o2) b1 b2 ->
+  (forall r, In r w \/ ~ In r (o_w o1) -> a1 r = t1 r /\ a2 r = t2 r) ->
+  (forall r, In r w \/ ~ In r (o_w o2) -> b1 r = t1 r /\ b2 r = t2 r) ->
+  let x1 := if s1' then a1 else b1 in let x2 := if s2' then a2 else b2 in
+  crel (o_c (merge w C o1 o2)) x1 x2 /\ (forall r, In r w \/ ~ In r (o_w (merge w C o1 o2)) -> x1 r = t1 r /\ x2 r = t2 r).
 Proof.
-  intros R I1 I2 R1 R2 U1 U2.
-  assert (SUB: forall o r, In o l -> In r (fst o) -> In r (fst (merge w C l))).
-  { intros o r IN IR. cbn. apply in_or_app. left. apply in_concat. exists (fst o). split; [apply in_map; auto | auto]. }
-  assert (KEEP: forall r, In r w \/ (~ In r (fst o1) /\ ~ In r (fst o2)) -> a1 r = t1 r /\ b2 r = t2 r).
-  { intros r [H|[H1 H2]]; [split; [apply U1 | apply U2]; auto | split; [apply U1; auto | apply U2; auto]]. }
+  intros R R1 R2 U1 U2 x1 x2.
+  assert (KEEP: forall r, In r w \/ (~ In r (o_w o1) /\ ~ In r (o_w o2)) -> x1 r = t1 r /\ x2 r = t2 r).
+  { intros r H. destruct (U1 r) as [P1 P2]; [tauto|]. destruct (U2 r) as [Q1 Q2]; [tauto|]. unfold x1, x2. destruct s1', s2'; auto. }
   split.
-  - intros r. assert (OLD: In r w \/ (~ In r (fst o1) /\ ~ In r (fst o2)) ->
-      half s1 C a1 r /\ half s2 C b2 r /\ match C r with CE e => E1 e = E2 e | CP => a1 r = b2 r | _ => True end).
+  - intros r. assert (OLD: In r w \/ (~ In r (o_w o1) /\ ~ In r (o_w o2)) ->
+      half s1 C x1 r /\ half s2 C x2 r /\ match C r with CE e => E1 e = E2 e | CP => x1 r = x2 r | _ => True end).
     { intros H. destruct (KEEP r H) as [K1 K2]. unfold half. rewrite K1, K2. apply R. }
-    unfold half. cbn [merge snd]. destruct (isin r w) eqn:IW; [apply OLD; left; apply isin_spec; auto|].
-    destruct (existsb (fun o => isin r (fst o)) l) eqn:EX.
-    + destruct l as [|o l]; [auto|]. destruct (forallb (fun o' => same_cval (snd o r) o' r) (o :: l)) eqn:F; [|auto].
-      rewrite forallb_forall in F.
-      destruct (same_cval_eq _ _ _ (F _ I1)) as [Q1 T], (same_cval_eq _ _ _ (F _ I2)) as [Q2 _].
-      destruct (R1 r) as (H1 & _ & G), (R2 r) as (_ & H2 & _). unfold half in *. rewrite <- Q1 in H1, G. rewrite <- Q2 in H2.
-      destruct (snd o r); try contradiction; auto.
-    + apply OLD. right.
-      assert (X: forall o, In o l -> ~ In r (fst o)).
-      { intros o IN IR. assert (existsb (fun o => isin r (fst o)) l = true) by (apply existsb_exists; exists o; split; [auto | apply isin_spec; auto]). congruence. }
-      auto.
-  - intros r [H|H]; apply KEEP; [auto|]. right. split; intros X; apply H; [exact (SUB o1 r I1 X) | exact (SUB o2 r I2 X)].
+    unfold half. cbn [merge o_c]. destruct (isin r w) eqn:IW; [apply OLD; left; apply isin_spec; auto|].
+    destruct (isin r (o_w o1) || isin r (o_w o2)) eqn:EX.
+    + destruct (same_cval (o_c o1 r) (o_c o2 r)) eqn:SC; [|auto]. destruct (same_cval_eq _ _ SC) as [Q T].
+      destruct (R1 r) as (H1 & H1' & G), (R2 r) as (H2 & H2' & _). unfold half in *. rewrite <- Q in H2, H2'.
+      unfold x1, x2. destruct (o_c o1 r); try contradiction; destruct s1', s2'; auto.
+    + apply OLD. right. apply orb_false_elim in EX. destruct EX as [X1 X2].
+      split; intros X; apply isin_spec in X; congruence.
+  - intros r [H|H]; apply KEEP; [auto|]. right. split; intros X; apply H; cbn; apply in_or_app; auto.
 Qed.
 
 Lemma crel_set C t1 t2 r x v1 v2: crel C t1 t2 ->
@@ -276,59 +300,59 @@ Proof.
   destruct x; intuition auto.
 Qed.
 
-Lemma aexec_ok a: forall w C l u1 u2 t1 t2, aexec w C a = Outs l ->
-  incl u1 w -> incl u2 w -> crel C t1 t2 ->
+Lemma aexec_ok a: forall w C F l u1 u2 t1 t2, aexec w C F a = Outs l ->
+  incl u1 w -> incl u2 w -> crel C t1 t2 -> facts F ->
   does w l t1 t2 (exec_kaction W s1 u1 t1 a) (exec_kaction W s2 u2 t2 a).
 Proof.
-  induction a as [|r e|a1 IH1 a2 IH2|c a1 IH1 a2 IH2]; cbn [aexec exec_kaction]; intros w C l u1 u2 t1 t2 X I1 I2 R.
-  - injection X as <-. exists (w, C), u1, u2, t1, t2. cbn. repeat split; auto using incl_refl; apply R.
+  induction a as [|r e|a1 IH1 a2 IH2|c a1 IH1 a2 IH2]; cbn [aexec exec_kaction]; intros w C F l u1 u2 t1 t2 X I1 I2 R FA.
+  - injection X as <-. exists (mkout w C F), u1, u2, t1, t2. cbn. repeat (split; [solve [auto using incl_refl]|]). auto.
   - destruct (isin r w) eqn:IW; [discriminate|].
     assert (NW: ~ In r w) by (intros H; apply isin_spec in H; congruence).
     destruct (in_dec kreg_eq r u1) as [H|_]; [destruct (NW (I1 _ H))|]. destruct (in_dec kreg_eq r u2) as [H|_]; [destruct (NW (I2 _ H))|].
     assert (UNCH: forall (v: Z) (t: kstate) r0, In r0 w \/ ~ In r0 (r :: w) -> (if kreg_eq r0 r then v else t r0) = t r0).
     { intros v t r0 H. destruct (kreg_eq r0 r) as [->|]; [|auto]. destruct H as [H|H]; [contradiction | destruct H; left; auto]. }
-    assert (GO: forall x, In (r :: w, cset C r x) l ->
+    assert (GO: forall x F', facts F' -> In (mkout (r :: w) (cset C r x) F') l ->
       match x with CK z => mask (W r) (snd (E1 e)) = z /\ mask (W r) (snd (E2 e)) = z
         | CE e' => mask (W r) (snd (E1 e)) = mask (W r) (snd (E1 e')) /\ mask (W r) (snd (E2 e)) = mask (W r) (snd (E2 e')) /\ E1 e' = E2 e'
         | CP => mask (W r) (snd (E1 e)) = mask (W r) (snd (E2 e)) | CS => True end ->
       does w l t1 t2 (Some (r :: u1, fun r' => if kreg_eq r' r then mask (W r) (snd (E1 e)) else t1 r'))
                      (Some (r :: u2, fun r' => if kreg_eq r' r then mask (W r) (snd (E2 e)) else t2 r'))).
-    { intros x IN V. do 5 eexists. split; [exact IN|]. split; [reflexivity|]. split; [reflexivity|]. cbn [fst snd].
+    { intros x F' FA' IN V. do 5 eexists. split; [exact IN|]. split; [reflexivity|]. split; [reflexivity|]. cbn [o_w o_c o_f].
       split; [intros z [->|H]; [left | right]; auto|]. split; [intros z [->|H]; [left | right]; auto|].
-      split; [apply incl_tl, incl_refl|]. split; [apply crel_set; auto|]. intros r0 H. split; apply UNCH; auto. }
+      split; [apply incl_tl, incl_refl|]. split; [apply crel_set; auto|]. split; [exact FA'|]. intros r0 H. split; apply UNCH; auto. }
     destruct (kreg_eq r KRpc).
-    + injection X as <-. destruct (alts_ok e) as (a & IN & V).
-      apply (GO (alt_val r a)); [apply (in_map (fun v => (r :: w, cset C r (alt_val r v)))); auto|].
+    + injection X as <-. destruct (alts_ok e) as ([g a] & IN & V & G). cbn [fst snd] in *.
+      apply (GO (alt_val r a) (g ++ F)); [apply facts_app; auto | apply (in_map (fun x => mkout (r :: w) (cset C r (alt_val r (snd x))) (fst x ++ F)) _ _ IN)|].
       destruct a; cbn in *; [destruct V as [-> ->]; auto | rewrite V; auto | auto].
-    + injection X as <-. apply (GO (written_val r e)); [left; reflexivity|]. unfold written_val. pose proof (aeval_ok e) as V.
+    + injection X as <-. apply (GO (written_val r e) F FA); [left; reflexivity|]. unfold written_val. pose proof (aeval_ok e) as V.
       destruct (aeval e); cbn in *; [destruct V as [-> ->]; auto | auto | auto].
-  - destruct (aexec w C a1) as [|l1] eqn:X1; [discriminate|].
-    destruct (IH1 _ _ _ u1 u2 t1 t2 X1 I1 I2 R) as (o & v1 & v2 & m1 & m2 & IN & -> & -> & J1 & J2 & J & R' & U).
-    destruct (rbind_in _ _ _ X o IN) as (lo & X2 & SUB). cbn in X2.
-    destruct (IH2 _ _ _ v1 v2 m1 m2 X2 J1 J2 R') as (o' & x1 & x2 & n1 & n2 & IN' & E & E' & K1 & K2 & K & R'' & U').
+  - destruct (aexec w C F a1) as [|l1] eqn:X1; [discriminate|].
+    destruct (IH1 _ _ _ _ u1 u2 t1 t2 X1 I1 I2 R FA) as (o & v1 & v2 & m1 & m2 & IN & -> & -> & J1 & J2 & J & R' & FA' & U).
+    destruct (rbind_in _ _ _ X o IN) as (lo & X2 & SUB). cbn beta in X2.
+    destruct (IH2 _ _ _ _ v1 v2 m1 m2 X2 J1 J2 R' FA') as (o' & x1 & x2 & n1 & n2 & IN' & E & E' & K1 & K2 & K & R'' & FA'' & U').
     exists o', x1, x2, n1, n2. repeat (split; [solve [auto | eapply incl_tran; eauto]|]).
     intros r H. destruct (U' r) as [V1 V2]; [destruct H; [left; auto | right; auto]|]. rewrite V1, V2. apply U.
     destruct H; [left; auto | right; auto].
   - pose proof (aeval_ok c) as VC. destruct (aeval c); cbn in VC.
     + destruct VC as [-> ->]. destruct (Z.eqb (snd v) 0); eauto.
-    + rewrite VC. apply rapp_outs in X. destruct X as (l1 & l2 & X1 & X2 & ->).
-      destruct (Z.eqb (snd (E2 c)) 0); eapply does_incl; [apply incl_appr, incl_refl | eauto | apply incl_appl, incl_refl | eauto].
-    + destruct (rapp (aexec w C a1) (aexec w C a2)) as [|l0] eqn:X0; [discriminate|]. injection X as <-.
-      apply rapp_outs in X0. destruct X0 as (l1 & l2 & X1 & X2 & ->).
-      destruct (IH1 _ _ _ u1 u2 t1 t2 X1 I1 I2 R) as (o1 & v1 & v2 & m1 & m2 & IN1 & F1 & F2 & J1 & J2 & J & R1 & U1).
-      destruct (IH2 _ _ _ u1 u2 t1 t2 X2 I1 I2 R) as (o2 & x1 & x2 & n1 & n2 & IN2 & G1 & G2 & K1 & K2 & K & R2 & U2).
-      assert (Io1: In o1 (l1 ++ l2)) by (apply in_or_app; auto). assert (Io2: In o2 (l1 ++ l2)) by (apply in_or_app; auto).
-      assert (SUB: forall o, In o (l1 ++ l2) -> incl (fst o) (fst (merge w C (l1 ++ l2)))).
-      { intros o IN r IR. cbn [merge fst]. apply in_or_app. left. apply in_concat. exists (fst o). split; [apply in_map; auto | auto]. }
-      pose proof (SUB _ Io1) as S1. pose proof (SUB _ Io2) as S2.
-      assert (SW: incl w (fst (merge w C (l1 ++ l2)))) by (cbn [merge fst]; apply incl_appr, incl_refl).
-      destruct (Z.eqb (snd (E1 c)) 0), (Z.eqb (snd (E2 c)) 0);
-        [ destruct (merge_ok w C t1 t2 _ o2 o2 n1 n2 n1 n2 R Io2 Io2 R2 R2 U2 U2) as [RR UU]
-        | destruct (merge_ok w C t1 t2 _ o2 o1 n1 n2 m1 m2 R Io2 Io1 R2 R1 U2 U1) as [RR UU]
-        | destruct (merge_ok w C t1 t2 _ o1 o2 m1 m2 n1 n2 R Io1 Io2 R1 R2 U1 U2) as [RR UU]
-        | destruct (merge_ok w C t1 t2 _ o1 o1 m1 m2 m1 m2 R Io1 Io1 R1 R1 U1 U1) as [RR UU] ];
-        do 5 eexists; (split; [left; reflexivity|]); (split; [eassumption|]); (split; [eassumption|]);
-        (split; [eapply incl_tran; eauto|]); (split; [eapply incl_tran; eauto|]); auto.
+    + apply rapp_outs in X. destruct X as (l1 & l2 & X1 & X2 & ->).
+      assert (T: forall b, Z.eqb (snd (E2 c)) 0 = negb b -> facts ((c, b) :: F)).
+      { intros b T. apply facts_cons; [split; cbn [fst snd]; rewrite ?VC; exact T | exact FA]. }
+      rewrite VC. destruct (Z.eqb (snd (E2 c)) 0) eqn:TC.
+      * eapply does_incl; [apply incl_appr, incl_refl|]. eapply IH2; eauto.
+      * eapply does_incl; [apply incl_appl, incl_refl|]. eapply IH1; eauto.
+    + destruct (aexec w C F a1) as [|l1] eqn:X1; [discriminate|]. destruct (aexec w C F a2) as [|l2] eqn:X2; [discriminate|]. injection X as <-.
+      destruct (IH1 _ _ _ _ u1 u2 t1 t2 X1 I1 I2 R FA) as (o1 & v1 & v2 & m1 & m2 & IN1 & F1 & F2 & J1 & J2 & J & R1 & FA1 & U1).
+      destruct (IH2 _ _ _ _ u1 u2 t1 t2 X2 I1 I2 R FA) as (o2 & x1 & x2 & n1 & n2 & IN2 & G1 & G2 & K1 & K2 & K & R2 & FA2 & U2).
+      assert (IN: In (merge w C o1 o2) (merges w C l1 l2)).
+      { apply in_flat_map. exists o1. split; [auto|]. apply in_map. apply filter_In. split; [auto | apply facts_compat; auto]. }
+      assert (S1: incl (o_w o1) (o_w (merge w C o1 o2))) by (cbn; apply incl_appl, incl_refl).
+      assert (S2: incl (o_w o2) (o_w (merge w C o1 o2))) by (cbn; apply incl_appr, incl_refl).
+      destruct (merge_ok w C t1 t2 o1 o2 m1 m2 n1 n2 (negb (Z.eqb (snd (E1 c)) 0)) (negb (Z.eqb (snd (E2 c)) 0)) R R1 R2 U1 U2) as [RR UU].
+      destruct (Z.eqb (snd (E1 c)) 0), (Z.eqb (snd (E2 c)) 0); cbn [negb] in RR, UU;
+        do 5 eexists; (split; [exact IN|]); (split; [eassumption|]); (split; [eassumption|]);
+        (split; [eapply incl_tran; eauto|]); (split; [eapply incl_tran; eauto|]); (split; [eapply incl_tran; [exact J | exact S1]|]);
+        (split; [exact RR|]); (split; [apply facts_app; auto | exact UU]).
 Qed.
 
 End RULE.
@@ -415,9 +439,9 @@ Definition bad_request (p: point) (q: Z * kexpr * kexpr) : list why :=
   (if apub (aeval W (at_point p) e2) then nil else Wrequest p f e2 :: nil).
 
 Definition bad_cycle (p: point) : list why :=
-  match aexec W (at_point p) nil (cinit (at_point p)) (kd_rule d) with
+  match aexec W (at_point p) nil (cinit (at_point p)) nil (kd_rule d) with
   | Stuck r => Wtwice p r :: nil
-  | Outs l => flat_map (fun o => covered p (snd o)) l
+  | Outs l => flat_map (fun o => covered p (o_c o)) l
   end.
 
 (** The adapter makes a posted store and resumes the unit. *)
@@ -504,12 +528,12 @@ Lemma point_cycle s1 s2: prel p s1 s2 ->
   exists s1' s2' q, kcycle W (kd_rule d) s1 = Some s1' /\ kcycle W (kd_rule d) s2 = Some s2' /\ In q c /\ prel q s1' s2'.
 Proof.
   intros R. destruct ok_parts as (_ & B & _). unfold bad_cycle in B.
-  destruct (aexec W (at_point p) nil (cinit (at_point p)) (kd_rule d)) as [r|l] eqn:X; [discriminate|].
-  destruct (aexec_ok W (at_point p) s1 s2 R _ _ _ _ nil nil s1 s2 X (incl_refl _) (incl_refl _) (cinit_rel _ _ _ R))
-    as (o & u1 & u2 & t1 & t2 & IN & E1 & E2 & _ & _ & _ & CR & _).
+  destruct (aexec W (at_point p) nil (cinit (at_point p)) nil (kd_rule d)) as [r|l] eqn:X; [discriminate|].
+  destruct (aexec_ok W (at_point p) s1 s2 R _ _ _ _ _ nil nil s1 s2 X (incl_refl _) (incl_refl _) (cinit_rel _ _ _ R) (fun x (H: In x nil) => match H with end))
+    as (o & u1 & u2 & t1 & t2 & IN & E1 & E2 & _ & _ & _ & CR & _ & _).
   unfold kcycle. rewrite E1, E2. pose proof (flat_map_nil _ _ B o IN) as CV. cbn beta in CV. unfold covered in CV.
-  destruct (snd o KRcmd) as [k| | |] eqn:Ck; try discriminate. destruct (snd o KRstatus) as [s| | |] eqn:Cs; try discriminate.
-  destruct (snd o KRpc) as [n| | |] eqn:Cn; try discriminate. destruct (find_point k s n) as [q|] eqn:F; [|discriminate].
+  destruct (o_c o KRcmd) as [k| | |] eqn:Ck; try discriminate. destruct (o_c o KRstatus) as [s| | |] eqn:Cs; try discriminate.
+  destruct (o_c o KRpc) as [n| | |] eqn:Cn; try discriminate. destruct (find_point k s n) as [q|] eqn:F; [|discriminate].
   apply map_eq_nil in CV. exists t1, t2, q. repeat (split; [solve [auto | apply (find_point_in _ _ _ _ F)]|]).
   pose proof (CR KRcmd) as Rk. pose proof (CR KRstatus) as Rs. pose proof (CR KRpc) as Rn. unfold half in Rk, Rs, Rn.
   rewrite Ck in Rk. rewrite Cs in Rs. rewrite Cn in Rn.

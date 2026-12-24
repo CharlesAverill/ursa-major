@@ -36,6 +36,8 @@ type design = {
   fpuports: int list list;
   storeports: int list list;      (* extra store ports: req addr data size (HWFast.sport_of 1, 2, ...) *)        (* FPU ports: req op a b res resp (HWFast.fport_of 0, 1, ...) *)
   regions: (string * int * int * int) list;  (* on-chip memories: kind (frame|rom), base register, offset, size *)       (* extra load ports: req addr size data resp (HWFast.lport_of 1, 2, ...) *)
+  params: int list;               (* the registers of the parameters, in order *)
+  bases: int list;                (* those that the CPU sets to addresses of the frame and of globals *)
   rule: S.t;
 }
 
@@ -46,7 +48,7 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; port = []; upcalls = []; stores = [];
-                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; rule = S.List [] } in
+                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; params = []; bases = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -54,6 +56,8 @@ let parse_design (s: S.t) : design =
           | S.List [S.Atom "entry"; n] -> d := { !d with entry = int_of n }
           | S.List (S.Atom "regs" :: rs) -> d := { !d with regs = List.map int_of rs }
           | S.List (S.Atom "port" :: rs) -> d := { !d with port = List.map int_of rs }
+          | S.List (S.Atom "params" :: rs) -> d := { !d with params = List.map int_of rs }
+          | S.List (S.Atom "bases" :: rs) -> d := { !d with bases = List.map int_of rs }
           | S.List (S.Atom "upcalls" :: rs) -> d := { !d with upcalls = List.map int_of rs }
           | S.List [S.Atom "store"; n; z; r; s] ->
               d := { !d with stores = (int_of n, int_of z, int_of r, int_of s) :: !d.stores }
@@ -729,14 +733,36 @@ static const char* ursa_status_name(std::uint64_t s) {
       p "extern \"C\" unsigned long long ursa_fpu_dpi(int op, unsigned long long a, unsigned long long b) { return ursa_fpu(\"fpu\", op, a, b); }\n";
       List.iter (fun d -> bus_unit_verilated buf dir d) ds
 
+(* ---------- constant time (ct.ml) ---------- *)
+
+let constant_time specs (ds: design list) =
+  let fail m = fail "%s" m in
+  try
+  List.iter (fun s ->
+      let sp = Ct.parse_spec s in
+      match List.filter (fun d -> d.name = sp.Ct.fn) ds with
+      | [] -> fail (Printf.sprintf "-constant-time: there is no unit %s" sp.Ct.fn)
+      | l ->
+          List.iter (fun d ->
+              if d.memport <> [] then fail (Printf.sprintf "%s: constant time: not for the old memory ports (-fhw-memport)" d.name);
+              let chunk = function 1 -> K.Mint8unsigned | 2 -> K.Mint16unsigned | 4 -> K.Mint32 | _ -> K.Mint64 in
+              let kd = { (kdesign_of d) with K.kd_stores =
+                List.map (fun (n, z, r, s) -> (pos_of_int n, ((chunk z, pos_of_int r), pos_of_int s))) d.stores } in
+              match Ct.check kd ~pos:pos_of_int ~params:d.params ~bases:d.bases sp with
+              | Ok m -> Printf.printf "%s: constant time: %s\n%!" d.name m
+              | Error m -> fail (Printf.sprintf "%s: constant time: rejected: %s" d.name m)) l)
+    specs
+  with Ct.Bad m -> fail m
+
 (* ---------- main ---------- *)
 
 let () =
   let input = ref "" and outdir = ref "" and verilog = ref true
-  and reread = ref (Sys.getenv_opt "URSA_REREAD" <> Some "0") in
+  and ct = ref [] and reread = ref (Sys.getenv_opt "URSA_REREAD" <> Some "0") in
   Arg.parse
     [ "-o", Arg.Set_string outdir, "DIR output directory";
       "-no-verilog", Arg.Clear verilog, " do not generate Verilog";
+      "-constant-time", Arg.String (fun s -> ct := s :: !ct), "FUNC[:public=1,2,...][:upto-cpu] check that the cycles and the addresses of a unit depend on these parameters only (by position)";
       "-no-reread", Arg.Clear reread, " the board wrapper goes on under the same read of the CPU after a store of a unit: fewer reads, not covered by ursa_board (board.ml; also URSA_REREAD=0)" ]
     (fun s -> input := s) "ursa-hwgen prog.kir -o DIR";
   if !input = "" || !outdir = "" then fail "usage: ursa-hwgen prog.kir -o DIR";
@@ -747,6 +773,7 @@ let () =
   if Sys.getenv_opt "URSA_HWGEN_STATS" <> None then
     List.iter (fun d ->
         Printf.eprintf "ursa-hwgen: %s: %d registers\n" d.name (List.length d.regs)) designs;
+  constant_time (List.rev !ct) designs;
   (try Sys.mkdir !outdir 0o755 with Sys_error _ -> ());
   List.iter (fun d ->
       let kp = package d in
