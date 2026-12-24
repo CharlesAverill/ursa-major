@@ -13,6 +13,7 @@ The bus that connects the CPU to those ports is trusted, and with `-fhw-fast`, s
 [UrsaTheorem.v](ursa/theories-oc/UrsaTheorem.v) contains the theorems for open programs and linked files.
 [models.md](docs/models.md) describes the system that it is about.
 [correctness.md](docs/correctness.md) describes the proof, its trusted base, and what it doesn't say.
+[constant-time.md](docs/constant-time.md) describes the check that a unit's timing doesn't depend on secrets.
 
 ## Example
 
