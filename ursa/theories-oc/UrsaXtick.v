@@ -7,7 +7,7 @@
 Require Import Coqlib Maps AST Integers Values Memory Globalenvs Op Registers RTL.
 Require Import CKLR.
 Require Import RTLrel.
-Require Import KIR RTLtoKIR RTLtoKIRproof HWStub UrsaDevice UrsaCircuit UrsaUnit UrsaLayer2 UrsaVRel.
+Require Import KIR RTLtoKIR RTLtoKIRproof HWStub UrsaDevice UrsaCircuit HWArchproof UrsaUnit UrsaLayer2 UrsaVRel.
 Require Import HWFast HWFast0 UrsaAdapter.
 
 Local Open Scope Z_scope.
@@ -180,15 +180,6 @@ Proof.
   unfold bin, rd, z64c; cbn [eval_kexpr eval_binop snd]; rewrite !W64; apply mask_mask.
 Qed.
 
-Lemma tr_addressing64_correct a args ea (rs: regset) va:
-  tr_addressing64 a args = Some ea ->
-  (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
-  eval_addressing empty_ge Vundef a rs##args = Some va ->
-  enc va (mask 64 (snd (eval_kexpr W st ea))).
-Proof.
-  intros TA ENC EV. eapply (tr_operation_correct base W W64 st) with (op := Oleal a) (rs := rs); eauto.
-Qed.
-
 Lemma tr_loadx_correct opts ch a args e (rs: regset) va v:
   tr_loadx opts ch a args = Some e ->
   (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
@@ -199,7 +190,7 @@ Proof.
   destruct (tr_addressing64 a args) as [ea|] eqn:TA; [|discriminate].
   intros E ENC EV LD; inv E.
   assert (EA: enc va (mask 64 (snd (eval_kexpr W st ea)))).
-  { eapply (tr_operation_correct base W W64 st) with (op := Oleal a) (rs := rs); eauto. }
+  { eapply (tr_addressing64_correct base W W64 st); eauto. }
   destruct va as [| | | | |b o]; try discriminate.
   set (z := snd (eval_kexpr W st ea)) in *.
   assert (EA': penc base b o z) by (unfold z; rewrite <- (tr_addressing64_range _ _ _ TA); exact EA).

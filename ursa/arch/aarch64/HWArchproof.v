@@ -84,7 +84,7 @@ Theorem tr_operation_correct m op args e (rs: regset) v:
   realizes base m ->
   tr_operation op args = Some e ->
   (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
-  eval_operation (Genv.empty_genv fundef unit nil) Vundef op rs##args m = Some v ->
+  eval_operation empty_ge Vundef op rs##args m = Some v ->
   enc v (mask 64 (snd (eval_kexpr W st e))).
 Proof.
   intros REAL TR ENC EV. apply fin_elim.
@@ -109,6 +109,22 @@ Proof.
   all: try (eapply fin_shrx32; eauto; fail); try (eapply fin_shrx64; eauto; fail).
   all: injection EV; clear EV; intro; subst v.
   all: hw.
+Qed.
+
+(** An address, for the units that load and store themselves. *)
+Lemma tr_addressing64_correct m a args ea (rs: regset) va:
+  realizes base m ->
+  tr_addressing64 a args = Some ea ->
+  (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
+  eval_addressing empty_ge Vundef a rs##args = Some va ->
+  enc va (mask 64 (snd (eval_kexpr W st ea))).
+Proof.
+  intros REAL TA ENC EV.
+  destruct a; try discriminate.
+  - eapply tr_operation_correct with (op := Oaddlimm n); eauto.
+  - eapply tr_operation_correct with (op := Oaddl); eauto.
+  - eapply tr_operation_correct with (op := Oaddlshift Slsl a); eauto.
+  - eapply tr_operation_correct with (op := Oaddlext x a); eauto.
 Qed.
 
 End DATAPATH.

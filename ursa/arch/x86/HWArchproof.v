@@ -179,7 +179,7 @@ Theorem tr_operation_correct m op args e (rs: regset) v:
   realizes base m ->
   tr_operation op args = Some e ->
   (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
-  eval_operation (Genv.empty_genv fundef unit nil) Vundef op rs##args m = Some v ->
+  eval_operation empty_ge Vundef op rs##args m = Some v ->
   enc v (mask 64 (snd (eval_kexpr W st e))).
 Proof.
   Local Opaque Z.add Z.sub Z.opp Z.mul.
@@ -223,6 +223,17 @@ Proof.
   all: try (match type of EV with Some _ = Some _ => injection EV; clear EV; intro; subst v end);
        cbn [encodes penc]; hw_eval; mask_norm.
   all: first [solve_special | solve_op].
+Qed.
+
+(** An address, for the units that load and store themselves. *)
+Lemma tr_addressing64_correct m a args ea (rs: regset) va:
+  realizes base m ->
+  tr_addressing64 a args = Some ea ->
+  (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
+  eval_addressing empty_ge Vundef a rs##args = Some va ->
+  enc va (mask 64 (snd (eval_kexpr W st ea))).
+Proof.
+  intros REAL TA ENC EV. eapply tr_operation_correct with (op := Oleal a); eauto.
 Qed.
 
 End DATAPATH.

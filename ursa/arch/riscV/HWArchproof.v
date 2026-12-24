@@ -46,7 +46,7 @@ Theorem tr_operation_correct m op args e (rs: regset) v:
   realizes base m ->
   tr_operation op args = Some e ->
   (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
-  eval_operation (Genv.empty_genv fundef unit nil) Vundef op rs##args m = Some v ->
+  eval_operation empty_ge Vundef op rs##args m = Some v ->
   enc v (mask 64 (snd (eval_kexpr W st e))).
 Proof.
   intros REAL TR ENC EV. apply fin_elim.
