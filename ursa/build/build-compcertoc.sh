@@ -208,8 +208,10 @@ if [ -f UrsaCTNet.v ]; then
   check_axioms ursa_board_erase UrsaBoardErase "$work/choice-allowed-fast.txt"
   check_axioms ursa_boards_ct UrsaBoardCT "$work/choice-allowed-fast.txt"
   check_axioms ursa_board_words UrsaBoardArgs "$work/choice-allowed-fast.txt"
-  check_axioms public_same UrsaStubArgs "$src/ursa/build/allowed-axioms.txt"
-  check_axioms split_stubs UrsaStubArgs "$src/ursa/build/allowed-axioms.txt"
+  # about the fast split, whose definition asks HWFast.cut
+  { cat "$src/ursa/build/allowed-axioms.txt"; echo HWFast.cut; } | sort >"$work/cut-allowed-axioms.txt"
+  check_axioms public_same UrsaStubArgs "$work/cut-allowed-axioms.txt"
+  check_axioms split_stubs UrsaStubArgs "$work/cut-allowed-axioms.txt"
   fast="$fast; constant time checked"
 fi
 # The board: infinite runs, and addresses for the blocks of a run.

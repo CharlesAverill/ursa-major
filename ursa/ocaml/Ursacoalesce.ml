@@ -47,6 +47,7 @@ end)
    Copies get one name when they can (the copies between the iterations of a
    loop, mostly): then they are not multiplexer inputs either. *)
 let bind = ref false
+let apart = ref (Sys.getenv_opt "URSA_APART" <> None)
 let fast_options : HWFast.options option ref = ref None
 
 let across (f: coq_function) (live_in: BinNums.positive -> RS.t) : RS.t option =
@@ -195,6 +196,8 @@ let coalesce (f: coq_function) (live: Regset.t PMap.t) : BinNums.positive PTree.
               | Some c when c >= 0 && c <= n && ty.(x) = t -> stamp.(c) <- k
               | _ -> ()) (nbk k);
           let rec pick c = if stamp.(c) = k then pick (c + 1) else c in
+          (* a register of its own, unless it is a wire *)
+          if !apart && cross <> None && not (snd t) then (color.(k) <- Some (n + 1 + k)) else
           color.(k) <- Some (pick 0))
         order;
       let colr r = match color.(find (Hashtbl.find idx r)) with Some c -> c | None -> assert false in
