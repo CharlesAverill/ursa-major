@@ -148,30 +148,23 @@ Qed.
 Lemma exec_instr_shrinks sup0 ge f i rs m rs' m' b:
   Asm.exec_instr sup0 ge f i rs m = Asm.Next' rs' m' b -> shrinks m m'.
 Proof.
-  assert (L: forall ch a r, Asm.exec_load ge ch m a rs r = Asm.Next' rs' m' b -> shrinks m m').
-  { intros ch a r. unfold Asm.exec_load. destruct Mem.loadv; [|discriminate]. intros E; inv E. apply shrinks_refl. }
-  assert (S: forall ch a r d, Asm.exec_store ge ch m a rs r d = Asm.Next' rs' m' b -> shrinks m m').
-  { intros ch a r d. unfold Asm.exec_store. destruct Mem.storev eqn:ST; [|discriminate]. intros E; inv E.
-    eapply shrinks_storev; eauto. }
-  assert (G: forall l rs0, Asm.goto_label f l rs0 m = Asm.Next' rs' m' b -> shrinks m m').
-  { intros l rs0. unfold Asm.goto_label. destruct Asm.label_pos; [|discriminate]. destruct (rs0 Asm.PC); try discriminate.
-    intros E; inv E. apply shrinks_refl. }
-  destruct i; cbn [Asm.exec_instr];
-    try (first [apply L | apply S | apply G]; fail);
-    try (intros E; inv E; apply shrinks_refl; fail);
-    try discriminate.
-  all: try (repeat match goal with |- match ?x with _ => _ end = _ -> _ => destruct x end;
-            first [ apply G | intros E; inv E; apply shrinks_refl | discriminate ]; fail).
-  - destruct (Mem.alloc m 0 sz) as [m1 stk] eqn:AL.
-    destruct (Mem.storev _ m1 _ _) as [m2|] eqn:S1; [|discriminate].
-    destruct (Mem.storev _ m2 _ _) as [m3|] eqn:S2; [|discriminate].
-    intros E; inv E. eapply shrinks_trans; [eapply shrinks_alloc; eauto|].
-    eapply shrinks_trans; eapply shrinks_storev; eauto.
-  - destruct Mem.loadv; [|discriminate]. destruct Mem.loadv; [|discriminate].
-    destruct (rs _); try discriminate. destruct Asm.free' eqn:FR; [|discriminate].
-    intros E; inv E. unfold Asm.free' in FR. destruct zlt.
-    + eapply shrinks_free; eauto.
-    + inv FR. apply shrinks_refl.
+  assert (FREE: forall b lo hi m1, Asm.free' m b lo hi = Some m1 -> shrinks m m1).
+  { unfold Asm.free'. intros b0 lo hi m1. destruct zlt; intros E; [eapply shrinks_free; eauto | inv E; apply shrinks_refl]. }
+  assert (NEXT: forall rs0 m0 b0, Asm.Next' rs0 m0 b0 = Asm.Next' rs' m' b -> m0 = m') by (intros; congruence).
+  destruct i; cbn [Asm.exec_instr]; try discriminate;
+    try (intros E; apply NEXT in E; subst; apply shrinks_refl);
+    try unfold Asm.exec_load; try unfold Asm.exec_store; try unfold Asm.goto_label;
+    intros E;
+    repeat (match type of E with
+            | match ?x with _ => _ end = _ => destruct x eqn:?
+            end; try discriminate E);
+    apply NEXT in E; subst;
+    first [ apply shrinks_refl
+          | eapply shrinks_storev; eassumption
+          | eapply FREE; eassumption
+          | match goal with AL: Mem.alloc m _ _ = (?m1, _), S1: Mem.storev _ ?m1 _ _ = Some ?m2, S2: Mem.storev _ ?m2 _ _ = Some _ |- _ =>
+              eapply shrinks_trans; [eapply shrinks_alloc; exact AL|];
+              eapply shrinks_trans; eapply shrinks_storev; [exact S1 | exact S2] end ].
 Qed.
 
 Definition asm_mem (s: Asm.state) : mem := match s with Asm.State _ m _ => m end.

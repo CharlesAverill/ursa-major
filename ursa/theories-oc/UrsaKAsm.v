@@ -42,7 +42,7 @@ Definition asm_args (sg: signature) (rs: Asm.regset) (m: mem) : list val :=
 (** The reply: the result in the result register, back to the return
     address. *)
 Definition asm_ret (sg: signature) (v: val) (rs: Asm.regset) : Asm.regset :=
-  Asm.Pregmap.set Asm.PC (rs Asm.RA) (Asm.set_pair (map_rpair Asm.preg_of (loc_result sg)) v rs).
+  Asm.Pregmap.set Asm.PC (rs preg_ra) (Asm.set_pair (map_rpair Asm.preg_of (loc_result sg)) v rs).
 
 (** The C view of an assembly MMIO call to the function at [b] with
     signature [sg]. *)

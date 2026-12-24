@@ -208,7 +208,8 @@ Proof.
     specialize (IH s). rewrite E in IH. exact IH. }
   destruct (c!n) as [i|] eqn:C; [|cbn; auto].
   destruct i; try (cbn; auto; fail).
-  destruct o; try (cbn; auto; fail). destruct a; try (cbn; auto; fail); destruct l; try (cbn; auto; fail); apply G; auto.
+  destruct o; try (cbn; auto; fail);
+    try match goal with a: addressing |- _ => destruct a; try (cbn; auto; fail) end; destruct l; try (cbn; auto; fail); apply G; auto.
 Qed.
 Section PRESERVATION.
 
