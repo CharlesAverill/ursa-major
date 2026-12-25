@@ -53,6 +53,10 @@ each theorem is about.
      and Ursa Major's on 349 (the other is undefined behaviour in the C). Four of
      Bambu's are wrong code. The other differences are how Bambu is meant to work
      ([evaluation.md](evaluation.md) §8, §9).
+   - How much of the work moves: with inlining, half of the 1236 functions that were
+     run do at least 99% of it in the unit, two thirds at least half. And whether it pays:
+     no unchanged function beats a Cortex-A53, by an order of magnitude, and SHA-3 did not
+     get there in five small steps ([evaluation.md](evaluation.md) §10).
    - Testing of what is trusted: 1743 configurations of 96 programs, on the
      Cuttlesim models and on the generated Verilog, with no wrong output.
      It found errors in Kôika's Verilog printer and in our bus wrapper
@@ -195,11 +199,11 @@ Here there is no glue, the program means the same, and that is proved.
 | question of a reader | answer |
 |---|---|
 | Why a proof, and not tests? | Tests find what they run. Bambu, a mature tool, has 4 wrong circuits in 350 on ordinary C, and two of them showed only when the circuits shared the program's memory ([evaluation.md](evaluation.md) §9). The rewriting is where HLS code goes wrong, and tools that repair it test it, since no compiler guaranteed that the result means the same (HeteroGen, ASPLOS 2022) |
-| Isn't "accepted" easy, if the CPU does what the circuit can't? | Yes. Being accepted says that nothing breaks, not that it runs in hardware: 48% never need the CPU, and of the 209 functions that were run, 96 do in every call ([evaluation.md](evaluation.md) §8) |
+| Isn't "accepted" easy, if the CPU does what the circuit can't? | Yes. Being accepted says that nothing breaks, not that it runs in hardware: of the 1236 functions that were run, half do at least 99% of their work in the unit, two thirds at least half, and 15% practically nothing. A compiler that asks the CPU for everything is accepted as often, and scores 0 ([evaluation.md](evaluation.md) §10) |
 | Isn't that Vericert? | Vericert compiles whole programs to hardware, without a CPU, calls or I/O, and accepts 118 of the 1573 functions. Most of what it refuses is addresses and operations |
 | Aren't upcalls known? | Yes, from Comrade and Nymble. New are the proof, and that a call can come back into the same unit |
 | Which CPUs? | x86-64 and AArch64. We ported CompCert's AArch64 back end to CompCertOC's open simulations, and all the theorems hold for both ([arm.md](arm.md)). Both compilers are extracted from the proof. RV64 is supported without an end-to-end theorem |
-| Is it fast? | Mostly not. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 1.6×, also when it calls the CPU between long computations, and by 1.2× when it loads its data. Units that stream a buffer lose. Bambu's circuit for the chain is about 1.1× faster than our best one ([performance.md](performance.md)) |
+| Is it fast? | No, not for unchanged code: 0 of 1236 functions win, by estimate ([evaluation.md](evaluation.md) §10). Moving is not gaining: the gain needs code written for the unit. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 1.6×, also when it calls the CPU between long computations, and by 1.2× when it loads its data. Units that stream a buffer lose. Bambu's circuit for the chain is about 1.1× faster than our best one ([performance.md](performance.md)) |
 | Then why hardware? | Speed is for the functions that repay work on them. The claim is that the first version, of any function, is right without work. Energy is not measured |
 
 What speaks against it:

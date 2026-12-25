@@ -20,7 +20,8 @@ The bus, the memory and the FPU behind it, and the Verilog printer are trusted.
 [models.md](docs/models.md) describes the system that the theorems are about.
 [correctness.md](docs/correctness.md) describes the proof, its trusted base, and what it doesn't say.
 
-Few functions get faster: [performance.md](docs/performance.md).
+Don't expect it to be faster. By estimate no unchanged function of the 1236 that were run beats an ARM core, and half of them run at least 99% in the circuit ([evaluation.md](docs/evaluation.md) §10).
+What wins was written for the hardware: [performance.md](docs/performance.md).
 A circuit that asks the CPU often is slow, and a big one may not fit an FPGA.
 [heterogeneous-compilers.md](docs/heterogeneous-compilers.md) compares Ursa Major with others of its kind, and says why people use them.
 Bambu refuses only 7% of the same 1573 functions, and its circuits are faster. With a script that passes global variables as pointers, 8% still mean something else next to software: `printf`, the heap, function pointers.
