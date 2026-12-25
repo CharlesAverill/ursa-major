@@ -162,8 +162,10 @@ reviews of that day:
 - [x] The barriers that a board with an ARM CPU needs around the start and the end of a unit
 - [ ] The wrapper from its proved state machine, through Kôika, and not a transcription in OCaml
 - [ ] `ursa_any_strategy` for infinite runs
-- [ ] The strategy technique on a second device, that isn't made by this compiler (DMA):
-  design in [devices.md](devices.md)
+- [x] The strategy technique for any device on bits (`any_strategy`), with the units as an
+  instance ([devices.md](devices.md))
+- [ ] A driver and a good strategy for a second device, the DMA engine of `UrsaDma.v`:
+  1,200 to 2,000 lines, estimated in [devices.md](devices.md)
 - [ ] `goes_through` in `UrsaRoom.v`, which is assumed
 - [ ] `-fhw-fast` units that run while the CPU polls, and not under a held read
 - [ ] The theorem on the board for programs that are built in parts (now only

@@ -5,9 +5,10 @@
     far as it goes.  A strategy can make the assembly semantics stuck, which
     no processor is; it can't make it do something else.
 
-    The proof: next to the run there is one of the strategy that
-    [ursa_board] gives, with the same bits ([sync]).  That one can always go
-    on, and where both can, they make the same step ([sync_step]).
+    The proof is that of [UrsaAnyDevice], for any device on bits.  Here is
+    what makes the wrappers one ([units]): their runs on [UrsaBoard]'s board
+    are runs of that device ([follow]) and back ([step_old]), and the strategy
+    that [ursa_board] gives is a good one ([units_good]).
 
     Events are compared up to [same_trace]: a word that is the address of a
     global may be printed as a number or as that global. *)
@@ -318,7 +319,8 @@ Qed.
     its way. *)
 Definition behind (g: gstate units asm) : Prop := exists pm0, near (snd (g_dev g)) pm0 (g_pm g) /\ image base (cmem (g_cpu g)) pm0.
 
-(** The run [h] of the units as a device is the run [x] of the board. *)
+(** The history [h] of the units as a device is the history [x] of the
+    board. *)
 Definition same_run (h: ghist) (x: bhist asm * bits) : Prop :=
   oh h = fst x /\ g_regs (gnow h) = snd x /\ (over (g_cpu (gnow h)) \/ behind (gnow h)).
 
