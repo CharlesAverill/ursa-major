@@ -446,6 +446,13 @@ Partitioned loads and stores use no memory port and do not end the
 block. md5's rounds then chain without waiting for `m[k]`. aes, with
 its callees inlined, goes from 489 to 355 cycles per call.
 
+**Small data in the unit** (`-fhw-frame-regs=N`, `-fhw-tables=N`; not proved,
+off by default). The same idea as `-fhw-partition`, but as passes on RTL, and with
+`-fhw-fast` alone: arrays of the frame become registers, loads from const globals become
+logic. With one of the two flags the driver runs a pipeline of its own
+(`HWLocal.v`, `ursa/arch/x86/Ursalocal.ml`), which no theorem is about. x86-64
+only. They exist to measure whether a proof would pay: [local-memory.md](local-memory.md).
+
 **Narrow registers** (`-fhw-narrow`). Registers that RTL typing gives
 a 32-bit type are written masked to 32 bits, so synthesis drops their
 upper halves (md5's unit: −11% LUTs, −19% flip-flops).

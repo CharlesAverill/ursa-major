@@ -1,0 +1,19 @@
+--- a/aes.c	2026-12-25 07:02:24.414282523 -0600
++++ b/aes.c	2026-12-25 07:02:24.426751528 -0600
+@@ -1413,6 +1413,8 @@
+   printf("Decryption test %d %s\n", testno2, ok ? "passed" : "FAILED");
+ }
+ 
++unsigned char bench_result;
++
+ static void do_bench(int nblocks)
+ {
+   u32 ckey[4 * (MAXNR + 1)];
+@@ -1422,6 +1424,7 @@
+   nr = rijndaelKeySetupEnc(ckey, (u8 *)"\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0A\x0B\x0C\x0D\x0E\x0F", 128);
+   for (; nblocks > 0; nblocks--)
+     rijndaelEncrypt(ckey, nr, temp, temp);
++  bench_result = temp[0];
+ }
+ 
+ int main(int argc, char ** argv)
