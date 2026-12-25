@@ -1322,6 +1322,15 @@ def cmd_report(args):
     return 0
 
 
+def dump(out):
+    """JSON with one function per line, and no paths of this machine."""
+    acc = dict(out["accept"])
+    fs = acc.pop("functions")
+    text = json.dumps({**out, "accept": {**acc, "functions": ["@"]}})
+    text = text.replace('["@"]', "[\n" + ",\n".join(json.dumps(x) for x in fs) + "\n]")
+    return re.sub(r"/(?:home|tmp)/[^\s\"\\\\:]*/", "", text) + "\n"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["accept", "meaning", "run", "report"])
@@ -1342,8 +1351,7 @@ def main():
     out["date"] = datetime.datetime.now().isoformat(timespec="seconds")
     {"accept": cmd_accept, "meaning": cmd_meaning, "run": cmd_run}[args.cmd](args, out)
     with open(path, "w") as f:
-        json.dump(out, f, indent=0)
-        f.write("\n")
+        f.write(dump(out))
     print("results:", path)
     return 0
 

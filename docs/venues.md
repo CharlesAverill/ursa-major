@@ -39,8 +39,14 @@ each theorem is about.
      back: there, library functions return without doing so.
 3. **An evaluation of the thesis, that says where it loses.**
    - How much C moves unchanged: all 1573 functions of a corpus compile; with
-     inlining, 48% never need the CPU. Vericert accepts 118. The same count
-     for Bambu is being made ([evaluation.md](evaluation.md) §8).
+     inlining, 48% never need the CPU, and the rest call it. Vericert accepts
+     118. Bambu accepts 1467, but 599 of them mean something else in a program
+     that stays software around the circuit: mostly, the circuit has its own
+     copy of global variables. Of 350 that were run call by call against the C,
+     Bambu's circuits agree on 203 and Ursa Major's on 349 (the other is
+     undefined behaviour in the C). Two of Bambu's are wrong code. The rest
+     is how Bambu is meant to work, so it isn't an error count
+     ([evaluation.md](evaluation.md) §8, §9).
    - Testing of what is trusted: 1743 configurations of 96 programs, on the
      Cuttlesim models and on the generated Verilog, with no wrong output.
      It found errors in Kôika's Verilog printer and in our bus wrapper
@@ -96,11 +102,15 @@ A reviewer will say these, so the paper should say them first.
   The theorems hold for AArch64, the A53's instruction set, but its caches
   and memory order are not in them ([arm.md](arm.md)). Against an
   i7-9700K the SHA-3 unit is 3× slower.
-- **Speed close to other HLS.** For the same SHA-3 source, Bambu's circuit
-  is 2.3× faster, with 40% of the LUTs. Vericert takes 2.07× the
+- **Speed close to other HLS.** On 136 functions without calls to the CPU,
+  Bambu needs half the cycles, with a slower memory. For the same SHA-3 source
+  its circuit was 2.3× faster, with 40% of the LUTs. With `-fhw-simp
+  -fhw-cut-loops` it is about 1.1× faster, with 67% of the LUTs, but ours then only
+  routes with other settings of the router ([performance.md](performance.md)). Vericert takes 2.07× the
   cycles of Ursa and 1.39× the time, but only if Ursa's memory answers four
   loads in one cycle, and Ursa needs 3.7× the LUTs. Of the 27 PolyBench
-  designs, 5 don't route.
+  designs, 5 don't route; with the two options above and the other router
+  settings they do.
 - **A benefit from upcalls or shared memory**, other than accepting more
   programs (counted below).
 - **A verified system on a board.** The CPU is CompCert's assembly
@@ -127,9 +137,11 @@ A reviewer will say these, so the paper should say them first.
 use heterogeneous compilers to keep the rest of the program in software, to
 need no hardware expertise, and to have a program that always runs
 ([heterogeneous-compilers.md](heterogeneous-compilers.md), "Why people build
-and use them"). HLS tools leave them to rewrite recursion, `malloc` and
-pointers by hand, and to test the result. Here nothing is rewritten, and the
-result is proved.
+and use them"). That HLS tools refuse most C isn't the argument: Bambu takes 93%
+of our corpus, pointers and `malloc` included. It is that what they accept can
+mean something else next to the rest of the program, without a message: 38%.
+People find that by testing. Here the program means the same, and that is
+proved.
 
 | question of a reader | answer |
 |---|---|
@@ -137,7 +149,7 @@ result is proved.
 | Isn't that Vericert? | Vericert compiles whole programs to hardware, without a CPU, calls or I/O, and accepts 118 of the 1573 functions. Most of what it refuses is addresses and operations |
 | Aren't upcalls known? | Yes, from Comrade and Nymble. New are the proof, and that a call can come back into the same unit |
 | Which CPUs? | x86-64 and AArch64. We ported CompCert's AArch64 back end to CompCertOC's open simulations, and all the theorems hold for both ([arm.md](arm.md)). Both compilers are extracted from the proof. RV64 is supported without an end-to-end theorem |
-| Is it fast? | Mostly not. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 1.6×, also when it calls the CPU between long computations, and by 1.2× when it loads its data. Units that stream a buffer lose. Bambu's circuit for the chain is 2.3× faster than ours ([performance.md](performance.md)) |
+| Is it fast? | Mostly not. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 1.6×, also when it calls the CPU between long computations, and by 1.2× when it loads its data. Units that stream a buffer lose. Bambu's circuit for the chain is about 1.1× faster than our best one ([performance.md](performance.md)) |
 | Then why hardware? | Speed is for the functions that repay work on them. The claim is that the first version, of any function, is right without work. Energy is not measured |
 
 What speaks against it:

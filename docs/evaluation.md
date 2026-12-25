@@ -317,6 +317,9 @@ away and measured again.
 186 needed a wrapper, 83 a slice, 49 both, 3 a slice and `-O1`. "HLS rejects most
 C" isn't true of it.
 
+**Accepted is not the same as done in hardware.** Ursa Major takes nearly
+everything because a unit can call the CPU; 48% never need it (section 8).
+
 **The two timeouts of Ursa Major** are the compiler's: `blake2b_compress` of
 Monocypher takes 3 minutes, `ammunition_arithm_test` more than 2. For 1192
 functions the unit has places where it stops for the CPU.

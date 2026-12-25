@@ -21,6 +21,7 @@ The bus, the memory and the FPU behind it, and the Verilog printer are trusted.
 Few functions get faster: [performance.md](docs/performance.md).
 A circuit that asks the CPU often is slow, and a big one may not fit an FPGA.
 [heterogeneous-compilers.md](docs/heterogeneous-compilers.md) compares Ursa Major with others of its kind, and says why people use them.
+Bambu takes 93% of the same 1573 functions, and its circuits are faster, but 38% of the functions mean something else next to software.
 
 `-fhw-constant-time` checks that a circuit's timing doesn't depend on its secrets: [constant-time.md](docs/constant-time.md).
 
