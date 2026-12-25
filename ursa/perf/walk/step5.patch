@@ -1,6 +1,6 @@
 --- a/sha3.c
 +++ b/sha3.c
-@@ -50,9 +50,7 @@
+@@ -50,24 +50,22 @@
  
  static inline uint64 get64le(const uint8 *p)
  {
@@ -11,7 +11,15 @@
  }
  
  // write a 64-bit integer in little endian at the given address
-@@ -67,7 +65,8 @@
+ 
+ static inline void set64le(uint8 * p, uint64 x)
+ {
+-  p[0] = x;       p[1] = x >> 8;  p[2] = x >> 16; p[3] = x >> 24;
+-  p[4] = x >> 32; p[5] = x >> 40; p[6] = x >> 48; p[7] = x >> 56;
++  *(uint64 *) p = x;
+ }
+ 
+ // compute a keccak hash (md) of the given byte length from "in"
  
  void keccak(const uint8 *in, int inlen, uint8 *md, int mdlen)
  {

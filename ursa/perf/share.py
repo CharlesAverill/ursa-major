@@ -41,7 +41,7 @@ import unchanged as un                                               # noqa: E40
 
 TUNED = ["-fhw-load-ports=1", "-fhw-sched", "-fhw-simp", "-fhw-cut-loops", "-fhw-chain=12"]
 SETTINGS = dict(fb.SETTINGS, tuned=fb.SETTINGS["inline"] + TUNED)
-RUN_TIMEOUT = 300
+RUN_TIMEOUT = int(os.environ.get("RUN_TIMEOUT", "300"))
 
 PLUGIN = r"""
 /* Written by share.py. Counts the instructions executed between the entry and
@@ -273,7 +273,8 @@ class Bench:
             return {"status": "software build failed", "why": str(e)}
         if r["file"] + "|" + r["function"] not in ref["functions"]:
             return {"status": "not called"}
-        return self.hw.get("|".join((p.repo, r["program"], r["file"], r["function"], st)), lambda: self.hardware(r, st, p, srcs, d, ref))
+        return self.hw.get("|".join((p.repo, r["program"], r["file"], r["function"], "baseline" if st == "forward" else st)),
+                           lambda: self.hardware(r, st, p, srcs, d, ref))
 
     def hardware(self, r, st, p, srcs, d, ref, step=None):
         w = os.path.join(self.tmp, "h" + hashlib.sha256(repr((r["file"], r["program"], r["function"], st)).encode()).hexdigest()[:16])
@@ -397,7 +398,9 @@ def forwarder(r, p, src, work):
             if t == "}" and body:
                 proto = [x for x in toks[start:brace] if x not in ("inline", "__inline", "__inline__")]
                 # the other functions still call [fn], which is now the unit; so does [fn] itself, if it recurses
-                toks[start + toks[start:brace].index(fn)] = fn + "__sw"
+                # not static, or the compiler inlines it into its only caller, the unit
+                toks[start:brace] = [fn + "__sw" if x == fn else "" if x in ("static", "inline", "__inline", "__inline__") else x
+                                     for x in toks[start:brace]]
                 toks[start:start] = proto + [";\n"]
                 done = True
                 break
@@ -458,7 +461,7 @@ def cmd(args, out):
 
 WALK = ("compcert/sha3", "keccak")
 WALKFLAGS = SETTINGS["inline"] + ["-fhw-inline-size=5000", "-fhw-load-ports=1", "-fhw-sched", "-fhw-simp", "-fhw-cut-loops",
-                                  "-fhw-chain=16", "-fhw-unroll"]
+                                  "-fhw-chain=12", "-fhw-unroll"]
 
 
 def cmd_walk(args, out):
@@ -563,7 +566,9 @@ def cmd_report(args):
         q = [best(f, lat)[0] for f in c]
         rows.append([lat, sum(x > 1 for x in q), sum(x > .5 for x in q), sum(x > .1 for x in q), sum(2 * x > 1 for x in q), f"{max(q):.2f}", f"{statistics.median(q):.4f}"])
     fb.table(["L", "faster than software", "> 0.5", "> 0.1", "faster at one instruction per cycle", "best", "median"], rows)
-    top = sorted(c, key=lambda f: -best(f, 2)[0])[:args.top]
+    # what the CPU does for the unit is not the unit's merit
+    print("In the table: only functions of which the unit does at least half.\n")
+    top = sorted((f for f in c if share(f[best(f, 2)[1]]) >= .5), key=lambda f: -best(f, 2)[0])[:args.top]
     rows = []
     for f in top:
         q, st, sw, hw = best(f, 2)
