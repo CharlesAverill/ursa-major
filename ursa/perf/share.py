@@ -485,6 +485,7 @@ def cmd_walk(args, out):
         rows.append({"step": step, "flags": flags, "lines": [sum(l.startswith(c) and not l.startswith(c * 3) for l in open(patch)) for c in "-+"]
                      if os.path.exists(patch) else [0, 0], **x, "a53": b.a53_run(r, p, srcs, ref, cur)})
         print(json.dumps(rows[-1]), flush=True)
+    out.setdefault("functions", [])
     old = {x["step"]: x for x in out.get("walk", [])}
     out["walk"] = [{**{k: v for k, v in old.get(x["step"], {}).items() if k == "pnr"}, **x} for x in rows]
 
@@ -553,6 +554,10 @@ def cmd_report(args):
                             if "calls_differ" in f.get(st, {})][:20])
     print("not ok:", [(f["program"], f["function"], st, f[st]["status"], f[st].get("why", "")[-80:]) for f in allf for st in list(SETTINGS) + ["forward", "a53"]
                       if f.get(st, {}).get("status") not in (None, "ok", "not called")])
+    for lo, hi in ((0, 100), (100, 1000), (1000, 10000), (10000, 1e18)):
+        g = [f["inline"] for f in ok["inline"] if lo <= f["inline"]["W"] / f["inline"]["calls"] < hi]
+        print(f"W per call from {lo} to {hi:g}: {len(g)} functions, share >= 99%: {dist(g)[0]}, < 1%: {dist(g)[4]}, mean {100 * statistics.mean(map(share, g)):.0f}%, "
+              f"relief < 1: {sum(relief(x) < 1 for x in g)}")
     print("raw share below 0, by setting:", {st: sum(x["callees"] + x["sites"] > x["W"] for f in ok[st] for x in [f[st]]) for st in ok if st != "a53"})
     print("\n## Does it pay?\n")
     c = [f for f in allf if f.get("a53", {}).get("status") == "ok" and any(f in ok[st] for st in SETTINGS)]
@@ -588,11 +593,28 @@ def cmd_report(args):
         k["the bus accesses of an empty call (4) alone take longer than software"] += 4 * BUS_US >= sw
         k["the bus alone"] += BUS_US * (x["bus"] + x["stores"]) / n >= sw
         k["the memory alone (L=2)"] += (x["loads"] + x["stores"]) * 8 / MHZ / n >= sw
-        k["the cycles alone, with free memory and bus"] += x["cycles"] / MHZ / n >= sw
     print(dict(k), "\n")
+    # an ideal platform: only the unit's cycles, and what functions that it calls cost
+    ideal = []
+    for f in c:
+        q = [(f["a53"]["work"] / f["a53"]["calls"] / 2 / CPU / ((x["cycles"] / MHZ + x["callees"] / 2 / CPU) / x["calls"]), st)
+             for st in SETTINGS if f in ok[st] for x in [f[st]] if share(x) >= .5]
+        if q:
+            ideal.append(max(q) + (f["program"], f["function"]))
+    ideal.sort(reverse=True)
+    print(f"Free bus, memory and stub, {len(ideal)} functions of which a unit does at least half: {sum(x[0] > 1 for x in ideal)} faster, best:",
+          [(round(x[0], 2),) + x[1:] for x in ideal[:5]], "\n")
     if "walk" in d:
+        best_sw = min((x["a53"] for x in d["walk"]), key=lambda a: a["work"])
+        rows = []
         for x in d["walk"]:
-            print(json.dumps(x))
+            p = x.get("pnr", {})
+            q = [times({"w": x, "a53": best_sw}, "w", lat, p.get("mhz") or MHZ) for lat in (2, 10, 20)]
+            n = x["calls"]
+            rows.append([x["step"], "-%d +%d" % tuple(x["lines"]), f"{100 * share(x):.1f}%", f"{x['cycles'] / n:,.0f}", f"{x['loads'] / n:,.0f}", f"{x['stores'] / n:,.0f}",
+                         f"{x['upcalls'] / n:,.0f}", f"{p.get('luts', 0):,}", p.get("mhz") or f"not routed ({MHZ:.0f})"]
+                        + [f"{sw / hw:.4f}" for sw, hw in q])
+        fb.table(["step", "lines", "share", "cycles per call", "loads", "stores", "upcalls", "LUTs", "MHz", "speedup, L=2", "L=10", "L=20"], rows)
     return 0
 
 
