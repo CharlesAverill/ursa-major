@@ -5,6 +5,7 @@
   share.py run      [-j N] [--settings S,..] [--all]   the share, by setting
   share.py forward  [-j N]            the baseline that upcalls everything
   share.py a53      [-j N]            instructions of gcc -O3 for AArch64
+  share.py walk                       one function, step by step (walk/*.patch)
   share.py report   FILE.json         the tables, as Markdown
 
 Without --all: the 209 functions of §8. Each command adds its part to the
@@ -267,7 +268,7 @@ class Bench:
             return {"status": "not called"}
         return self.hw.get("|".join((p.repo, r["program"], r["file"], r["function"], st)), lambda: self.hardware(r, st, p, srcs, d, ref))
 
-    def hardware(self, r, st, p, srcs, d, ref):
+    def hardware(self, r, st, p, srcs, d, ref, step=None):
         w = os.path.join(self.tmp, "h" + hashlib.sha256(repr((r["file"], r["program"], r["function"], st)).encode()).hexdigest()[:16])
         shutil.rmtree(w, ignore_errors=True)
         os.makedirs(w)
@@ -279,6 +280,8 @@ class Bench:
             os.chmod(wr, 0o755)
             env = dict(os.environ, URSA_HWGEN=wr, URSA_REAL_HWGEN=fb.HWGEN)
             src, flags, name = srcs[n], SETTINGS.get(st, SETTINGS["fast"]), fn
+            if step:
+                src, flags = step
             if st == "forward":
                 src, name = forwarder(r, p, src, w)
             must(fb.fuzz.ccomp_cmd(p, ["-fhardware-functions=" + name, "-fno-hardware-verilog"] + flags)
@@ -330,7 +333,7 @@ class Bench:
             return {"status": "not called"}
         return self.arm.get("|".join((p.repo, r["program"], r["file"], r["function"])), lambda: self.a53_run(r, p, srcs, ref))
 
-    def a53_run(self, r, p, srcs, ref):
+    def a53_run(self, r, p, srcs, ref, src=None):
         w = os.path.join(self.tmp, "a" + hashlib.sha256(repr((r["file"], r["program"], r["function"])).encode()).hexdigest()[:16])
         shutil.rmtree(w, ignore_errors=True)
         os.makedirs(w)
@@ -341,7 +344,7 @@ class Bench:
             for n, s in enumerate(srcs):
                 f = os.path.join(w, f"{n}.c")
                 mine = os.path.relpath(s, fb.corpus.CORPORA) == r["file"]
-                open(f, "w").write(f'#include "{s}"\n' + (f'__typeof__({r["function"]}) {r["function"]} __attribute__((noipa));\n' if mine else ""))
+                open(f, "w").write(f'#include "{src or s}"\n' + (f'__typeof__({r["function"]}) {r["function"]} __attribute__((noipa));\n' if mine else ""))
                 must(cc + ["-O3", "-mcpu=cortex-a53", "-w", "-fno-pie", "-S", f, "-o", f"{n}.s"] + [x for i in p.incs for x in ("-I", os.path.join(base, i))]
                      + [x for x in p.cflags if x != "-fall"], w)
                 if mine:
@@ -446,23 +449,151 @@ def cmd(args, out):
         print(st, collections.Counter(x["status"] for (r, s), x in zip(jobs, res) if s == st))
 
 
+WALK = ("compcert/sha3", "keccak")
+WALKFLAGS = SETTINGS["inline"] + ["-fhw-inline-size=5000", "-fhw-load-ports=1", "-fhw-sched", "-fhw-simp", "-fhw-cut-loops",
+                                  "-fhw-chain=16", "-fhw-unroll"]
+
+
+def cmd_walk(args, out):
+    """§10.5: the function after each step (walk/*.patch), in its program."""
+    global RUN_TIMEOUT
+    RUN_TIMEOUT = 7200                  # step 1 has 14 million cycles per call
+    b, w = Bench(args.work), os.path.join(args.work, "walk")
+    r = next(x for x in functions(False)[0] if (x["program"], x["function"]) == WALK)
+    p, srcs, d, ref = b.software(r)
+    os.makedirs(w, exist_ok=True)
+    cur, rows = srcs[0], []
+    for step in range(6):
+        patch = os.path.join(HERE, "walk", f"step{step}.patch")
+        if os.path.exists(patch):
+            nxt = os.path.join(w, f"step{step}.c")
+            shutil.copy(cur, nxt)
+            must(["patch", "-s", nxt, patch], w)
+            cur = nxt
+        flags = WALKFLAGS if step else SETTINGS["inline"]
+        x = b.hardware(r, f"walk{step}", p, srcs, d, ref, (cur, flags))
+        rows.append({"step": step, "flags": flags, "lines": [sum(l.startswith(c) and not l.startswith(c * 3) for l in open(patch)) for c in "-+"]
+                     if os.path.exists(patch) else [0, 0], **x, "a53": b.a53_run(r, p, srcs, ref, cur)})
+        print(json.dumps(rows[-1]), flush=True)
+    old = {x["step"]: x for x in out.get("walk", [])}
+    out["walk"] = [{**{k: v for k, v in old.get(x["step"], {}).items() if k == "pnr"}, **x} for x in rows]
+
+
+# ------------------------------------------------------------------- report
+
 def share(x):
-    return max(0.0, 1 - (x["callees"] + x["sites"]) / x["W"]) if x["W"] else None
+    """The clamped share; [x] is a measurement that is ok."""
+    return max(0.0, 1 - (x["callees"] + x["sites"]) / x["W"]) if x["W"] else 0.0
+
+
+def relief(x):
+    return (x["callees"] + x["stub"]) / x["W"]
+
+
+CPU, BUS_US, MHZ = 1330.0, 0.15, 71.0       # MHz of the A53; one bus access; the best clock of any of our units
+
+
+def times(f, st, lat, mhz=MHZ):
+    """us per call: software at two instructions per cycle, the unit."""
+    x, a = f[st], f["a53"]
+    n = x["calls"]
+    sw = a["work"] / a["calls"] / 2 / CPU
+    hw = ((x["cycles"] + (x["loads"] + x["stores"]) * (lat + 6)) / mhz + BUS_US * (x["bus"] + x["stores"])
+          + (x["callees"] + x["stub"]) / 2 / CPU) / n
+    return sw, hw
+
+
+CLASSES = [("≥ 99%", 0.99, 2), ("90 to 99%", 0.9, 0.99), ("50 to 90%", 0.5, 0.9), ("1 to 50%", 0.01, 0.5), ("< 1%", -1, 0.01)]
+
+
+def dist(xs):
+    return [sum(lo <= share(x) < hi for x in xs) for _, lo, hi in CLASSES]
 
 
 def cmd_report(args):
-    print("not yet")
+    d = json.load(open(args.file))
+    allf = d["functions"]
+    ok = {st: [f for f in allf if f.get(st, {}).get("status") == "ok"] for st in list(SETTINGS) + ["forward", "a53"]}
+    for name, fs in (("§8's", [f for f in allf if f["in_209"]]), ("all", allf)):
+        print(f"## {name}: {len(fs)} functions\n")
+        fb.table(["setting", "status"], [[st, dict(collections.Counter(f[st]["status"] for f in fs if st in f))] for st in ok])
+        sts = [st for st in list(SETTINGS) + ["forward"] if any(st in f and f[st]["status"] == "ok" for f in fs)]
+        # the same functions in every column
+        base = [f for f in fs if all(f.get(st, {}).get("status") == "ok" for st in sts)] if name == "§8's" else None
+        rows, rel = [], []
+        for st in sts:
+            xs = [f[st] for f in (base if base is not None else [f for f in fs if f in ok[st]])]
+            if not xs:
+                continue
+            rows.append([st, len(xs)] + dist(xs) + [f"{100 * statistics.mean(map(share, xs)):.0f}%", f"{100 * statistics.median(map(share, xs)):.0f}%"])
+            q = [relief(x) for x in xs]
+            rel.append([st, len(xs), f"{statistics.median(x['stub'] / x['calls'] for x in xs):.0f}", f"{statistics.median(x['bus'] / x['calls'] for x in xs):.0f}",
+                        sum(x < 1 for x in q), sum(x < .5 for x in q), sum(x < .1 for x in q), f"{statistics.median(q):.2f}",
+                        sum(share(x) >= .9 and relief(x) >= 1 for x in xs)])
+        fb.table(["setting", "functions"] + [c[0] for c in CLASSES] + ["mean", "median"], rows)
+        fb.table(["setting", "functions", "stub instructions per call, median", "bus accesses per call, median", "relief < 1", "< 0.5", "< 0.1", "median",
+                  "share ≥ 90%, relief ≥ 1"], rel)
+        for st in ("inline",):
+            g = [f for f in fs if f.get(st, {}).get("status") == "ok"]
+            doms = [k for k, _ in collections.Counter(f["domain"] for f in g).most_common()]
+            fb.table([st, "functions"] + [c[0] for c in CLASSES] + ["mean", "relief < 1"],
+                     [[k, len(y)] + dist(y) + [f"{100 * statistics.mean(map(share, y)):.0f}%", sum(relief(x) < 1 for x in y)]
+                      for k in doms for y in [[f[st] for f in g if f["domain"] == k]]])
+    print("calls differ:", [(f["program"], f["function"], st, f[st]["calls_differ"]) for f in allf for st in list(SETTINGS) + ["forward"]
+                            if "calls_differ" in f.get(st, {})][:20])
+    print("not ok:", [(f["program"], f["function"], st, f[st]["status"], f[st].get("why", "")[-80:]) for f in allf for st in list(SETTINGS) + ["forward", "a53"]
+                      if f.get(st, {}).get("status") not in (None, "ok", "not called")])
+    print("raw share below 0, by setting:", {st: sum(x["callees"] + x["sites"] > x["W"] for f in ok[st] for x in [f[st]]) for st in ok if st != "a53"})
+    print("\n## Does it pay?\n")
+    c = [f for f in allf if f.get("a53", {}).get("status") == "ok" and any(f in ok[st] for st in SETTINGS)]
+    print(len(c), "functions;", sum(not f["a53"]["same_output"] for f in c), "with another output on AArch64")
+
+    def best(f, lat):
+        r = [(sw / hw, st, sw, hw) for st in SETTINGS if f in ok[st] for sw, hw in [times(f, st, lat)]]
+        return max(r)
+    rows = []
+    for lat in (0, 2, 10, 20):
+        q = [best(f, lat)[0] for f in c]
+        rows.append([lat, sum(x > 1 for x in q), sum(x > .5 for x in q), sum(x > .1 for x in q), sum(2 * x > 1 for x in q), f"{max(q):.2f}", f"{statistics.median(q):.4f}"])
+    fb.table(["L", "faster than software", "> 0.5", "> 0.1", "faster at one instruction per cycle", "best", "median"], rows)
+    top = sorted(c, key=lambda f: -best(f, 2)[0])[:args.top]
+    rows = []
+    for f in top:
+        q, st, sw, hw = best(f, 2)
+        x = f[st]
+        n = x["calls"]
+        rows.append([f["program"], f["function"], st, f"{q:.2f}", f"{best(f, 20)[0]:.2f}", f"{sw:.2f}", f"{hw:.2f}", f"{x['cycles'] / n:.0f}", f"{x['loads'] / n:.1f}",
+                     f"{x['stores'] / n:.1f}", f"{x['bus'] / n:.0f}", f"{x['upcalls'] / n:.1f}", f"{100 * share(x):.0f}%",
+                     f"{(x['cycles'] / MHZ) / n:.2f}", f"{(x['loads'] + x['stores']) * 8 / MHZ / n:.2f}", f"{BUS_US * (x['bus'] + x['stores']) / n:.2f}"])
+    fb.table(["program", "function", "setting", "speedup, L=2", "L=20", "software us", "unit us", "cycles", "loads", "stores", "bus", "upcalls", "share",
+              "us logic", "us memory", "us bus"], rows)
+    # what alone would keep the unit from winning, for every function
+    k = collections.Counter()
+    for f in c:
+        q, st, sw, hw = best(f, 2)
+        x = f[st]
+        n = x["calls"]
+        k["the bus accesses of an empty call (4) alone take longer than software"] += 4 * BUS_US >= sw
+        k["the bus alone"] += BUS_US * (x["bus"] + x["stores"]) / n >= sw
+        k["the memory alone (L=2)"] += (x["loads"] + x["stores"]) * 8 / MHZ / n >= sw
+        k["the cycles alone, with free memory and bus"] += x["cycles"] / MHZ / n >= sw
+    print(dict(k), "\n")
+    if "walk" in d:
+        for x in d["walk"]:
+            print(json.dumps(x))
+    return 0
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["run", "forward", "a53", "report"])
+    ap.add_argument("cmd", choices=["run", "forward", "a53", "walk", "report"])
     ap.add_argument("file", nargs="?")
     ap.add_argument("-j", type=int, default=2)
     ap.add_argument("--work", default="/tmp/ursa-share")
     ap.add_argument("--settings", default="default,fast,inline,tuned")
     ap.add_argument("--all", action="store_true", help="not only the 209 of §8")
     ap.add_argument("--only", default="", help="comma-separated program names (prefix match)")
+    ap.add_argument("--top", type=int, default=15, help="report: how many of the best candidates")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
     if args.cmd == "report":
@@ -471,7 +602,7 @@ def main():
     os.makedirs(os.path.join(args.work, "tmp"), exist_ok=True)
     path = args.out or os.path.join(HERE, "results", "share-2026-12-24.json")
     out = json.load(open(path)) if os.path.exists(path) else {"format": "ursa-share-1"}
-    cmd(args, out)
+    (cmd_walk if args.cmd == "walk" else cmd)(args, out)
     fs = out.pop("functions")
     text = json.dumps({**out, "functions": ["@"]}).replace('["@"]', "[\n" + ",\n".join(json.dumps(x) for x in fs) + "\n]")
     with open(path, "w") as f:

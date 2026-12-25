@@ -1,0 +1,23 @@
+--- a/sha3.c
++++ b/sha3.c
+@@ -50,9 +50,7 @@
+ 
+ static inline uint64 get64le(const uint8 *p)
+ {
+-  unsigned int l = p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24);
+-  unsigned int h = p[4] | (p[5] << 8) | (p[6] << 16) | (p[7] << 24);
+-  return l | ((uint64) h << 32);
++  return *(const uint64 *) p;      // little endian, and p aligned
+ }
+ 
+ // write a 64-bit integer in little endian at the given address
+@@ -67,7 +65,8 @@
+ 
+ void keccak(const uint8 *in, int inlen, uint8 *md, int mdlen)
+ {
+-    uint8 temp[144];
++    uint64 temp8[18];
++    uint8 *temp = (uint8 *) temp8;
+     int i, rsiz, rsizw, round, last = 0;
+     uint64 t, u, x0, x1, x2, x3, x4;
+ #define ZERO(i) uint64 s##i = 0;

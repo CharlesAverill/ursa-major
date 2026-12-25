@@ -1,0 +1,121 @@
+--- a/sha3.c
++++ b/sha3.c
+@@ -46,12 +46,48 @@
+ #define LANES(F) F(0) F(1) F(2) F(3) F(4) F(5) F(6) F(7) F(8) F(9) F(10) F(11) F(12) \
+     F(13) F(14) F(15) F(16) F(17) F(18) F(19) F(20) F(21) F(22) F(23) F(24)
+ 
+-void keccakf(uint64 st[25])
++// read a 64-bit integer in little endian at the given address
++
++static inline uint64 get64le(const uint8 *p)
++{
++  unsigned int l = p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24);
++  unsigned int h = p[4] | (p[5] << 8) | (p[6] << 16) | (p[7] << 24);
++  return l | ((uint64) h << 32);
++}
++
++// write a 64-bit integer in little endian at the given address
++
++static inline void set64le(uint8 * p, uint64 x)
++{
++  p[0] = x;       p[1] = x >> 8;  p[2] = x >> 16; p[3] = x >> 24;
++  p[4] = x >> 32; p[5] = x >> 40; p[6] = x >> 48; p[7] = x >> 56;
++}
++
++// compute a keccak hash (md) of the given byte length from "in"
++
++void keccak(const uint8 *in, int inlen, uint8 *md, int mdlen)
+ {
+-    int round;
++    uint8 temp[144];
++    int i, rsiz, rsizw, round, last = 0;
+     uint64 t, u, x0, x1, x2, x3, x4;
+-#define LOAD(i) uint64 s##i = st[i];
+-    LANES(LOAD)
++#define ZERO(i) uint64 s##i = 0;
++    LANES(ZERO)
++
++    rsiz = 200 - 2 * mdlen;
++    rsizw = rsiz / 8;
++
++  for (;;) {
++    if (inlen < rsiz) {
++        // last block and padding
++        memcpy(temp, in, inlen);
++        temp[inlen++] = 1;
++        memset(temp + inlen, 0, rsiz - inlen);
++        temp[rsiz - 1] |= 0x80;
++        in = temp;
++        last = 1;
++    }
++#define ABSORB(i) if (i < rsizw) s##i ^= get64le(in + i * 8);
++    LANES(ABSORB)
+ 
+     for (round = 0; round < KECCAK_ROUNDS; round++) {
+ 
+@@ -97,59 +133,14 @@
+         //  Iota
+         s0 ^= RNDC(round);
+     }
+-#define STORE(i) st[i] = s##i;
+-    LANES(STORE)
+-}
+-
+-// read a 64-bit integer in little endian at the given address
+-
+-static inline uint64 get64le(const uint8 *p)
+-{
+-  unsigned int l = p[0] | (p[1] << 8) | (p[2] << 16) | (p[3] << 24);
+-  unsigned int h = p[4] | (p[5] << 8) | (p[6] << 16) | (p[7] << 24);
+-  return l | ((uint64) h << 32);
+-}
+-
+-// write a 64-bit integer in little endian at the given address
+-
+-static inline void set64le(uint8 * p, uint64 x)
+-{
+-  p[0] = x;       p[1] = x >> 8;  p[2] = x >> 16; p[3] = x >> 24;
+-  p[4] = x >> 32; p[5] = x >> 40; p[6] = x >> 48; p[7] = x >> 56;
+-}
+-
+-// compute a keccak hash (md) of the given byte length from "in"
+-
+-void keccak(const uint8 *in, int inlen, uint8 *md, int mdlen)
+-{
+-    uint64 st[25];    
+-    uint8 temp[144];
+-    int i, rsiz, rsizw;
+-
+-    rsiz = 200 - 2 * mdlen;
+-    rsizw = rsiz / 8;
+-    
+-    memset(st, 0, sizeof(st));
+-
+-    for ( ; inlen >= rsiz; inlen -= rsiz, in += rsiz) {
+-        for (i = 0; i < rsizw; i++)
+-          st[i] ^= get64le(in + i * 8);
+-        keccakf(st);
+-    }
+-    
+-    // last block and padding
+-    memcpy(temp, in, inlen);
+-    temp[inlen++] = 1;
+-    memset(temp + inlen, 0, rsiz - inlen);
+-    temp[rsiz - 1] |= 0x80;
+-
+-    for (i = 0; i < rsizw; i++)
+-      st[i] ^= get64le(temp + i * 8);
+ 
+-    keccakf(st);
++    if (last) break;
++    inlen -= rsiz;
++    in += rsiz;
++  }
+ 
+-    for(i = 0; i < 8; i++)
+-      set64le(temp + i * 8, st[i]);
++#define SQUEEZE(i) set64le(temp + i * 8, s##i);
++    SQUEEZE(0) SQUEEZE(1) SQUEEZE(2) SQUEEZE(3) SQUEEZE(4) SQUEEZE(5) SQUEEZE(6) SQUEEZE(7)
+ 
+     memcpy (md, temp, mdlen);
+ }
