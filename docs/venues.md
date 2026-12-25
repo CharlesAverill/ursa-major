@@ -116,6 +116,11 @@ A reviewer will say these, so the paper should say them first.
   settings they do.
 - **A benefit from upcalls or shared memory**, other than accepting more
   programs (counted below).
+- **The strongest theorem for every program.** `ursa_board` is about programs in
+  one file, without floating point in the units, and whose library functions don't
+  call back. Of the corpus, 22% of the functions are in such a program and
+  unit. For programs of several files, 74%, there is the theorem for open programs
+  ([evaluation.md](evaluation.md) §8).
 - **A verified system on a board.** The CPU is CompCert's assembly
   semantics. The bus, the memory system, the FPU and the Verilog printer are
   trusted. The boards have ARM or RISC-V cores. The theorems cover AArch64,

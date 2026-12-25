@@ -244,6 +244,23 @@ So the fallback is rarely a rare path here: a function that needs the CPU
 needs it in nearly every call (a median of 16 upcalls per call by default,
 and 1 with `-fhw-fast`). It makes the function correct, not fast.
 
+**Which theorem covers them** (counted again on 2026-12-24, with
+`-fhw-fast -fhw-inline -fhw-inline-loops`; 1575 distinct circuits with that day's
+compiler). The theorems are not equally strong ([correctness.md](correctness.md) §0),
+and it depends on the program that the function is in:
+
+| the program | the unit | functions | strongest theorem |
+|---|---|---|---|
+| one file | no floating point | 344 (22%) | `ursa_board`: netlists, wrappers, memory as bytes |
+| one file | floating point | 67 (4%) | `ursa_words`: netlists with their bus ports, no wrappers |
+| several files, or a library | no floating point | 1031 (65%) | `ursa_open_backward`: each file as an open program, next to the units' specification |
+| several files, or a library | floating point | 133 (8%) | the same |
+
+Of the 750 that never need the CPU, 197 are in the first row. For two files that are
+linked there is `ursa_linked`, forward only. So for three quarters of
+the corpus, the theorem that goes down to the netlists doesn't cover the program as it is
+built, only the same program written in one file.
+
 ## 9. The same functions, unchanged, given to Bambu (2026-12-24)
 
 The claim to test: C functions move into hardware without rewriting them and
