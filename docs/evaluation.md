@@ -38,8 +38,8 @@ theorems don't cover a board's bus and memory order, nor RISC-V.
 Ursa Major's split happens at CompCert's RTL. That is after instruction
 selection, so the operations a unit has to implement are those of the CPU
 (`ursa/arch/<cpu>/HWArch.v`), but before register allocation. The CPU side
-can be any CompCert target for which that file is written, with the plain
-CompCert build (`compcert/`). The end-to-end theorems are for x86-64 and AArch64, on CompCertOC; for RV64
+can be any CompCert target for which that file is written, with a back
+end in `compcertoc/`. The end-to-end theorems are for x86-64 and AArch64, on CompCertOC; for RV64
 the units and the split are proved, and the CPU's back end next to them is
 not ([correctness.md](correctness.md)). A board needs: a hard CPU
 that CompCert targets, FPGA fabric on the same chip (MMIO latency of tens

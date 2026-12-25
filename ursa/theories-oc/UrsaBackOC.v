@@ -70,7 +70,7 @@ Proof.
   reflexivity. reflexivity.
 Qed.
 
-Require Import Compopts VCompBig CallConv Compiler RTLselfsim InvariantC.
+Require Import Compopts VCompBig CallConv Compiler Compilerproof RTLselfsim InvariantC.
 Require RTL RTLtyping LTL Linear Mach.
 Require Allocation Tunneling Linearize CleanupLabels Debugvar Stacking Asmgen.
 Require Allocproof Linearizeproof CleanupLabelsproof Debugvarproof Asmgenproof.

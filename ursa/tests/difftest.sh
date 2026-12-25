@@ -5,7 +5,7 @@
 # must produce identical stdout and exit status.
 #
 # usage: difftest.sh [-k] file.c [extra ccomp args...]
-#   env: CCOMP (default: ccomp next to this repo), URSA_HWGEN, STDLIB
+#   env: CCOMP (default: the one that `dune build` makes), URSA_HWGEN, STDLIB
 # Make tool paths given in the environment absolute (dune passes relative ones).
 for v in CCOMP STDLIB URSA_HWGEN URSA_CORPORA; do
   eval "p=\${$v:-}"
@@ -14,8 +14,8 @@ done
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-CCOMP=${CCOMP:-$root/compcert/ccomp}
-STDLIB=${STDLIB:-$root/compcert/runtime}
+CCOMP=${CCOMP:-$root/_build/default/dist/bin/ccomp}
+STDLIB=${STDLIB:-$root/_build/default/dist/lib/compcert}
 export URSA_HWGEN=${URSA_HWGEN:-$root/_build/default/ursa/hwgen/hwgen.exe}
 keep=0; if [ "${1:-}" = "-k" ]; then keep=1; shift; fi
 src=$(cd "$(dirname "$1")" && pwd)/$(basename "$1"); shift

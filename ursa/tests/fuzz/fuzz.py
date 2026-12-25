@@ -50,8 +50,8 @@ sys.path.insert(0, HERE)
 import corpus  # noqa: E402
 import openssl  # noqa: E402
 
-CCOMP = os.environ.get("CCOMP", os.path.join(ROOT, "compcert", "ccomp"))
-STDLIB = os.environ.get("STDLIB", os.path.join(ROOT, "compcert", "runtime"))
+CCOMP = os.environ.get("CCOMP", os.path.join(ROOT, "_build", "default", "dist", "bin", "ccomp"))
+STDLIB = os.environ.get("STDLIB", os.path.join(ROOT, "_build", "default", "dist", "lib", "compcert"))
 HWGEN = os.environ.get("URSA_HWGEN",
                        os.path.join(ROOT, "_build", "default", "ursa", "hwgen", "hwgen.exe"))
 CORPORA = os.environ.get("URSA_CORPORA", os.path.join(HERE, "corpora"))
@@ -355,8 +355,7 @@ def main():
 def main_openssl(args):
     os.environ.setdefault("CCOMP", CCOMP)
     os.environ.setdefault("URSA_HWGEN", HWGEN)
-    if CCOMP != os.path.join(ROOT, "compcert", "ccomp"):
-        os.environ["CCOMP_ARGS"] = (os.environ.get("CCOMP_ARGS", "") + " -stdlib " + STDLIB).strip()
+    os.environ["CCOMP_ARGS"] = (os.environ.get("CCOMP_ARGS", "") + " -stdlib " + STDLIB).strip()
     if not openssl.ensure_built():
         print("OpenSSL not available: run fuzz.py --openssl --fetch", file=sys.stderr)
         return 2

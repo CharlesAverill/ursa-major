@@ -23,7 +23,7 @@ Require Import LanguageInterface Smallstep.
 Require Import CallconvBig VCompBig CallConvLibs Composition.
 Require Import Invariant.
 Require Import Maps CKLR Inject InjectFootprint Extends Injp Ext InvariantC ValueAnalysis.
-Require Import Compopts CallConv Compiler RTLselfsim.
+Require Import Compopts CallConv Compiler Compilerproof RTLselfsim.
 Require SimplLocalsproofC Cshmgenproof CminorgenproofC SelectionproofC RTLgenproofC.
 Require TailcallproofC InliningproofC Renumberproof ConstpropproofC CSEproofC DeadcodeproofC.
 Require HWCoalesceproof HWInline HWInlineproof HWUnroll HWUnrollproof.

@@ -72,7 +72,7 @@ says what "the HW/SW program" is in the theorem.
 
 ## 2. Hardware architecture (one unit per hardware function)
 
-The Kôika design for `f` (`ursa/theories/RTLtoKIR.v`) has these registers.
+The Kôika design for `f` (`ursa/theories-oc/RTLtoKIR.v`) has these registers.
 The *index* is the register's MMIO address within the unit's window
 (`kreg_index`); the unit number is the identifier of `f`.
 
@@ -118,12 +118,12 @@ Hardware for an RTL instruction (Vericert-style):
 
 The generated rule writes each register at most once per cycle on every
 path, so a cycle never aborts (proved: `transl_function_never_aborts` in
-`ursa/theories/RTLtoKIRproof.v`).
+`ursa/theories-oc/RTLtoKIRproof.v`).
 
 ## 3. Software stub (driver)
 
 The body of `f` in the software program is replaced by an RTL stub
-(`ursa/theories/HWStub.v`) with the same signature, parameters, stack frame
+(`ursa/theories-oc/HWStub.v`) with the same signature, parameters, stack frame
 size and register numbering. In pseudo-C:
 
 ```c
@@ -539,16 +539,17 @@ know of them is in one directory per CPU, `ursa/arch/<cpu>`:
 `HWBase.v` has the helpers they share. `HWArchproof.v` proves
 `HWArch.v` against CompCert's semantics, from the lemmas in
 `HWDatapath.v`. Everything else is common.
-`compcert/configure` picks the CPU; `theories-oc` keeps its own copy of
+The build scripts (`ursa/build`) pick the CPU; `theories-oc` keeps its own copy of
 the x86 `HWArch.v`.
 
 ## 7. Working on the repository
 
 * `dune build` installs the verified compiler (CompCertOC, CompCert 3.18
-  base) in `_build/default/dist`, and the same passes on plain CompCert
-  (not proved, for other CPUs) in `_build/default/dist-3.18`. CompCert's own Makefiles do the CompCert
-  parts, in incremental work trees (`_build/ursa-compcertoc`,
-  `_build/ursa-compcert`) that `ursa/build/` keeps in sync with the
+  base) in `_build/default/dist`; `dune build @aarch64` and
+  `dune build @riscv64` make `dist-aarch64` and `dist-riscv64` from the same
+  sources. CompCertOC's own Makefiles do the CompCert
+  parts, in incremental work trees (`_build/ursa-compcertoc`, with a suffix
+  for the other CPUs) that `ursa/build/` keeps in sync with the
   sources, deletions included.
 * `-fhardware-functions=f,g` (or `=*`) moves functions to hardware without
   editing the source, `-fno-hardware` ignores the attribute, and
@@ -556,5 +557,5 @@ the x86 `HWArch.v`.
   compilation (`ccomp -c`) works: each object carries its units' models.
 * `dune build @perf` (or `ursa/perf/perf.py`) runs the performance suite
   (performance.md).
-* To merge upstream CompCert:
-  `git fetch compcert master && git merge -X subtree=compcert compcert/master`.
+* A new version of CompCert is merged into `compcertoc/` with a three-way
+  merge, and repairs to CompCertOC's proofs (`compcertoc/URSA.md`).

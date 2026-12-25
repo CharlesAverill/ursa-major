@@ -12,7 +12,7 @@ units' state, which holds pointers, persist across MMIO calls under the
 current memory injection (docs/correctness.md).
 
 The artifact is based on CompCert 3.13. This copy is moved to CompCert
-master after 3.18 (the version in `../compcert`), by a three-way merge
+master after 3.18, by a three-way merge
 followed by repairs to the proofs.
 
 What the new base changed in CompCertOC's part:
@@ -45,7 +45,8 @@ Changed in the semantics of CompCert C and Clight:
 
 Not in this copy:
 * the other architectures, except AArch64 (`aarch64/`, ported to open
-  simulations for Ursa Major; see `docs/arm.md`);
+  simulations for Ursa Major; see `docs/arm.md`) and RISC-V, 64 bits
+  (`riscV/`, below);
 * the multi-threaded linking (`concur/ThreadLinking*.v`, `CMulti.v`,
   `AsmMulti.v`, `MultiLibs.v`) and the `cdemo` examples: not built, and
   not ported to 3.18;
@@ -59,7 +60,19 @@ Rocq 9.3 needed: the `rocq` driver in the Makefile, `intuition_solver` as
 before Coq 8.17 (lib/Coqlib.v), renamed automatic hypothesis names,
 notation levels, and the fixed `size_arguments` axiom.
 
-`Print Assumptions Compiler.clight_semantic_preservation` lists only
+`driver/Compiler.v` has the compiler, and `driver/Compilerproof.v` its proof
+(upstream has both in `Compiler.v`), so that the compiler for RISC-V can be
+extracted without the proof.
+
+**RISC-V** (`riscV/`). From CompCert, with `Op.v` and `Asm.v` on symbol tables
+and open semantics, as for AArch64. In `Asm.v`, `jr ra` is a return and a
+jump to any other register a tail call. The two halves of a symbol's address
+are opaque functions instead of parameters with an axiom, and `Archi.ptr64`
+is `true` instead of a parameter (no RV32). The Makefile leaves out what is
+not ported: `Asmgenproof.v`, `AsmgenproofC.v`, `Asmrel.v`, `AsmLinking.v`,
+`Asmselfsim.v`, and so `Composition.v` and `Compilerproof.v`.
+
+`Print Assumptions Compilerproof.clight_semantic_preservation` lists only
 CompCert's parameters and standard classical axioms.
 
 Changes for Ursa Major's `ccomp` (built by `ursa/build/build-ccomp-oc.sh`
@@ -67,10 +80,9 @@ into `dist`, the default compiler, extracted from the same definitions as
 the proof):
 * `extraction/extraction.v`: extracts `UrsaCompiler.transf_c_program_hw`
   and implements Ursa Major's four parameters and the register
-  coalescing oracle (`HWCoalesce.coalesce`), as in `compcert/`;
+  coalescing oracle (`HWCoalesce.coalesce`);
 * `driver/Driver.ml`, `cfrontend/C2C.ml`: the `hardware` attribute, the
-  MMIO declarations, hardware generation and simulator linking, as in
-  `compcert/`;
+  MMIO declarations, hardware generation and simulator linking;
 * `Makefile`, `Makefile.extr`: hooks `URSA_COQINCLUDES` and
   `URSA_OCAMLDIRS` for Ursa Major's theories and OCaml glue;
 * `runtime/Makefile`: installs `ursa.h` with the standard headers.

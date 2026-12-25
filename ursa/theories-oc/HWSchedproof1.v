@@ -43,7 +43,7 @@ Proof.
   assert (D: holds (PTree.remove res k) (rs#res <- v)) by (apply holds_remove; auto).
   assert (G: holds (match op_addr op with Some a => setk res (resolve k a args) k | None => PTree.remove res k end) (rs#res <- v)).
   { destruct (op_addr op) as [a|] eqn:OA; [|exact D]. apply holds_setk; [exact K|]. intros p R.
-    rewrite (op_addr_ok ge sp _ _ _ m OA) in E. eapply resolve_ok; [exact K | exact R | exact E]. }
+    eapply resolve_op_ok; [exact K | exact OA | exact R | exact E]. }
   destruct op; try exact G. destruct args as [|r [|]]; try exact G.
   cbn in E. inv E. cbn [transfer]. apply holds_setk; auto.
 Qed.

@@ -157,59 +157,6 @@
      %{workspace_root}/dist/bin/ursa-hwgen
      (run sh %{dep:run-fuzz.sh}))))))
 
-; The same unit, multi-file and smoke fuzzing tests with the same Ursa
-; Major passes on CompCert 3.18 (dist-3.18, built by
-; ursa/build/build-compcert.sh).
-(rule
- (alias runtest)
- (deps
-  difftest.sh
-  (glob_files unit/*.c)
-  %{workspace_root}/dist-3.18)
- (action
-  (setenv
-   CCOMP
-   %{workspace_root}/dist-3.18/bin/ccomp
-   (setenv
-    STDLIB
-    %{workspace_root}/dist-3.18/lib/compcert
-    (setenv
-     URSA_HWGEN
-     %{workspace_root}/dist-3.18/bin/ursa-hwgen
-     (run sh %{dep:run-unit.sh}))))))
-
-(rule
- (alias runtest)
- (deps
-  (glob_files multi/*.c)
-  ../include/ursa.h
-  %{workspace_root}/dist-3.18)
- (action
-  (setenv
-   CCOMP
-   %{workspace_root}/dist-3.18/bin/ccomp
-   (setenv
-    URSA_HWGEN
-    %{workspace_root}/dist-3.18/bin/ursa-hwgen
-    (run sh %{dep:run-multi.sh})))))
-
-(rule
- (alias runtest)
- (deps
-  (glob_files fuzz/*.py)
-  %{workspace_root}/dist-3.18)
- (action
-  (setenv
-   CCOMP
-   %{workspace_root}/dist-3.18/bin/ccomp
-   (setenv
-    STDLIB
-    %{workspace_root}/dist-3.18/lib/compcert
-    (setenv
-     URSA_HWGEN
-     %{workspace_root}/dist-3.18/bin/ursa-hwgen
-     (run sh %{dep:run-fuzz.sh} --smoke))))))
-
 ; The tests of the AArch64 compiler (needs a cross toolchain, and QEMU on
 ; another CPU): dune build @test-aarch64
 (rule
