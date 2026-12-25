@@ -146,7 +146,8 @@ def signature(src, fn, work):
 
 
 def wrapper(src, fn, work, low=False):
-    """C text of [TOP]: pointers and structures go through 64-bit integers."""
+    """C text of [TOP]: pointers and structures go through `unsigned char *`.
+    (Integers would do in C, but Bambu then loses some of the stores.)"""
     ret, params = signature(src, fn, work)
     ps, args = [], []
 
@@ -158,10 +159,10 @@ def wrapper(src, fn, work, low=False):
         plain = re.sub(r"\b(const|volatile|restrict)\b", "", dq).strip()
         q1 = re.sub(r"\s*\b(const|volatile|restrict)$", "", q)
         if "*" in dq:
-            ps.append(f"unsigned long p{i}")
+            ps.append(f"unsigned char *p{i}")
             args.append(f"({q1})p{i}")
         elif re.match(r"(struct|union) ", plain) or not scalar(dq) and (kind(12, q1) or kind(13, q1)):
-            ps.append(f"unsigned long p{i}")
+            ps.append(f"unsigned char *p{i}")
             args.append(f"*({q1} *)p{i}")
         else:
             ps.append(f"{(scalar(dq) or 'int') if low else q1} p{i}")
@@ -176,7 +177,7 @@ def wrapper(src, fn, work, low=False):
         if not kind(12, ret) and not kind(13, ret):
             body, rt = f"return {call};", ret
         else:
-            ps.insert(0, "unsigned long ret")
+            ps.insert(0, "unsigned char *ret")
             body, rt = f"*({ret} *)ret = {call};", "void"
     return {"text": f"\n{rt} {TOP}({', '.join(ps) or 'void'}) {{ {body} }}\n", "params": params, "ret": ret,
             "rt": rt, "ps": ps}
@@ -540,7 +541,7 @@ class Module:
         return out + ([cur] if cur.strip() else [])
 
     def body(self, text, ro):
-        rd, wr, refs, taint = set(), set(), set(), {}
+        rd, wr, refs, taint, ret = set(), set(), set(), {}, set()
         lines = [x.split(", !")[0].strip() for x in text.splitlines()]
         flags = {"indirect": False, "volatile": False}
 
@@ -593,9 +594,11 @@ class Module:
                 else:
                     rd |= gl(op)
                     wr |= gl(op)
+                    if w == "ret":
+                        ret |= gl(op)
             if sum(map(len, taint.values())) == before:
                 break
-        return {"rd": rd, "wr": wr, "refs": refs, **flags}
+        return {"rd": rd, "wr": wr, "refs": refs, "ret": ret, **flags}
 
 
 def modules(c, r, files, work):
@@ -649,7 +652,7 @@ def meaning(mods, r, b):
     ord_, owr = set().union(*[f["rd"] for f in of] or [set()]), set().union(*[f["wr"] for f in of] or [set()])
     # what a used table points to can be read and written through it
     shared = sorted(g for g in rd | wr if g in glob and not glob[g]["const"]
-                    and (glob[g]["extern"] or g in rd and g in owr or g in wr and g in ord_
+                    and (glob[g]["extern"] or g in fun[me]["ret"] or g in rd and g in owr or g in wr and g in ord_
                          or not whole and g in wr and ":" not in g))
     libs = r["closure"]["left"].get("libs", [])
     sysl = [f for f in libs if fb.lib_class(f) == "system"]
@@ -746,6 +749,9 @@ RET __attribute__((noinline)) unchanged_shim(PARAMS) {
   if (S->depth) { return unchanged_sw(ARGS); }
   S->n++;
   if (!on(S->n)) { return unchanged_sw(ARGS); }
+#ifdef NULLTEST                         /* Bambu's testbench can't pass a null pointer */
+  if (NULLTEST) { fprintf(S->log, "null %lu\n", S->n); fflush(S->log); return unchanged_sw(ARGS); }
+#endif
 #ifdef STATICCIRC
   circ = unchanged_static;
 #else
@@ -901,6 +907,9 @@ def build_program(c, r, work, tool, whole, circ):
         defs["ISVOID"] = "1"
     if whole:
         defs["WHOLE"] = "1"
+    nul = " || ".join(f"!p{i}" for i, (q, dq) in enumerate(params) if "*" in dq)
+    if tool == "bambu" and nul:
+        defs["NULLTEST"] = nul
     if tool == "ursa":
         defs["STATICCIRC"] = f'"{hwn}"'
     sc = os.path.join(work, "shim.c")
@@ -925,7 +934,7 @@ def build_program(c, r, work, tool, whole, circ):
               os.path.join(d, "ursa_sim.cpp"), "-o", os.path.join(work, "libsim.so")])
         objs += [os.path.join(work, "libsim.so"), "-Wl,-rpath," + work]
     exe = os.path.join(work, "prog")
-    must(["gcc"] + objs + ["-o", exe, "-L" + fb.STDLIB, "-lcompcert", "-ldl"] + p.ldflags)
+    must(["gcc", "-rdynamic"] + objs + ["-o", exe, "-L" + fb.STDLIB, "-lcompcert", "-ldl"] + p.ldflags)
     return p, exe
 
 
@@ -942,7 +951,7 @@ def reference(c, r, work):
 def calls_of(work):
     f = os.path.join(work, "calls.log")
     lines = open(f).read().splitlines() if os.path.exists(f) else []
-    return {"calls": sum(x.startswith("call") for x in lines), "ok": sum(x.endswith((" ok", " ran")) for x in lines),
+    return {"calls": sum(x.startswith("call") for x in lines), "null": sum(x.startswith("null") for x in lines), "ok": sum(x.endswith((" ok", " ran")) for x in lines),
             "bad": [x[:400] for x in lines if x.endswith("BAD")][:4], "n_bad": sum(x.endswith("BAD") for x in lines),
             "open": [x for x in lines[-1:] if x.startswith("call") and not x.endswith((" ok", " ran", "BAD"))]}
 
@@ -1017,6 +1026,47 @@ def run_bambu(c, r, b, work, whole, ref, timeout, low=False):
             shutil.rmtree(work, ignore_errors=True)
 
 
+def run_model(c, r, b, work, whole, ref):
+    """The same harness, with the C code that Bambu got, compiled by clang into
+    a library with global variables of its own, in the place of the circuit.
+    What differs here differs because the variables aren't shared."""
+    shutil.rmtree(work, ignore_errors=True)
+    os.makedirs(work)
+    try:
+        srcs, top, flags = config(c, r, b, os.path.join(work, "k"))
+        p, exe = build_program(c, r, os.path.join(work, "p"), "bambu", whole, "unchanged_alias")
+        lib = os.path.join(work, "k.so")
+        open(srcs[0], "a").write(f'\nextern __typeof__({top}) unchanged_alias __attribute__((alias("{top}")));\n')
+        cc = (["clang-16", "-w", "-O2", "-m64", "-shared", "-fPIC", "-Wl,-Bsymbolic"] +
+              [x for x in flags if x.startswith(("-W", "-I", "-D", "-fcommon"))] + srcs + ["-o", lib, "-lm"])
+        rc, o, e = fb.sh(cc, work, 120, bambu_env())
+        if rc == 0:                     # variables that are only declared: Bambu makes one of its own, with zeros
+            u = set(re.findall(r" U (\w+)$", fb.sh(["nm", "-D", lib], work)[1], re.M))
+            own = [(n, z) for z, n in re.findall(r"^\S+ (\S+) [BDG] (\w+)$", fb.sh(["nm", "-S", exe], work)[1], re.M) if n in u]
+            stub = os.path.join(work, "stub.c")
+            open(stub, "w").write("".join(f"char {n}[{int(z, 16)}] __attribute__((aligned(16)));\n" for n, z in own))
+            rc, o, e = fb.sh(cc + [stub], work, 120, bambu_env())
+        if rc != 0:
+            return {"error": e[-300:]}
+        env = dict(os.environ, LD_PRELOAD=lib)
+        rc, o, _ = fb.sh([exe] + p.args, work, 60, env, mem_gb=6)
+        return {"rc": rc, **calls_of(os.path.join(work, "p"))}
+    except (RuntimeError, ValueError) as e:
+        return {"error": str(e)[:400]}
+    finally:
+        if not os.environ.get("KEEP"):
+            shutil.rmtree(work, ignore_errors=True)
+
+
+def same_log(x, y):
+    """The same calls differ, in the same places and by the same values.
+    Addresses of the process aside, and the counts of bytes, which depend on
+    them."""
+    def norm(ls):
+        return [re.sub(r"\(\d+ bytes\)", "", re.sub(r"\b(7[0-9a-f]|[56][0-9a-f])[0-9a-f]{10}\b", "ADDR", v)) for v in ls]
+    return bool(x["n_bad"]) and x["n_bad"] == y.get("n_bad") and norm(x["bad"]) == norm(y["bad"])
+
+
 def cmd_run(args, out):
     """Every function with calls goes through Ursa Major; of those that Bambu
     accepts, --sample in a random order go through Bambu too."""
@@ -1024,6 +1074,7 @@ def cmd_run(args, out):
     tag = hashlib.sha256((repr((BAMBU, BAMBU2, SHIM)) + fb.sha(fb.CCOMP)).encode()).hexdigest()[:8]
     cu = fb.Cache(os.path.join(args.work, f"run-ursa-{tag}.jsonl"))
     cb = fb.Cache(os.path.join(args.work, f"run-bambu-{tag}.jsonl"))
+    cm = fb.Cache(os.path.join(args.work, f"run-model-{tag}.jsonl"))
     refs = {}
     rows = {key(r): r for r in c.fs}
     fs = [f for f in out["accept"]["functions"] if not f["program"].startswith("openssl/")]   # already shuffled
@@ -1063,6 +1114,12 @@ def cmd_run(args, out):
               sum(bool(f["ursa_run"].get("n_bad")) for f in fs), "wrong (Ursa Major)", flush=True)
         todo = [f for f in called if f["bambu"]["verdict"] == "accepted"][:args.sample or None]
         list(pool.map(bambu, todo))
+
+        def model(f):
+            if f["bambu_run"].get("n_bad"):
+                f["model_run"] = cm.get(key(f), lambda: run_model(c, rows[key(f)], f["bambu"], wd("m", key(f)),
+                                                                  whole(f), ref(rows[key(f)])))
+        list(pool.map(model, todo))
     print(len(todo), "through Bambu,", sum(bool(f["bambu_run"].get("n_bad")) for f in todo), "different")
 
 
