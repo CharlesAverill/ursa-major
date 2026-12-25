@@ -56,43 +56,7 @@ is_even(3) = 0
 
 ## Architecture
 
-Solid boxes are part of the proof, dashed ones are trusted.
-
-Compiling a program:
-
-```mermaid
-flowchart TB
-    src["C source"] --> front["CompCert front end and<br>RTL optimizations"]
-    front -->|other functions| back["CompCert back end"]
-    front -->|hardware functions| stub["Stub<br>starts the circuit, answers its requests"]
-    front -->|hardware functions| kir["State machine in KIR<br>(optimized with -fhw-fast)"]
-    stub --> back
-    back --> asm["Assembly"]
-    kir --> koika["Kôika design"]
-    koika --> net["Netlist"]
-    net --> verilog["Verilog"]
-    koika --> sim["C++ simulation (Cuttlesim)"]
-    classDef trusted stroke-dasharray: 5 5
-    class verilog,sim trusted
-```
-
-Running it, where each hardware function has a circuit and a wrapper:
-
-```mermaid
-flowchart LR
-    cpu["CPU<br>assembly and stubs"]
-    wrap["Wrapper"]
-    circuit["Circuit"]
-    bus["Bus"]
-    mem["Memory"]
-    cpu <-->|"MMIO: arguments, start,<br>status, requests, result"| wrap
-    wrap <--> circuit
-    cpu <--> bus
-    wrap <-->|"loads and stores<br>(-fhw-fast)"| bus
-    bus <--> mem
-    classDef trusted stroke-dasharray: 5 5
-    class bus,mem trusted
-```
+![How a program is compiled, and what it runs on](docs/figures/architecture.svg)
 
 Without `-fhw-fast`, the circuit asks the CPU for its loads and stores too.
 [design.md](docs/design.md) has the details.

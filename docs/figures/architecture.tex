@@ -1,0 +1,78 @@
+% The architecture figure of the README.  To redraw it: sh docs/figures/build.sh
+\documentclass[tikz,border=6pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{libertine}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds}
+\definecolor{sw}{HTML}{2F6690}
+\definecolor{hw}{HTML}{B5541C}
+\definecolor{ink}{HTML}{1A1A1A}
+\begin{document}
+\begin{tikzpicture}[
+  x=1cm, y=1cm, ink, line width=.6pt, >={Stealth[length=5.5pt,width=4.5pt]},
+  box/.style={draw=ink, fill=white, minimum height=.8cm, minimum width=1.8cm, inner sep=4pt, align=center},
+  soft/.style={box, draw=sw, fill=sw!14},
+  hard/.style={box, draw=hw, fill=hw!14},
+  trust/.style={dash pattern=on 3pt off 2pt},
+  pass/.style={font=\small\itshape, align=center, inner sep=2.5pt},
+  title/.style={font=\large, anchor=west}]
+
+% (a) ---------------------------------------------------------------------
+\node[title] at (-.8,2.15) {(a)\enspace Compiling};
+\node[box]   (c)    at (.4,0)      {C};
+\node[box]   (rtl)  at (4.15,0)   {RTL};
+\node[soft]  (rtls) at (9.35,1.15)  {RTL};
+\node[soft]  (asm)  at (15.48,1.15) {Assembly};
+\node[hard]  (kir)  at (9.35,-1.15) {KIR};
+\node[hard]  (koi)  at (12.4,-1.15) {K\^oika};
+\node[hard]  (net)  at (15.48,-1.15) {Netlist};
+\node[hard,trust] (ver) at (15.48,-2.75) {Verilog};
+\node[hard,trust] (sim) at (12.4,-2.75) {C++ model};
+
+\draw[->] (c) -- node[pass,above] {front end,} node[pass,below] {optimizations} (rtl);
+\draw[->] (rtl.east) -- ++(.55,0) |- node[pass,above,pos=.75] {stubs for the} node[pass,below,pos=.75] {hardware functions} (rtls.west);
+\draw[->] (rtl.east) -- ++(.55,0) |- node[pass,above,pos=.75] {hardware functions} node[pass,below,pos=.75] {as state machines} (kir.west);
+\draw[->] (rtls) -- node[pass,above] {CompCert's back end} (asm);
+\draw[->] (kir) -- (koi);
+\draw[->] (koi) -- node[pass,above] {K\^oika's} node[pass,below] {compiler} (net);
+\draw[->] (net) -- node[pass,right] {printed} (ver);
+\draw[->] (koi) -- node[pass,right] {Cuttlesim} (sim);
+
+% (b) ---------------------------------------------------------------------
+\begin{scope}[yshift=-7.0cm]
+\node[title] at (-.8,2.55) {(b)\enspace Running};
+\node[soft, minimum width=4.2cm, minimum height=1.9cm] (cpu) at (1.6,.75) {};
+\node[anchor=north] at (cpu.north) {CPU};
+\node[soft, fill=white, minimum width=1.7cm] at (.65,.45) {Program};
+\node[soft, fill=white, minimum width=1.5cm] at (2.65,.45) {Stubs};
+
+\node[hard, minimum width=6.2cm, minimum height=1.9cm] (unit) at (9.1,.75) {};
+\node[anchor=north] at (unit.north) {Wrapper};
+\node[hard, fill=white, minimum width=3cm] at (9.1,.45) {Circuit};
+% a second and a third unit behind the first
+\begin{scope}[on background layer]
+  \draw[draw=hw, fill=hw!14] ($(unit.south west)+(.3,.24)$) rectangle ($(unit.north east)+(.3,.24)$);
+  \draw[draw=hw, fill=hw!14] ($(unit.south west)+(.15,.12)$) rectangle ($(unit.north east)+(.15,.12)$);
+\end{scope}
+\node[pass, anchor=south east] at ($(unit.north east)+(.35,.26)$) {one for each hardware function};
+
+\node[box, trust, minimum width=2.1cm, minimum height=1.9cm] (mem) at (15.33,.75) {Memory};
+
+\draw[trust, fill=black!6] (-.5,-2.45) rectangle (16.38,-1.85);
+\node at (1.6,-2.15) {Bus};
+
+\draw[<->] (cpu.south) -- (1.6,-1.85);
+\draw[<->] (7.1,-.2) -- node[pass,left] {start, arguments,\\requests, result} (7.1,-1.85);
+\draw[<->] (11.1,-.2) -- node[pass,right] {loads and stores\\(\texttt{\upshape -fhw-fast})} (11.1,-1.85);
+\draw[<->] (mem.south) -- (15.33,-1.85);
+\end{scope}
+
+% legend ------------------------------------------------------------------
+\begin{scope}[yshift=-10.45cm, every node/.style={anchor=west, font=\small}]
+\draw[draw=sw, fill=sw!14] (-.5,-.15) rectangle ++(.6,.3); \node at (.2,0) {software};
+\draw[draw=hw, fill=hw!14] (2.5,-.15) rectangle ++(.6,.3); \node at (3.2,0) {hardware};
+\draw (5.6,-.15) rectangle ++(.6,.3); \node at (6.3,0) {solid: covered by the proof};
+\draw[trust] (11.1,-.15) rectangle ++(.6,.3); \node at (11.8,0) {dashed: trusted, not proved};
+\end{scope}
+\end{tikzpicture}
+\end{document}
