@@ -39,6 +39,7 @@ VER = "-fhw-fast -fhw-inline -fhw-inline-loops -fhw-inline-size=4000 -fhw-sched 
 URSA = {"ursa-ver": VER + ["-fhw-load-ports=4", "-fhw-chain=7"]}
 SYNTH = False
 SEEDS, PNR_LIMIT = (1, 9, 5, 3, 7, 11), 720
+PNR_FLAGS = []   # --alt-weights: other costs in the router, for every compiler
 # Vericert schedules by default; -fif-conv makes hyperblocks. Both are verified.
 VERICERT = {"vericert": [], "vericert-ifconv": ["-fif-conv"]}
 
@@ -80,7 +81,7 @@ def synth(v, top, work):
     # seed that finishes in PNR_LIMIT seconds counts, for every compiler.
     for seed in SEEDS:
         rc, log = sh([os.path.join(b, "nextpnr-ecp5"), "--85k", "--package", "CABGA381", "--out-of-context", "--json", js,
-                      "--router", "router2", "--freq", "100", "--timing-allow-fail", "--seed", str(seed)],
+                      "--router", "router2", "--freq", "100", "--timing-allow-fail", "--seed", str(seed)] + PNR_FLAGS,
                      cwd=work, timeout=PNR_LIMIT)
         if rc == 0:
             break
@@ -192,11 +193,17 @@ def main():
     a.add_argument("--synth", action="store_true")
     a.add_argument("--no-bambu", action="store_true")
     a.add_argument("--report")
+    a.add_argument("--small", action="store_true", help="Ursa with -fhw-simp -fhw-cut-loops -fhw-chain=12: about half the LUTs")
+    a.add_argument("--alt-weights", action="store_true", help="nextpnr --router2-alt-weights, for every compiler")
     a = a.parse_args()
     if a.report:
         return report(json.load(open(a.report))["results"])
     global SYNTH
     SYNTH = a.synth
+    if a.small:
+        URSA["ursa-ver"] = VER + ["-fhw-load-ports=4", "-fhw-simp", "-fhw-cut-loops", "-fhw-chain=12"]
+    if a.alt_weights:
+        PNR_FLAGS.append("--router2-alt-weights")
     root = os.path.join(os.environ["VERICERT_SRC"], "benchmarks", "polybench-syn")
     names = open(os.path.join(root, "benchmark-list-master")).read().split()
     if a.only:
@@ -216,7 +223,7 @@ def main():
             f"{t} {str(r[t].get('cycles')) + ('@%.0f' % r[t]['fmax_mhz'] if 'fmax_mhz' in r[t] else '') if 'error' not in r[t] else 'FAIL ' + r[t]['error'].splitlines()[0][:60]}"
             for t in r if t != "gcc"), flush=True)
         if a.out:
-            json.dump({"latency": LATENCY, "results": res}, open(a.out, "w"), indent=1)
+            json.dump({"latency": LATENCY, "ursa": URSA["ursa-ver"], "pnr": PNR_FLAGS, "results": res}, open(a.out, "w"), indent=1)
 
 
 if __name__ == "__main__":

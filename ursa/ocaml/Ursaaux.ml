@@ -56,6 +56,7 @@ let option_hw_fports = ref 0   (* -fhw-fpu[=N]: floating-point unit ports *)
 let option_hw_sports = ref 1   (* -fhw-store-ports=N: stores per cycle *)
 let option_hw_partition = ref 0   (* -fhw-partition=N: frames of up to N slots in registers *)
 let option_hw_narrow = ref false   (* -fhw-narrow: 32-bit registers for 32-bit values *)
+let option_hw_simp = ref false   (* -fhw-simp: simplify the composed expressions (KIRsimp.v) *)
 let option_hw_localmem = ref false   (* -fhw-local-mem: frame BRAM and constant ROMs *)
 let option_hw_localglobals = ref false   (* -fhw-local-globals: also writable globals (copy-in, write-back) *)
 

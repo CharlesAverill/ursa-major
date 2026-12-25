@@ -32,7 +32,7 @@ Require Import UrsaUnit.
 Require Import HWFast.
 Require Import HWFast0.
 Require Import HWFast0proof.
-Require Import UrsaAdapter UrsaXtick.
+Require Import UrsaAdapter UrsaXtick KIRsimp.
 
 Local Open Scope Z_scope.
 
@@ -68,6 +68,29 @@ Proof.
   - rewrite IHc, IH1, IH2; reflexivity.
   - rewrite IH1, IH2; reflexivity.
 Qed.
+
+(** The simplifying substitution gives the same values. *)
+Lemma ssubst_eval env e:
+  (forall r, W (KRpseudo r) = data_width) ->
+  env_ok env -> eval_kexpr W st (ssubst env e) = eval_kexpr W (upd env) e.
+Proof.
+  intros W64 OK. induction e as [w v | r | op e1 IH | op e1 IH1 e2 IH2 | c IHc e1 IH1 e2 IH2 | f e1 IH1 e2 IH2];
+  cbn [ssubst eval_kexpr].
+  - reflexivity.
+  - destruct r; try reflexivity. unfold upd. destruct (env!r) as [e|] eqn:E; [|reflexivity].
+    rewrite <- (OK _ _ E). transitivity (eval_kexpr W st e).
+    + destruct e; try reflexivity. apply (sunop_ok W W64).
+    + destruct (eval_kexpr W st e); reflexivity.
+  - rewrite (sunop_ok W W64), IH; reflexivity.
+  - rewrite (sbinop_ok W W64), IH1, IH2; reflexivity.
+  - rewrite smux_ok. cbn [eval_kexpr]. rewrite IHc, IH1, IH2; reflexivity.
+  - rewrite IH1, IH2; reflexivity.
+Qed.
+
+Lemma sb_eval opts env e:
+  (forall r, W (KRpseudo r) = data_width) ->
+  env_ok env -> eval_kexpr W st (sb opts env e) = eval_kexpr W (upd env) e.
+Proof. intros. unfold sb. destruct (o_simp opts); auto using ssubst_eval, subst_eval. Qed.
 
 Lemma env_ok_empty: env_ok (PTree.empty _).
 Proof. intros p e E. rewrite PTree.gempty in E. discriminate. Qed.
@@ -472,16 +495,16 @@ Definition ckind (opts: options) (f: function) (fuel: nat) (first: bool) (env: P
       | Iop op args res s =>
           match tr_opx opts op args with
           | Some e =>
-              if fitx opts first cd env e w64
-              then KNext fuel' (PTree.set res (w64 (subst env e)) env) cd nb else KStop
+              if fitx opts f first cd n env e w64
+              then KNext fuel' (PTree.set res (w64 (sb opts env e)) env) cd nb else KStop
           | None => KStop
           end
       | Icond c args s1 s2 =>
           match tr_condition c args with
           | Some e =>
-              if fitx opts first cd env e (fun x => x) then
+              if fitx opts f first cd n env e (fun x => x) then
                 match nb with
-                | S nb' => KNext fuel' env (S (Nat.max cd (edepth (subst env e)))) nb'
+                | S nb' => KNext fuel' env (S (Nat.max cd (dep opts (sb opts env e)))) nb'
                 | O => KEnd
                 end
               else KStop
@@ -490,8 +513,8 @@ Definition ckind (opts: options) (f: function) (fuel: nat) (first: bool) (env: P
       | Iload ch a args dst s =>
           match tr_loadx opts ch a args with
           | Some e =>
-              if fitx opts first cd env e w64
-              then KNext fuel' (PTree.set dst (w64 (subst env e)) env) cd nb else KStop
+              if fitx opts f first cd n env e w64
+              then KNext fuel' (PTree.set dst (w64 (sb opts env e)) env) cd nb else KStop
           | None => KStop
           end
       | Ijumptable _ _ | Ireturn _ => KEnd
@@ -640,7 +663,7 @@ Proof.
           apply mask_pc. apply (pi_pc_rng _ _ _ P).
         * rewrite (pi_pc _ _ _ P). apply (pi_pc_rng _ _ _ P).
         * rewrite kset_other, kset_same by discriminate.
-          rewrite subst_eval by apply (pi_env _ _ _ P).
+          rewrite (sb_eval W st opts env _ W64f) by apply (pi_env _ _ _ P).
           eapply tr_addressing64_correct; eauto. apply W64f. eapply ENCargs; eauto.
         * intros r. rewrite !kset_other by discriminate. auto.
       + cbn. unfold st_idle, st_busy. congruence. }
@@ -692,8 +715,8 @@ Proof.
     apply SUCC; cbn; auto.
   - (* Iop *)
     cbn in U. destruct (tr_opx opts op args) as [e|] eqn:TR; [|discriminate].
-    set (e' := w64 (subst env e)).
-    destruct (fitx opts first cd env e w64) eqn:FITS.
+    set (e' := w64 (sb opts env e)).
+    destruct (fitx opts f first cd n env e w64) eqn:FITS.
     2: { split. apply stop_ok; auto. left. destruct first; [discriminate FITS | auto]. }
     split; [lia|]. intros m x' REAL AD T. destruct (STEP' m x' T) as (e0 & v & TR0 & EV & ->).
     try rewrite TR in TR0. inv TR0. cbn [vu_pc].
@@ -706,15 +729,15 @@ Proof.
       * intros E; inv E. unfold e', w64. cbn [eval_kexpr]. destruct (eval_kexpr _ _ _); reflexivity.
       * apply (pi_env _ _ _ P).
     + intros r. unfold upd at 1. rewrite PTree.gsspec, Regmap.gsspec. destruct (peq r res).
-      * unfold e', w64. cbn [eval_kexpr]. rewrite subst_eval by apply (pi_env _ _ _ P).
+      * unfold e', w64. cbn [eval_kexpr]. rewrite (sb_eval W st opts env _ W64f) by apply (pi_env _ _ _ P).
         destruct (eval_kexpr W (upd W st env) e0) as [w z] eqn:EE. cbn [eval_unop snd].
         change z with (snd (w, z)). rewrite <- EE.
         eapply tr_opx_correct; eauto. apply W64f. eapply ENCargs; eauto.
       * apply (pi_regs _ _ _ P).
   - (* Iload *)
     cbn in U. destruct (tr_loadx opts ch a args) as [e|] eqn:TR; [|discriminate].
-    set (e' := w64 (subst env e)).
-    destruct (fitx opts first cd env e w64) eqn:FITS.
+    set (e' := w64 (sb opts env e)).
+    destruct (fitx opts f first cd n env e w64) eqn:FITS.
     2: { split. apply stop_ok; auto. left. destruct first; [discriminate FITS | auto]. }
     split; [lia|]. intros m x' REAL AD T. destruct (STEP' m x' T) as (e0 & va & v & TR0 & EV & LD & ->).
     try rewrite TR in TR0. inv TR0. cbn [vu_pc].
@@ -727,7 +750,7 @@ Proof.
       * intros E; inv E. unfold e', w64. cbn [eval_kexpr]. destruct (eval_kexpr _ _ _); reflexivity.
       * apply (pi_env _ _ _ P).
     + intros r. unfold upd at 1. rewrite PTree.gsspec, Regmap.gsspec. destruct (peq r dst).
-      * unfold e', w64. cbn [eval_kexpr]. rewrite subst_eval by apply (pi_env _ _ _ P).
+      * unfold e', w64. cbn [eval_kexpr]. rewrite (sb_eval W st opts env _ W64f) by apply (pi_env _ _ _ P).
         destruct (eval_kexpr W (upd W st env) e0) as [w z] eqn:EE. cbn [eval_unop snd].
         change z with (snd (w, z)). rewrite <- EE.
         eapply tr_loadx_correct; eauto. apply W64f. eapply ENCargs; eauto.
@@ -738,12 +761,12 @@ Proof.
   - (* Ibuiltin *) cbn in U; discriminate.
   - (* Icond *)
     cbn in U. destruct (tr_condition c args) as [e|] eqn:TR; [|discriminate].
-    set (e' := subst env e).
-    destruct (fitx opts first cd env e (fun x => x)) eqn:FITS; cbn [negb].
+    set (e' := sb opts env e).
+    destruct (fitx opts f first cd n env e (fun x => x)) eqn:FITS; cbn [negb].
     2: { split. apply stop_ok; auto. left. destruct first; [discriminate FITS | auto]. }
     assert (EVC: forall m b, realizes base m -> eval_condition c (vu_regs x)##args m = Some b ->
                  snd (eval_kexpr W st e') = bit b).
-    { intros m b REAL EV. unfold e'. rewrite subst_eval by apply (pi_env _ _ _ P).
+    { intros m b REAL EV. unfold e'. rewrite (sb_eval W st opts env _ W64f) by apply (pi_env _ _ _ P).
       eapply tr_condition_correct; eauto. apply W64f. eapply ENCargs; eauto. }
     destruct nb as [|nb].
     + (* the branch ends the cycle *)
@@ -766,8 +789,8 @@ Proof.
     + (* if-conversion: both sides in the cycle *)
       split; [lia|]. intros m x' REAL AD T. destruct (STEP' m x' T) as (e0 & b & TR0 & EV & ->).
       try rewrite TR in TR0. inv TR0.
-      destruct (chain0 opts f pcw fuel false env (S (Nat.max cd (edepth e'))) nb false s1) as [a1 x1] eqn:C1.
-      destruct (chain0 opts f pcw fuel false env (S (Nat.max cd (edepth e'))) nb false s2) as [a2 x2] eqn:C2.
+      destruct (chain0 opts f pcw fuel false env (S (Nat.max cd (dep opts e'))) nb false s1) as [a1 x1] eqn:C1.
+      destruct (chain0 opts f pcw fuel false env (S (Nat.max cd (dep opts e'))) nb false s2) as [a2 x2] eqn:C2.
       cbn [fst snd vu_pc].
       split; [|split].
       * constructor; cbn [vu_status vu_cmd vu_pc vu_ret vu_regs]; auto;
@@ -1118,6 +1141,10 @@ Lemma fast_succb pc i s:
   f.(fn_code)!pc = Some i -> In s (successors_instr i) -> Ple s (max_pc_function f).
 Proof. intros C IN. exact (bounds_succ f0 BOUNDS pc i s C IN). Qed.
 
+Lemma fitx_code f1 f2 first cd n env e w:
+  fn_code f1 = fn_code f2 -> fitx opts f1 first cd n env e w = fitx opts f2 first cd n env e w.
+Proof. intros C. unfold fitx. rewrite C. auto. Qed.
+
 (** The blocks of [f0] and of [f] (the same code) are the same. *)
 Lemma chain0_code f1 f2 pcw:
   fn_code f1 = fn_code f2 -> fn_params f1 = fn_params f2 -> max_reg_function f1 = max_reg_function f2 ->
@@ -1132,6 +1159,7 @@ Proof.
   destruct (fast_upcall0 opts i); auto.
   destruct i; auto;
     repeat (first [rewrite IH
+                  | rewrite (fitx_code f1 f2) by auto
                   | match goal with |- context [match ?x with _ => _ end] => destruct x end]); auto.
 Qed.
 

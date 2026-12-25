@@ -88,7 +88,7 @@ if [ "$arch" = aarch64 ]; then
   # Also CompCert's own parameters for AArch64: the variant of the ABI
   # (instead of Archi.win64), and an oracle about the alignment of symbols.
   { cat "$src/ursa/build/allowed-axioms.txt"
-    printf 'Archi.abi\nAsmgen.symbol_is_aligned\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed.txt"
+    printf 'Archi.abi\nAsmgen.symbol_is_aligned\nHWFast.cut\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed.txt"
   # and choice, for the theorems that say that every program has a behavior.
   { cat "$work/allowed.txt"; echo ClassicalEpsilon.constructive_indefinite_description; } | sort >"$work/choice.txt"
   for t in ursa_open_aarch64 ursa_circuits_aarch64; do check_axioms "$t" UrsaCpuName "$work/allowed.txt"; done
@@ -111,7 +111,7 @@ fi
 check_axioms ursa_correct UrsaEnd "$src/ursa/build/allowed-axioms.txt"
 # -fhw-fast: the same axioms, plus the OCaml oracles of the passes on
 # hardware functions, whose answers are checked (any answer is sound).
-{ cat "$src/ursa/build/allowed-axioms.txt"; printf 'HWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed-fast.txt"
+{ cat "$src/ursa/build/allowed-axioms.txt"; printf 'HWFast.cut\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed-fast.txt"
 fast=""
 if [ -f UrsaFastEnd.v ]; then
   check_axioms ursa_fast_correct UrsaFastEnd "$work/allowed-fast.txt"
@@ -208,8 +208,10 @@ if [ -f UrsaCTNet.v ]; then
   check_axioms ursa_board_erase UrsaBoardErase "$work/choice-allowed-fast.txt"
   check_axioms ursa_boards_ct UrsaBoardCT "$work/choice-allowed-fast.txt"
   check_axioms ursa_board_words UrsaBoardArgs "$work/choice-allowed-fast.txt"
-  check_axioms public_same UrsaStubArgs "$src/ursa/build/allowed-axioms.txt"
-  check_axioms split_stubs UrsaStubArgs "$src/ursa/build/allowed-axioms.txt"
+  # about the fast split, whose definition asks HWFast.cut
+  { cat "$src/ursa/build/allowed-axioms.txt"; echo HWFast.cut; } | sort >"$work/cut-allowed-axioms.txt"
+  check_axioms public_same UrsaStubArgs "$work/cut-allowed-axioms.txt"
+  check_axioms split_stubs UrsaStubArgs "$work/cut-allowed-axioms.txt"
   fast="$fast; constant time checked"
 fi
 # The board: infinite runs, and addresses for the blocks of a run.

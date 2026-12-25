@@ -38,7 +38,7 @@
 (* *********************************************************************)
 
 Require Import Coqlib Maps AST Integers Op Registers RTL Memdata.
-Require Import KIR KIRwf RTLtoKIR.
+Require Import KIR KIRwf RTLtoKIR KIRsimp.
 Require Errors RTLtyping Liveness HWStub.
 
 Local Open Scope Z_scope.
@@ -57,7 +57,8 @@ Record options : Type := mkoptions {
   o_hwinline: bool;  (**r callees are inlined into hardware functions (HWInline) *)
   o_ext: bool;       (**r loads and floating-point operations are requests to the adapter,
                           answered within the cycle ([KEext]) *)
-  o_erase: bool      (**r the unit clears its registers when a call ends *)
+  o_erase: bool;      (**r the unit clears its registers when a call ends *)
+  o_simp: bool       (**r composed expressions are simplified, and measured so (KIRsimp) *)
 }.
 
 (** * Memory port registers *)
@@ -358,6 +359,12 @@ Fixpoint esize (e: kexpr) : nat :=
 (** No expression grows past this size (duplication by substitution). *)
 Definition size_max : nat := 400.
 
+(** Where a cycle must end, whatever is left of its budget: an oracle
+    (ursa/ocaml/Urscut.ml).  Any answer is correct: a block can end
+    before any instruction but its first.  Without the flags that use it,
+    nowhere. *)
+Parameter cut : code -> node -> bool.
+
 Section TRANSL.
 
 Variable opts: options.
@@ -372,8 +379,14 @@ Let mp := mport_of f.
 (** [cd] is the depth of the branch conditions that guard the current
     point of the block: a register written there goes through their
     multiplexer. *)
+Definition dep (e: kexpr) : nat := if o_simp opts then ddepth e else edepth e.
+
 Definition fits (first: bool) (cd: nat) (e: kexpr) : bool :=
-  first || (Nat.leb (Nat.max cd (edepth e)) (o_depth opts) && Nat.leb (esize e) size_max).
+  first || (Nat.leb (Nat.max cd (dep e)) (o_depth opts) && Nat.leb (esize e) size_max).
+
+(** The value of [e] after the pending writes [env]. *)
+Definition sb (env: PTree.t kexpr) (e: kexpr) : kexpr :=
+  if o_simp opts then ssubst env e else subst env e.
 
 (** A value stored in a 64-bit register, zero-extended to 64 bits (a
     wire: free in hardware, and every pending value then reads as a
@@ -433,12 +446,14 @@ Fixpoint next (e: kexpr) : nat :=
 
 (** [e] fits the cycle after the pending writes [env]: the depth and size
     budgets; it does not use the answer to a request of this cycle (the
-    request would be repeated in [e]); and a request finds a free port. *)
-Definition fitx (first: bool) (cd: nat) (env: PTree.t kexpr) (e: kexpr) (wrap: kexpr -> kexpr) : bool :=
+    request would be repeated in [e]); and a request finds a free port.
+    And the oracle does not end the cycle before [n]. *)
+Definition fitx (first: bool) (cd: nat) (n: node) (env: PTree.t kexpr) (e: kexpr) (wrap: kexpr -> kexpr) : bool :=
   if first then true else
-  fits first cd (wrap (subst env e)) &&
+  negb (cut f.(fn_code) n) &&
+  fits first cd (wrap (sb env e)) &&
   (if o_ext opts then
-     Nat.eqb (next (subst env e)) (next e) &&
+     Nat.eqb (next (sb env e)) (next e) &&
      (Nat.eqb (next e) 0 ||
       Nat.ltb (PTree.fold (fun n _ x => n + next x)%nat env O) (Nat.max 1 (o_lports opts)))
    else true).
@@ -614,7 +629,7 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
     | nil => (flush env
                 (match xstore i with
                  | Some (_, _, _, _, _, ea) =>
-                     KAseq (goto n) (KAseq (KAwrite KRret (subst env ea)) (set_status st_idle))
+                     KAseq (goto n) (KAseq (KAwrite KRret (sb env ea)) (set_status st_idle))
                  | None => KAseq (goto n) (set_status st_upcall)
                  end), nil, key)
     | _ => stop
@@ -625,8 +640,8 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
   | Iop op args res s =>
       match tr_opx op args with
       | Some e =>
-          let e' := w64 (subst env e) in
-          if fitx first cd env e w64 then chain fuel' false (PTree.set res e' env) cd nb smem pend key s else stop
+          let e' := w64 (sb env e) in
+          if fitx first cd n env e w64 then chain fuel' false (PTree.set res e' env) cd nb smem pend key s else stop
       | None =>
           match fpu_op op args with
           | Some (code, a, b) =>
@@ -647,11 +662,11 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
   | Icond c args s1 s2 =>
       match tr_condition c args with
       | Some e =>
-          let e' := subst env e in
-          if negb (fitx first cd env e (fun x => x)) then stop else
+          let e' := sb env e in
+          if negb (fitx first cd n env e (fun x => x)) then stop else
           match nb with
           | S nb' =>
-              let cd' := S (Nat.max cd (edepth e')) in
+              let cd' := S (Nat.max cd (dep e')) in
               match chain fuel' false env cd' nb' smem pend key s1 with
               | (a1, x1, k1) =>
                   match chain fuel' false env cd' nb' smem pend k1 s2 with
@@ -719,8 +734,8 @@ Fixpoint chain (fuel: nat) (first: bool) (env: PTree.t kexpr) (cd nb: nat) (smem
       | None =>
       match tr_loadx ch a args with
       | Some e =>
-          if fitx first cd env e w64
-          then chain fuel' false (PTree.set dst (w64 (subst env e)) env) cd nb smem pend key s else stop
+          if fitx first cd n env e w64
+          then chain fuel' false (PTree.set dst (w64 (sb env e)) env) cd nb smem pend key s else stop
       | None =>
       match mem_addr a args with
       | Some ea =>

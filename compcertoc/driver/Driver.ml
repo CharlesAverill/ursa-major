@@ -119,20 +119,24 @@ let compile_c_file sourcename ifile ofile =
   (* Parse the ast *)
   let csyntax = parse_c_file sourcename ifile in
   (* Convert to Asm *)
+  let opts =
+    { HWFast.o_depth = Camlcoq.Nat.of_int !Ursaaux.option_hw_depth;
+      HWFast.o_branches = Camlcoq.Nat.of_int !Ursaaux.option_hw_branches;
+      HWFast.o_memport = !Ursaaux.option_hw_memport;
+      HWFast.o_lports = Camlcoq.Nat.of_int !Ursaaux.option_hw_lports;
+      HWFast.o_fports = Camlcoq.Nat.of_int (if !Ursaaux.option_hw_memport then !Ursaaux.option_hw_fports else 0);
+      HWFast.o_narrow = !Ursaaux.option_hw_narrow;
+      HWFast.o_sports = Camlcoq.Nat.of_int !Ursaaux.option_hw_sports;
+      HWFast.o_partition = Camlcoq.Nat.of_int !Ursaaux.option_hw_partition;
+      HWFast.o_hwinline = !Ursaaux.option_hw_inline;
+      HWFast.o_ext = !Ursaaux.option_hw_ext && not !Ursaaux.option_hw_memport;
+      HWFast.o_erase = Ursaaux.hw_erase ();
+      HWFast.o_simp = !Ursaaux.option_hw_simp } in
+  Ursacoalesce.fast_options := if !Ursaaux.option_hw_fast then Some opts else None;
   let asm, designs =
     match (if !Ursaaux.option_hw_fast then
              UrsaCompiler.transf_c_program_hw_fast
-               { HWFast.o_depth = Camlcoq.Nat.of_int !Ursaaux.option_hw_depth;
-                 HWFast.o_branches = Camlcoq.Nat.of_int !Ursaaux.option_hw_branches;
-                 HWFast.o_memport = !Ursaaux.option_hw_memport;
-                 HWFast.o_lports = Camlcoq.Nat.of_int !Ursaaux.option_hw_lports;
-                 HWFast.o_fports = Camlcoq.Nat.of_int (if !Ursaaux.option_hw_memport then !Ursaaux.option_hw_fports else 0);
-                 HWFast.o_narrow = !Ursaaux.option_hw_narrow;
-                 HWFast.o_sports = Camlcoq.Nat.of_int !Ursaaux.option_hw_sports;
-                 HWFast.o_partition = Camlcoq.Nat.of_int !Ursaaux.option_hw_partition;
-                 HWFast.o_hwinline = !Ursaaux.option_hw_inline;
-                 HWFast.o_ext = !Ursaaux.option_hw_ext && not !Ursaaux.option_hw_memport;
-                 HWFast.o_erase = Ursaaux.hw_erase () } csyntax
+               opts csyntax
            else UrsaCompiler.transf_c_program_hw csyntax) with
     | Errors.OK (asm, designs) ->
         begin match Asmexpand.expand_program asm with
@@ -335,6 +339,15 @@ Ursa Major (heterogeneous compilation) options:
   -fhw-partition=<n>  Like -fhw-fast; a frame of up to <n> equal slots (<n>/4
                  if indexed by variables), whose address stays in the unit,
                  becomes registers [0: off]
+  -fhw-simp      Like -fhw-fast; simplify the expressions of a cycle (constants,
+                 products by constants, rotations), and measure their depth
+                 without the wires [off]
+  -fhw-cut-loops  Like -fhw-fast; a cycle ends before the header of a loop
+                 instead of running into the next iteration: fewer states and
+                 copies, sometimes more cycles [off]
+  -fhw-bind      Like -fhw-fast; a value that lives within a cycle never shares
+                 a register with one that lives longer, and copies share
+                 one when they can: smaller multiplexers [off]
   -fhw-sched     Like -fhw-fast; reorder straight-line code so that loads
                  issue early (list scheduling) [off]
   -fhw-sched-window=<n>  An instruction moves up by at most <n> positions,
@@ -577,6 +590,12 @@ let cmdline_actions =
       Prefix "-fhw-unroll=", Self (fun s ->
         Ursaaux.option_hw_fast := true;
         Ursunroll.budget := max 0 (int_of_string (String.sub s 12 (String.length s - 12))));
+      Exact "-fhw-simp", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_simp := true);
+      Exact "-fno-hw-simp", Self (fun _ -> Ursaaux.option_hw_simp := false);
+      Exact "-fhw-cut-loops", Self (fun _ -> Ursaaux.option_hw_fast := true; Urscut.loops := true);
+      Exact "-fno-hw-cut-loops", Self (fun _ -> Urscut.loops := false);
+      Exact "-fhw-bind", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursacoalesce.bind := true);
+      Exact "-fno-hw-bind", Self (fun _ -> Ursacoalesce.bind := false);
       Exact "-fhw-sched", Self (fun _ -> Ursaaux.option_hw_fast := true; Urssched.enabled := true);
       Prefix "-fhw-sched-window=", Self (fun s ->
         Urssched.window := max 1 (int_of_string (String.sub s 18 (String.length s - 18))));

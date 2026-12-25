@@ -84,6 +84,7 @@ passes all **4051** tests of its own test suite (`make test`).
 | **Reserved C++ identifiers.** Kôika renames identifiers containing `__` (reserved in C++), so the generated bus referred to a class that did not exist. 95 HWFAILs, on libm functions such as `__copysignf`. | ROSACE, TACLeBench | Module names collapse runs of underscores (`ursa-hwgen`). |
 | **Generator scalability.** `ursa-hwgen` took more than 10 minutes on large unrolled functions (e.g. OpenSSL's `sha256_block_data_order`, 1166 pseudo-registers). | OpenSSL, Monocypher | Hardware register allocation (design.md §5b): 1166 → 24 registers, 3 s. |
 | **Implicit declarations truncate pointers** (in third-party builds). An undeclared function returns `int`, so the upper half of a returned pointer was lost (`fdopen` in OpenSSL). | OpenSSL `test_rand_config` | `ccomp-gcc.sh` makes `-Wimplicit-function-declaration` an error. |
+| `-fhw-simp`: `x * -1` became `(x << 64) - x`, and the simulated unit computed 0. **Below the theorems, not a gap in their statement**: in KIR and in Kôika's semantics the shift is 0 (proved), and in Verilog too: the same compiler passes the test in Verilator. Cuttlesim's C++, which is trusted, shifts a `uint64_t` by 64, which is undefined and gives `x` (correctness.md, "Kôika circuits → Verilog") | Monocypher, `crypto_elligator_rev` (2026-12-24) | `KIRsimp.shl` writes 0 for a shift by the width or more. `unit/constants.c` fails before the fix and passes after. Cuttlesim is not changed |
 
 ## The CRASH: a bug in the benchmark (patched)
 

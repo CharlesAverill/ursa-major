@@ -450,6 +450,22 @@ its callees inlined, goes from 489 to 355 cycles per call.
 a 32-bit type are written masked to 32 bits, so synthesis drops their
 upper halves (md5's unit: −11% LUTs, −19% flip-flops).
 
+**Smaller and faster cycles** (`-fhw-simp`, `-fhw-cut-loops`, `-fhw-bind`; all
+off by default; performance.md, "Taking the circuits apart").
+- `-fhw-simp` composes a cycle's operations with constructors that simplify
+  (`KIRsimp`): constants are computed, `x + 0` goes, a product by a constant becomes shifts
+  and at most two sums. The depth budget then counts what costs time: a rotation is
+  wires (x86's `lea` made it a multiplication), a carry chain counts 2, a
+  product 8. So use `-fhw-chain=12` with it, instead of 7 or 8.
+- `-fhw-cut-loops` ends a cycle before a loop's header. Chaining went on
+  through it, so the last cycle of an iteration had a part of the next one, the
+  one after that started elsewhere, and the unit got a state, with its own copy of the
+  loop, for each place where an iteration could start. The oracle
+  is `ursa/ocaml/Urscut.ml`.
+- `-fhw-bind` keeps values that only live within a cycle out of the registers
+  that others use, and gives copies one name. It asks HWFast where the
+  states are.
+
 `-fhw-inline-size=N` raises the inlining limit (400 by default). A
 callee is inlined only if its size, with its own callees inlined (each
 call site counting), is at most 8·N. A hardware function's own call sites

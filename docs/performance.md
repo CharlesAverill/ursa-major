@@ -170,10 +170,8 @@ difference. Ours includes the bus port and the memory adapter, and Bambu's
 does not. A core written by hand does a round per cycle too, which is 24
 cycles per hash.
 
-This is the price of what is verified here: ours is faster than the CPU next
-to the FPGA, and far from what a hash circuit can be. We have not taken the
-two circuits apart to see where the difference comes from. One suspect is
-that our chaining copies expressions instead of sharing them.
+The two circuits are taken apart in the next section: with the options that
+came out of it, the difference is about 10% in time, with 1.5× the LUTs.
 
 ### With calls to the CPU: checkpoints (2026-12-23)
 
@@ -313,6 +311,124 @@ the tables stay in memory: over a thousand times slower than software.
 * The clock is that of an ECP5, not of the KV260's FPGA. Power is not
   measured.
 
+## Taking the circuits apart: why Bambu's were better (2026-12-24)
+
+What made our circuits slower and larger than an ordinary HLS compiler's, from
+ablations: one thing is changed at a time, and the unit synthesized again. LUTs
+are of the whole unit with its wrapper, in the flow of `comparison/polybench.py`
+(Yosys without its `share` pass) unless noted.
+
+| cause | share | evidence |
+|---|---|---|
+| **The depth of a cycle was measured wrongly.** x86's selection makes `rotl(x,3)` into `(x*8+0) \| (x>>61)`, and an index into `i*120+0`; each product counted 4, `+0` counted 1, a rotation at least 1. So a Keccak round (12 levels of logic) did not fit in 16 | **all of the gap in cycles on SHA-3** (48.3 against 26.0 per hash; ×1.86 of the 2.3× in time) | with simplified expressions, and cycles that end at the loop's header: 25.3, with a budget of 12 or of 16 |
+| **Cycles that run through a loop's header.** An iteration's last cycle did a part of the next one, so the next starts elsewhere: a state, with its own copy of the loop, for each place where an iteration starts | **the largest part of the LUTs**: 40 to 63% on the three PolyBench programs tried, 17% on SHA-3 | only this (`-fhw-cut-loops` alone): gemver 24,551 → 13,341, gesummv 15,949 → 9,510, durbin 18,924 → 7,047, SHA-3 8,724 → 7,263. With simplification *alone* it gets worse: SHA-3 goes from 7 states to 40, gemver to 28,505 LUTs |
+| products by constants | clock on PolyBench (38 → 42 to 44 MHz on gesummv, with the products weighed as 8); 22 → 15 DSPs | a 64-bit index times 120 took three multipliers and two sums, and was the longest path; now 128i − 8i |
+| the wrapper and the bus port | 1,281 of 8,724 LUTs on SHA-3 (664 of 6,244 later), 3,266 of 16,837 on gesummv | the core alone. Bambu's figure has no such part |
+| the measurement | 2,700 LUTs on SHA-3 | the 11,429 above is with Yosys' `share` pass, Bambu's 4,597 without; without it ours is 8,724 |
+| dead values written to registers that others share | 9% of the LUTs on SHA-3 and on ML-KEM, nothing on PolyBench | 75 of 136 writes per cycle path of SHA-3 were dead; `-fhw-bind` |
+| **the clock's longest path is control**, not data: from the wrapper's clock enable or a load's address through the choice of the state to the enables of all registers | the gap in clock that is left | SHA-3: 1.7 ns logic, 17.4 ns wires. gesummv after the fixes: 5.5 and 17.1 ns, through "is this load's address 0" |
+
+What it was **not**:
+
+- *Copied subexpressions.* This was the suspicion here before. Expressions are copied by
+  chaining, but Kôika shares equal nodes and Yosys (`opt_merge`) equal cells: within a
+  design, equal copies cost nothing. What costs is copies that are not
+  equal, from cycles that start at different places.
+- *The encoding of the states.* Numbered densely (9 → 4 bits of `pc` on SHA-3, 9 →
+  7 on gesummv): +2% and −5% LUTs.
+- *The form of the multiplexers.* One enable and one tree per register, no
+  "hold" inputs: +1% on gemver, 0% on SHA-3. Equal values from
+  different states merged (290 writes, 183 distinct): −6 to +8% on PolyBench, −1% on
+  ML-KEM. Neither is worth a proof.
+- *Too few registers.* A register for every live range instead of sharing:
+  ML-KEM −3% LUTs for five times the flip-flops, gemver −2%, gesummv −5%, mvt
+  +6%: the multiplexers move from the registers' inputs to the operators'.
+
+**The router.** The designs that "don't route" fill 15 to 30% of the FPGA. With its
+default costs, nextpnr's `router2` gets down to some tens or hundreds of
+conflicts and then up again; with `--router2-alt-weights` the smaller circuits
+converge, from the same netlist. The times in seconds depend on the load of the machine, and so does
+what "12 minutes" means: other jobs were running.
+
+**Before and after.** Three options, each off by default and covered by the theorems
+(`correctness.md`, the table of optimizations). *Before*: `-fhw-fast -fhw-sched ...` as in
+the tables of `comparison/README.md`. *After*: with `-fhw-simp -fhw-cut-loops
+-fhw-chain=12` (SHA-3: 16; it makes no difference).
+
+SHA-3 chain (nextpnr with `--router2-alt-weights`, three seeds each):
+
+| | cycles per hash | clock, by seed | time per hash, best seed | LUTs | flip-flops |
+|---|---|---|---|---|---|
+| Ursa before | 48.3 | 50.7, 64.0, 64.2 MHz (seeds 1, 2, 3) | 0.75 µs | 8,724 | 2,650 |
+| Ursa after | **25.3** | 68.9, 63.3, 70.7 (1, 9, 5) | **0.36 µs** | 6,864 | 2,331 |
+| Bambu | 26.0 | 77.6, 67.0, 66.0 (1, 9, 5) | 0.34 µs | 4,597 | 1,644 |
+
+With the router's default weights Bambu gets 71.5, 79.3 and 64.9 MHz (0.33 µs), ours before 52.4
+(seed 1), and ours after **does not route** (seed 1, 12 minutes). `-fhw-bind`
+gives 6,244 LUTs, but its placement
+is worse for the router: seed 1 was stopped after 6.5 minutes with 274 (other weights) and 1,876
+conflicts (default), neither converging.
+
+PolyBench, four load ports, the whole program (`polybench.py --synth --small`; time is cycles
+over clock). Seed 1 (lu before: seed 5, the first that routed); in the last five rows (*) with
+`--router2-alt-weights`, in the others with the default weights. The
+"before" is that of `2026-12-23-polybench-port.json`, where those five fail with six seeds:
+
+| program | cycles | clock | time | LUTs |
+|---|---|---|---|---|
+| gesummv | 24,549 → 30,444 | 38.2 → 41.6 | 642 → 731 µs | 15,949 → 9,347 |
+| trisolv | 7,902 → 10,728 | 42.0 → 48.1 | 188 → 223 µs | 7,536 → 4,351 |
+| jacobi-1d | 10,343 → 10,507 | 49.9 → 48.8 | 207 → 215 µs | 7,061 → 5,091 |
+| bicg | 34,059 → 38,314 | 36.3 → 44.2 | 937 → 866 µs | 15,877 → 8,145 |
+| atas | 30,776 → 31,020 | 39.9 → 41.0 | 772 → 757 µs | 11,254 → 5,471 |
+| durbin | 11,439 → 10,115 | 33.3 → 45.4 | 343 → 223 µs | 18,924 → 6,921 |
+| mvt | 29,696 → 38,518 | 35.5 → 41.3 | 837 → 933 µs | 23,462 → 9,950 |
+| lu | 450,010 → 546,903 | 25.0 → 36.5 | 18,015 → 14,992 µs | 32,442 → 10,151 |
+| gemver | 44,583 → 54,846 | no route → 36.4* | → 1,508 µs | 24,551 → 12,769 |
+| 3mm | 165,857 → 153,299 | no route → 37.0* | → 4,145 µs | 22,095 → 13,836 |
+| adi | 310,443 → 326,164 | no route → 31.1* | → 10,494 µs | 35,147 → 20,089 |
+| fdtd-2d | 245,192 → 257,696 | no route → 33.7* | → 7,642 µs | 21,760 → 12,157 |
+| ludcmp | 391,822 → 490,347 | no route → 35.7* | → 13,751 µs | 39,568 → 15,113 |
+
+- **The five programs that did not route do**, with the first seed. It takes both: gemver
+  *before* does not route in 12 minutes with the other weights, and gemver *after* does not with the
+  default ones. (The other four were not tried in these combinations.)
+- LUTs: ×0.48 (geometric mean of the eight that routed before; 0.31 to 0.72).
+  Against Vericert's best setting, 2.0× on the 13 programs instead of about 4×.
+- Cycles: ×1.12 on the 13 (0.88 to 1.36). `-fhw-cut-loops` costs cycles in short
+  loops, since the end of an iteration no longer shares a cycle with the start of the
+  next. The clock makes up for it: time ×0.97 on the eight, from 1.19× slower (trisolv) to
+  1.54× faster (durbin). So this buys area, not speed, on such code.
+- Cutting only at the headers of innermost loops gives up to 8% fewer cycles
+  (trisolv) and −2 to +7% LUTs; only at the other headers, 21 to 26% fewer cycles
+  but 1.6 to 1.9× the LUTs, on gemver and gesummv.
+
+ML-KEM-768 decryption (one load port, `-fhw-narrow`; 3 messages decrypt correctly):
+
+| | cycles, memory apart | LUTs | flip-flops |
+|---|---|---|---|
+| before | 77,309 | 29,196 | 1,555 |
+| after | 88,354 | 26,772 | 1,438 |
+| after, with `-fhw-bind` | 88,354 | 24,247 | 1,397 |
+
+It **still does not route** (both "after" rows, seed 1, 12 minutes, the other weights: after 4 rounds,
+still 5,500 conflicts), and it is 14% slower in cycles. Its circuit is large for another reason: everything is
+inlined, so the unit has eight copies of the Montgomery product, each in states of its own, and
+87 writes to its busiest register, of 36 different values. 85% of its loads and 98%
+of its stores go to its own stack frame. See
+[local-memory.md](local-memory.md).
+
+Tests of the three options together (with four load ports, inlining, unrolling, scheduling and
+narrowing): the unit tests in the simulator and in Verilator, and all 96 programs of
+the fuzzing corpus, with the 1,743 functions that can be put in hardware one at a time. One bug was
+found, in what the simulator does with a shift by 64, and fixed
+([fuzzing.md](fuzzing.md)); since then there is no mismatch. The fuzzing runs the simulator, not the
+Verilog.
+
+**What is next**, by what the table says: the longest path from a load's address
+to the clock enables (a registered enable in the wrapper, which is proved, so the
+proof has to follow); one address adder for all loads of a port; and
+memory inside the unit.
 ## Fewer reads of the status (2026-12-23)
 
 The board wrapper holds the CPU's read of the status while a `-fhw-fast`
