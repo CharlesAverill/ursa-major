@@ -97,6 +97,7 @@ variables.
 | `compcertoc/<cpu>/Oprel.v` | operations and memory relations; was in `cklr/RTLrel.v` |
 | `compcertoc/<cpu>/PregClass.v`, `Conventions2.v` | kinds of registers, locations of arguments; were in `CallConv.v`, `CallConvLibs.v` |
 | `ursa/arch/<cpu>/HWArchproof.v`, `HWArchaddr.v` | operations in the circuits; addresses and constants |
+| `ursa/arch/<cpu>/UrsaReadInstr.v` | an instruction depends on the bits of its operands (for `ursa_any_strategy`) |
 | `ursa/arch/<cpu>/UrsaCpuName.v` | the instance |
 
 `ursa/theories-oc` has the x86-64 copies of the files of `ursa/arch`

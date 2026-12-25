@@ -422,8 +422,8 @@ Definition nfinal (n: nstate) (i: int) : Prop := exists r, finish_asm r i /\ Sma
       does.
     - The step from there to a CPU whose registers hold bits is the one that
       CompCert's own theorem leaves open: that the machine does what the
-      semantics says where it is defined.  It is not proved here, and
-      neither is it that all strategies which don't get stuck do the same.
+      semantics says where it is defined.  It is not proved here.
+    What the other strategies do is the subject of [UrsaAnyStrategy].
 
     A strategy is a function of what has happened, and it is there before the
     run ([ursa_words] says: there is a strategy such that for every run).

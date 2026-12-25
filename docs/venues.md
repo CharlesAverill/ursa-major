@@ -27,7 +27,10 @@ each theorem is about.
    flat memory. The flat memory is the image of the blocks under a map from
    blocks to addresses, by the definition of the system, after each step of
    the CPU. The circuits compute on its bytes and addresses. Which words are addresses is said by
-   a strategy that the theorem says exists.
+   a strategy. The theorem says that one exists with which nothing gets stuck, and
+   `ursa_any_strategy` that a run under any other does only what the
+   source does. That one is about finite runs, with bits in the CPU's registers, and
+   assumes that library functions go by the bits of their arguments.
 2. **A proof of upcalls, with re-entry.** The idea is not new: Comrade (2007)
    and Nymble (2013) call it software services
    ([related-work.md](related-work.md)). A hardware function can stop
