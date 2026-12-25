@@ -373,8 +373,27 @@ def forwarder(r, p, src, work):
     ret, params = un.signature(f, fn, work)
     if any("(" in q for q, _ in params):
         raise RuntimeError("a function pointer as a parameter")
-    toks = [fn + "__sw" if t == fn else t for t in fb.TOKEN.findall(text)]
-    # the software's own calls of the function go to the unit, as in the other settings
+    toks, depth, start, body, done = fb.TOKEN.findall(text), 0, 0, False, False
+    for k, t in enumerate(toks):                        # the definition, at depth 0
+        if len(t) == 1 and t in "({[":
+            if t == "{" and depth == 0:
+                head = [x for x in toks[start:k] if not x.isspace()]
+                body = head[-1:] == [")"] and any(x == fn and y == "(" for x, y in zip(head, head[1:])) and "=" not in head
+                brace = k
+            depth += 1
+        elif len(t) == 1 and t in ")}]":
+            depth -= 1
+        if depth == 0 and t in (";", "}"):
+            if t == "}" and body:
+                proto = [x for x in toks[start:brace] if x not in ("inline", "__inline", "__inline__")]
+                # the other functions still call [fn], which is now the unit; so does [fn] itself, if it recurses
+                toks[start + toks[start:brace].index(fn)] = fn + "__sw"
+                toks[start:start] = proto + [";\n"]
+                done = True
+                break
+            start = k + 1
+    if not done:
+        raise RuntimeError("definition not found")
     decl = ", ".join(f"{q} p{i}" for i, (q, _) in enumerate(params)) or "void"
     call = f"{fn}__sw({', '.join(f'p{i}' for i in range(len(params)))})"
     out = os.path.join(work, "fwd.c")
