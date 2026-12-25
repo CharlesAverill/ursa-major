@@ -35,20 +35,23 @@ if sys.argv[1] == 'same':
 src = open(sys.argv[2]).read()
 top = src[src.index('_top('):]
 name = re.search(r'module (\w+_top)\(', src)[1]
-nq = len(re.findall(r'assign need\[', top))
+sizes = [int(x) for x in re.findall(r"// a load of (\d) bytes", top)]
+nq = len(sizes)
 xs = re.findall(r'wire\[63:0\] x(\d+);', top)
 SAME, NONE = ('-D' + x in os.environ.get('DEFS', '') for x in ('SAME', 'NONE'))
 P, N = 1024, 8                      # the arguments: an address, a number; their registers:
 RP, RN = re.search(r'\(params (\d+) (\d+)\)', open('loads.kir').read()).groups()
-FIELDS = '''u.fsm u.was_busy u.cur u.addr u.wdat u.size u.second u.low marv mawv mwv u.waiting u.reading u.ridx u.held
- u.o_cmd u.status u.pc u.ret u.ctl u.dat u.ce marr mrv mrd mawr mwr mbv (awv&&!bv) aw[18:3] wd (arv&&!rv) ar[18:3]
- u.latch'''.split()
+# The registers of the wrapper's circuit: register n of UrsaWrapper is x<n+1>.
+REG = lambda n: 'u.ctl.x%d' % (n + 1)
+BUSY, CUR, ADDR, WDAT, SIZE, SECOND, LOW, _, _, _, ANSWER = map(REG, range(11))
+WAITING, READING, IDX, HELD = map(REG, range(16, 20))
+FIELDS = ('u.ctl.pc %s %s %s %s %s %s %s marv mawv mwv %s %s %s %s' % (BUSY, CUR, ADDR, WDAT, SIZE, SECOND, LOW, WAITING, READING, IDX, HELD) +
+ ''' u.cmd u.status u.pc u.ret u.w_ctl u.w_dat u.w_ctl[0] marr mrv mrd mawr mwr mbv (awv&&!bv) aw[18:3] wd (arv&&!rv) ar[18:3] ''' + READING).split()
 F0 = len(FIELDS)
-ONE = 'reg[63:0] answer' in top     # (one register for all answers: lat[k] are wires, board.ml, [single])
+ONE = re.search(r'reg\[63:0\] x11 ', src[src.index('_ctl('):]) is not None    # one register for all answers (wrap, [single])
 
 def gen(seed, hold):
-    row = FIELDS + ['u.x' + x for x in xs] + [t % k for k in range(nq) for t in ('u.q%d[127:64]', 'u.done[%d]', 'u.lat[%d]')] + ONE * ['u.answer']
-    zero = 'u.answer=0;' if ONE else ''.join('u.lat[%d]=0;' % k for k in range(nq))
+    row = FIELDS + ['u.x' + x for x in xs] + [t % k for k in range(nq) for t in ('u.q%d[127:64]', REG(64 + 3 * k).replace('%', '%%') + '%.0s', 'u.lat%d')] + ONE * [ANSWER]
     print('''`timescale 1ns/1ps
 module tb;
 reg CLK=0,RST_N=0; reg[18:0] aw=0,ar=0; reg awv=0,arv=0; reg[63:0] wd=0; wire bv,rv,awr,arr; wire[63:0] rd;
@@ -77,10 +80,10 @@ task put(input integer r,input [63:0] v); begin @(posedge CLK); #1 aw=r*8; wd=v;
 task get(input integer r); begin @(posedge CLK); #1 ar=r*8; arv=1; @(negedge CLK); #2
  while(!arr) begin @(negedge CLK); #2; end @(posedge CLK); #1 arv=0; @(negedge CLK); #2
  while(!rv) begin @(negedge CLK); #2; end got=rd; @(posedge CLK); end endtask
-initial begin for(i=0;i<4096;i=i+1) mem[i]=i*7; %s u.cur=0;u.addr=0;u.wdat=0;u.size=0;u.low=0;
+initial begin for(i=0;i<4096;i=i+1) mem[i]=i*7;
  rnd; repeat(3) @(posedge CLK); #1 RST_N=1; put(16+%s,%d); put(16+%s,%d); put(0,1); got=1;
  while(got!=3) get(1); get(3); $display("RET %%0d",got); $finish; end
-endmodule''' % (name, seed, ' %0d' * len(row), ','.join(row), zero, RP, P, RN, N))
+endmodule''' % (name, seed, ' %0d' * len(row), ','.join(row), RP, P, RN, N))
 
 def software():                     # loads.c
     if NONE:
@@ -118,8 +121,7 @@ def check(trace, hold, reread):
         nq, 'one answer kept' if ONE else 'an answer kept for each',
         dict(sorted(collections.Counter(map(len, qs)).items())), sum(len(set(q)) < len(q) for q in qs)), file=sys.stderr)
     if ret != software(): sys.exit('cosim: the unit returns %s, the program %d' % (ret, software()))
-    sizes = [int(x) for x in re.findall(r"cur <= 16'd\d+; addr <= q\d+\[127:64\]; size <= 4'd(\d+)", src)] or [int(x) for x in re.findall(r"// a load of (\d) bytes", src)]
-    st = re.findall(r"'d(\d+): begin st_data = x(\d+); st_size = 4'd(\d+); st_next = \d+'d(\d+)", src)
+    st = [(n, r, z, t) for n, z, r, t in re.findall(r"\(store (\d+) (\d+) (\d+) (\d+)\)", open('loads.kir').read())]
     ch = {'1': 'Mint8unsigned', '2': 'Mint16unsigned', '4': 'Mint32', '8': 'Mint64'}
     L = lambda rs: '[%s]' % ';\n'.join('[' + ';'.join(map(str, r)) + ']' for r in rs)
     x = ' '.join('if Pos.eqb p %s%%positive then g r %d else' % (x, F0 + k) for k, x in enumerate(xs))
@@ -142,7 +144,7 @@ Definition rows : list (list Z) := %s.
 Definition buses : list (list Z) := %s.
 Definition g (r: list Z) (k: nat) := nth k r 0.
 Definition b (r: list Z) k := negb (Z.eqb (g r k) 0).
-Definition fs (z: Z) := if Z.eqb z 0 then IDLE else if Z.eqb z 1 then READ else if Z.eqb z 2 then WRITE else if Z.eqb z 4 then NEXT else RESUME.
+Definition fs (z: Z) := if Z.eqb z 1 then IDLE else if Z.eqb z 2 then READ else if Z.eqb z 3 then WRITE else if Z.eqb z 4 then NEXT else RESUME.
 Definition sys_of (r: list Z) : sys uview :=
  {| s_u := mkview (g r 15) (g r 16) (g r 17) (g r 18) (fun p => %s 0) (combine codes (map (fun k => g r (%d + 3 * k)%%nat) (seq 0 %d)));
     s_r := mkregs (fs (g r 0)) (fun k => b r (%d + 3*k+1)%%nat) (fun k => g r (%d+3*k+2)%%nat) (b r 1) (Z.to_nat (g r 2)) (g r 3) (g r 4) (g r 5) (b r 6) (g r 7) (b r 8) (b r 9) (b r 10);
@@ -160,7 +162,7 @@ Definition next (r: list Z) := step uview (fun _ _ _ u => u) V stores %s %s (inp
 Definition chk (r u n: list Z) : list bool :=
  let s := sys_of r in let i := inp_of r in let a := s_r uview s in let q := %s in
  [ dec eqr (regs_l (s_r uview (next r))) (regs_l (s_r uview (sys_of n))); dec eqc (creg_l (s_c uview (next r))) (creg_l (s_c uview (sys_of n)));
-   Z.eqb (w_ctl uview V q i s) (g r 19); Z.eqb (w_dat uview V stores i s) (g r 20); Bool.eqb (ce uview V q s) (b r 21); Bool.eqb (latch uview V q s) (b r 33);
+   Z.eqb (w_ctl uview V q i s) (g r 19); Z.eqb (w_dat uview V stores i s) (g r 20); Bool.eqb (ce uview V q s && negb (we uview i s)) (b r 21);
    Z.eqb (word uview s) (g u 0); Z.eqb (word uview s) (g u 1);
    Z.eqb (w_wdata (r_addr a) (r_wdat a) (r_second a)) (g u 2); Z.eqb (w_wstrb (r_addr a) (r_size a) (r_second a)) (g u 3) ] ++ chk1 r n.
 Fixpoint go (k: nat) (rs bs: list (list Z)) := match rs, bs with

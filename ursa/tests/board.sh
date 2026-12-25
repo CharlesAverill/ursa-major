@@ -1,7 +1,8 @@
 #!/bin/sh
 # Is the board wrapper's Verilog (ursa/hwgen/board.ml) the state machine of
-# the proofs (UrsaAdapterFsm.step)?  The wrapper is text that OCaml prints,
-# so this is tested: the unit of board/loads.c runs in Icarus Verilog with
+# the proofs (UrsaAdapterFsm.step)?  Its netlist is (UrsaWrapperNet), but
+# Kôika's printer and the connections in board.ml are trusted, so this
+# is tested: the unit of board/loads.c runs in Icarus Verilog with
 # a memory of random timing, and Rocq compares every clock cycle (all the
 # registers of the wrapper, the words of the unit's port, the clock enable,
 # and what is on the memory's bus) with the function that the theorems are
@@ -27,7 +28,7 @@ trap 'rm -rf "$work"' EXIT
 cd "$work"
 cp "$here/board/loads.c" .
 # With one load port a cycle has one load, and the wrapper keeps one answer for
-# all of them (board.ml, single), but not if a request is there twice.
+# all of them (UrsaWrapper.wrap, single), but not if a request is there twice.
 # -DTWICE: the same request several times in a cycle, which ccomp does not make
 # (cosim.py same).
 # -DNONE: a unit without loads and stores.  It has the same wrapper, and runs
@@ -43,10 +44,11 @@ for reread in false true; do
     "$URSA_HWGEN" twice.kir -o loads.ursa $([ $reread = true ] || echo -no-reread)
   fi
   v=$(ls loads.ursa/*_top.v)
-  one=$(grep -c 'reg\[63:0\] answer' "$v" || true)
+  one=$(sed -n '/_ctl(input/,$p' "$v" | grep -c '^	reg\[63:0\] x11 ' || true)
   [ "$one" = "$([ "$conf" = "1 -DSAME" ] && echo 1 || echo 0)" ] || { echo "FAIL: one answer: $one"; exit 1; }
   for hold in 4096 8; do   # 8: the CPU gets BUSY now and then
-    sed "s/held <= 16'd4096/held <= 16'd$hold/" "$v" > w.v
+    b=$([ $hold = 8 ] && echo 0000000000001000 || echo 0001000000000000)
+    sed "s/16'b0001000000000000/16'b$b/" "$v" > w.v; grep -q "16'b$b" w.v
     for seed in ${1:-1 2 3}; do
       python3 "$here/board/cosim.py" gen w.v "$seed" $hold > tb.v
       iverilog -g2012 -o tb.vvp tb.v w.v
