@@ -159,7 +159,6 @@ operators (binding), or splitting a unit.
 The paper is about the proof of the integration ([venues.md](venues.md)). From two more
 reviews of that day:
 
-- [ ] Constant tables as logic (`-fhw-tables`), as a proved pass on RTL
 - [x] The barriers that a board with an ARM CPU needs around the start and the end of a unit
 - [ ] The wrapper from its proved state machine, through Kôika, and not a transcription in OCaml
 - [ ] `ursa_any_strategy` for infinite runs
@@ -169,5 +168,7 @@ reviews of that day:
 - [ ] The theorem on the board for programs that are built in parts (now only
   `ursa_open` and `ursa_linked`)
 
-Not planned: a proof of arrays of the frame in registers (`-fhw-frame-regs`), or of block RAM.
-The prototype didn't make unchanged code pay ([local-memory.md](local-memory.md)).
+Not planned: proofs of arrays of the frame in registers (`-fhw-frame-regs`), of constant tables as
+logic (`-fhw-tables`), or block RAM. The prototype didn't make unchanged code pay, and the tables
+that are simple to prove make much worse circuits ([local-memory.md](local-memory.md)). For speed, a wider
+or pipelined port to the CPU's memory comes first.

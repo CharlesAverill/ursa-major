@@ -254,8 +254,9 @@ compiler makes both sides of the seam from one source, and one theorem covers th
 
 **What the position gives up.** 0 of 1236 unchanged functions beat a Cortex-A53, by
 estimate. We then kept small arrays and constant tables inside the unit, in a prototype:
-the cycles of AES's decryption went from 3,278 to 126, and by the same estimate it is still about 8 times slower than
-software ([local-memory.md](local-memory.md)). So the paper doesn't offer the
+the cycles of AES's decryption went from 3,278 to 126, and by the same estimate it is still 8.5 times slower than
+software, and no FPGA tool made a circuit of it ([local-memory.md](local-memory.md)). What is left is mostly the arguments
+in the CPU's memory, one access at a time. So the paper doesn't offer the
 compiler as a way to make C faster. It offers a proved integration, which someone with a function
 worth the hardware can start from.
 

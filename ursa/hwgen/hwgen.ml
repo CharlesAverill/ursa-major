@@ -42,6 +42,7 @@ type design = {
   names: string list;             (* the names of the parameters *)
   decls: string list;             (* and their declarations, with the types *)
   services: (int * string * int list list * string) list;  (* upcalls: node, kind, registers (PrintKIR.service), callee *)
+  tables: (int * string) list;    (* lookups in constant tables (HWLocal): the code of KEext, the bytes *)
   rule: S.t;
 }
 
@@ -52,7 +53,7 @@ let parse_design (s: S.t) : design =
   match s with
   | S.List (S.Atom "design" :: fields) ->
       let d = ref { name = ""; unit_id = 0; pcw = 1; entry = 1; regs = []; port = []; upcalls = []; stores = [];
-                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; params = []; fast = false; bases = []; names = []; decls = []; services = []; rule = S.List [] } in
+                    descs = []; kinds = []; memport = []; loadports = []; fpuports = []; storeports = []; regions = []; params = []; fast = false; bases = []; names = []; decls = []; services = []; tables = []; rule = S.List [] } in
       List.iter (function
           | S.List [S.Atom "name"; n] -> d := { !d with name = atom n }
           | S.List [S.Atom "unit"; n] -> d := { !d with unit_id = int_of n }
@@ -86,6 +87,10 @@ let parse_design (s: S.t) : design =
               d := { !d with fpuports = !d.fpuports @ [List.map int_of rs] }
           | S.List (S.Atom "loadport" :: rs) when List.length rs = 5 ->
               d := { !d with loadports = !d.loadports @ [List.map int_of rs] }
+          | S.List [S.Atom "table"; c; h] ->
+              let h = atom h in
+              let bytes = String.init (String.length h / 2) (fun i -> Char.chr (int_of_string ("0x" ^ String.sub h (2 * i) 2))) in
+              d := { !d with tables = (int_of c, bytes) :: !d.tables }
           | S.List [S.Atom "rule"; r] -> d := { !d with rule = r }
           | s -> fail "unexpected design field %s" (S.to_string s))
         fields;
@@ -187,10 +192,56 @@ let rec sexp_of_kaction = function
   | K.KAseq (a, b) -> S.List [S.Atom "seq"; sexp_of_kaction a; sexp_of_kaction b]
   | K.KAif (c, a, b) -> S.List [S.Atom "if"; sexp_of_kexpr c; sexp_of_kaction a; sexp_of_kaction b]
 
-let kdesign_of (d: design) : K.kdesign =
+(* The lookups in constant tables (HWLocal, a prototype: not proved).  In
+   the circuit, a lookup is a tree of multiplexers over the table's 64-bit
+   words, by the bits of the offset, and a shift by what is left of it. *)
+let lookup bytes (a: K.kexpr) : K.kexpr =
+  let n = (String.length bytes + 7) / 8 in
+  let word i =
+    let v = ref Z.zero in
+    for j = 7 downto 0 do
+      let k = 8 * i + j in
+      v := Z.add (Z.shift_left !v 8) (Z.of_int (if k < String.length bytes then Char.code bytes.[k] else 0))
+    done; !v in
+  let const v = K.KEconst (64, kz_of_z v) in
+  let bit k = K.KEunop (K.KSlice (k, 1), a) in
+  let rec bits k = if 1 lsl k >= n then k else bits (k + 1) in
+  let rec go i k =
+    if i >= n then None
+    else if k = 0 then Some (`C (word i))
+    else match go i (k - 1), go (i + (1 lsl (k - 1))) (k - 1) with
+      | Some (`C x), Some (`C y) when Z.equal x y -> Some (`C x)
+      | Some x, Some y ->
+          let e = function `C v -> const v | `E e -> e in
+          Some (`E (K.KEmux (bit (3 + k - 1), e y, e x)))
+      | x, None -> x
+      | None, y -> y in
+  let w = match go 0 (bits 0) with Some (`C v) -> const v | Some (`E e) -> e | None -> const Z.zero in
+  K.KEbinop (K.KLsr, w, K.KEbinop (K.KConcat, K.KEunop (K.KSlice (0, 3), a), K.KEconst (3, K.Z0)))
+
+let with_lookups d (rule: K.kaction) : K.kaction =
+  let rec ex = function
+    | (K.KEconst _ | K.KEread _) as e -> e
+    | K.KEunop (o, a) -> K.KEunop (o, ex a)
+    | K.KEbinop (o, a, b) -> K.KEbinop (o, ex a, ex b)
+    | K.KEmux (c, a, b) -> K.KEmux (ex c, ex a, ex b)
+    | K.KEext (f, a, b) ->
+        match List.assoc_opt (Z.to_int (z_of_kz f)) d.tables with
+        | Some t -> lookup t (ex a)
+        | None -> K.KEext (f, ex a, ex b) in
+  let rec act = function
+    | K.KAskip -> K.KAskip
+    | K.KAwrite (r, e) -> K.KAwrite (r, ex e)
+    | K.KAseq (a, b) -> K.KAseq (act a, act b)
+    | K.KAif (c, a, b) -> K.KAif (ex c, act a, act b) in
+  if d.tables = [] then rule else act rule
+
+(* [~sim]: for the C++ model, which looks the tables up itself (ext_N) *)
+let kdesign_of ?(sim=false) (d: design) : K.kdesign =
   let rule = kaction_of d.rule in
   if sexp_of_kaction rule <> d.rule then
     fail "%s: the design read does not print back to the text ccomp wrote" d.name;
+  let rule = if sim then rule else with_lookups d rule in
   { K.kd_name = pos_of_int (max 1 d.unit_id); kd_pc_width = d.pcw;
     kd_regs = List.map pos_of_int d.regs; kd_entry = pos_of_int d.entry; kd_rule = rule;
     kd_upcalls = List.map pos_of_int d.upcalls;
@@ -221,7 +272,7 @@ let rec int_of_pos : K.positive -> int = function
 (* The unit; with [~port], with its bus port (UrsaBusPort.bus_design), for
    the Verilog.  The C++ model's registers are read and written directly. *)
 let package ?(port=false) d : (unit, char list, unit, unit, int, K.z) Cuttlebone.Extr.koika_package_t =
-  let kd = kdesign_of d in
+  let kd = kdesign_of ~sim:(not port) d in
   if port && not (K.bus_ok kd) then fail "%s: the design cannot have a bus port (UrsaBusNet.bus_ok)" d.name;
   if port && not (K.port_ok kd) then fail "%s: a register of the bus port has an index of more than 16 bits (UrsaReqs.port_ok)" d.name;
   if port && not (K.reqs_ok kd) then fail "%s: a load that the adapter cannot make (UrsaReqs.reqs_ok)" d.name;
@@ -331,7 +382,12 @@ let bus_unit buf d =
   p "struct extfuns {\n";
   List.iter (fun c ->
       p "  bits<64> ext_%d(bits<128> v) {\n    std::uint64_t a = (std::uint64_t) (v.v >> 64), b = (std::uint64_t) v.v;\n" c;
-      if c >= 256 then begin
+      if List.mem_assoc c d.tables then begin
+        let t = List.assoc c d.tables in
+        p "    (void) b; static const unsigned char t[%d] = {" (String.length t + 8);
+        String.iter (fun x -> p "%d," (Char.code x)) t;
+        p "0};\n    std::uint64_t r = 0; if (a < %d) std::memcpy(&r, t + a, 8);\n" (String.length t)
+      end else if c >= 256 then begin
         p "    (void) b; std::uint64_t r = 0; std::memcpy(&r, (const void*)(std::uintptr_t) a, %d);\n" (c - 256);
         p "    ext_stall = std::max(ext_stall, std::max<std::uint64_t>(1, ursa_mem_latency()));\n    if (ext_st) ext_st->mem_loads++;\n";
         p "    if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: load %d byte(s) at 0x%%llx -> 0x%%llx\\n\", (unsigned long long) a, (unsigned long long) r);\n" d.name (c - 256)
