@@ -100,8 +100,8 @@ let preprocessed_file ?(unblock = false)
       (transform_program ~rename:Rename.program ~unblock ~switch_norm ~struct_passing ~packed_structs)
   |> check_errors
 
-(* Ursa Major, -fwhole-program: several files as one program.  Each is parsed
-   and elaborated on its own, and Rename puts them together. *)
+(* Ursa Major, -fwhole-program: the files of one program.  Each is parsed
+   and elaborated on its own, and Rename makes their names fit together. *)
 let preprocessed_files ?(unblock = false)
                        ?(switch_norm = `Off)
                        ?(struct_passing = false)
@@ -110,12 +110,14 @@ let preprocessed_files ?(unblock = false)
   Diagnostics.reset();
   let check_errors x =
     Diagnostics.check_errors(); x in
-  List.concat_map (fun (name, sourcefile) ->
+  List.map (fun (name, sourcefile) ->
       read_file sourcefile
       |> check_preprocessed name
       |> check_errors
       |> parse_string name
       |> Elab.elab_file
+      |> check_errors
+      |> transform_program ~rename:Fun.id ~unblock ~switch_norm ~struct_passing ~packed_structs
       |> check_errors) files
-  |> transform_program ~rename:Rename.files ~unblock ~switch_norm ~struct_passing ~packed_structs
+  |> Rename.files
   |> check_errors

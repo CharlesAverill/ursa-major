@@ -35,6 +35,6 @@ val preprocessed_files:
   ?switch_norm: [`Off | `Partial | `Full] ->
   ?struct_passing: bool ->
   ?packed_structs: bool ->
-  (string * string) list -> C.program
-      (** Ursa Major: the same for several files (name, text) that are one
-          program. *)
+  (string * string) list -> C.program list
+      (** Ursa Major: the same for the files (name, text) of one program,
+          with names that fit together ([Rename.files]). *)

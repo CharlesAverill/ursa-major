@@ -8,5 +8,5 @@ uint32_t hidden_get(const struct hidden *h);
 uint32_t sum_list(const struct node *l);
 uint32_t mix(box *b, const union word *w);
 uint32_t apply(uint32_t (*f)(uint32_t), uint32_t x);
-extern uint32_t shared, table[4];
+extern uint32_t shared, table[];
 static inline uint32_t rot(uint32_t x, int n) { return x << n | x >> (32 - n); }

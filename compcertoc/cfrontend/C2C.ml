@@ -1575,10 +1575,7 @@ let debug_set_struct_ofs env typs =
 
 (** Convert a [C.program] into a [Csyntax.program] *)
 
-let convertProgram p =
-  Diagnostics.reset();
-  stringNum := 0;
-  Hashtbl.clear decl_atom;
+let convert_file p =
   Hashtbl.clear stringTable;
   Hashtbl.clear wstringTable;
   let p = cleanupGlobals (Env.initial_declarations() @ p) in
@@ -1606,3 +1603,61 @@ let convertProgram p =
         p'
   with Env.Error msg ->
     fatal_error "%s" (Env.error_message msg)
+
+let convertProgram p =
+  Diagnostics.reset();
+  stringNum := 0;
+  Hashtbl.clear decl_atom;
+  convert_file p
+
+(** Ursa Major, -fwhole-program: the files of one program, linked by CompCert's
+    own definition of linking on source programs ([Ctypes.link_program]).
+    [Rename.files] has made the names fit. *)
+
+(* Why two programs don't link: the names on which they disagree. *)
+let link_errors p1 p2 =
+  let alone id gd =
+    { p1 with prog_defs = [(id, gd)]; prog_public = [id]; prog_types = [];
+              prog_comp_env = Maps.PTree.empty } in
+  let defs2 = Hashtbl.create 97 in
+  List.iter (fun (id, gd) -> Hashtbl.replace defs2 id gd) p2.prog_defs;
+  List.iter (fun (id, gd1) ->
+    match Hashtbl.find_opt defs2 id with
+    | None -> ()
+    | Some gd2 ->
+        match gd1, gd2 with
+        | AST.Gfun (Internal _), AST.Gfun (Internal _) ->
+            error "%s is defined in two files" (extern_atom id)
+        | _ ->
+            if link_program (alone id gd1) (alone id gd2) = None then
+              error "%s is defined in two files, or declared differently" (extern_atom id))
+    p1.prog_defs;
+  fatal_error "the files don't link as one program"
+
+let convertFiles ps =
+  Diagnostics.reset();
+  stringNum := 0;
+  let atoms = Hashtbl.create 103 in
+  let convert p =
+    Hashtbl.clear decl_atom;
+    Sections.initialize();      (* pragmas are about one file *)
+    let p' = convert_file p in
+    (* what is known of a symbol comes from the file that defines it *)
+    let rank i = if i.a_defined then 2 else if i.a_storage <> C.Storage_extern then 1 else 0 in
+    Hashtbl.iter (fun id info ->
+      match Hashtbl.find_opt atoms id with
+      | Some old when rank old >= rank info -> ()
+      | _ -> Hashtbl.replace atoms id info) decl_atom;
+    p' in
+  let ps' = List.map convert ps in
+  Hashtbl.reset decl_atom;
+  Hashtbl.iter (Hashtbl.replace decl_atom) atoms;
+  let rec link = function
+    | [] -> assert false
+    | [p] -> p
+    | p :: l ->
+        let q = link l in
+        match link_program p q with
+        | Some r -> r
+        | None -> link_errors p q in
+  link ps'

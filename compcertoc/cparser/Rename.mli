@@ -16,7 +16,7 @@
 
 val program : C.program -> C.program
 
-val files : C.program -> C.program
-  (** Ursa Major: the declarations of several files, one file after the other, as
-      one program.  Public names are shared, static ones renamed apart, and
-      structures that are the same in several files become one. *)
+val files : C.program list -> C.program list
+  (** Ursa Major: [program] for the files of one program, before CompCert links
+      them: no static name is in two files, and a structure that is
+      the same in several files has one name in all of them. *)

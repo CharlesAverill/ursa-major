@@ -380,22 +380,51 @@ let merge_composites (p: globdecl list) : ident IdentMap.t =
 
 (* Rename the program *)
 
-let files p =
-  same := merge_composites p;
-  (* Of the definitions that are the same, keep the first; and of the
-     declarations the first, if it is before the definition: a later one would
-     make the structure incomplete again. *)
-  let seen = Hashtbl.create 97 in
-  let p = List.filter (fun g -> match g.gdesc with
-    | Gcompositedecl(_, id, _) ->
-        let id = try IdentMap.find id !same with Not_found -> id in
-        not (Hashtbl.mem seen id) && (Hashtbl.add seen id (); true)
-    | Gcompositedef(_, id, _, _) ->
-        not (IdentMap.mem id !same) && (Hashtbl.replace seen id (); true)
-    | _ -> true) p in
-  let p' = globdecls (reserve_public (reserve_builtins()) p) [] p in
+(* [globdecls], and the environment after it *)
+let globdecls_env env p =
+  let (p', env') = List.fold_left (fun (l, env) g ->
+    let (g', env') = globdecl env g in (g' :: l, env')) ([], env) p in
+  (List.rev p', env')
+
+(* [extern T a[]] in one file, [T a[10]] in another: C says that the type of [a]
+   in the program has the size (6.2.7).  CompCert's linker wants the same type
+   in both. *)
+let array_sizes p =
+  let size = Hashtbl.create 97 in
+  let public sto = sto <> Storage_static in
+  List.iter (fun g -> match g.gdesc with
+    | Gdecl(sto, id, TArray(_, Some n, _), _) when public sto ->
+        Hashtbl.replace size id.name n
+    | _ -> ()) p;
+  fun g -> match g.gdesc with
+    | Gdecl(sto, id, TArray(t, None, a), None) when public sto && Hashtbl.mem size id.name ->
+        { g with gdesc = Gdecl(sto, id, TArray(t, Some (Hashtbl.find size id.name), a), None) }
+    | _ -> g
+
+let files ps =
+  let ps = List.map (List.map (array_sizes (List.concat ps))) ps in
+  let all = List.concat ps in
+  same := merge_composites all;
+  (* In each file, of the definitions that are the same keep the first, and of
+     the declarations the first, if it is before the definition: a later one
+     would make the structure incomplete again. *)
+  let once p =
+    let seen = Hashtbl.create 97 and defined = Hashtbl.create 97 in
+    let rep id = try IdentMap.find id !same with Not_found -> id in
+    List.filter (fun g -> match g.gdesc with
+      | Gcompositedecl(_, id, _) ->
+          let id = rep id in
+          not (Hashtbl.mem seen id) && (Hashtbl.add seen id (); true)
+      | Gcompositedef(_, id, _, _) ->
+          let id = rep id in
+          not (Hashtbl.mem defined id) &&
+          (Hashtbl.replace seen id (); Hashtbl.add defined id (); true)
+      | _ -> true) p in
+  let (ps', _) = List.fold_left (fun (l, env) p ->
+      let (p', env') = globdecls_env env (once p) in (p' :: l, env'))
+    ([], reserve_public (reserve_builtins()) all) ps in
   same := IdentMap.empty;
-  p'
+  List.rev ps'
 
 let program p =
   globdecls

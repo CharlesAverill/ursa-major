@@ -93,16 +93,18 @@ let parse_c_files files =
   let switch_norm = if !option_funstructured_switch then `Full else `Partial
   and struct_passing = !option_fstruct_passing
   and packed_structs = !option_fpacked_structs in
-  let ast =
+  let asts =
     match files with
     | [(_, ifile)] ->
-        Parse.preprocessed_file ~unblock:true ~switch_norm ~struct_passing ~packed_structs sourcename ifile
+        [Parse.preprocessed_file ~unblock:true ~switch_norm ~struct_passing ~packed_structs sourcename ifile]
     | _ ->
         Parse.preprocessed_files ~unblock:true ~switch_norm ~struct_passing ~packed_structs files in
   (* Save C AST if requested *)
-  Cprint.print_if ast;
+  Cprint.print_if (List.concat asts);
   (* Conversion to Csyntax *)
-  let csyntax = Timing.time "CompCert C generation" C2C.convertProgram ast in
+  let csyntax = Timing.time "CompCert C generation" (function
+    | [ast] -> C2C.convertProgram ast
+    | asts -> C2C.convertFiles asts) asts in
   (* Save CompCert C AST if requested *)
   PrintCsyntax.print_if csyntax;
   csyntax

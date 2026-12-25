@@ -1559,12 +1559,16 @@ about programs of one file.
 
 ## 6. Trusted computing base
 
-* `-fwhole-program` puts the C files of the command line together before the part
-  that is proved (`Rename.files`, about 100 lines of OCaml): public names are one
-  thing in all files, static ones are renamed apart, and structures with the same
-  tag and fields become one. So the theorems about whole programs cover the
-  program that comes out of it, and that this is what the files mean together is trusted.
-  `tests/run-whole.sh` tests it.
+* `-fwhole-program`: the theorems about whole programs are about one program.
+  For several C files, that program is what CompCert's own linker for
+  source programs makes of them (`Ctypes.link_program`, extracted: the definition
+  of linking in CompCert's theorem on separate compilation). It wants that names
+  fit: no static name in two files, one name for a structure that
+  several files define, the size of an array in each declaration. `Rename.files`
+  (OCaml, about 150 lines) sees to that before, and is trusted as the
+  elaborator is. If two files don't agree on a name, they are refused.
+  `tests/run-whole.sh` tests it, and the 38 programs of the
+  corpus that have several files link.
 * CompCert's TCB (parser before C AST? no — CompCert's elaborator, the
   assembler, linker, the OCaml extraction).
 * `C2C` recognizes the `hardware` attribute (unverified OCaml, trivial).
