@@ -38,46 +38,10 @@ Require KoikaUnit.
 Import KoikaUnit.
 From Stdlib Require Import Classical ClassicalEpsilon.
 Require Import UrsaBits UrsaReqs UrsaCoherence UrsaAdapterUnit UrsaNetlist UrsaWords UrsaFlat UrsaAdapterData UrsaAdapterFsm UrsaBoardFacts UrsaBoard.
-Require Import Conventions Conventions2 PregClass UrsaReadings UrsaReadStep UrsaReadCpu.
+Require Import Conventions Conventions2 PregClass UrsaReadings UrsaReadStep UrsaReadCpu UrsaAnyDevice.
 Import ListNotations.
 
 Local Open Scope Z_scope.
-
-(** ** The registers at an access *)
-
-(** The register with the result of a function, and the one with the third
-    argument of [mmio_write]: the word for the unit. *)
-Definition result_reg (sg: signature) : Asm.preg :=
-  match map_rpair Asm.preg_of (loc_result sg) with One p => p | Twolong p _ => p end.
-Definition data_reg (kk: mmio_kind) : Asm.preg :=
-  match loc_arguments (mmio_write_sig kk) with
-  | _ :: _ :: One (Locations.R r) :: nil => Asm.preg_of r
-  | _ => Asm.PC
-  end.
-
-(** The registers after a call that returns the word [z]. *)
-Definition returned (sg: signature) (z: Z) (r: bits) : bits :=
-  fun p => if Asm.preg_eq p Asm.PC then r preg_ra else if Asm.preg_eq p (result_reg sg) then z else r p.
-
-(** A 32-bit result is the low half of the word. *)
-Definition low_word (kk: mmio_kind) (z: Z) : Z := match kk with MK_i32 | MK_f32 => z mod Int.modulus | _ => z end.
-
-Lemma shows_returned base sg v z rs r: shows base rs r -> encodes (penc base) v z -> shows base (asm_ret sg v rs) (returned sg z r).
-Proof.
-  intros SH E p. destruct (loc_result_one sg) as (r0 & L & _). unfold asm_ret, returned, result_reg. rewrite L. cbn [map_rpair Asm.set_pair].
-  unfold Asm.Pregmap.set at 1. destruct (Asm.PregEq.eq p Asm.PC); destruct (Asm.preg_eq p Asm.PC); try congruence; [apply SH|].
-  unfold Asm.Pregmap.set. destruct (Asm.PregEq.eq p (Asm.preg_of r0)); destruct (Asm.preg_eq p (Asm.preg_of r0)); try congruence. apply SH.
-Qed.
-
-Lemma write_data kk rs m u j v: asm_args (mmio_write_sig kk) rs m = u :: j :: v :: nil -> v = rs (data_reg kk).
-Proof. unfold asm_args, data_reg, loc_arguments; loc_arguments_abi; destruct kk; cbn; intros E; injection E as <- <- <-; reflexivity. Qed.
-
-(** The arguments that say which register, and of which unit, are in registers. *)
-Lemma mmio_args_regs base (w: bool) kk rs1 m1 rs2 m2: regs_same base rs1 rs2 ->
-  let sg := if w then mmio_write_sig kk else mmio_read_sig kk in list_forall2 (same base) (asm_args sg rs1 m1) (asm_args sg rs2 m2).
-Proof.
-  intros R. destruct w; cbv zeta iota; unfold asm_args, loc_arguments; loc_arguments_abi; destruct kk; cbn; repeat (constructor; [apply R|]); constructor.
-Qed.
 
 (** ** The board *)
 
@@ -222,7 +186,8 @@ Qed.
     there was one, is there. *)
 Lemma answer_near n b u kd w i: brel n b -> is_unit designs u -> b_dev asm b u = existT _ kd w -> c_reading (snd (fst w)) = true ->
   s_m _ (wcycle kd i (with_mem kd w (b_pm asm b))) = b_pm asm b /\
-  forall ch za zd, b_own asm b = Some (ch, za, zd) -> exists pmx, b_pm asm b = flat_write pmx za (size_chunk ch) zd.
+  (forall ch za zd, b_own asm b = Some (ch, za, zd) -> exists pmx, b_pm asm b = flat_write pmx za (size_chunk ch) zd) /\
+  exists pm0, near (b_own asm b) pm0 (b_pm asm b) /\ image base (b_mem asm b) pm0.
 Proof.
   intros [EC MODE] [[kd0 f] DU] WU RD. set (S := with_mem kd w (b_pm asm b)).
   assert (NQ: forall e, ~ quiet kd e S) by (intros e QQ; pose proof (qu_read _ _ _ QQ) as X; change (c_reading (snd (fst w)) = false) in X; congruence).
@@ -235,8 +200,12 @@ Proof.
   rewrite DU in D0. injection D0 as <- <-. destruct (SAMEKD _ W0) as (EK & EW). subst kd0. cbn in EW. subst w1. fold S in PH.
   assert (RD2: c_reading (s_c _ S) = true) by exact RD.
   inversion PH as [s1 O IM BY R0 P1 M0 LI PS WA RE|O IM BY R P1 WA RE|s1 ch src nx za zd O IM BY P1 ST SI RE|O IM BY R PO WA _ X PS JW SH|ch src nx za zd pmx O IM BY MS ST R PO WA _ X J BF PS LT]; try congruence.
-  - split; [apply (no_write kd i S); rewrite (re_fsm _ _ R); discriminate|]. intros ch za zd E. congruence.
-  - split; [apply (no_write kd i S); rewrite (re_fsm _ _ R); discriminate|]. intros ch0 za0 zd0 E. rewrite O in E. injection E as <- <- <-. exists pmx. exact MS.
+  - split; [apply (no_write kd i S); rewrite (re_fsm _ _ R); discriminate|]. split; [intros ch za zd E; congruence|].
+    exists (b_pm asm b). rewrite O. split; [reflexivity|]. unfold b_mem. rewrite (at_mem asm _ _ _ AT). exact IM.
+  - split; [apply (no_write kd i S); rewrite (re_fsm _ _ R); discriminate|]. split.
+    + intros ch0 za0 zd0 E. rewrite O in E. injection E as <- <- <-. exists pmx. exact MS.
+    + exists pmx. unfold b_mem. rewrite (at_mem asm _ _ _ AT), O. split; [|exact IM]. cbn [near]. intros z OUT. change (b_pm asm b) with (s_m _ S). rewrite MS.
+      unfold flat_write. destruct (zle za z); [|reflexivity]. destruct (zlt z (za + size_chunk ch)); [lia | reflexivity].
 Qed.
 
 End BITS.
