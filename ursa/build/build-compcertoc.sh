@@ -233,6 +233,13 @@ if [ -f UrsaBoardOne.v ]; then
   check_axioms init_one UrsaBoardOne "$src/ursa/build/allowed-axioms.txt"
   fast="$fast; wrapper with one answer checked"
 fi
+# The wrapper's netlist, which ursa-hwgen prints.
+if [ -f UrsaWrapperNet.v ]; then
+  for t in wrapper_step wrapper_step1 wrapper_run wrapper_run1 wired_exists unit_view_ok; do
+    check_axioms "$t" UrsaWrapperNet "$src/ursa/build/allowed-axioms.txt"
+  done
+  fast="$fast; the wrapper's netlist checked"
+fi
 # Constant time.
 if [ -f UrsaCTNet.v ]; then
   check_axioms ct_run UrsaCTNet "$src/ursa/build/allowed-axioms.txt"
