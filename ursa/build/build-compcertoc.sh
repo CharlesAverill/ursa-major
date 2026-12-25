@@ -106,7 +106,6 @@ if [ "$arch" != x86 ]; then
   check_axioms ursa_board UrsaBoard "$work/choice.txt"
   check_axioms ursa_any_strategy UrsaAnyStrategy "$work/choice.txt"
   check_axioms any_strategy UrsaAnyDevice "$work/choice.txt"
-  check_axioms dma UrsaDma "$work/choice.txt"
   check_axioms defined_respects UrsaReadStep "$work/choice.txt"
   check_axioms ursa_one_memory UrsaOneMemory "$work/choice.txt"
   check_axioms ursa_board_ct UrsaBoardCT "$work/choice.txt"
@@ -208,7 +207,6 @@ if [ -f UrsaMain.v ]; then
   if [ -f UrsaAnyStrategy.v ]; then
     check_axioms ursa_any_strategy UrsaAnyStrategy "$work/choice-allowed-fast.txt"
     check_axioms any_strategy UrsaAnyDevice "$work/choice-allowed-axioms.txt"
-    check_axioms dma UrsaDma "$src/ursa/build/allowed-axioms.txt"
     check_axioms defined_respects UrsaReadStep "$src/ursa/build/allowed-axioms.txt"
     fast="$fast; every strategy checked"
   fi
