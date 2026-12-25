@@ -18,12 +18,15 @@ each theorem is about.
 1. **A theorem about the whole program next to its generated circuits.**
    `ursa_board` ([UrsaBoard.v](../ursa/theories-oc/UrsaBoard.v)): the compiled
    program (x86-64 or AArch64), next to its units' netlists, their wrappers
-   and one flat memory, does what the CompCert C source does.
+   and the memory that they load from and store to as bytes, does what the
+   CompCert C source does.
    `ursa_board_endless`: also in infinite runs, if the bus answers. It joins
    CompCert's compiler on open programs (CompCertOC), a verified HLS pass and
    Kôika's verified compiler to netlists. No step alone is new in kind. The
-   CPU works on CompCert's memory blocks, and the flat memory is their image
-   under a map from blocks to addresses. Which words are addresses is said by
+   CPU is CompCert's model of it, with memory in blocks: it doesn't run on the
+   flat memory. The flat memory is the image of the blocks under a map from
+   blocks to addresses, by the definition of the system, after each step of
+   the CPU. The circuits compute on its bytes and addresses. Which words are addresses is said by
    a strategy that the theorem says exists.
 2. **A proof of upcalls, with re-entry.** The idea is not new: Comrade (2007)
    and Nymble (2013) call it software services
@@ -117,12 +120,18 @@ A reviewer will say these, so the paper should say them first.
   semantics. The bus, the memory system, the FPU and the Verilog printer are
   trusted. The boards have ARM or RISC-V cores. The theorems cover AArch64,
   without its memory order ([arm.md](arm.md)), and not RISC-V.
-- **Overlap, on-chip memory or pipelines.** While a unit runs, the CPU only
-  polls. No verified unit has a memory of its own, or a pipeline.
+- **Concurrency.** While a `-fhw-fast` unit runs, the CPU waits: for a held
+  read of the unit's status, up to 70 µs at 60 MHz, without interrupts. So a unit is a synchronous
+  coprocessor, and the CPU is its server for calls and I/O. A CPU and an
+  accelerator that work on the same memory at once, which other heterogeneous
+  systems are built for, are not covered. The proof forces this: C has one
+  thread, and the source says in which order memory is used. A unit that
+  overlaps with the CPU needs an argument that they touch different memory.
+- **Overlap, on-chip memory or pipelines.** No verified unit has a memory of its own, or a pipeline.
 
 | what holds | theorem |
 |---|---|
-| the CPU, the netlists in their wrappers and one flat memory: correct, and accepted units have the same bus trace for all secrets; `-fhw-fast`, no floating point, finite runs | **`ursa_board_ct`** |
+| the CPU (with memory in blocks), the netlists in their wrappers and the flat image of that memory: correct, and accepted units have the same bus trace for all secrets; `-fhw-fast`, no floating point, finite runs | **`ursa_board_ct`** |
 | the same system, infinite runs if the bus answers and the clocks go on: a unit that never ends, where the source does, is ruled out | `ursa_board_endless`, `ursa_board_runs` |
 | the CPU and the netlists with ports and clock, reads decode bits, whole one-file programs | **`ursa_words`** |
 | the same with recorded values, finite runs | **`ursa_hardware`** |
@@ -145,7 +154,8 @@ proved.
 
 | question of a reader | answer |
 |---|---|
-| Why a proof, and not tests? | The rewriting is where HLS code goes wrong, and tools that repair it test it, since no compiler guaranteed that the result means the same (HeteroGen, ASPLOS 2022) |
+| Why a proof, and not tests? | Tests find what they run. Bambu, a mature tool, has 2 wrong circuits in 350 on ordinary C, and a function whose circuit has its own globals is wrong only in some programs ([evaluation.md](evaluation.md) §9). The rewriting is where HLS code goes wrong, and tools that repair it test it, since no compiler guaranteed that the result means the same (HeteroGen, ASPLOS 2022) |
+| Isn't "accepted" easy, if the CPU does what the circuit can't? | Yes. Being accepted says that nothing breaks, not that it runs in hardware: 48% never need the CPU, and of the 209 functions that were run, 96 do in every call ([evaluation.md](evaluation.md) §8) |
 | Isn't that Vericert? | Vericert compiles whole programs to hardware, without a CPU, calls or I/O, and accepts 118 of the 1573 functions. Most of what it refuses is addresses and operations |
 | Aren't upcalls known? | Yes, from Comrade and Nymble. New are the proof, and that a call can come back into the same unit |
 | Which CPUs? | x86-64 and AArch64. We ported CompCert's AArch64 back end to CompCertOC's open simulations, and all the theorems hold for both ([arm.md](arm.md)). Both compilers are extracted from the proof. RV64 is supported without an end-to-end theorem |

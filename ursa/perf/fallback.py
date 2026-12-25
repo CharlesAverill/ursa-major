@@ -281,9 +281,12 @@ def analyse(u, fn, flags, work):
             listed = len(re.search(r"^ \(upcalls(.*)\)$", part, re.M).group(1).split())
             assert listed == sum(sites.values()), (u.rel, name)
             prologue = sites.pop("prologue", 0)
+            # requests to the FPU (codes below 256; above are loads): the
+            # theorem with the wrappers, ursa_board, leaves these units out
+            fpu = any(int(c) < 256 for c in re.findall(r"\(ext (\d+) ", part))
             body = re.sub(r"^ \(unit \d+\)\n", "", part, flags=re.M)
             res[name] = {"sites": dict(sites), "callees": dict(callees), "notes": dict(notes.most_common(5)), "prologue": prologue,
-                         "rtl": n, "loop": loop, "hash": hashlib.sha256(body.encode()).hexdigest()[:16]}
+                         "rtl": n, "loop": loop, "fpu": fpu, "hash": hashlib.sha256(body.encode()).hexdigest()[:16]}
         return res
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -446,7 +449,7 @@ def cmd_static(args, out):
                    "loop": r["default"][f]["loop"]}
             for st in SETTINGS:
                 d = r[st][f]
-                row[st] = {x: d[x] for x in ("sites", "callees", "notes", "rtl", "hash", "prologue") if d[x] or x == "sites"}
+                row[st] = {x: d[x] for x in ("sites", "callees", "notes", "rtl", "fpu", "hash", "prologue") if d[x] or x == "sites"}
                 kinds = collections.Counter()
                 for c, m in d["callees"].items():
                     g = resolve((k, f), c)

@@ -321,8 +321,7 @@ C" isn't true of it.
 everything because a unit can call the CPU; 48% never need it (section 8).
 
 **The two timeouts of Ursa Major** are the compiler's: `blake2b_compress` of
-Monocypher takes 3 minutes, `ammunition_arithm_test` more than 2. For 1192
-functions the unit has places where it stops for the CPU.
+Monocypher takes 3 minutes, `ammunition_arithm_test` more than 2.
 
 **Accepted, meaning changed** (by the strongest; a function can have several):
 
