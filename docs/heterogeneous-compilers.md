@@ -43,13 +43,16 @@ From the papers' own introductions (read 2026-12-24).
 | **Hardware for the common case only**, the CPU for the rest | Garp (rare paths), HeteroRefactor (ICSE 2020: inputs outside of the observed range) | no |
 | **Moving a task** between hardware and CPU, against faults or to share an FPGA | France-Pillois et al. 2026 | no |
 
-What they leave open is that the result is right. HLS tools reject recursion,
-`malloc` and most pointers, so people rewrite the code by hand.
+What they leave open is that the result is right. HLS tools reject recursion and
+some reject `malloc` and pointers, so people rewrite the code by hand. That
+depends on the tool: Bambu takes 93% of 1573 functions as they are, but 38% mean
+something else next to software (mostly because the circuit has its own copy of
+global variables), and 7% it refuses ([evaluation.md](evaluation.md), section 9).
 HeteroGen (ASPLOS 2022) repairs it automatically and tests the result,
 "as opposed to static verification": no compiler "guarantees semantic
 equivalence between C programs and HLS-C versions". HeteroRefactor counts 185
-more lines for a recursive program of 175. Ursa Major needs no rewriting and
-has the proof. That is where it adds something to this list, and not in
+more lines for a recursive program of 175. Ursa Major needs no rewriting
+(it takes 1571 of the 1573) and has the proof. That is where it adds something to this list, and not in
 speed or in the fallback as such.
 
 ## 2. Strategies compared
