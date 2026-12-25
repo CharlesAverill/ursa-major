@@ -18,6 +18,7 @@ HWFastproof.v
 HWInline.v
 HWInlineproof.v
 HWKnown.v
+HWLocal.v
 HWMemComm.v
 HWNarrowproof.v
 HWRename.v

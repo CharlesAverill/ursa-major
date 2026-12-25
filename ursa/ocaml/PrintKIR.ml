@@ -196,6 +196,23 @@ let callee (i: RTL.instruction) =
   | RTL.Icall (_, Datatypes.Coq_inr id, _, _, _) | RTL.Itailcall (_, Datatypes.Coq_inr id, _) -> Some (extern_atom id)
   | _ -> None
 
+(* the codes of the table lookups in a rule *)
+let table_codes rule =
+  let l = Hashtbl.create 7 in
+  let rec ex = function
+    | KEconst _ | KEread _ -> ()
+    | KEunop (_, a) -> ex a
+    | KEbinop (_, a, b) -> ex a; ex b
+    | KEmux (c, a, b) -> ex c; ex a; ex b
+    | KEext (f, a, b) -> let f = Z.to_int f in if f >= 0x100000 then Hashtbl.replace l f (); ex a; ex b in
+  let rec act = function
+    | KAskip -> ()
+    | KAwrite (_, e) -> ex e
+    | KAseq (a, b) -> act a; act b
+    | KAif (c, a, b) -> ex c; act a; act b in
+  act rule;
+  List.sort compare (Hashtbl.fold (fun c () l -> c :: l) l [])
+
 let design oc ((d: kdesign), (f: RTL.coq_function)) =
   let name = extern_atom d.kd_name in
   fprintf oc "(design\n (name %s)\n (unit %ld)\n (pcwidth %d)\n (entry %ld)\n"
@@ -317,6 +334,11 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
           fprintf oc " (upcall-kind %ld %s)\n" (P.to_int32 n) (upcall_kind i)
       | None -> ())
     d.kd_upcalls;
+  (* the tables of the lookups (HWLocal.table_code, Ursalocal) *)
+  List.iter (fun c ->
+      match Ursalocal.table_bytes_of (P.of_int (c - 0x100000)) with
+      | Some s -> fprintf oc " (table %d \"%s\")\n" c (String.concat "" (List.map (fun ch -> sprintf "%02x" (Char.code ch)) (List.of_seq (String.to_seq s))))
+      | None -> failwith "PrintKIR: a table without its data") (table_codes d.kd_rule);
   fprintf oc " (rule\n %a))\n" action d.kd_rule
 
 let print_designs filename (ds: (kdesign * RTL.coq_function) list) =

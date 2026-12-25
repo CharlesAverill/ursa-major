@@ -135,7 +135,12 @@ let compile_c_files files ofile =
       HWFast.o_simp = !Ursaaux.option_hw_simp } in
   Ursacoalesce.fast_options := if !Ursaaux.option_hw_fast then Some opts else None;
   let asm, designs =
-    match (if !Ursaaux.option_hw_fast then
+    match (if !Ursalocal.frame_words > 0 || !Ursalocal.table_bytes > 0 then begin
+             (* a prototype, not proved (HWLocal.v) *)
+             if !Ursaaux.option_hw_memport then fatal_error no_loc "-fhw-frame-regs and -fhw-tables: not with -fhw-memport";
+             Ursacoalesce.fast_options := None;
+             HWLocal.transf_c_program_hw_local opts csyntax
+           end else if !Ursaaux.option_hw_fast then
              UrsaCompiler.transf_c_program_hw_fast
                opts csyntax
            else UrsaCompiler.transf_c_program_hw csyntax) with
@@ -623,6 +628,12 @@ let cmdline_actions =
       Prefix "-fhw-unroll=", Self (fun s ->
         Ursaaux.option_hw_fast := true;
         Ursunroll.budget := max 0 (int_of_string (String.sub s 12 (String.length s - 12))));
+      Prefix "-fhw-frame-regs=", Self (fun s ->
+        Ursaaux.option_hw_fast := true;
+        Ursalocal.frame_words := max 0 (int_of_string (String.sub s 16 (String.length s - 16))));
+      Prefix "-fhw-tables=", Self (fun s ->
+        Ursaaux.option_hw_fast := true;
+        Ursalocal.table_bytes := max 0 (int_of_string (String.sub s 12 (String.length s - 12))));
       Exact "-fhw-simp", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_simp := true);
       Exact "-fno-hw-simp", Self (fun _ -> Ursaaux.option_hw_simp := false);
       Exact "-fhw-cut-loops", Self (fun _ -> Ursaaux.option_hw_fast := true; Urscut.loops := true);

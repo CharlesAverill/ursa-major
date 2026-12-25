@@ -23,7 +23,7 @@ Require Ctypes Csyntax Ctyping Clight.
 Require Compiler.
 Require Parser.
 Require Initializers.
-Require UrsaCompiler.
+Require UrsaCompiler HWLocal.
 
 (* Standard lib *)
 From Coq Require Import ExtrOcamlBasic ExtrOcamlNativeString.
@@ -130,6 +130,11 @@ Extract Constant HWSched.schedule => "Urssched.schedule".
 Extract Constant HWInline.hw_inline_set => "Urshwinline.hw_inline_set".
 Extract Constant HWUnroll.unroll => "Ursunroll.unroll".
 Extract Constant HWFast.cut => "Urscut.cut".
+(* HWLocal is not proved, and only used with its flags *)
+Extract Constant HWLocal.frame => "Ursalocal.frame".
+Extract Constant HWLocal.tables => "Ursalocal.tables".
+Extract Constant HWLocal.table_read => "Ursalocal.table_read".
+Extract Constant HWLocal.size_limit => "Ursalocal.size_limit".
 (* [max_reg_function], memoized for the last function (functions are
    immutable): HWFast computes its port numbers from it at every step *)
 Extract Constant HWFast.mrf =>
@@ -185,7 +190,7 @@ Cd "extraction".
 
 Separate Extraction
    Compiler.transf_c_program Compiler.transf_cminor_program
-   UrsaCompiler.transf_c_program_hw UrsaCompiler.transf_c_program_hw_fast HWFast.mport_of HWFast.lport_of HWFast.fport_of HWFast.narrow_regs HWFast.sport_of
+   UrsaCompiler.transf_c_program_hw UrsaCompiler.transf_c_program_hw_fast HWLocal.transf_c_program_hw_local HWFast.mport_of HWFast.lport_of HWFast.fport_of HWFast.narrow_regs HWFast.sport_of
    Ctypes.build_composite_env Ctypes.layout_struct Ctypes.link_program
    Initializers.transl_init Initializers.constval
    Csyntax.Eindex Csyntax.Epreincr Csyntax.Eselection
