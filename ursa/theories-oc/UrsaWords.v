@@ -716,8 +716,8 @@ Proof.
   intros T NU AO. inv T. cbn [fst snd] in *. econstructor; [eassumption | assumption | | eassumption].
   unfold names_unit in NU. cbn [fst snd] in NU. destruct (read_args kk rs m) as (l & E). unfold cview in *.
   match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv_args X end.
-  match goal with A: _ :: _ = asm_args _ _ _ |- _ => rewrite E in A; injection A as A1 A2 end.
-  assert (u0 = u) by congruence. subst u0. econstructor; eauto.
+  match goal with A: _ :: _ = asm_args _ _ _ |- _ => rename A into EA end.
+  assert (u0 = u) by congruence. subst u0. rewrite <- EA. econstructor; eauto.
 Qed.
 
 Lemma follow_busy n s1 g p b0 rs m s1' u i b kd f:
@@ -779,7 +779,8 @@ Qed.
 Lemma names_le q1 q2 u: ask_le q1 q2 -> names_unit q1 u -> names_unit q2 u.
 Proof.
   intros [RS ME] N. unfold names_unit, arg1 in *. destruct (read_two MK_i64 (fst q1) (snd q1)) as (x & y & E).
-  pose proof (asm_args_lessdef (mmio_read_sig MK_i64) _ _ _ _ ME RS) as X. rewrite E in *. cbn [List.hd] in N. subst x. inv X.
+  destruct (read_two MK_i64 (fst q2) (snd q2)) as (x2 & y2 & E2).
+  pose proof (asm_args_lessdef (mmio_read_sig MK_i64) _ _ _ _ ME RS) as X. rewrite E in X, N. rewrite E2 in X |- *. cbn [List.hd] in N |- *. subst x. inv X.
   match goal with X: Val.lessdef (Vint u) _ |- _ => inv X end. reflexivity.
 Qed.
 
