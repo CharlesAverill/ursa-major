@@ -161,11 +161,14 @@ reviews of that day:
 
 - [x] The barriers that a board with an ARM CPU needs around the start and the end of a unit
 - [ ] The wrapper from its proved state machine, through Kôika, and not a transcription in OCaml
-- [ ] `ursa_any_strategy` for infinite runs
+- [x] `ursa_any_strategy` for infinite runs (`ursa_any_strategy_endless`), if they are fair as in
+  `ursa_board_endless`
+- [ ] The same for the DMA engine and its driver: that the loop ends if the engine keeps running
+  ([devices.md](devices.md))
 - [x] The strategy technique for any device on bits (`any_strategy`), with the units as an
   instance ([devices.md](devices.md))
 - [x] A driver and a good strategy for a second device, the DMA engine of `UrsaDma.v`
-  (`dma_any_strategy`, x86-64, with assembly as the source)
+  (`dma_any_strategy`, x86-64, with assembly as the source), and one program that meets its hypotheses
 - [ ] The same from C; and a driver that lets the program run while the engine copies
 - [ ] `goes_through` in `UrsaRoom.v`, which is assumed
 - [ ] `-fhw-fast` units that run while the CPU polls, and not under a held read

@@ -37,7 +37,7 @@ which system each theorem is about.
    the CPU. The circuits compute on its bytes and addresses. Which words are addresses is said by
    a strategy. The theorem says that one exists with which nothing gets stuck, and
    `ursa_any_strategy` that a run under any other does only what the
-   source does. That one is about finite runs, with bits in the CPU's registers, and
+   source does (`ursa_any_strategy_endless`: also in infinite runs that are fair). It has bits in the CPU's registers, and
    assumes that library functions go by the bits of their arguments.
 2. **A proof of upcalls, with re-entry.** The idea is not new: Comrade (2007)
    and Nymble (2013) call it software services
@@ -111,9 +111,9 @@ proofs alone:
    does and is never stuck for a wrong reading (`ursa_words`, `ursa_board`).
 3. Prove that two readings of the same bits make the same step, for each
    instruction of the CPU (`exec_same`, `move_same`). So the strategy
-   can't steer the program: under any other, a finite run does only what the source does,
+   can't steer the program: under any other, a run does only what the source does,
    until the assembly semantics is stuck for a wrong reading, which no processor is
-   (`ursa_any_strategy`). For infinite runs this is not proved.
+   (`ursa_any_strategy`; `ursa_any_strategy_endless` for fair infinite runs, in which it isn't stuck).
 
 Step 3 needs that undefined values keep their bits. In the obvious model, where an
 undefined value stands for any word, it is false (`lost_write`). It costs about 2,500
@@ -206,6 +206,7 @@ What each of the main theorems asks for, beyond a source that doesn't go wrong:
 | `ursa_board` | finite | `-fhw-fast` without floating point; whole programs | the same, and three checks of the design that `ursa-hwgen` makes (`bus_ok`, `reqs_ok`, `no_fpu`) |
 | `ursa_board_endless` | infinite | the same | the same, and that the CPU, the clocks and the bus go on |
 | `ursa_any_strategy` | finite | the same | the same, and `code_apart` and `respects` |
+| `ursa_any_strategy_endless` | infinite, fair | the same | the same, and `code_apart` and `respects` |
 | `ursa_open`, `ursa_open_backward` | | open programs: a library may call back, as `qsort` does with a comparator in hardware | no wrapper and no flat memory in the model |
 
 `code_apart` (instructions and functions have different addresses, and not 0) is for the linker to keep.

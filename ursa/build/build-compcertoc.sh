@@ -35,8 +35,8 @@ if [ "$arch" != x86 ]; then
   # theories-oc has the files of x86-64.
   cp -p "$work/ursa/arch/$arch"/*.v "$work/ursa/theories-oc/"
 else
-  # and this one, which has no counterpart for the other CPUs.
-  cp -p "$work/ursa/arch/x86/UrsaDmaDriver.v" "$work/ursa/theories-oc/"
+  # and these, which have no counterpart for the other CPUs.
+  cp -p "$work/ursa/arch/x86/UrsaDmaDriver.v" "$work/ursa/arch/x86/UrsaDmaExample.v" "$work/ursa/theories-oc/"
 fi
 log=$work/build.log
 : >"$log"
@@ -109,6 +109,8 @@ if [ "$arch" != x86 ]; then
   check_axioms ursa_board UrsaBoard "$work/choice.txt"
   check_axioms ursa_any_strategy UrsaAnyStrategy "$work/choice.txt"
   check_axioms any_strategy UrsaAnyDevice "$work/choice.txt"
+  check_axioms any_strategy_endless UrsaAnyDeviceEndless "$work/choice.txt"
+  for t in ursa_any_strategy_endless ursa_any_strategy_fair; do check_axioms "$t" UrsaAnyStrategyEndless "$work/choice.txt"; done
   check_axioms defined_respects UrsaReadStep "$work/choice.txt"
   check_axioms ursa_one_memory UrsaOneMemory "$work/choice.txt"
   check_axioms ursa_board_ct UrsaBoardCT "$work/choice.txt"
@@ -210,7 +212,12 @@ if [ -f UrsaMain.v ]; then
   if [ -f UrsaAnyStrategy.v ]; then
     check_axioms ursa_any_strategy UrsaAnyStrategy "$work/choice-allowed-fast.txt"
     check_axioms any_strategy UrsaAnyDevice "$work/choice-allowed-axioms.txt"
+    check_axioms any_strategy_endless UrsaAnyDeviceEndless "$work/choice-allowed-axioms.txt"
+    for t in ursa_any_strategy_endless ursa_any_strategy_fair; do
+      check_axioms "$t" UrsaAnyStrategyEndless "$work/choice-allowed-fast.txt"
+    done
     check_axioms dma_any_strategy UrsaDmaDriver "$work/choice-allowed-axioms.txt"
+    for t in copies_any_strategy copies_start; do check_axioms "$t" UrsaDmaExample "$work/choice-allowed-axioms.txt"; done
     check_axioms defined_respects UrsaReadStep "$src/ursa/build/allowed-axioms.txt"
     fast="$fast; every strategy checked"
   fi

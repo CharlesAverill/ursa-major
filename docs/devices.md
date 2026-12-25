@@ -68,6 +68,9 @@ the memory for the bytes, with the blocks and permissions as they were.
 | `UrsaDmaCopy.v`: the call, the strategy, the engine's steps; for every CPU | | 456 |
 | `UrsaDmaDriver.v` in `ursa/arch/x86`: the driver, and the theorem | | 833 |
 
+The infinite runs came later: 301 lines for any device (`UrsaAnyDeviceEndless.v`) and 470 for the
+units (`UrsaAnyStrategyEndless.v`). The example (`UrsaDmaExample.v`) has 442.
+
 The two old files had 745 lines. They have 689 now, and the general file comes on top. The specific proof about two
 runs of the wrappers is gone.
 
@@ -84,7 +87,60 @@ runs of the wrappers is gone.
   instruction or one device step at a time, on one array of bytes.
 - **The device allocates nothing,** and a device that overwrites the program's code is
   not seen: CompCert's code is not in the memory.
-- **Finite runs only.** A device that never answers is good, too.
+- **`any_strategy` is about finite runs.** A device that never answers is good, too. For infinite
+  runs see the next section.
+
+## Infinite runs
+
+`any_strategy_endless` ([UrsaAnyDeviceEndless.v](../ursa/theories-oc/UrsaAnyDeviceEndless.v)):
+
+> Take a condition `F` on what can be seen from outside: the bits in the CPU's registers, the
+> device's state, the bytes of the memory, the register that the CPU waits to read, and whose step
+> it is. If with the one strategy each infinite run that is fair does what a behavior of the source does, then
+> so does each fair infinite run with any strategy. Fair is: `F`, and the CPU doesn't stop for ever
+> (`goes_on`: again and again it has a step, or waits to read the device).
+
+The events are compared up to `same_trace`, each finite part of an infinite trace with
+the part of the same length (`same_behavior`).
+
+The proof keeps a run of the good strategy next to the given one, for ever
+(`run_beside`). Both have the same labels, bits and device states, so `F` holds of both or of none.
+This is so even when the given strategy has made the CPU's model stuck: then only the
+device goes on, in both runs. But `goes_on` is false of such a run, and the theorem says nothing of it.
+
+**The units.** `ursa_any_strategy_endless`
+([UrsaAnyStrategyEndless.v](../ursa/theories-oc/UrsaAnyStrategyEndless.v)) is the instance, with the
+fairness of `ursa_board_endless` (`fair_board`): what waits for the clock, for the CPU's bus or for the
+memory's bus doesn't wait for ever. It also says that in a fair run the CPU makes steps for ever.
+So no fair run has a CPU that is stuck for a wrong reading.
+
+Which strategies have fair runs? `ursa_any_strategy_fair`: from the start there is, with every strategy, a fair
+infinite run or a finite run to a state where the CPU can't go on. With the strategy
+of `ursa_board` that is only where the program has ended or a block has no room. With another strategy it can also be a
+wrong reading. We have no simple test for which strategies never get there. This theorem assumes
+that the program uses the units' registers within their window, as `ursa_board_runs` does.
+
+What isn't covered:
+
+- A run in which the assembly semantics is stuck, after that point. Up to there it is `ursa_any_strategy`'s.
+  No processor is stuck there. A real run goes on, and the theorem for the one strategy is about it, as far as the model fits.
+- A board that isn't fair: the memory's bus never answers, or a wrapper that has a request gets
+  no more clock cycles. These are faults of a real board.
+- The end of the program. The wrappers can have clock cycles after it, and such an infinite
+  run isn't fair.
+
+**The DMA engine.** The general theorem holds for it, but its hypothesis, that the fair infinite runs of the one strategy do
+what the source does, isn't proved for the engine and its driver. What fair has to be:
+
+- the CPU makes steps for ever. `goes_on` isn't enough, as it lets the CPU wait at a read for ever. This excludes also
+  that the command waits for ever for a place in the queue;
+- an engine with a job makes a step again and again.
+
+Then the driver's loop ends: each step of the engine copies at least one byte or finishes the job,
+and the next read of `COMPLETE` after that isn't 0. So the CPU is outside the driver again and
+again, and there each of its steps is one of the source. A proof needs a measure on the driver's
+instructions and the bytes left, and a version of the invariant that links the
+source's states of neighbouring steps, where now each one is linked to the start. Our estimate is 250 to 300 lines.
 
 ## The second device: what is proved about the DMA engine
 
@@ -119,7 +175,7 @@ What makes this say something:
 - **The strategy is the engine once more, on values** (`shadow` in `UrsaDmaCopy.v`): the same registers and
   queue, with the values that the CPU wrote and not their words, and CompCert's memory
   in place of the bytes. A completion is read as the value that was submitted.
-- **If the engine never runs,** the driver polls for ever. The runs are finite, so nothing is claimed.
+- **If the engine never runs,** the driver polls for ever. The theorem is about finite runs, so nothing is claimed.
   The same goes for an engine whose queue has no place, where the driver waits at the command.
 
 It is for x86-64 with the ABI of Linux (`Archi.win64 = false`). The driver doesn't need the accessor
@@ -135,6 +191,22 @@ functions with different names, which are not in the library `lib`. The other hy
 The strategy reads the memory anew at every step of the loop, which our units never need. The engine ignores the
 bus's request. The general theorem and the interface didn't change for the second device.
 
+### One program
+
+[UrsaDmaExample.v](../ursa/arch/x86/UrsaDmaExample.v) has a program that meets the hypotheses. Its `main` copies 16
+bytes from one global to another with `copy_next`, reads the byte 3 through the pointer that comes back, and
+returns it.
+
+- `copies_drives` and `copies_ends`: it declares what it has to, and with the external call each run ends, without an event, with the
+  right byte. So it doesn't go wrong.
+- `copies_any_strategy`: with the driver and the engine, under every strategy, a finite run has no event, and if the
+  program has ended it has returned that byte. The only hypothesis left on the run is `code_apart`.
+- `copies_start`: there are addresses for the blocks with which `code_apart` holds and the
+  board has a start.
+
+The names of the accessor functions are parameters in Coq, so all this is for any names that are different
+from each other. That a run gets to the end isn't proved: it needs the fairness above.
+
 ### What it doesn't say
 
 - **The source is assembly, not C.** To start from C, `copy_next` needs a rule in the environment of
@@ -144,6 +216,6 @@ bus's request. The general theorem and the interface didn't change for the secon
   and the proof never has two jobs in it. A pair of functions, `submit` and `complete`, would let the
   program run while the engine copies. The source would then need a rule for who may use
   the buffers in between.
-- **It is a model.** The engine is ours, and neither it nor the driver has run on hardware. No concrete program was put through the theorem.
+- **It is a model.** The engine is ours, and neither it nor the driver has run on hardware. One small program was put through the theorem, in Coq.
 - **x86-64 only.** `UrsaDmaCopy.v` compiles for all three CPUs. Another CPU needs a driver and its proof, which is
   833 lines here; about 350 of them are about x86's instructions.
