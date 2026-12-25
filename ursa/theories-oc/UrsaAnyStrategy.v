@@ -79,7 +79,6 @@ Definition bits_board (pi: bstrategy asm) : Closed.semantics :=
      Closed.globalenv := tt;
      Closed.symbolenv := se |}.
 
-Hypothesis BOK: forall kd f, In (kd, f) designs -> bus_ok kd = true.
 Hypothesis RW: designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2.
 Hypothesis APART: code_apart base ge.
 Hypothesis RESP: forall ef, used ge ef -> respects base se ef.
@@ -266,6 +265,113 @@ Proof.
   - exfalso. match goal with A: Smallstep.at_external _ _ ?q |- _ => tryif constr_eq A AT then fail else (pose proof (sd_at_external_determ DT _ _ _ A AT) as EQ; injection EQ as -> ->) end.
     match goal with F: Genv.find_symbol _ (mmio_write_ident ?k) = _, P: rs Asm.PC = _, A: asm_args (mmio_write_sig ?k) rs m = _, U: is_unit _ _ |- _ =>
       pose proof (access_write p1 _ _ _ _ _ _ _ F P A) as AC2; destruct U as [d D]; exact (read_or_write designs p1 RW _ _ _ _ _ _ (some_design designs _ _ D) AC2 AC) end.
+Qed.
+
+(** *** One step of both *)
+
+Lemma image_ext m pm pm': image base m pm -> (forall z, pm' z = pm z) -> image base m pm'.
+Proof. intros I E b o mv L. rewrite E. exact (I _ _ _ L). Qed.
+
+Lemma alike_layout pm m1 m2 m2': alike pm m1 m2 -> shrinks m2 m2' -> placed base m2 m2' -> layout base m2'.
+Proof. intros A SH PL. exact (layout_step base _ _ (al_layout2 _ _ _ _ A) SH PL). Qed.
+
+Lemma sees_shaped a o m m': cpu_sees base a o m m' -> shaped m m'.
+Proof.
+  destruct o as [[[ch za] zd]|]; cbn.
+  - intros (bl & ofs & _ & _ & ST). exact (shaped_store _ _ _ _ _ _ ST).
+  - intros ->. exact (shaped_refl base m).
+Qed.
+
+(** After the unit's store the CPU's memory is the flat one again. *)
+Lemma sees_image a o m m' pm0 pm: layout base m -> image base m pm0 -> near o pm0 pm -> cpu_sees base a o m m' ->
+  (forall ch za zd, o = Some (ch, za, zd) -> exists pmx, pm = flat_write pmx za (size_chunk ch) zd) -> image base m' pm.
+Proof.
+  intros LA IM NR SE FL. destruct o as [[[ch za] zd]|]; cbn in NR, SE.
+  - destruct SE as (bl & ofs & PE & V & ST). destruct (FL _ _ _ eq_refl) as (pmx & ->).
+    eapply image_ext; [exact (store_image base ch m bl ofs a zd m' pm0 za (layout_realizes _ _ LA) IM PE V ST)|].
+    intros z. destruct (classic (za <= z < za + size_chunk ch)) as [IN|OUT].
+    + unfold flat_write. destruct (zle za z); [|lia]. destruct (zlt z (za + size_chunk ch)); [reflexivity | lia].
+    + rewrite (NR z OUT). unfold flat_write. destruct (zle za z); [|reflexivity]. destruct (zlt z (za + size_chunk ch)); [lia | reflexivity].
+  - subst. exact IM.
+Qed.
+
+Lemma enc_low kk a' z: 0 <= z < M64 -> encodes (penc base) (decode base kk a' z) (low_word kk z).
+Proof. intros R. pose proof (same_bits base kk a' z R) as X. destruct kk; exact X. Qed.
+
+Theorem sync_step a a2 n b1 b2 r l t2 b2' r': facts a n -> brel n b1 -> sync b1 b2 r ->
+  xstep a2 l b2 r t2 b2' r' -> bplaced b2 b2' ->
+  exists t1 b1', bstep a l b1 t1 b1' /\ bplaced b1 b1' /\ same_trace t1 t2 /\ sync0 b1' b2' r'.
+Proof.
+  intros FA BR S X PL. pose proof S as [[SD SP SO SN S1 S2 (pm0 & NR & AL)] SL]. destruct b1 as [s1 W1 pm1 o1].
+  assert (PLC: forall b1', shaped (cmem (b_cpu b1')) (cmem (b_cpu b2')) -> bplaced (mkb s1 W1 pm1 o1) b1').
+  { intros b1' SH. unfold UrsaBoard.bplaced, b_mem. eapply shaped_placed; [apply shaped_sym; exact (al_shape _ _ _ _ AL) | apply shaped_sym; exact SH | exact PL]. }
+  inversion X as [s t s' W pm pm' o rx rx' M2 SH2 IM2 BY2 AG|b u b' rx B2|s rs m m' s' W pm o u kd w i kk bb j bts rx ASK2 IU WU CA RD PLT SE2 AF2|s rs m s' W pm o u kd w i kk bb j v rx z AT2 FS2 PC2 ARG2 IU WU WI1 WI2 IW IX IA IDL WD AF2];
+    subst; cbn [UrsaBoard.b_cpu UrsaBoard.b_dev UrsaBoard.b_pm UrsaBoard.b_own] in *; subst.
+  - (* the CPU *)
+    destruct (sync_move _ _ _ _ _ _ _ FA BR S M2) as (t0 & s0 & M0). cbn [UrsaBoard.b_cpu] in M0.
+    pose proof (move_own _ _ _ _ BR M0) as O. cbn [UrsaBoard.b_own] in O. subst o. cbn [near] in NR. subst pm0.
+    assert (LA: layout base (cmem s')) by (exact (alike_layout _ _ _ _ AL (move_shrinks asm lib se _ _ _ M2) PL)).
+    pose proof (shows_same base _ _ _ S1 S2) as RS.
+    destruct (move_same base asm lib se APART RESP RLIB pm s1 t0 s0 s _ s' SN RS AL LA M0 M2) as [(t1 & s1' & M1 & T) _].
+    destruct (move_same base asm lib se APART RESP RLIB pm s1 t1 s1' s _ s' SN RS AL LA M1 M2) as [_ AGR]. destruct (AGR T) as (_ & pmx & AX).
+    destruct (AG s1 t1 s1' ltac:(constructor; [exact SN | exact SL | exact S1 | exact (al_shape _ _ _ _ AL) | exact (al_1 _ _ _ _ AL)]) M1 T) as (SH' & IM').
+    exists t1, (mkb s1' W pm' None). split; [|split; [apply PLC; exact (al_shape _ _ _ _ AX) | split; [exact T|]]].
+    + destruct M1 as [ST|q rr A N E F]; [apply b_prog; assumption | eapply b_lib; eauto].
+    + assert (NB: fst s1' = fst s').
+      { clear -M1 M2 SN. assert (Y: forall x t y, move x t y -> fst y = fst x).
+        { intros [n1 a1] t [n2 a2] [ST|q rr _ _ _ F]; [destruct ST as [_ ->] | destruct F as [_ ->]]; reflexivity. }
+        rewrite (Y _ _ _ M1), (Y _ _ _ M2). exact SN. }
+      constructor; cbn [UrsaBoard.b_cpu UrsaBoard.b_dev UrsaBoard.b_pm UrsaBoard.b_own]; auto.
+      exists pm'. split; [reflexivity|]. constructor; [exact (al_shape _ _ _ _ AX) | exact (al_layout _ _ _ _ AX) | exact IM' | assumption].
+  - (* a clock cycle *)
+    inv B2; cbn [UrsaBoard.b_cpu UrsaBoard.b_dev UrsaBoard.b_pm UrsaBoard.b_own] in *;
+      try (exfalso; match goal with E: read_label _ _ _ = Clock _ |- _ => unfold read_label in E; destruct (_ && _) in E; discriminate E end).
+    exists E0. eexists. split; [eapply b_cycle; try eassumption|split; [apply PLC; exact (al_shape _ _ _ _ AL) | split; [apply same_trace_refl|]]].
+    + match goal with G: i_ar i = true -> _ |- _ => intros AR; destruct (G AR) as (rs & m & kk & bb & j & ASK & WI & IX) end.
+      match goal with U: is_unit _ _ |- _ => destruct U as [d D] end.
+      exists (cregs s1), (cmem s1), kk, bb, j. split; [|auto]. exact (sync_asks _ _ _ _ _ _ _ _ _ _ _ FA BR S (some_design designs _ _ D) ASK).
+    + constructor; cbn [UrsaBoard.b_cpu UrsaBoard.b_dev UrsaBoard.b_pm UrsaBoard.b_own]; auto. exists pm0. split; [|exact AL].
+      eapply (cycle_near base designs asm p1 hold _ (mkb s1 W pm o)); eassumption.
+  - (* an answer *)
+    pose proof IU as [d D]. pose proof (some_design designs _ _ D) as NE.
+    pose proof (sync_asks _ _ _ _ _ _ _ _ _ _ _ FA BR S NE ASK2) as ASK1. cbn [UrsaBoard.b_cpu] in ASK1.
+    assert (Y: exists m1', cpu_sees base a o (cmem s1) m1' /\ exists s1', Smallstep.after_external L s1 (asm_ret (mmio_read_sig kk) Vundef (cregs s1), m1') s1').
+    { destruct (board_clocks base designs asm lib p1 hold RW a n (mkb s1 W pm o) u kd w i FA BR IU WU CA ltac:(intros _ C; cbn in *; congruence)) as (l1 & b1' & ST & LL & _).
+      eapply (answer_inv a l1 (mkb s1 W pm o)); [exact ST | | exact ASK1]. intros v EV. subst l1. inv ST.
+      - match goal with C1: c_reading (snd (fst ?w1)) = false, W1: W ?v = existT _ _ ?w1, W2: W ?u2 = existT _ _ ?w2, C2: c_reading (snd (fst ?w2)) = true |- _ =>
+          destruct LL as [LL|(j1 & bits1 & LL)]; [injection LL as LL; rewrite LL, W2 in W1; pose proof (f_equal (@projT1 _ _) W1) as EK; cbn [projT1] in EK; subst; apply Eqdep.EqdepTheory.inj_pair2 in W1; subst; congruence
+          | unfold read_label in LL; destruct (_ && _) in LL; discriminate LL] end.
+      - match goal with E: read_label _ _ _ = Clock _ |- _ => unfold read_label in E; destruct (_ && _) in E; discriminate E end. }
+    destruct Y as (m1' & SE1 & s0 & AF0).
+    destruct (after_sp _ _ _ (asm_ret (mmio_read_sig kk) (decode base kk (prov_at j a) bts) (cregs s1)) _ AF0 ltac:(rewrite !asm_ret_sp; reflexivity)) as (s1' & AF1).
+    destruct (cpu_state _ _ _ (proj1 ASK2)) as [-> ->]. destruct (after_cpu _ _ _ _ AF1) as (R1 & C1 & N1). destruct (after_cpu _ _ _ _ AF2) as (R2 & C2 & N2).
+    destruct (answer_near base designs asm p1 hold n (mkb s1 W pm o) u kd w i BR IU WU RD) as (PM & FL). cbn [UrsaBoard.b_pm UrsaBoard.b_own] in PM, FL.
+    assert (BT: 0 <= bts < M64) by (eapply port_range; eassumption).
+    assert (SH: shaped m1' m') by (eapply shaped_trans; [apply shaped_sym; exact (sees_shaped _ _ _ _ SE1)|]; eapply shaped_trans; [exact (al_shape _ _ _ _ AL) | exact (sees_shaped _ _ _ _ SE2)]).
+    exists E0. eexists. split; [eapply b_answer; eassumption|]. split; [apply PLC; cbn [UrsaBoard.b_cpu]; rewrite C1, C2; exact SH|]. split; [apply same_trace_refl|].
+    constructor; cbn [UrsaBoard.b_cpu UrsaBoard.b_dev UrsaBoard.b_pm UrsaBoard.b_own]; auto.
+    + congruence.
+    + rewrite R1. apply shows_returned; [exact S1 | apply enc_low; exact BT].
+    + rewrite R2. apply shows_returned; [exact S2 | apply enc_low; exact BT].
+    + eexists. split; [reflexivity|]. rewrite C1, C2. change (s_m _ (wcycle kd i (with_mem kd w pm))) with (s_m _ (UrsaBoard.wcycle hold kd i (with_mem kd w pm))). rewrite PM. constructor.
+      * exact SH.
+      * exact (shaped_layout _ _ _ (sees_shaped _ _ _ _ SE1) (al_layout _ _ _ _ AL)).
+      * exact (sees_image _ _ _ _ _ _ (al_layout _ _ _ _ AL) (al_1 _ _ _ _ AL) NR SE1 FL).
+      * exact (sees_image _ _ _ _ _ _ (al_layout2 _ _ _ _ AL) (al_2 _ _ _ _ AL) NR SE2 FL).
+  - (* a write *)
+    pose proof IU as [d D]. pose proof (some_design designs _ _ D) as NE.
+    destruct (sync_write _ _ _ _ _ _ _ _ _ _ _ _ FA BR S NE AT2 FS2 PC2 ARG2) as (AT1 & P1 & (v1 & A1) & s1' & AF1). cbn [UrsaBoard.b_cpu] in *.
+    destruct (cpu_state _ _ _ AT2) as [-> ->]. destruct (after_cpu _ _ _ _ AF1) as (R1 & C1 & N1). destruct (after_cpu _ _ _ _ AF2) as (R2 & C2 & N2).
+    assert (PM: s_m _ (UrsaBoard.wcycle hold kd i (with_mem kd w pm)) = pm).
+    { apply (no_write hold kd i (with_mem kd w pm)). cbn [with_mem s_r]. rewrite IDL. discriminate. }
+    exists E0. eexists. split; [eapply b_write; try eassumption|].
+    { rewrite WD, (write_data _ _ _ _ _ _ A1). apply S1. }
+    split; [apply PLC; cbn [UrsaBoard.b_cpu]; rewrite C1, C2; exact (al_shape _ _ _ _ AL)|]. split; [apply same_trace_refl|].
+    constructor; cbn [UrsaBoard.b_cpu UrsaBoard.b_dev UrsaBoard.b_pm UrsaBoard.b_own]; auto.
+    + congruence.
+    + rewrite R1. apply shows_returned; [exact S1 | exact I].
+    + rewrite R2. apply shows_returned; [exact S2 | exact I].
+    + exists pm0. rewrite C1, C2. split; [|exact AL]. change (wcycle kd i (with_mem kd w pm)) with (UrsaBoard.wcycle hold kd i (with_mem kd w pm)). rewrite PM. exact NR.
 Qed.
 
 End ANY.

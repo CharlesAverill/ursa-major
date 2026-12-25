@@ -161,7 +161,6 @@ Proof.
   intros F. unfold UrsaBoard.wcycle. cbn [step s_m]. unfold mem_next, bdone, isst. destruct (state_eq _ _); [contradiction|]. rewrite andb_false_r. reflexivity.
 Qed.
 
-Hypothesis BOK: forall kd f, In (kd, f) designs -> bus_ok kd = true.
 Notation brel := (brel base designs asm p1).
 
 (** What a write to the flat memory leaves alone. *)
