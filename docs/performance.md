@@ -418,9 +418,12 @@ inlined, so the unit has eight copies of the Montgomery product, each in states 
 of its stores go to its own stack frame. See
 [local-memory.md](local-memory.md).
 
-Tests of the three options together: the unit tests in the simulator and in Verilator, and 52
-of the 96 programs of the fuzzing corpus (793 functions, one at a time), where one bug was found
-and fixed ([fuzzing.md](fuzzing.md)); the other 44 have not been run with the fixed version.
+Tests of the three options together (with four load ports, inlining, unrolling, scheduling and
+narrowing): the unit tests in the simulator and in Verilator, and all 96 programs of
+the fuzzing corpus, with the 1,743 functions that can be put in hardware one at a time. One bug was
+found, in what the simulator does with a shift by 64, and fixed
+([fuzzing.md](fuzzing.md)); since then there is no mismatch. The fuzzing runs the simulator, not the
+Verilog.
 
 **What is next**, by what the table says: the longest path from a load's address
 to the clock enables (a registered enable in the wrapper, which is proved, so the
