@@ -81,7 +81,23 @@ secrets. It is about units that never call the CPU, and about the unit's side
 of one call ([constant-time.md](constant-time.md)). A section of the paper at
 most.
 
-### The idea that others could use
+### What doesn't follow from composing known parts
+
+Take CompCertOC, a verified HLS and an interface for software services, and compose their
+theorems. Two things are missing, and they are the technical center of the paper:
+
+- **One unit, many activations.** The unit's registers are the state of a device, and not of a
+  call. While a call waits for the CPU, the CPU can start the same unit again. So the stub's
+  frame and the unit's registers together stand for the frame of the source function, and which part
+  is where changes at each upcall. The invariant is about a stack of activations over one register file
+  (`UrsaSplitproof.v`, `UrsaSplitFastproof.v`), and a simulation of the unit alone, as
+  Vericert's, has no place for it.
+- **Bits against values.** The next section. An HLS that is proved without a CPU never gives a pointer back
+  to code that has a block memory model.
+
+The rest is composition: a lot of proof, and not new in kind.
+
+### Bits against values: the idea that others could use
 
 A verified compiler reasons about values: a pointer is a block and an offset. A
 circuit has bits. Where the two meet, somebody has to say which words are
@@ -104,8 +120,8 @@ undefined value stands for any word, it is false (`lost_write`). It costs about 
 lines, 170 to 190 of them for each CPU, and changes nothing in CompCert's passes.
 It should work for any device that is handed addresses by code from a
 compiler with a block memory model: a DMA engine, a driver's
-descriptor ring. We have not tried one. It is a technique, and not a paper's
-main contribution.
+descriptor ring. We have not tried one, and a paper that
+makes this its center needs to.
 
 What is not new: to pick the reading of an integer that makes the program defined is how
 the C and C++ committees want to treat casts (PNVI-ae-udi;
@@ -180,6 +196,22 @@ A reviewer will say these, so the paper should say them first.
   thread, and the source says in which order memory is used. A unit that
   overlaps with the CPU needs an argument that they touch different memory.
 - **Overlap, on-chip memory or pipelines.** No verified unit has a memory of its own, or a pipeline.
+
+What each of the main theorems asks for, beyond a source that doesn't go wrong:
+
+| theorem | runs | setting and program | assumes |
+|---|---|---|---|
+| `ursa_hardware` | finite | every proved setting; whole programs | library functions return without calling back |
+| `ursa_board` | finite | `-fhw-fast` without floating point; whole programs | the same, and three checks of the design that `ursa-hwgen` makes (`bus_ok`, `reqs_ok`, `no_fpu`) |
+| `ursa_board_endless` | infinite | the same | the same, and that the CPU, the clocks and the bus go on |
+| `ursa_any_strategy` | finite | the same | the same, and `code_apart` and `respects` |
+| `ursa_open`, `ursa_open_backward` | | open programs: a library may call back, as `qsort` does with a comparator in hardware | no wrapper and no flat memory in the model |
+
+`code_apart` (instructions and functions have different addresses, and not 0) is for the linker to keep.
+`respects` (what a function does depends on the bits of its arguments) is proved for `memcpy`, `malloc`, `free` and
+the compiler's built-in functions (`defined_respects`). For other library functions, inline assembly and volatile
+accesses the integrator has to believe it.
+"The hardware" in all of them is a model: CompCert's assembly, Kôika's netlists, and the wrapper as a state machine.
 
 | what holds | theorem |
 |---|---|
