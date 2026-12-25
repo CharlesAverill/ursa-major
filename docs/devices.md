@@ -7,9 +7,11 @@ technique work for another device?
 
 Step 1 below is done. The theorem holds for any device on bits
 (`any_strategy` in [UrsaAnyDevice.v](../ursa/theories-oc/UrsaAnyDevice.v)), and
-our units are an instance. A DMA engine fits the interface
-([UrsaDma.v](../ursa/theories-oc/UrsaDma.v)), but only as a definition: it has
-no driver and no good strategy yet, so nothing is proved about it.
+our units are an instance. The second one is a DMA engine
+([UrsaDma.v](../ursa/theories-oc/UrsaDma.v)) with a driver for x86-64: for
+any assembly program that calls the driver, `dma_any_strategy`
+([UrsaDmaDriver.v](../ursa/arch/x86/UrsaDmaDriver.v)) says that every strategy does only what
+the program with an external call in the driver's place does. It is proved, without admits.
 
 ## The interface
 
@@ -62,7 +64,9 @@ the memory for the bytes, with the blocks and permissions as they were.
 | `UrsaAnyDevice.v` | | 466 |
 | `UrsaBitsBoard.v` | 242 | 211 |
 | `UrsaAnyStrategy.v` | 503 | 478 |
-| `UrsaDma.v` | | 87 |
+| `UrsaDma.v` | | 100 |
+| `UrsaDmaCopy.v`: the call, the strategy, the engine's steps; for every CPU | | 456 |
+| `UrsaDmaDriver.v` in `ursa/arch/x86`: the driver, and the theorem | | 833 |
 
 The two old files had 745 lines. They have 689 now, and the general file comes on top. The specific proof about two
 runs of the wrappers is gone.
@@ -82,34 +86,64 @@ runs of the wrappers is gone.
   not seen: CompCert's code is not in the memory.
 - **Finite runs only.** A device that never answers is good, too.
 
-## The second device: what is left
+## The second device: what is proved about the DMA engine
 
-`copy_next` is a function with the effect of `memcpy` that returns the target. The
-source calls it. The assembly has a driver there, which
-writes the three registers and the command, polls `COMPLETE` until it is not 0, and returns
-that word.
+This statement and the points under it were written before the proof, which
+needed no change to them (`dma_any_strategy`):
 
-The good strategy, on paper:
+> Take an assembly program that calls an external function `copy_next(src, dst, n)`. Put a
+> driver for the engine in its place. If the program with the external call doesn't go wrong,
+> then with every strategy each finite run of program, driver and engine does only
+> what the program with the external call does.
 
-- A completion is read as the pointer that the CPU had in its register when it wrote `DST`
-  for that job. The history has it: the CPU's state before each write, and the
-  number of jobs finished since. 0 is read as a number.
-- The memory is the CPU's memory with the first bytes of each job copied as CompCert's
-  `memval`s, so that pointers in the buffer stay pointers.
+What makes this say something:
 
-To prove that it is `good`:
+- **The program is any assembly program.** It may call `copy_next` as often as it likes, from anywhere,
+  with any arguments, and by a pointer or a tail call. The theorem has a program as a
+  variable. The proof doesn't look at its code: outside the driver both
+  programs do the same step in the same state.
+- **The conditions of a copy are the source's.** The external call has an outcome only if the
+  source can be read, the target written, the two don't overlap, the length isn't 0, and
+  the return address is a 64-bit word. Without that the source program is stuck, so it goes
+  wrong. No hypothesis speaks of the runs of the board.
+- **What the external call does** (`copy_next` in `UrsaDmaCopy.v`): the bytes are copied, the target
+  is the result, and the stack pointer and the callee-save registers are as before. Two things are left
+  open, as a calling convention does: the other registers can have _any_ values, and
+  blocks that the call has allocated and freed may be left. The source can thus have more than one
+  behavior. That it doesn't go wrong means: for no such values.
+  CompCert's rule makes these registers undefined instead. For a program that is safe under
+  that rule the two should agree, because less defined registers can only do less. That is not proved here.
+- **The loop runs while the engine copies.** The memory between two steps of the driver is
+  that of the call with the first `k` bytes copied, for each `k`. The strategy says so,
+  and the invariant has this `k`. The driver's own frame is in that memory.
+- **The strategy is the engine once more, on values** (`shadow` in `UrsaDmaCopy.v`): the same registers and
+  queue, with the values that the CPU wrote and not their words, and CompCert's memory
+  in place of the bytes. A completion is read as the value that was submitted.
+- **If the engine never runs,** the driver polls for ever. The runs are finite, so nothing is claimed.
+  The same goes for an engine whose queue has no place, where the driver waits at the command.
 
-| part | lines, estimated |
-|---|---|
-| The driver in assembly (x86-64 first; each CPU has its own) | 50 |
-| The engine: after enough steps the bytes are copied; the queue has the one job that the driver submitted; `image` of a partial copy | 250 to 400 |
-| The driver: its instructions one by one, and the loop, next to a call that has not returned | 300 to 500 |
-| The rest of the program: assembly with the driver next to assembly where `copy_next` is a call that leaves the program. Registers that the driver changes are undefined after such a call, so this is up to `Val.lessdef` | 400 to 700 |
-| The source: `UrsaCloseCC.env_c` has library functions with unknown effects only; `copy_next` needs its own rule there and through CompCert's closed theorem | 200 to 400 |
+It is for x86-64 with the ABI of Linux (`Archi.win64 = false`). The driver doesn't need the accessor
+functions to keep the caller-save registers, which the board's rule would give it: it keeps the target and the length
+in its frame.
 
-That is 1,200 to 2,000 lines, more than the 700 to 1,000 of the first plan, which left out the last two rows.
-A smaller first proof has the assembly with the call as its source, and leaves the last row out.
+What the program has to declare is in `drives`: `copy_next` and the two accessor functions as external
+functions with different names, which are not in the library `lib`. The other hypotheses are those of
+`ursa_any_strategy`: the source doesn't go wrong, `code_apart` and `respects`.
 
-The buffers must not overlap, the target must not wrap around the address space, and its
-address must not be 0. The first is a condition on the source, as for `memcpy`. `layout` gives the
-others if the length is not 0.
+### What the proof used of the interface
+
+The strategy reads the memory anew at every step of the loop, which our units never need. The engine ignores the
+bus's request. The general theorem and the interface didn't change for the second device.
+
+### What it doesn't say
+
+- **The source is assembly, not C.** To start from C, `copy_next` needs a rule in the environment of
+  `UrsaCloseCC.env_c`, and CompCert's theorem for closed programs has to hold for it. Our estimate is 200 to 400
+  lines, and more to go from the undefined registers of CompCert's rule to the arbitrary ones here.
+- **One job at a time.** This driver waits for its copy. The engine and the strategy have a queue,
+  and the proof never has two jobs in it. A pair of functions, `submit` and `complete`, would let the
+  program run while the engine copies. The source would then need a rule for who may use
+  the buffers in between.
+- **It is a model.** The engine is ours, and neither it nor the driver has run on hardware. No concrete program was put through the theorem.
+- **x86-64 only.** `UrsaDmaCopy.v` compiles for all three CPUs. Another CPU needs a driver and its proof, which is
+  833 lines here; about 350 of them are about x86's instructions.

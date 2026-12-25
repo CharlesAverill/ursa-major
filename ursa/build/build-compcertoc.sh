@@ -30,10 +30,13 @@ esac
 mkdir -p "$work"
 # Files deleted from the source are deleted here too (sync-tree.sh).
 sh "$src/ursa/build/sync-tree.sh" "$src" "$work" compcertoc ursa/theories-oc
+sh "$src/ursa/build/sync-tree.sh" "$src" "$work" ursa/arch
 if [ "$arch" != x86 ]; then
   # theories-oc has the files of x86-64.
-  sh "$src/ursa/build/sync-tree.sh" "$src" "$work" ursa/arch
   cp -p "$work/ursa/arch/$arch"/*.v "$work/ursa/theories-oc/"
+else
+  # and this one, which has no counterpart for the other CPUs.
+  cp -p "$work/ursa/arch/x86/UrsaDmaDriver.v" "$work/ursa/theories-oc/"
 fi
 log=$work/build.log
 : >"$log"
@@ -207,6 +210,7 @@ if [ -f UrsaMain.v ]; then
   if [ -f UrsaAnyStrategy.v ]; then
     check_axioms ursa_any_strategy UrsaAnyStrategy "$work/choice-allowed-fast.txt"
     check_axioms any_strategy UrsaAnyDevice "$work/choice-allowed-axioms.txt"
+    check_axioms dma_any_strategy UrsaDmaDriver "$work/choice-allowed-axioms.txt"
     check_axioms defined_respects UrsaReadStep "$src/ursa/build/allowed-axioms.txt"
     fast="$fast; every strategy checked"
   fi

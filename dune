@@ -21,7 +21,8 @@
   ursa/build/allowed-axioms.txt
   (glob_files_rec koika/coq/*.vo)
   (source_tree compcertoc)
-  (source_tree ursa/theories-oc))
+  (source_tree ursa/theories-oc)
+  (source_tree ursa/arch))
  (action
   (run sh %{dep:ursa/build/build-compcertoc.sh} %{targets})))
 
