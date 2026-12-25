@@ -1250,9 +1250,11 @@ not change.
   and the pass takes that place (`front_gs_hw`).
 
   `dune build` checks the axioms of both theorems. Those of
-  `ursa_fast_correct` are `ursa_correct`'s plus four oracle parameters:
-  `HWInline.hw_inline_set`, `HWUnroll.unroll`, `HWRename.rename` and
-  `HWSched.schedule`. Any answer of theirs is sound.
+  `ursa_fast_correct` are `ursa_correct`'s plus five oracle parameters:
+  `HWInline.hw_inline_set`, `HWUnroll.unroll`, `HWRename.rename`,
+  `HWSched.schedule` and `HWFast.cut` (where a cycle ends; asked with or
+  without `-fhw-cut-loops`, and then it says nowhere). Any answer of theirs is
+  sound: they are functions about which nothing is assumed.
 
   *Narrowing* (`HWNarrowproof`). The registers of a 32-bit type are
   written masked to 32 bits. The masked circuit is related to the

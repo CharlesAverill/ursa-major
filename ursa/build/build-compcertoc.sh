@@ -88,7 +88,7 @@ if [ "$arch" = aarch64 ]; then
   # Also CompCert's own parameters for AArch64: the variant of the ABI
   # (instead of Archi.win64), and an oracle about the alignment of symbols.
   { cat "$src/ursa/build/allowed-axioms.txt"
-    printf 'Archi.abi\nAsmgen.symbol_is_aligned\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed.txt"
+    printf 'Archi.abi\nAsmgen.symbol_is_aligned\nHWFast.cut\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed.txt"
   # and choice, for the theorems that say that every program has a behavior.
   { cat "$work/allowed.txt"; echo ClassicalEpsilon.constructive_indefinite_description; } | sort >"$work/choice.txt"
   for t in ursa_open_aarch64 ursa_circuits_aarch64; do check_axioms "$t" UrsaCpuName "$work/allowed.txt"; done
