@@ -364,7 +364,7 @@ names recursion and structures returned by copy as not supported.
 that Bambu accepts, that a program outside of OpenSSL calls, and that the harness
 can compare. (304 plain, 44 with a wrapper, 2 slices. For 33 of them Bambu's
 testbench, which compiles the source as C++, needed a wrapper too.) Both tools run
-the same functions; up to 22 calls of each, about 2600 in all.
+the same functions; up to 21 calls of each, about 2600 in all.
 
 | | Ursa Major | Bambu | Bambu, only "unchanged" |
 |---|---|---|---|
@@ -403,9 +403,9 @@ that the harness can compare, 1196 are right.
 **Bambu's wrong circuits:**
 
 * `aes_key_setup` (crypto-algorithms): every S-box access reads 0, so all round
-  keys are wrong. It is the unmodified file, and Bambu's own testbench with its
-  default options reports the difference. Reduced to 15 lines without undefined
-  behaviour: `ursa/perf/repro/bambu_rom.c`. In the Verilog the outputs of the
+  keys are wrong, also from the unmodified file. Reduced to 15 lines without
+  undefined behaviour: `ursa/perf/repro/bambu_rom.c`. On it, Bambu's own testbench
+  reports the difference with default options. In the Verilog the outputs of the
   memory with the table are connected to nothing. `-O0`, `-O1`,
   `--rom-duplication`, `--disable-function-proxy` and a larger
   `--distram-threshold` don't help. `aes_encrypt_ccm` and `aes_decrypt_ccm`, which
@@ -458,4 +458,4 @@ This is an estimate from reading; nothing was rewritten.
   structures by value. It doesn't run OpenSSL (175 functions), and 120 are never called.
 * "Meaning changed" is a static analysis of the LLVM code, checked by the runs of 9.3 only.
 * It compares simulations. No board, no synthesis.
-* The programs' inputs are few. "Right" means right on up to 22 calls.
+* The programs' inputs are few. "Right" means right on up to 21 calls.
