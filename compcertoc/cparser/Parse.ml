@@ -16,7 +16,7 @@
 
 (* Entry point for the library: parse, elaborate, and transform *)
 
-let transform_program ~unblock ~switch_norm ~struct_passing ~packed_structs p =
+let transform_program ~rename ~unblock ~switch_norm ~struct_passing ~packed_structs p =
   let run_pass pass p =
     let p' = pass p in Diagnostics.check_errors (); p' in
   let run_opt_pass pass flag p =
@@ -32,7 +32,7 @@ let transform_program ~unblock ~switch_norm ~struct_passing ~packed_structs p =
   |> run_opt_pass3 SwitchNorm.program switch_norm
   |> run_opt_pass PackedStructs.program packed_structs
   |> run_opt_pass StructPassing.program struct_passing
-  |> Rename.program
+  |> rename
 
 let read_file sourcefile =
   let ic = open_in_bin sourcefile in
@@ -97,5 +97,25 @@ let preprocessed_file ?(unblock = false)
   |> Timing.time "Elaboration" Elab.elab_file
   |> check_errors
   |> Timing.time "Emulations"
-      (transform_program ~unblock ~switch_norm ~struct_passing ~packed_structs)
+      (transform_program ~rename:Rename.program ~unblock ~switch_norm ~struct_passing ~packed_structs)
+  |> check_errors
+
+(* Ursa Major, -fwhole-program: several files as one program.  Each is parsed
+   and elaborated on its own, and Rename puts them together. *)
+let preprocessed_files ?(unblock = false)
+                       ?(switch_norm = `Off)
+                       ?(struct_passing = false)
+                       ?(packed_structs = false)
+                       files =
+  Diagnostics.reset();
+  let check_errors x =
+    Diagnostics.check_errors(); x in
+  List.concat_map (fun (name, sourcefile) ->
+      read_file sourcefile
+      |> check_preprocessed name
+      |> check_errors
+      |> parse_string name
+      |> Elab.elab_file
+      |> check_errors) files
+  |> transform_program ~rename:Rename.files ~unblock ~switch_norm ~struct_passing ~packed_structs
   |> check_errors

@@ -17,6 +17,9 @@ val preprocess: string -> string -> unit
 val parse_c_file: string -> string -> Csyntax.coq_function Ctypes.program
   (** From preprocessed C to Csyntax *)
 
+val parse_c_files: (string * string) list -> Csyntax.coq_function Ctypes.program
+  (** The same for several files as one program *)
+
 val prepro_actions: (Commandline.pattern * Commandline.action) list
   (** Commandline options affecting the frontend *)
 

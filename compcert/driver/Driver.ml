@@ -101,7 +101,8 @@ let ursa_link_args = ["-Wl,--push-state,--as-needed"; "-lstdc++"; "-lm"; "-Wl,--
 
 (* From CompCert C AST to asm *)
 
-let compile_c_file sourcename ifile ofile =
+let compile_c_files files ofile =
+  let sourcename = fst (List.hd files) in
   Ursaaux.current_source := sourcename;
   (* Prepare to dump Clight, RTL, etc, if requested *)
   let set_dest dst opt ext =
@@ -117,7 +118,7 @@ let compile_c_file sourcename ifile ofile =
   set_dest PrintMach.destination option_dmach ".mach";
   set_dest AsmToJSON.destination option_sdump !sdump_suffix;
   (* Parse the ast *)
-  let csyntax = parse_c_file sourcename ifile in
+  let csyntax = parse_c_files files in
   (* Convert to Asm *)
   let opts =
     { HWFast.o_depth = Camlcoq.Nat.of_int !Ursaaux.option_hw_depth;
@@ -157,9 +158,20 @@ let compile_c_file sourcename ifile ofile =
   PrintAsm.print_program oc asm;
   close_out oc
 
+let compile_c_file sourcename ifile ofile = compile_c_files [(sourcename, ifile)] ofile
+
+(* -fwhole-program: the C files of the command line are one program.  They
+   are kept here, and compiled together at the end. *)
+let option_whole_program = ref false
+let whole_files = ref []
+
 (* From C source to asm *)
 
 let compile_i_file sourcename preproname =
+  if !option_whole_program then begin
+    whole_files := (sourcename, preproname) :: !whole_files;
+    ""
+  end else
   if !option_interp then begin
     Machine.config := Machine.compcert_interpreter !Machine.config;
     let csyntax = parse_c_file sourcename preproname in
@@ -196,6 +208,25 @@ let process_c_file sourcename =
     preprocess sourcename preproname;
     compile_i_file sourcename preproname
   end
+
+(* The files of -fwhole-program, to one object *)
+
+let compile_whole_program () =
+  match List.rev !whole_files with
+  | [] -> []
+  | (first, _) :: _ as files ->
+      if !option_interp then fatal_error no_loc "-fwhole-program: not with -interp";
+      if !option_S then begin
+        compile_c_files files (output_filename ~final:true first ~suffix:".s"); []
+      end else begin
+        let asmname =
+          if !option_dasm then output_filename first ~suffix:".s" else tmp_file ".s" in
+        compile_c_files files asmname;
+        let objname = object_filename first in
+        assemble asmname objname;
+        ursa_merge_bus objname;
+        [objname]
+      end
 
 (* Processing of a .i / .p file (preprocessed C) *)
 
@@ -302,6 +333,8 @@ Code generation options: (use -fno-<opt> to turn off -f<opt>)
 Ursa Major (heterogeneous compilation) options:
   -fhardware     Compile functions marked __attribute((hardware)) to hardware [on]
   -fno-hardware  Ignore the hardware attribute (all-software reference build)
+  -fwhole-program  Compile the C files of the command line as one program: the
+                 theorems about whole programs then cover all of them [off]
   -fhardware-functions=<f>,<g>,...  Also compile these functions to hardware
                  ("*" = every function except main and variadic functions)
   -fno-hardware-verilog  Generate only the simulation model, not Verilog
@@ -604,6 +637,7 @@ let cmdline_actions =
       Exact "-fno-hw-erase", Self (fun _ -> Ursaaux.option_hw_erase := Some false);
       Exact "-fno-hw-ext", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_ext := false);
       Exact "-fno-hw-memport", Self (fun _ -> Ursaaux.option_hw_fast := true; Ursaaux.option_hw_memport := false);
+      Exact "-fwhole-program", Set option_whole_program;
       Prefix "-fhardware-functions=", Self (fun s ->
         Ursaaux.add_hw_names (String.sub s 21 (String.length s - 21))) ]
   @ f_opt "fpu" option_ffpu
@@ -646,13 +680,15 @@ let _ =
     parse_cmdline cmdline_actions;
     Diagnostics.raise_on_errors (); (* Any error for command line arguments? *)
     DebugInit.init (); (* Initialize the debug functions *)
-    if nolink () && !option_o <> None && !num_source_files >= 2 then
+    if nolink () && !option_o <> None && !num_source_files >= 2 && not (!option_whole_program && not !option_E) then
       fatal_error no_loc "ambiguous '-o' option (multiple source files)";
     if !num_input_files = 0 then
       fatal_error no_loc "no input file";
     if not !option_interp && !main_function_name <> "main" then
       fatal_error no_loc "option '-main' requires option '-interp'";
     let linker_args = time "Total compilation time" perform_actions () in
+    let linker_args = List.filter (fun a -> a <> "") linker_args in
+    let linker_args = compile_whole_program () @ linker_args in
     if not (nolink ()) && linker_args <> [] then begin
       linker (output_filename_default "a.out") (linker_args @ ursa_link_args)
     end;

@@ -3,7 +3,7 @@
 ; the Cuttlesim models of their Koika units) -- and must print the same
 ; output and exit with the same status.
 
-(data_only_dirs multi foreign)
+(data_only_dirs multi whole foreign)
 
 ; Hand-written tests (ursa/tests/unit/*.c)
 (rule
@@ -39,6 +39,25 @@
     URSA_HWGEN
     %{workspace_root}/dist/bin/ursa-hwgen
     (run sh %{dep:run-multi.sh})))))
+
+; The same as one program: -fwhole-program (ursa/tests/whole)
+(rule
+ (alias runtest)
+ (deps
+  (glob_files whole/*)
+  ../include/ursa.h
+  %{workspace_root}/dist)
+ (action
+  (setenv
+   CCOMP
+   %{workspace_root}/dist/bin/ccomp
+   (setenv
+    STDLIB
+    %{workspace_root}/dist/lib/compcert
+    (setenv
+     URSA_HWGEN
+     %{workspace_root}/dist/bin/ursa-hwgen
+     (run sh %{dep:run-whole.sh}))))))
 
 ; Results of functions that the system's C compiler made (ursa/tests/foreign)
 (rule

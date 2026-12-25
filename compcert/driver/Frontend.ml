@@ -84,18 +84,21 @@ let preprocess ifile ofile =
 
 (* From preprocessed C to Csyntax *)
 
-let parse_c_file sourcename ifile =
+let parse_c_files files =
+  let sourcename = fst (List.hd files) in
   Debug.init_compile_unit sourcename;
   Sections.initialize();
   CPragmas.reset();
   (* Parsing and production of a simplified C AST *)
+  let switch_norm = if !option_funstructured_switch then `Full else `Partial
+  and struct_passing = !option_fstruct_passing
+  and packed_structs = !option_fpacked_structs in
   let ast =
-    Parse.preprocessed_file
-      ~unblock: true
-      ~switch_norm: (if !option_funstructured_switch then `Full else `Partial)
-      ~struct_passing: !option_fstruct_passing
-      ~packed_structs: !option_fpacked_structs
-      sourcename ifile in
+    match files with
+    | [(_, ifile)] ->
+        Parse.preprocessed_file ~unblock:true ~switch_norm ~struct_passing ~packed_structs sourcename ifile
+    | _ ->
+        Parse.preprocessed_files ~unblock:true ~switch_norm ~struct_passing ~packed_structs files in
   (* Save C AST if requested *)
   Cprint.print_if ast;
   (* Conversion to Csyntax *)
@@ -103,6 +106,8 @@ let parse_c_file sourcename ifile =
   (* Save CompCert C AST if requested *)
   PrintCsyntax.print_if csyntax;
   csyntax
+
+let parse_c_file sourcename ifile = parse_c_files [(sourcename, ifile)]
 
 let init () =
   Machine.config:=
