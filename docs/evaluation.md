@@ -462,3 +462,68 @@ This is an estimate from reading; nothing was rewritten.
 * "Meaning changed" is a static analysis of the LLVM code, checked by the runs of 9.3 only.
 * It compares simulations. No board, no synthesis.
 * The programs' inputs are few. "Right" means right on up to 21 calls.
+
+## 10. How much of the work moves, and does it pay? (2026-12-24)
+
+"Accepted" (section 9) is not "moved into hardware": a compiler whose circuits
+ask the CPU for everything would be accepted as often. This section measures how
+much of a function's work its unit does, whether any unchanged function would
+beat the CPU, and what it takes to get one there. `ursa/perf/share.py` measures;
+results in `ursa/perf/results/share-2026-12-24.json`.
+
+### 10.1 Protocol (written before the measurement)
+
+**Work** is counted in executed CPU instructions, by a plugin for QEMU's user
+emulation, on x86-64. The same run gives the same count.
+
+* *W* = the instructions of all calls of the function in the software build
+  (`ccomp -fno-hardware`), with everything that it calls, libc too.
+* *C* = the part of it that the CPU still does in the build with the unit: the
+  instructions of the functions that the unit calls, with everything that they
+  call, plus what each upcall is for: 1 instruction for a load, a store, an
+  address, an operation or the call itself, 2 for a comparison with its branch,
+  and 2 for every 8 bytes of a copied structure.
+* The **share in hardware** is 1 − *C*/*W*, and 0 if that is negative. (It can
+  be: a function that software inlines has a call and a frame when a unit calls
+  it.) One number for a function: the sum over all its calls in the program's run.
+  If a callee calls the function again, that call's unit counts as hardware too.
+* **Overhead** is counted apart, and not in the share: the instructions of the
+  stub (saving registers, the arguments, asking for the status, choosing the
+  service), and the accesses to the unit over the bus. The simulator's own
+  instructions are in neither. What the stub does for an upcall is in *C* and also in
+  the overhead: the two can't be told apart there.
+* **Relief**: the instructions that the CPU executes for the call in the build
+  with the unit (stub and callees), against *W*. Below 1, the CPU has less to do.
+  A function can have a share of 90% and a relief above 1.
+
+**Settings.** `default`; `fast` (`-fhw-fast`); `inline` (`-fhw-fast -fhw-inline
+-fhw-inline-loops`); and `tuned` for 10.4: `inline` with `-fhw-load-ports=1
+-fhw-sched -fhw-simp -fhw-cut-loops -fhw-chain=12`, the options of
+`performance.md` that gave the fastest unit. The theorems cover all of them.
+
+**Functions.** The 209 of section 8, and all others outside of OpenSSL that their
+program calls. One function at a time is hardware. The program's output has
+to be right.
+
+**The baseline.** A "compiler" that upcalls everything accepts every function
+too. It is made with the same compiler: the unit of `f` only calls the software
+`f`, and returns what it returns. It runs through the same measurement, on the 209.
+
+**Does it pay?** The estimate of `performance.md` for a Cortex-A53 at 1.33 GHz
+next to the unit:
+
+* *software*: the instructions of `gcc -O3` for AArch64, counted in QEMU, at
+  two per cycle, the most that an A53 can issue. That is the best case for software;
+  one per cycle is given too.
+* *unit*: (cycles + (loads + stores) × (L + 6)) / clock + 150 ns × (bus accesses +
+  stores) + the CPU's instructions, at two per cycle. L is the memory's latency,
+  2, 10 or 20 cycles.
+* First every function with a clock that flatters the unit: 71 MHz, the best that
+  any of our units has reached. What survives, or comes close, is placed
+  and routed, and gets its own clock.
+
+**The walk (10.5).** The function: the public function of the corpus' SHA-3,
+`keccak` of CompCert's tests (after Saarinen's "readable" code). Why this one:
+a chain of SHA-3 hashes, written for the unit, is the only kernel that we know to win.
+So the walk tests the rewriting, not the choice of the algorithm; and it is the most
+favourable choice that we know, not a typical one.
