@@ -14,11 +14,9 @@ set -eu
 stamp=$(pwd)/$1
 src=$(cd ../.. && pwd)
 koika=$(realpath koika/coq)             # the vendored Koika, compiled by dune
-# With a second argument, aarch64: the same for CompCertOC configured for
-# AArch64, in its own work tree.  Its files are compcertoc/aarch64 and ursa/arch/aarch64.
-# With riscv64: what holds for RISC-V, which has no end-to-end theorem.  The
-# Makefile of CompCertOC leaves out the proofs about assembly, and
-# riscv64-theories.txt lists the theories that do not need them.
+# With a second argument, aarch64 or riscv64: the same for CompCertOC configured
+# for that CPU, in its own work tree.  Its files are compcertoc/aarch64 and
+# ursa/arch/aarch64, or compcertoc/riscV and ursa/arch/riscV.
 target=${2:-x86_64}
 case "$target" in
   x86_64)  arch=x86;     archdirs="x86_64 x86"; work=$src/_build/ursa-compcertoc
@@ -68,7 +66,7 @@ cd "$work/ursa/theories-oc"
   echo "-Q $koika Koika"
   echo "-R . compcert.ursa"
   echo "-arg -w -arg -all"
-  if [ "$arch" = riscV ]; then grep -v '^#' "$src/ursa/build/riscv64-theories.txt"; else ls *.v; fi
+  ls *.v
 } >_CoqProject.new
 cmp -s _CoqProject.new _CoqProject || { mv _CoqProject.new _CoqProject; rocq makefile -f _CoqProject -o Makefile.ursa >>"$log" 2>&1; }
 rm -f _CoqProject.new
@@ -89,30 +87,17 @@ check_axioms() {
   extra=$(comm -23 "$work/AxiomCheck.$1" "$3")
   [ -z "$extra" ] || { echo "$1 depends on unexpected axioms: $extra"; exit 1; }
 }
-if [ "$arch" = riscV ]; then
-  # What there is: the split on RTL, and the passes on hardware functions
-  # (with their oracles).
-  check_axioms ursa_split_koika_correct UrsaSplitKoika "$src/ursa/build/allowed-axioms.txt"
-  { cat "$src/ursa/build/allowed-axioms.txt"; printf 'HWFast.cut\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed.txt"
-  for f in HWAddrproof HWCoalesceproof HWInlineproof HWUnrollproof; do
-    check_axioms transf_program_correct "$f" "$work/allowed.txt"
-  done
-  for f in HWRenameproof HWSchedproof; do
-    check_axioms transf_program_correct_reserved "$f" "$work/allowed.txt"
-  done
-  check_axioms fast_design_vfast HWFastproof "$work/allowed.txt"
-  { echo "CompCertOC up to Mach, the split and the passes on hardware functions checked for RISC-V (log: $log)"
-    echo "sources: $(cat ./*.v | sha256sum | cut -d' ' -f1)"; } >"$stamp"
-  exit 0
-fi
-if [ "$arch" = aarch64 ]; then
-  # Also CompCert's own parameters for AArch64: the variant of the ABI
-  # (instead of Archi.win64), and an oracle about the alignment of symbols.
-  { cat "$src/ursa/build/allowed-axioms.txt"
-    printf 'Archi.abi\nAsmgen.symbol_is_aligned\nHWFast.cut\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed.txt"
+if [ "$arch" != x86 ]; then
+  # Archi.win64 is x86-64's.  AArch64 has two parameters of CompCert instead:
+  # the variant of the ABI, and an oracle about the alignment of symbols.
+  # RISC-V has none of its own.
+  own=
+  [ "$arch" != aarch64 ] || own='Archi.abi\nAsmgen.symbol_is_aligned\n'
+  { grep -v '^Archi\.win64$' "$src/ursa/build/allowed-axioms.txt"
+    printf "$own"'HWFast.cut\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed.txt"
   # and choice, for the theorems that say that every program has a behavior.
   { cat "$work/allowed.txt"; echo ClassicalEpsilon.constructive_indefinite_description; } | sort >"$work/choice.txt"
-  for t in ursa_open_aarch64 ursa_circuits_aarch64; do check_axioms "$t" UrsaCpuName "$work/allowed.txt"; done
+  for t in "ursa_open_$target" "ursa_circuits_$target"; do check_axioms "$t" UrsaCpuName "$work/allowed.txt"; done
   for t in ursa_open ursa_linked ursa_backward ursa_program; do check_axioms "$t" UrsaTheorem "$work/allowed.txt"; done
   for t in ursa_circuits ursa_timing; do check_axioms "$t" UrsaTheorem "$work/choice.txt"; done
   check_axioms ursa_split_koika_correct UrsaSplitKoika "$work/allowed.txt"
@@ -129,7 +114,14 @@ if [ "$arch" = aarch64 ]; then
   check_axioms ursa_board_words UrsaBoardArgs "$work/choice.txt"
   for t in ursa_board_endless ursa_board_runs ursa_board_ends fair_signals; do check_axioms "$t" UrsaBoardEndless "$work/choice.txt"; done
   for t in room_in_use board_has_room circuits_have_room_in_use; do check_axioms "$t" UrsaRoom "$work/choice.txt"; done
-  echo "CompCertOC and the theorems checked for AArch64 (log: $log)" >"$stamp"
+  # ursa_correct and the others that UrsaTheorem.v puts together.
+  check_axioms ursa_correct UrsaEnd "$work/allowed.txt"
+  check_axioms ursa_fast_correct UrsaFastEnd "$work/allowed.txt"
+  check_axioms ursa_open_backward UrsaOpen "$work/allowed.txt"
+  { echo "CompCertOC and the theorems checked for $target (log: $log)"
+    # The rules that use the checked theories depend on this stamp: it
+    # changes with the sources.
+    echo "sources: $(cat ./*.v | sha256sum | cut -d' ' -f1)"; } >"$stamp"
   exit 0
 fi
 check_axioms ursa_correct UrsaEnd "$src/ursa/build/allowed-axioms.txt"
