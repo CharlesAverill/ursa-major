@@ -29,6 +29,7 @@ CPUs. `ursa_board_ct` adds timing.
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
 | **`ursa_board`** | CompCert C, and the assembly next to the netlists in their wrappers, with the CPU's memory laid out flat behind a bus that takes any time (`-fhw-fast`, no floating point) | whole programs, finite runs |
 | `ursa_any_strategy` | the same as `ursa_board`, for every strategy, on the board with bits in the CPU's registers (§3b) | whole programs, finite runs |
+| `ursa_any_strategy_endless`, `ursa_any_strategy_fair` | the same as `ursa_board_endless`, for every strategy; and which strategies have fair runs (§3b) | whole programs, infinite runs with fair clocks and buses |
 | **`ursa_board_endless`** | the same as `ursa_board`: what a fair infinite run does is a behavior of the source | whole programs, infinite runs with fair clocks and buses |
 | `ursa_board_one`, `ursa_board_one_endless` | `ursa_board_erase` and `ursa_board_endless`, with the wrapper that `ursa-hwgen` prints for a unit that makes at most one load in a cycle | whole programs, finite and infinite runs |
 | `ursa_board_words` | `ursa_board_ct`, where the CPU has written the same words to the public registers | whole programs, finite runs |
@@ -944,8 +945,21 @@ the target:
 
   Events are compared up to `same_trace`: the address of a global can appear
   as that global or as a number. For events without globals this is equality
-  (`same_trace_eq`). Not covered: infinite runs, and that a strategy is not
-  stuck, which only the one of `ursa_board` is known to be.
+  (`same_trace_eq`).
+
+  *Infinite runs* (`ursa_any_strategy_endless`, `UrsaAnyStrategyEndless.v`).
+  With every strategy, what a fair infinite run does is a behavior of the
+  source, up to `same_trace` for each finite part. Fair is what it is in
+  `ursa_board_endless`. The run of the good strategy next to the given one
+  has the same wrappers, bits and labels, so one is fair if the other is.
+  If the assembly semantics is stuck, the wrappers can go on for ever
+  without the CPU. Such a run is not fair: in a fair run the CPU makes steps for
+  ever, which the theorem says too. `ursa_any_strategy_fair`: with every
+  strategy there is a fair infinite run, or a run to where the CPU can't go
+  on.
+
+  Not covered: that a strategy is not stuck, which only the one of
+  `ursa_board` is known to be, and what an infinite run does after that.
 * **The bus does not wait.** Everywhere above, a read of a unit's status
   is answered when the unit is ready. Here it is answered at once, with
   BUSY while the unit runs, and the stub's loop reads again. A sequence
@@ -1710,7 +1724,7 @@ In `ursa/theories-oc/`, checked by `dune build`:
 | `UrsaCT.v`, `UrsaCTNet.v`, `UrsaCTPort.v`, `UrsaCTStart.v` | timing that does not depend on secrets: **`ct_run`**, **`ct_calls`**, `ct_wrapper`, `ct_start` | ✅ no admits, axioms checked by the build |
 | `UrsaBoardCT.v` | correctness and constant time of the same system: **`ursa_board_ct`**, `ursa_boards_ct` | ✅ no admits, axioms checked by the build |
 | `UrsaOneReq.v`, `UrsaOneAnswer.v`, `UrsaBoardOne.v`, `UrsaBoardOneEndless.v` | the wrapper that keeps one answer: `single_sound`, `one_same`, **`ursa_board_one`**, `ursa_board_one_endless` | ✅ no admits, axioms checked by the build |
-| `UrsaReadings.v`, `UrsaReadInstr.v` (for each CPU), `UrsaReadStep.v`, `UrsaReadCpu.v`, `UrsaAnyDevice.v`, `UrsaBitsBoard.v`, `UrsaAnyStrategy.v` | two readings of the same bits, and every strategy: `exec_same`, `step_same`, `move_same`, `bits_after`, `any_strategy` for any device on bits, `ursa_any_strategy` for the units. `UrsaDma.v`, `UrsaDmaCopy.v` and `UrsaDmaDriver.v` (`ursa/arch/x86`): a DMA engine and its driver, `dma_any_strategy` | ✅ no admits, axioms checked by the build |
+| `UrsaReadings.v`, `UrsaReadInstr.v` (for each CPU), `UrsaReadStep.v`, `UrsaReadCpu.v`, `UrsaAnyDevice.v`, `UrsaBitsBoard.v`, `UrsaAnyStrategy.v` | two readings of the same bits, and every strategy: `exec_same`, `step_same`, `move_same`, `bits_after`, `any_strategy` for any device on bits, `ursa_any_strategy` for the units. `UrsaAnyDeviceEndless.v`, `UrsaAnyStrategyEndless.v`: infinite runs, `any_strategy_endless`, `ursa_any_strategy_endless`, `ursa_any_strategy_fair`. `UrsaDma.v`, `UrsaDmaCopy.v` and `UrsaDmaDriver.v` (`ursa/arch/x86`): a DMA engine and its driver, `dma_any_strategy`; `UrsaDmaExample.v`: one program that meets its hypotheses | ✅ no admits, axioms checked by the build |
 | `UrsaPublic.v`, `UrsaStubArgs.v`, `UrsaBoardArgs.v` | the public registers, from the arguments of a call: `public_same`, `split_stubs`, `ursa_board_words` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapterLive.v`, `UrsaBoardEndless.v` | infinite runs of the board, with fair clocks and buses: **`ursa_board_endless`**, `ursa_board_runs`, `ursa_board_ends`, `fair_signals` | ✅ no admits, axioms checked by the build |
 | `UrsaRoom.v` | addresses for the blocks of a run, with a bound on what is in use at a time: `room_in_use`, `circuits_have_room_in_use`, `board_has_room` | ✅ no admits, axioms checked by the build |

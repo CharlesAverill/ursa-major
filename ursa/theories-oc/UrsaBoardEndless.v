@@ -799,6 +799,18 @@ Definition eager (b: bstate asm) (l: label) (b': bstate asm) : Prop :=
     (pending b u -> l = Clock u \/ cpu_moves l) /\
     (forall c, wants (fsm_of asm b u) = Some c -> wants (fsm_of asm b' u) <> Some c).
 
+(** Such steps make a fair run. *)
+Lemma eager_fair (y: nat -> bhist asm) (lb: nat -> label): (forall i, eager (bnow (y i)) (lb i) (bnow (y (S i)))) -> fair_board designs asm p1 y lb.
+Proof.
+  intros ALL. split.
+  - intros i. exists i. split; [lia|]. exact (proj1 (ALL i)).
+  - intros u i. destruct (classic (cpu_asks (bnow (y i)) u -> pending (bnow (y i)) u)) as [X|X]; [exists i; split; [lia | exact X]|].
+    apply imply_to_and in X as [A NP]. exists (S i). split; [lia|]. intros _. exact (proj1 (proj2 (ALL i) u (proj1 A)) A NP).
+  - intros u IU i. exists i. split; [lia|]. exact (proj1 (proj2 (proj2 (ALL i) u IU))).
+  - intros u c IU i. destruct (classic (wants (fsm_of asm (bnow (y i)) u) = Some c)) as [X|X]; [|exists i; split; [lia | exact X]].
+    exists (S i). split; [lia|]. exact (proj2 (proj2 (proj2 (ALL i) u IU)) c X).
+Qed.
+
 Lemma same_support_placed m m': Mem.support m' = Mem.support m -> placed base m m'.
 Proof.
   intros E. assert (X: forall b o, live m' b o -> Mem.valid_block m b) by (intros b o LV; apply Mem.perm_valid_block in LV; unfold Mem.valid_block in *; rewrite <- E; exact LV).
@@ -890,13 +902,7 @@ Proof.
   exists (fun i => proj1_sig (ys i)), (fun i => snd (fst (proj1_sig (nx (ys i))))), (fun i => fst (fst (proj1_sig (nx (ys i))))).
   assert (ALL: forall i, let l := fst (fst (proj1_sig (nx (ys i)))) in run_step l (proj1_sig (ys i)) (snd (fst (proj1_sig (nx (ys i))))) (proj1_sig (ys (S i))) /\ eager (bnow (proj1_sig (ys i))) l (bnow (proj1_sig (ys (S i))))).
   { intros i. change (proj1_sig (ys (S i))) with (snd (proj1_sig (nx (ys i)))). destruct (nx (ys i)) as [[[l t] h'] (A & B0 & C)]. exact (conj A B0). }
-  split; [reflexivity|]. split; [intros i; exact (proj1 (ALL i))|]. split.
-  - intros i. exists i. split; [lia|]. exact (proj1 (proj2 (ALL i))).
-  - intros u i. destruct (classic (cpu_asks (bnow (proj1_sig (ys i))) u -> pending (bnow (proj1_sig (ys i))) u)) as [X|X]; [exists i; split; [lia | exact X]|].
-    apply imply_to_and in X as [A NP]. exists (S i). split; [lia|]. intros _. exact (proj1 (proj2 (proj2 (ALL i)) u (proj1 A)) A NP).
-  - intros u IU i. exists i. split; [lia|]. exact (proj1 (proj2 (proj2 (proj2 (ALL i)) u IU))).
-  - intros u c IU i. destruct (classic (wants (fsm_of asm (bnow (proj1_sig (ys i))) u) = Some c)) as [X|X]; [|exists i; split; [lia | exact X]].
-    exists (S i). split; [lia|]. exact (proj2 (proj2 (proj2 (proj2 (ALL i)) u IU)) c X).
+  split; [reflexivity|]. split; [intros i; exact (proj1 (ALL i))|]. exact (eager_fair _ _ (fun i => proj2 (ALL i))).
 Qed.
 
 (** Of the memory's bus: it is fair if it says often enough, in a clock cycle
@@ -928,10 +934,9 @@ End EXIST.
 
 (** ** The theorems *)
 
-(** One strategy for all: finite runs ([ursa_board]); infinite runs that are
-    fair; there are such runs, if the program does not end; and constant
-    time ([ursa_board_ct]). *)
-Theorem ursa_board_runs opts p asm designs:
+(** What [ursa_board_runs] says, and the state of [words] behind each state
+    of a finite run ([UrsaBoard.backed]). *)
+Theorem ursa_board_runs_backed opts p asm designs:
   proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
   (forall kd f, In (kd, f) designs -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
   exists p1,
@@ -940,7 +945,7 @@ Theorem ursa_board_runs opts p asm designs:
       (forall beh, program_behaves src beh -> not_wrong beh) -> 0 < hold ->
       exists pi: bstrategy asm, let B := board base designs asm lib p1 hold pi in
         (forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B) (Closed.globalenv B) h0 t h ->
-           faithful_board src base designs asm lib p1 hold pi t h) /\
+           faithful_board src base designs asm lib p1 hold pi t h /\ backed base designs asm lib p1 pi h) /\
         (forall (y: nat -> bhist asm) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state B (y O) ->
            (forall i, run_step base designs asm lib p1 hold pi (lb i) (y i) (tr i) (y (S i))) -> fair_board designs asm p1 y lb ->
            exists beh, program_behaves src beh /\ is_run tr beh) /\
@@ -967,12 +972,39 @@ Proof.
     destruct (FA _ _ _ IW RW1) as [FW FT]. change (E0 ** t) with t in *.
     assert (PI: by_words base designs asm lib p1 pw h = pw w) by (unfold by_words; rewrite SH; reflexivity).
     split; [apply (backed_faithful src base designs asm lib p1 hold _ t h pw w RW PI FW FT BR) | split; [exact RW | exists (now asm w); rewrite PI; auto]]. }
-  split; [intros h0 t h I ST; exact (proj1 (FIN h0 t h I ST))|]. split; [|split].
+  split; [exact FIN|]. split; [|split].
   - exact (board_endless base designs asm lib p1 hold BOK ROK NOF NREP RW pw PORTS FC HOLD src INF).
   - intros h0 I WIN. exact (fair_run_exists src base designs asm lib p1 hold _ BOK ROK NOF FIN h0 E0 h0 I (star_refl _ _ _) WIN).
   - assert (SO: sound hold (mksystem base designs asm lib p1 (by_words base designs asm lib p1 pw))).
     { split; [|exact OKS]. intros h (h0 & t & I & ST). exact (proj2 (FIN h0 t h I ST)). }
     exact (boards_secret_free _ _ _ SO SO).
+Qed.
+
+(** One strategy for all: finite runs ([ursa_board]); infinite runs that are
+    fair; there are such runs, if the program does not end; and constant
+    time ([ursa_board_ct]). *)
+Theorem ursa_board_runs opts p asm designs:
+  proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
+  (forall kd f, In (kd, f) designs -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
+  exists p1,
+    SimplExpr.transl_program p = OK p1 /\
+    forall base lib hold, let src := source_c lib p in
+      (forall beh, program_behaves src beh -> not_wrong beh) -> 0 < hold ->
+      exists pi: bstrategy asm, let B := board base designs asm lib p1 hold pi in
+        (forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B) (Closed.globalenv B) h0 t h ->
+           faithful_board src base designs asm lib p1 hold pi t h) /\
+        (forall (y: nat -> bhist asm) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state B (y O) ->
+           (forall i, run_step base designs asm lib p1 hold pi (lb i) (y i) (tr i) (y (S i))) -> fair_board designs asm p1 y lb ->
+           exists beh, program_behaves src beh /\ is_run tr beh) /\
+        (forall h0, Closed.initial_state B h0 -> (forall t h, star (Closed.step B) (Closed.globalenv B) h0 t h -> in_window asm p1 h) ->
+           (exists t h, star (Closed.step B) (Closed.globalenv B) h0 t h /\ stops base designs asm lib p1 h) \/
+           exists (y: nat -> bhist asm) (tr: nat -> trace) (lb: nat -> label),
+             y O = h0 /\ (forall i, run_step base designs asm lib p1 hold pi (lb i) (y i) (tr i) (y (S i))) /\ fair_board designs asm p1 y lb) /\
+        secret_free hold (mksystem base designs asm lib p1 pi) (mksystem base designs asm lib p1 pi).
+Proof.
+  intros PV T OKS. destruct (ursa_board_runs_backed opts p asm designs PV T OKS) as (p1 & P1 & X). exists p1. split; [exact P1|].
+  intros base lib hold src SAFE HOLD. destruct (X base lib hold SAFE HOLD) as (pi & FIN & Y). exists pi. split; [|exact Y].
+  intros h0 t h I ST. exact (proj1 (FIN h0 t h I ST)).
 Qed.
 
 (** What a fair infinite run of the board does, the source does: the same
