@@ -109,6 +109,24 @@ memory relation, which `x86/Asmrel.v` has. It would need `symbol_low` and
 `symbol_high` to respect the relation. No theorem uses it: under memory
 extension, which they need, `Asmselfsim.v` has it.
 
-## Next
+## Barriers
 
-Barriers: say which ones the MMIO functions of a board need.
+The theorems have a sequential memory. An ARM CPU can reorder, so the MMIO
+functions of a board ([ursa_mmio.c](../ursa/board/ursa_mmio.c)) need two barriers
+([ursa_barriers.h](../ursa/board/ursa_barriers.h)):
+
+| where | AArch64 | RV64 | why |
+|---|---|---|---|
+| before the write of START or RESUME | `dmb osh` | `fence rw,o` | the unit sees what the CPU stored, and what the CPU loaded before doesn't come from the unit |
+| after the read of the status | `dmb oshld` | `fence i,rw` | the CPU sees what the unit stored, and doesn't store over what the unit still reads |
+
+The first is stronger than Linux' `writel()`, which orders only the CPU's stores
+(`dmb oshst`): the CPU can then still be loading a word that the unit writes.
+
+[litmus.py](../ursa/tests/litmus.py) asks herd7, with the CPUs' own memory models: the six
+ways in which an access of the CPU and one of the unit can cross are impossible with these
+barriers, and each weaker barrier lets one through. In it the unit is a second
+observer that does its accesses in order, and the registers are ordinary memory, which has less
+order than device memory. It says nothing about caches: the unit's port has to be
+coherent. No theorem is about this: that these six shapes are all that can go wrong is an argument, and not
+proved. The functions have not run on a board.

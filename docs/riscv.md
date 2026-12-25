@@ -14,8 +14,8 @@ run it.
 Axioms: those of x86-64 without `Archi.win64`, and none of RISC-V's own.
 `SelectOp.symbol_is_relocatable` is a parameter on all three CPUs.
 
-As on the other CPUs, memory is sequential. RISC-V's weak memory order (RVWMO)
-and the fences that MMIO needs on a board are trusted.
+As on the other CPUs, memory is sequential. The fences that RISC-V's weak memory order (RVWMO)
+needs on a board are written, and checked outside of the proof ([arm.md](arm.md), "Barriers").
 
 RV32 is not supported: `Archi.ptr64` is `true`.
 

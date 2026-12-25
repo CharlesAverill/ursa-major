@@ -72,7 +72,8 @@ rails have on-board monitors.
    operations, as hardware); the stubs need no change: they are RTL.
 2. **MMIO.** Replace the simulated bus (`ursa_sim.cpp`) with real accesses.
    `__ursa_mmio_read/write` become `volatile` loads and stores to the
-   unit's window (`base + idx*8`). The window is mapped through a Linux
+   unit's window (`base + idx*8`), with two barriers: written, in
+   [ursa_mmio.c](../ursa/board/ursa_mmio.c), and not run on a board. The window is mapped through a Linux
    UIO driver (or `/dev/mem` for experiments), or physically on bare
    metal. These are the same external functions, so the trace-level
    correctness story is unchanged.

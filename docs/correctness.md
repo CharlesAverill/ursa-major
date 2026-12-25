@@ -1634,7 +1634,8 @@ about programs that are compiled at once: one file, or several with `-fwhole-pro
   `UrsaOneMemory.v`): a unit's loads see the CPU's earlier stores, and the
   CPU's loads see the unit's, at the same
   addresses. That a board does it is trusted: caches and the ordering of
-  memory accesses are not modeled. Nor is the translation of the CPU's virtual
+  memory accesses are not modeled. The barriers for ARM and RISC-V are checked
+  against the CPUs' memory models, outside of the proof ([arm.md](arm.md), "Barriers"). Nor is the translation of the CPU's virtual
   addresses, which the unit gets, to the addresses of the memory's bus:
   a board under Linux needs an IOMMU with the process's page tables, or
   memory whose physical address the program knows. The floating-point

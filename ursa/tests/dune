@@ -202,3 +202,12 @@
   %{workspace_root}/dist-riscv64)
  (action
   (run sh %{dep:run-cross.sh} %{workspace_root}/dist-riscv64 riscv64)))
+
+; The barriers of a board's MMIO functions, against the CPUs' memory models
+; (needs herd7; skipped without it)
+(rule
+ (alias runtest)
+ (deps
+  ../board/ursa_barriers.h)
+ (action
+  (run python3 %{dep:litmus.py})))

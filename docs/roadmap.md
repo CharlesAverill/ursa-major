@@ -160,7 +160,7 @@ The paper is about the proof of the integration ([venues.md](venues.md)). From t
 reviews of that day:
 
 - [ ] Constant tables as logic (`-fhw-tables`), as a proved pass on RTL
-- [ ] The barriers that a board with an ARM CPU needs around the start and the end of a unit
+- [x] The barriers that a board with an ARM CPU needs around the start and the end of a unit
 - [ ] The wrapper from its proved state machine, through Kôika, and not a transcription in OCaml
 - [ ] `ursa_any_strategy` for infinite runs
 - [ ] The strategy technique on a second device, that isn't made by this compiler (DMA)
