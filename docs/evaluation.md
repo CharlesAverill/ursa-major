@@ -261,18 +261,23 @@ function. Every tool gets the same source, preprocessed by our compiler.
 definition in it for every module that it instantiates.
 
 **Every reasonable chance for Bambu.** A function counts as accepted if one of
-these works. `-O2 -m64 -lm` (its libm) and a 64-bit address bus always; soft
-floating point is its default.
+these works. `-O2 -m64`, a 64-bit address bus, Bambu's libm where it is needed;
+soft floating point is its default.
 
-1. The file of the function. Bambu has no CPU to call, so the other files of the
-   program (or of libcrypto) that define the functions it calls are added.
-2. If it can't take the interface (`void *`, a structure by value): a wrapper
-   that the script writes, with the pointers as 64-bit integers. The function
-   itself is unchanged. These are counted apart.
-3. If it fails otherwise: `-O1 --memory-allocation-policy=NO_BRAM`.
-4. If its C front end complains: the original source, with Bambu's own headers.
+1. *plain*: the file of the function. Bambu has no CPU to call, so the other
+   files of the program (or of libcrypto) that define functions and variables
+   that it uses are added.
+2. *wrapper*: if it can't take the interface (`void *`, a structure by value, a
+   pointer as the result), a top function that the script writes, with
+   `unsigned char *` for each pointer.
+3. *slice*: the files without the functions that this one doesn't reach. Bambu
+   crashes on some files because of another function in them.
+4. *O1*: `-O1 --memory-allocation-policy=NO_BRAM`.
+5. If its C front end complains: the original source, with Bambu's own headers.
 
-Limits: 120 s and 6 GB of address space for each run.
+The function itself is never changed. Ursa Major gets two tries: `-fhw-fast
+-fhw-inline -fhw-inline-loops`, and `-fhw-fast`. Limits: 120 s for each run (and
+6 GB of address space).
 
 **Accepted, meaning changed.** Bambu makes whole-hardware circuits. Some of
 what it accepts means something else in a program that stays software around the
@@ -294,3 +299,163 @@ restores, calls the circuit, and compares the result and all of that memory.
 The same harness runs Ursa Major's units.
 
 **Refused** functions are classified by the reason.
+
+**Changed after the pilot** (40 functions, read by hand): the slices, which let
+Bambu take more; and the wrappers, which first passed pointers as integers. That
+is legal C, but Bambu's circuits then lost stores, so those results were thrown
+away and measured again.
+
+### 9.2 What is accepted
+
+| tool | accepted unchanged | accepted, meaning changed | refused | timeout |
+|---|---|---|---|---|
+| Ursa Major | 1571 | 0 | 0 | 2 |
+| Bambu | 868 (55%) | 599 (38%) | 103 (7%) | 3 |
+| Vericert (section 8; 60 s, one try) | 118 | not examined | 1379 | 76 |
+
+**Bambu refuses little.** 93% go through, most of them (1146) in the plain way.
+186 needed a wrapper, 83 a slice, 49 both, 3 a slice and `-O1`. "HLS rejects most
+C" isn't true of it.
+
+**The two timeouts of Ursa Major** are the compiler's: `blake2b_compress` of
+Monocypher takes 3 minutes, `ammunition_arithm_test` more than 2. For 1192
+functions the unit has places where it stops for the CPU.
+
+**Accepted, meaning changed** (by the strongest; a function can have several):
+
+| | functions |
+|---|---|
+| dropped: `printf` (50), with `putchar` (4), `exit` (1) | 50 |
+| own heap | 15 |
+| calls a function pointer | 46 |
+| own globals | 488 |
+
+* *Dropped.* By default Bambu defines `printf(...)` as nothing (`bambu --help`,
+  `--experimental-setup`). It gives no message.
+* *Function pointers.* The circuit writes the arguments to the pointer's address
+  and waits for a hardware module there to answer. With a C function behind the
+  pointer it doesn't end.
+* *Globals* are most of it, and the corpus is a reason: TACLeBench programs keep
+  their data in global variables. It isn't an error of Bambu, whose circuits are
+  meant to own their data. In a small test the circuit saw neither the program's
+  writes nor the reverse, also with `--expose-globals`,
+  `--memory-allocation-policy=NO_BRAM` or `--tb-memory-mapping=SHARED`. The first
+  gives a port, with which one can write the copies by hand.
+
+**Refused**, by the reason:
+
+| | functions |
+|---|---|
+| a function that it calls returns a structure by value (crash of the front end) | 36 |
+| recursion | 30 |
+| OpenSSL's big numbers and what they reach: error handling, pointers to incomplete structures (crash) | 17 |
+| `fprintf`, `perror`, `fwrite` | 14 |
+| internal error | 3 |
+| other crash of the tool | 2 |
+| function pointer | 1 |
+
+The first row is Monocypher's test functions, nearly one pattern. Bambu's
+[documentation](https://panda.dei.polimi.it/wp-content/uploads/M04.2Bambu.pdf)
+names recursion and structures returned by copy as not supported.
+
+### 9.3 Is it right?
+
+350 functions: the first ones, in a random order with a fixed seed, of the 1116
+that Bambu accepts, that a program outside of OpenSSL calls, and that the harness
+can compare. (304 plain, 44 with a wrapper, 2 slices. For 33 of them Bambu's
+testbench, which compiles the source as C++, needed a wrapper too.) Both tools run
+the same functions; up to 22 calls of each, about 2600 in all.
+
+| | Ursa Major | Bambu | Bambu, only "unchanged" |
+|---|---|---|---|
+| functions | 350 | 350 | 193 |
+| right | 349 | 203 | 182 |
+| **wrong circuit** | 0 | **2** | 1 |
+| own globals | 0 | 113 | 3 |
+| own globals, not confirmed | 0 | 5 | 0 |
+| own heap | 0 | 3 | 0 |
+| a call does nothing | 0 | 8 | 0 |
+| function pointer | 0 | 7 | 0 |
+| libm: the last bit differs from glibc's | 0 | 2 | 2 |
+| undefined behaviour in the C | 1 | 1 | 1 |
+| Bambu's testbench can't pass a null pointer | 0 | 4 | 4 |
+| no end within 20 million cycles | 0 | 2 | 0 |
+
+So of the 147 that are not right, 2 are wrong code. How the rest is known:
+
+* *Own globals.* The C code that Bambu got was also compiled by clang into a
+  library with global variables of its own, and put in the place of the circuit.
+  For 113 functions exactly the same calls differ, in the same places and by the
+  same values. For 5 the library itself dies at a pointer that nobody set. The 3
+  among the "unchanged" write a variable that nobody else reads, or addresses of
+  their own tables: the analysis of 9.2 misses the latter.
+* *libm.* Bambu's `sin` and `sinf` differ from glibc's by one unit in the last
+  place in a few percent of the calls. C allows that.
+* *Undefined behaviour.* `epic_build_pyr` reads past the end of an array
+  (AddressSanitizer). Bambu is not to blame.
+* The two without an end drop `printf`, and were not examined further.
+
+**Ursa Major's one difference** is `base64_test`, which compares a buffer that it
+never set. The C program fails too when the stack isn't clean before the call.
+With `buf = {0}` the unit is right. On all 1197 functions that are called and
+that the harness can compare, 1196 are right.
+
+**Bambu's wrong circuits:**
+
+* `aes_key_setup` (crypto-algorithms): every S-box access reads 0, so all round
+  keys are wrong. It is the unmodified file, and Bambu's own testbench with its
+  default options reports the difference. Reduced to 15 lines without undefined
+  behaviour: `ursa/perf/repro/bambu_rom.c`. In the Verilog the outputs of the
+  memory with the table are connected to nothing. `-O0`, `-O1`,
+  `--rom-duplication`, `--disable-function-proxy` and a larger
+  `--distram-threshold` don't help. `aes_encrypt_ccm` and `aes_decrypt_ccm`, which
+  use it and are not in the sample, are wrong for the same reason.
+* `aes_ccm_test` returns 0 instead of 1. It contains the same key setup; without
+  that defect it is still wrong. The second cause was not found.
+
+### 9.4 What rewriting the refused ones would take
+
+| function | why refused | by hand |
+|---|---|---|
+| `quicksort` (compcert/qsort) | recursion | a stack in an array, with a bound on its depth |
+| `BottomUpTree` (binarytrees) | recursion, `malloc` | the same, with the partial results on it; and a pool that the software shares |
+| `alloc` (Monocypher's tests) | `fprintf`, `exit` in an assertion | an error code, and a check in each caller |
+| `chacha20` (Monocypher's tests) | `next_input` returns a structure | an output parameter, in `next_input` and at each of its calls |
+| `BN_mod_word` (OpenSSL) | reaches the error handling: variadic, recursive, 5 files | cut it out, and give errors back as a number |
+
+This is an estimate from reading; nothing was rewritten.
+
+### 9.5 The other side
+
+* **Bambu's circuits are faster.** On the 136 functions that both get right and
+  where Ursa Major makes no upcall, Bambu needs half the cycles (ratio 2.13,
+  geometric mean; Ursa Major needs fewer for 19). And Ursa Major's memory answers
+  without a wait here, while Bambu's external memory takes 2 cycles for a read. Cycles for one call:
+
+  | | Ursa Major | Bambu |
+  |---|---|---|
+  | `maj` (Monocypher, SHA-512) | 2 | 1 |
+  | `MixColumns` (AES) | 351 | 22 |
+  | `sha_transform` (TACLeBench) | 896 | 521 |
+  | `rijndael_dec_decrypt` | 683 | 127 |
+  | `des_key_setup` | 5530 | 2480 |
+  | `susan_thin` (floating point) | 17837 | 29756 |
+
+* **A function that calls the CPU is right and slow.** The unit's cycles don't
+  contain the CPU's work: `aes_decrypt_ctr` takes 2 cycles, because the CPU does
+  all of it. So there is no ratio for the 59 functions with upcalls.
+* Clock and area were not measured here (see `comparison/README.md`).
+
+### 9.6 Limits
+
+* Vitis HLS and SmartHLS (LegUp) were not run. Nothing here is about them.
+* The corpus is a compiler's: CompCert's and TACLeBench's programs, crypto,
+  libcrypto. It was collected for CompCert, so our front end takes all of it, and
+  it has many small functions. Code written for HLS would suit Bambu better.
+* Taking functions one at a time suits a tool with a CPU. Bambu's users give it a
+  whole kernel with its data. Then its own globals are an advantage.
+* The harness leaves out 81 functions: 70 with static local variables, 11 with
+  structures by value. It doesn't run OpenSSL (175 functions), and 120 are never called.
+* "Meaning changed" is a static analysis of the LLVM code, checked by the runs of 9.3 only.
+* It compares simulations. No board, no synthesis.
+* The programs' inputs are few. "Right" means right on up to 22 calls.

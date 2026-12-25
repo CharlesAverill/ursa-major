@@ -23,8 +23,8 @@ import os
 import random
 import re
 import shutil
-import subprocess
 import sys
+import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -60,7 +60,7 @@ def distinct(d):
 
 class Corpus:
     def __init__(self, work):
-        self.d = json.load(open(BASE))
+        self.d, self.work, self.mods, self.lock = json.load(open(BASE)), work, {}, threading.Lock()
         self.fs = distinct(self.d)
         self.units = {(u.program, u.rel): u for u in fb.corpus_units() + fb.openssl_units()}
         self.byname = collections.defaultdict(dict)       # program -> function -> rows
@@ -85,7 +85,37 @@ class Corpus:
                     todo.append(y)
                 if f and f != me and f not in out:
                     out.append(f)
+        for f in self.data_files(r):
+            if f != me and f not in out:
+                out.append(f)
         return out
+
+    def data_files(self, r):
+        """The files of the program that define the variables it uses."""
+        if r["program"].startswith("openssl/"):
+            return []
+        files = [os.path.relpath(s, fb.corpus.CORPORA) for s in fb.fuzz.sources(program(r))]
+        if len(files) < 2:
+            return []
+        with self.lock:
+            k = tuple(files)
+            if k not in self.mods:
+                fun, glob, where = {}, {}, {}
+                w = os.path.join(self.work, "tmp", "data")
+                for f in files:
+                    os.makedirs(w, exist_ok=True)
+                    a, b = modules(self, r, [f], w)
+                    shutil.rmtree(w, ignore_errors=True)
+                    fun.update(a)
+                    for n, v in b.items():
+                        if n not in glob or glob[n]["extern"]:
+                            glob[n] = v
+                        if not v["extern"]:
+                            where.setdefault(n, f)
+                self.mods[k] = fun, glob, where
+            fun, glob, where = self.mods[k]
+        me = next((n for n in (r["file"] + ":" + r["function"], r["function"]) if n in fun), None)
+        return sorted({where[n] for n in reach(fun, glob, [me]) if n in where}) if me else []
 
     def ossl_file(self, r, name):
         if r["program"].startswith("openssl/") and name in self.ossl:
@@ -1061,12 +1091,17 @@ def run_model(c, r, b, work, whole, ref):
 
 
 def same_log(x, y):
-    """The same calls differ, in the same places and by the same values.
-    Addresses of the process aside, and the counts of bytes, which depend on
-    them."""
+    """The same calls differ, in the same places and by the same values. Not
+    compared: addresses (inside of Bambu's circuit a variable is at a small
+    one), and the counts of bytes, which depend on them."""
     def norm(ls):
         return [re.sub(r"\(\d+ bytes\)", "", re.sub(r"\b(7[0-9a-f]|[56][0-9a-f])[0-9a-f]{10}\b", "ADDR", v)) for v in ls]
-    return bool(x["n_bad"]) and x["n_bad"] == y.get("n_bad") and norm(x["bad"]) == norm(y["bad"])
+
+    def same(a, b):
+        a, b = a.split(), b.split()
+        return len(a) == len(b) and all(u == v or v == "ADDR" and re.fullmatch("[0-9a-f]{3,5}", u) for u, v in zip(a, b))
+    return (bool(x["n_bad"]) and x["n_bad"] == y.get("n_bad") and len(x["bad"]) == len(y["bad"])
+            and all(same(a, b) for a, b in zip(norm(x["bad"]), norm(y["bad"]))))
 
 
 def cmd_run(args, out):
@@ -1209,6 +1244,10 @@ def cause(f, k, whole):
             return "own globals, not confirmed"
     if o == "output differs" and c == "dropped":
         return "a call does nothing"
+    if c == "indirect":
+        return "function pointer"
+    if not x["calls"] and x.get("null"):
+        return "testbench fails"                 # all calls have a null pointer
     if o in ("no simulation", "no harness") or "Unknown parameter address" in x.get("log", ""):
         return "testbench fails"
     if x["rc"] == "timeout":

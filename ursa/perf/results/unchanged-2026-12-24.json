@@ -1,6 +1,6 @@
 {
 "format": "ursa-unchanged-1",
-"date": "2026-12-24T18:38:33",
+"date": "2026-12-24T19:16:27",
 "accept": {
 "ccomp_sha256": "7f8af75c6bf091216c1698e7be006c4f179314650e02855748803712de7da99e",
 "timeout_s": 120,
@@ -2336,7 +2336,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -2344,7 +2344,7 @@
 "try": "plain"
 },
 {
-"s": 11.5,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -2358,7 +2358,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/rosace/thread5/ros_th5.c"
+"tacle-bench/bench/parallel/rosace/thread5/ros_th5.c",
+"tacle-bench/bench/parallel/rosace/thread5/common.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -3213,7 +3214,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 9.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -3222,7 +3223,7 @@
 "functions": [
 "InitHealthMonitoring"
 ],
-"lines": 6005,
+"lines": 5716,
 "try": "plain"
 }
 ],
@@ -3230,7 +3231,11 @@
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/tc_hand.c",
-"tacle-bench/bench/parallel/DEBIE/code/measure.c"
+"tacle-bench/bench/parallel/DEBIE/code/measure.c",
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/classtab.c",
+"tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -3319,6 +3324,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+118(104 bytes) 80000000003b not d4000000003b BAD"
@@ -4038,7 +4044,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.5,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -4052,7 +4058,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -4081,6 +4088,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 2,
+"null": 0,
 "ok": 2,
 "bad": [],
 "n_bad": 0,
@@ -6263,7 +6271,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -6272,13 +6280,15 @@
 "functions": [
 "DAC_SelfTest"
 ],
-"lines": 6236,
+"lines": 5693,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -7317,7 +7327,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.3,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -7326,12 +7336,14 @@
 "functions": [
 "powerwindow_init_PSG_BackL"
 ],
-"lines": 1390,
+"lines": 254,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/app/powerwindow/powerwindow.c"
+"tacle-bench/bench/app/powerwindow/powerwindow.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_DRV.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_PSG_BackL.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -7365,6 +7377,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 14,
+"null": 0,
 "ok": 6,
 "bad": [
 "call 1 memory0+c280(1 bytes) 0 not 5c000000 BAD",
@@ -7374,7 +7387,7 @@
 ],
 "n_bad": 8,
 "open": [],
-"cycles": 70,
+"cycles": 14,
 "starts": 14,
 "output_ok": null
 },
@@ -8427,7 +8440,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -8436,13 +8449,15 @@
 "functions": [
 "ros_th5_main"
 ],
-"lines": 1981,
+"lines": 1515,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/rosace/thread5/ros_th5.c",
-"tacle-bench/bench/parallel/rosace/thread5/io.c"
+"tacle-bench/bench/parallel/rosace/thread5/io.c",
+"tacle-bench/bench/parallel/rosace/thread5/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread5/common.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -8474,6 +8489,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+78(11 bytes) 0 not 753000000000 BAD"
@@ -8513,7 +8529,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 8.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -8528,7 +8544,8 @@
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -9677,7 +9694,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -9686,12 +9703,13 @@
 "functions": [
 "ROSACE_update_altitude_command"
 ],
-"lines": 788,
+"lines": 254,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/rosace/thread1/io.c"
+"tacle-bench/bench/parallel/rosace/thread1/io.c",
+"tacle-bench/bench/parallel/rosace/thread1/assemblage_includes.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -9720,13 +9738,14 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+6d0(2 bytes) 40c3880000000000 not 40c57c0000000000 BAD"
 ],
 "n_bad": 1,
 "open": [],
-"cycles": 2,
+"cycles": 1,
 "starts": 1,
 "output_ok": null
 },
@@ -10070,7 +10089,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -10080,7 +10099,7 @@
 "powerwindow_PW_Control_PSG_BackR_main",
 "powerwindow_debounce_main"
 ],
-"lines": 13815,
+"lines": 13193,
 "try": "plain"
 }
 ],
@@ -10088,7 +10107,8 @@
 "tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_PSG_BackR.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_controlexclusion.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_debounce.c",
-"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c"
+"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_const_params.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -10119,6 +10139,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 14,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+c2a0(7 bytes) 0 not 1 BAD",
@@ -10128,7 +10149,7 @@
 ],
 "n_bad": 14,
 "open": [],
-"cycles": 581,
+"cycles": 577,
 "starts": 14,
 "output_ok": null
 },
@@ -10298,7 +10319,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 9.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -10316,7 +10337,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -10366,6 +10388,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 16,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+118(6 bytes) d40000000026 not a60000000026 BAD",
@@ -10976,7 +10999,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -10985,13 +11008,15 @@
 "functions": [
 "ros_th4_run_rosace"
 ],
-"lines": 2287,
+"lines": 2119,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/rosace/thread4/ros_th4.c",
-"tacle-bench/bench/parallel/rosace/thread4/io.c"
+"tacle-bench/bench/parallel/rosace/thread4/io.c",
+"tacle-bench/bench/parallel/rosace/thread4/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread4/common.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -11022,9 +11047,10 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 result 5ff2 not 0 memory0+48(63 bytes) 100000000 not 100007530 BAD"
+"call 1 result 5c98 not 0 memory0+48(63 bytes) 100000000 not 100007530 BAD"
 ],
 "n_bad": 1,
 "open": [],
@@ -11945,7 +11971,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.6,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -11954,7 +11980,7 @@
 "functions": [
 "ExecuteChannelTest"
 ],
-"lines": 4933,
+"lines": 4554,
 "try": "plain"
 }
 ],
@@ -11962,7 +11988,9 @@
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -11999,6 +12027,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 9,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+19228(1 bytes) ffffab0ecd17 not ffffff0ecd17 BAD",
@@ -12044,7 +12073,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.7,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -12053,7 +12082,7 @@
 "functions": [
 "TC_InterruptService"
 ],
-"lines": 3097,
+"lines": 2904,
 "try": "plain"
 }
 ],
@@ -12061,7 +12090,9 @@
 "tacle-bench/bench/parallel/DEBIE/code/tc_hand.c",
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -12106,6 +12137,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 13,
+"null": 0,
 "ok": 2,
 "bad": [
 "call 1 memory0+660(1 bytes) e100 not e101 BAD",
@@ -12154,7 +12186,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 10.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -12171,7 +12203,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/kernel/fft/fft.c"
+"tacle-bench/bench/kernel/fft/fft.c",
+"tacle-bench/bench/kernel/fft/fft_input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -12201,6 +12234,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+3028(6656 bytes) 0 not f8d BAD"
@@ -12307,7 +12341,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 8.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -12316,12 +12350,13 @@
 "functions": [
 "GetMode"
 ],
-"lines": 1865,
+"lines": 281,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -12350,6 +12385,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 10,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 result 0 not 1 BAD",
@@ -12359,7 +12395,7 @@
 ],
 "n_bad": 10,
 "open": [],
-"cycles": 20,
+"cycles": 10,
 "starts": 10,
 "output_ok": true
 },
@@ -14454,7 +14490,7 @@
 "bambu": {
 "tries": [
 {
-"s": 62.2,
+"s": 50.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -14479,31 +14515,33 @@
 "float_adde8m23b_127nih",
 "float_divSRT4e11m52b_1023nih",
 "float_divSRT4e8m23b_127nih",
+"float_gte8m23b_127nih",
 "float_mule11m52b_1023nih",
 "float_mule8m23b_127nih",
 "float_sube11m52b_1023nih",
 "float_sube8m23b_127nih",
-"fsin_or_cos",
-"fsin_or_cos0",
+"float_to_int32e8m23b_127nih",
 "get_task_set",
 "h_c0_fun",
 "h_filter_100446_fun",
-"ieee754_powf",
-"ieee754_sqrtf",
+"ieee754_rem_pio2f",
+"int32_to_floate8m23b_127nih",
 "internal_atanf",
 "internal_cosf",
+"internal_floorf",
 "internal_powf",
 "internal_sinf",
-"internal_sqrtf",
-"q_filter_100455_fun"
+"q_filter_100455_fun",
+"scalbnf"
 ],
-"lines": 125490,
+"lines": 178369,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/rosace/thread1/assemblage.c",
-"tacle-bench/bench/parallel/rosace/thread1/assemblage_includes.c"
+"tacle-bench/bench/parallel/rosace/thread1/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread1/math_all.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -14542,7 +14580,7 @@
 "null": 0,
 "ok": 0,
 "bad": [
-"call 1 memory0+1078(6 bytes) 4c000 not 627ee9c300f0 BAD"
+"call 1 memory0+1078(6 bytes) 4c00 not 56f5a84230f0 BAD"
 ],
 "n_bad": 1,
 "open": [],
@@ -14557,7 +14595,7 @@
 "null": 0,
 "ok": 0,
 "bad": [
-"call 1 memory0+1078(6 bytes) 7d86c9385090 not 5814098080f0 BAD"
+"call 1 memory0+1078(6 bytes) 728454098070 not 6335cad7a0f0 BAD"
 ],
 "n_bad": 1,
 "open": []
@@ -14580,7 +14618,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 8.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -14594,7 +14632,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/app/powerwindow/powerwindow.c"
+"tacle-bench/bench/app/powerwindow/powerwindow.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_inputs.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -14626,6 +14665,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+b110(2920 bytes) 0 not 1000000000000 BAD"
@@ -14816,7 +14856,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.6,
+"s": 8.6,
 "rc": 1,
 "verdict": "refused",
 "cls": "recursion",
@@ -14824,7 +14864,7 @@
 "try": "plain"
 },
 {
-"s": 8.8,
+"s": 7.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -14834,13 +14874,14 @@
 "anagram_BuildMask",
 "anagram_main"
 ],
-"lines": 6589,
+"lines": 7548,
 "try": "slice"
 }
 ],
 "files": [
 "tacle-bench/bench/sequential/anagram/anagram.c",
-"tacle-bench/bench/sequential/anagram/anagram_stdlib.c"
+"tacle-bench/bench/sequential/anagram/anagram_stdlib.c",
+"tacle-bench/bench/sequential/anagram/anagram_input.c"
 ],
 "verdict": "accepted",
 "how": "slice"
@@ -14872,13 +14913,14 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 memory0+4780(1992 bytes) 0 not 5a31d55b8ca4 BAD"
+"call 1 memory0+4780(1990 bytes) 0 not 5ed4aa933ca4 BAD"
 ],
 "n_bad": 1,
 "open": [],
-"cycles": 1414,
+"cycles": 1491,
 "starts": 1,
 "output_ok": null
 },
@@ -14978,7 +15020,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -14987,12 +15029,13 @@
 "functions": [
 "dijkstra_main"
 ],
-"lines": 11158,
+"lines": 10638,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/sequential/dijkstra/dijkstra.c"
+"tacle-bench/bench/sequential/dijkstra/dijkstra.c",
+"tacle-bench/bench/sequential/dijkstra/input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -15025,13 +15068,14 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+10(8320 bytes) 0 not 19 BAD"
 ],
 "n_bad": 1,
 "open": [],
-"cycles": 1216183,
+"cycles": 9839144,
 "starts": 1,
 "output_ok": null
 },
@@ -15755,7 +15799,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.8,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -15764,13 +15808,14 @@
 "functions": [
 "quicksort_init"
 ],
-"lines": 3332,
+"lines": 41930,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/kernel/quicksort/quicksort.c",
-"tacle-bench/bench/kernel/quicksort/quicksortlibm.c"
+"tacle-bench/bench/kernel/quicksort/quicksortlibm.c",
+"tacle-bench/bench/kernel/quicksort/input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -15800,26 +15845,27 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+4460(19754 bytes) 0 not 7472754b BAD"
 ],
 "n_bad": 1,
 "open": [],
-"cycles": 9407,
+"cycles": 15323,
 "starts": 1,
 "output_ok": null
 },
 "model_run": {
-"rc": -11,
+"rc": 0,
 "calls": 1,
 "null": 0,
 "ok": 0,
-"bad": [],
-"n_bad": 0,
-"open": [
-"call 1"
-]
+"bad": [
+"call 1 memory0+4460(19754 bytes) 0 not 7472754b BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -17064,7 +17110,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 7.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -17078,7 +17124,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/sequential/h264_dec/h264_dec.c"
+"tacle-bench/bench/sequential/h264_dec/h264_dec.c",
+"tacle-bench/bench/sequential/h264_dec/h264_decinput.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -17110,6 +17157,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+6018(9 bytes) 0 not 100000001 BAD"
@@ -17152,7 +17200,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.6,
+"s": 8.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -17173,7 +17221,9 @@
 "tacle-bench/bench/parallel/DEBIE/code/class.c",
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
 "tacle-bench/bench/parallel/DEBIE/code/telem.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/classtab.c",
+"tacle-bench/bench/parallel/DEBIE/code/tc_hand.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -17222,6 +17272,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 17,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+198(54 bytes) 100000000 not 0 BAD",
@@ -18763,7 +18814,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 7.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -18777,7 +18828,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -18806,6 +18858,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 11,
+"null": 0,
 "ok": 1,
 "bad": [
 "call 1 memory0+668(1 bytes) ff180000 not 20ff180000 BAD",
@@ -18926,7 +18979,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 7.9,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -18934,7 +18987,7 @@
 "try": "plain"
 },
 {
-"s": 10.3,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -18956,7 +19009,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
 "tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c",
-"tacle-bench/bench/parallel/DEBIE/code/class.c"
+"tacle-bench/bench/parallel/DEBIE/code/class.c",
+"tacle-bench/bench/parallel/DEBIE/code/classtab.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -19220,7 +19274,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 7.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -19229,12 +19283,13 @@
 "functions": [
 "lift_check_level"
 ],
-"lines": 2002,
+"lines": 246,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/app/lift/liftlibcontrol.c"
+"tacle-bench/bench/app/lift/liftlibcontrol.c",
+"tacle-bench/bench/app/lift/liftlibio.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -19268,6 +19323,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 14,
+"null": 0,
 "ok": 12,
 "bad": [
 "call 256 memory0+88(1 bytes) 100000000 not 0 BAD",
@@ -19275,7 +19331,7 @@
 ],
 "n_bad": 2,
 "open": [],
-"cycles": 224,
+"cycles": 14,
 "starts": 14,
 "output_ok": null
 },
@@ -19395,7 +19451,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.3,
+"s": 8.1,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -19403,7 +19459,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 9.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -19412,7 +19468,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3097,
+"lines": 2904,
 "try": "wrapper"
 }
 ],
@@ -19420,7 +19476,9 @@
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/tc_hand.c",
 "tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -21300,7 +21358,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 8.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -21314,7 +21372,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -21438,22 +21497,22 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 8.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
 "sim_only": [],
 "sim_ops": [],
 "functions": [
-"cjpeg_wrbmp_main",
-"cjpeg_wrbmp_write_colormap"
+"cjpeg_wrbmp_main"
 ],
-"lines": 7593,
+"lines": 1774,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/sequential/cjpeg_wrbmp/cjpeg_wrbmp.c"
+"tacle-bench/bench/sequential/cjpeg_wrbmp/cjpeg_wrbmp.c",
+"tacle-bench/bench/sequential/cjpeg_wrbmp/input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -21486,13 +21545,14 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 memory0+30(1540 bytes) 0 not 698f4c002c2a2c BAD"
+"call 1 memory0+30(1541 bytes) 0 not 698f4c002c2a2c BAD"
 ],
 "n_bad": 1,
 "open": [],
-"cycles": 3091,
+"cycles": 3075,
 "starts": 1,
 "output_ok": null
 },
@@ -21828,7 +21888,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 9.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -21842,7 +21902,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -21871,6 +21932,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 11,
+"null": 0,
 "ok": 10,
 "bad": [
 "call 32 memory0+668(1 bytes) 20ff180000 not ff180000 BAD"
@@ -21967,7 +22029,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.2,
+"s": 9.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -21983,7 +22045,9 @@
 "files": [
 "tacle-bench/bench/parallel/rosace/thread3/ros_th3.c",
 "tacle-bench/bench/parallel/rosace/thread3/common.c",
-"tacle-bench/bench/parallel/rosace/thread3/assemblage.c"
+"tacle-bench/bench/parallel/rosace/thread3/assemblage.c",
+"tacle-bench/bench/parallel/rosace/thread3/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread3/math_all.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -22015,9 +22079,10 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 memory0+1078(10 bytes) 0 not 637bdf1970f0 BAD"
+"call 1 memory0+1078(9 bytes) 0 not 63985a1700f0 BAD"
 ],
 "n_bad": 1,
 "open": [],
@@ -22031,7 +22096,7 @@
 "null": 0,
 "ok": 0,
 "bad": [
-"call 1 memory0+1078(10 bytes) 0 not 621031d6a0f0 BAD"
+"call 1 memory0+1078(10 bytes) 0 not 650ac4f720f0 BAD"
 ],
 "n_bad": 1,
 "open": []
@@ -22112,7 +22177,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 9.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -22121,13 +22186,15 @@
 "functions": [
 "ros_th2_main"
 ],
-"lines": 2723,
+"lines": 2257,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/rosace/thread2/ros_th2.c",
-"tacle-bench/bench/parallel/rosace/thread2/io.c"
+"tacle-bench/bench/parallel/rosace/thread2/io.c",
+"tacle-bench/bench/parallel/rosace/thread2/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread2/common.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -22159,6 +22226,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+10(421 bytes) 3f88987f53b85af0 not bfcee86a98e0ab0d BAD"
@@ -23669,7 +23737,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.7,
+"s": 9.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -23687,7 +23755,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -23754,6 +23823,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 20,
+"null": 0,
 "ok": 20,
 "bad": [],
 "n_bad": 0,
@@ -23780,7 +23850,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -23794,7 +23864,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c"
+"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_const_params.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -23822,27 +23893,13 @@
 "rc": 0,
 "calls": 16,
 "null": 0,
-"ok": 0,
-"bad": [
-"call 1 memory0+c1a8(1 bytes) 100 not 10100 BAD",
-"call 2 memory0+c380(1 bytes) 15c not 1015c BAD",
-"call 3 memory0+c250(1 bytes) 15c not 1015c BAD",
-"call 4 memory0+c2e8(1 bytes) 15c not 1015c BAD"
-],
-"n_bad": 16,
+"ok": 16,
+"bad": [],
+"n_bad": 0,
 "open": [],
 "cycles": 375,
 "starts": 16,
 "output_ok": null
-},
-"model_run": {
-"rc": 0,
-"calls": 16,
-"null": 0,
-"ok": 16,
-"bad": [],
-"n_bad": 0,
-"open": []
 }
 },
 {
@@ -27554,7 +27611,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.7,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -27563,12 +27620,13 @@
 "functions": [
 "GetQualityTerm"
 ],
-"lines": 5769,
+"lines": 274,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/class.c"
+"tacle-bench/bench/parallel/DEBIE/code/class.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -27597,6 +27655,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 18,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 result 0 not 3f800000 BAD",
@@ -27606,7 +27665,7 @@
 ],
 "n_bad": 18,
 "open": [],
-"cycles": 432,
+"cycles": 18,
 "starts": 18,
 "output_ok": true
 },
@@ -28445,7 +28504,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.7,
+"s": 8.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -28459,7 +28518,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -28492,6 +28552,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 9,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+3d8(1 bytes) 584d860000010100 not 584d860000010101 BAD",
@@ -29360,7 +29421,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.8,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -29369,12 +29430,13 @@
 "functions": [
 "pm_init_pattern"
 ],
-"lines": 3728,
+"lines": 3755,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/kernel/pm/pm.c"
+"tacle-bench/bench/kernel/pm/pm.c",
+"tacle-bench/bench/kernel/pm/pm_input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -29404,11 +29466,11 @@
 "null": 0,
 "ok": 0,
 "bad": [
-"call 1 memory0+7aa0(372 bytes) 4000 not 58b61fb75c10 BAD"
+"call 1 memory0+7aa0(372 bytes) c000 not 59fb13cc8c10 BAD"
 ],
 "n_bad": 1,
 "open": [],
-"cycles": 188,
+"cycles": 248,
 "starts": 1,
 "output_ok": null
 },
@@ -29418,7 +29480,7 @@
 "null": 0,
 "ok": 0,
 "bad": [
-"call 1 memory0+7aa0(372 bytes) 73ab1b69b730 not 61f316156c10 BAD"
+"call 1 memory0+7aa0(372 bytes) 76e3b516cc70 not 626d54181c10 BAD"
 ],
 "n_bad": 1,
 "open": []
@@ -29536,7 +29598,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.3,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -29545,12 +29607,13 @@
 "functions": [
 "powerwindow_init_DRV"
 ],
-"lines": 1265,
+"lines": 254,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/app/powerwindow/powerwindow.c"
+"tacle-bench/bench/app/powerwindow/powerwindow.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_DRV.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -29587,6 +29650,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 14,
+"null": 0,
 "ok": 6,
 "bad": [
 "call 2 memory0+c1d8(1 bytes) 0 not 1 BAD",
@@ -29596,7 +29660,7 @@
 ],
 "n_bad": 8,
 "open": [],
-"cycles": 84,
+"cycles": 14,
 "starts": 14,
 "output_ok": null
 },
@@ -29840,7 +29904,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.6,
+"s": 11.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -29848,21 +29912,18 @@
 "sim_ops": [],
 "functions": [
 "CalculateQualityNumber",
-"float64_to_float32_ieee",
 "float_adde11m52b_1023nih",
-"float_adde8m23b_127nih",
-"float_gte8m23b_127nih",
-"float_mule11m52b_1023nih",
-"int32_to_floate11m52b_1023nih"
+"float_mule11m52b_1023nih"
 ],
-"lines": 17932,
+"lines": 8685,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/class.c",
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -29901,7 +29962,7 @@
 ],
 "n_bad": 16,
 "open": [],
-"cycles": 2865,
+"cycles": 320,
 "starts": 16,
 "output_ok": true,
 "low": true
@@ -31251,14 +31312,15 @@
 "float_to_int32e8m23b_127nih",
 "int32_to_floate8m23b_127nih"
 ],
-"lines": 58937,
+"lines": 59280,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/sequential/audiobeam/audiobeam.c",
 "tacle-bench/bench/sequential/audiobeam/audiobeamlibm.c",
-"tacle-bench/bench/sequential/audiobeam/audiobeamlibmalloc.c"
+"tacle-bench/bench/sequential/audiobeam/audiobeamlibmalloc.c",
+"tacle-bench/bench/sequential/audiobeam/audiobeaminput.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -31293,11 +31355,11 @@
 "null": 0,
 "ok": 0,
 "bad": [
-"call 1 memory0+5b08(2438 bytes) 0 not 1680 BAD"
+"call 1 memory0+5b08(60 bytes) 0 not 1680 BAD"
 ],
 "n_bad": 1,
 "open": [],
-"cycles": 244216,
+"cycles": 233464,
 "starts": 1,
 "output_ok": null
 },
@@ -31307,7 +31369,7 @@
 "null": 0,
 "ok": 0,
 "bad": [
-"call 1 memory0+5b08(2438 bytes) 0 not 1680 BAD"
+"call 1 memory0+5b08(60 bytes) 0 not 1680 BAD"
 ],
 "n_bad": 1,
 "open": []
@@ -32917,7 +32979,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.0,
+"s": 9.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -32926,13 +32988,14 @@
 "functions": [
 "Switch_SU_On"
 ],
-"lines": 3035,
+"lines": 3029,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -32963,6 +33026,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 8,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+120(3 bytes) f00000009 not 1f00000009 BAD",
@@ -32972,7 +33036,7 @@
 ],
 "n_bad": 8,
 "open": [],
-"cycles": 48,
+"cycles": 40,
 "starts": 8,
 "output_ok": true
 },
@@ -34751,7 +34815,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.8,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -34760,13 +34824,15 @@
 "functions": [
 "ros_th4_main"
 ],
-"lines": 1981,
+"lines": 1515,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/rosace/thread4/ros_th4.c",
-"tacle-bench/bench/parallel/rosace/thread4/io.c"
+"tacle-bench/bench/parallel/rosace/thread4/io.c",
+"tacle-bench/bench/parallel/rosace/thread4/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread4/common.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -34798,6 +34864,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+48(67 bytes) 100000000 not 100007530 BAD"
@@ -35256,23 +35323,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.8,
-"rc": 1,
-"verdict": "refused",
-"cls": "internal error",
-"why": "elts_size=8 vec_size=0 (elts_size && vec_size)",
-"try": "plain"
-},
-{
 "s": 9.2,
-"rc": 1,
-"verdict": "refused",
-"cls": "internal error",
-"why": "elts_size=8 vec_size=0 (elts_size && vec_size)",
-"try": "slice"
-},
-{
-"s": 9.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -35281,16 +35332,17 @@
 "functions": [
 "rijndael_enc_init"
 ],
-"lines": 2587,
-"try": "slice+O1"
+"lines": 3790,
+"try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/sequential/rijndael_enc/rijndael_enc.c",
-"tacle-bench/bench/sequential/rijndael_enc/rijndael_enc_libc.c"
+"tacle-bench/bench/sequential/rijndael_enc/rijndael_enc_libc.c",
+"tacle-bench/bench/sequential/rijndael_enc/input_small.c"
 ],
 "verdict": "accepted",
-"how": "slice+O1"
+"how": "plain"
 },
 "meaning": {
 "globals": [
@@ -35317,19 +35369,29 @@
 "cycles": 345640
 },
 "bambu_run": {
-"rc": 1,
+"rc": 0,
 "calls": 1,
 "null": 0,
 "ok": 0,
-"bad": [],
-"n_bad": 0,
-"open": [
-"call 1"
+"bad": [
+"call 1 memory0+7ad8(41 bytes) 0 not efcdab9078563412 BAD"
 ],
-"cycles": 0,
-"starts": 0,
-"output_ok": null,
-"log": "_node_FU: 4\n     - ui_not_node_FU: 1\n     - ui_or_node_FU: 1\n     - ui_select_node_FU: 1\n     - ui_shl_node_FU: 7\n     - ui_shr_node_FU: 8\n     - ui_xor_node_FU: 2\nerror -> Returned error code!\n\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nERROR: MDPI driver: Abrupt exception: Segmentation fault\nERROR: Sim: Exeception occurred on the host: ABORT\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nERROR: producer failed (1); log: /tmp/claude-1000/s/842085170172/scratchpad/unch/w/tmp/rbcf0c8f2b9e1e617/out/HLS_output/simulation/verilator_backend/simulation.log"
+"n_bad": 1,
+"open": [],
+"cycles": 62933,
+"starts": 1,
+"output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+7ad8(41 bytes) 0 not efcdab9078563412 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -35349,7 +35411,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 8.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -35358,13 +35420,15 @@
 "functions": [
 "HandleHitTrigger"
 ],
-"lines": 4791,
+"lines": 3457,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -35421,6 +35485,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 17,
+"null": 0,
 "ok": 1,
 "bad": [
 "call 1 memory0+3d8(2 bytes) 584d860000010101 not 584d860000010100 BAD",
@@ -36470,7 +36535,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.8,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -36479,12 +36544,13 @@
 "functions": [
 "SignalMemoryErrors"
 ],
-"lines": 2100,
+"lines": 806,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/hw_if.c"
+"tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -38607,7 +38673,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -38621,7 +38687,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/app/lift/liftlibio.c"
+"tacle-bench/bench/app/lift/liftlibio.c",
+"tacle-bench/bench/app/lift/lift.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -39668,7 +39735,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.1,
+"s": 9.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -39683,7 +39750,8 @@
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -39918,7 +39986,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.2,
+"s": 8.3,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -39926,7 +39994,7 @@
 "try": "plain"
 },
 {
-"s": 10.5,
+"s": 10.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -39936,13 +40004,15 @@
 "HandleHitTrigger",
 "unchanged_top"
 ],
-"lines": 17973,
+"lines": 16249,
 "try": "wrapper"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
-"tacle-bench/bench/parallel/DEBIE/code/measure.c"
+"tacle-bench/bench/parallel/DEBIE/code/measure.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -40209,7 +40279,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.2,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -40218,12 +40288,14 @@
 "functions": [
 "powerwindow_init_PSG_BackR"
 ],
-"lines": 1390,
+"lines": 254,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/app/powerwindow/powerwindow.c"
+"tacle-bench/bench/app/powerwindow/powerwindow.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_DRV.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_PSG_BackR.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -40941,7 +41013,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.0,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -40950,12 +41022,13 @@
 "functions": [
 "SetMode"
 ],
-"lines": 2113,
+"lines": 254,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -40999,7 +41072,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 9.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -41009,7 +41082,7 @@
 "powerwindow_PW_Control_PSG_BackL_main",
 "powerwindow_debounce_main"
 ],
-"lines": 13815,
+"lines": 13193,
 "try": "plain"
 }
 ],
@@ -41017,7 +41090,8 @@
 "tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_PSG_BackL.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_controlexclusion.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_debounce.c",
-"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c"
+"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_const_params.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -42276,7 +42350,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 8.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -42291,7 +42365,9 @@
 ],
 "files": [
 "tacle-bench/bench/parallel/rosace/thread1/common.c",
-"tacle-bench/bench/parallel/rosace/thread1/assemblage.c"
+"tacle-bench/bench/parallel/rosace/thread1/assemblage.c",
+"tacle-bench/bench/parallel/rosace/thread1/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread1/math_all.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -43518,7 +43594,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.7,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -43527,14 +43603,16 @@
 "functions": [
 "ros_th1_main"
 ],
-"lines": 5670,
+"lines": 5502,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/rosace/thread1/ros_th1.c",
 "tacle-bench/bench/parallel/rosace/thread1/io.c",
-"tacle-bench/bench/parallel/rosace/thread1/common.c"
+"tacle-bench/bench/parallel/rosace/thread1/common.c",
+"tacle-bench/bench/parallel/rosace/thread1/assemblage.c",
+"tacle-bench/bench/parallel/rosace/thread1/assemblage_includes.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -45771,13 +45849,14 @@
 "float_to_int32e8m23b_127nih",
 "int32_to_floate8m23b_127nih"
 ],
-"lines": 21743,
+"lines": 22107,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/sequential/audiobeam/audiobeam.c",
-"tacle-bench/bench/sequential/audiobeam/audiobeamlibm.c"
+"tacle-bench/bench/sequential/audiobeam/audiobeamlibm.c",
+"tacle-bench/bench/sequential/audiobeam/audiobeaminput.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -46375,7 +46454,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 8.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -46384,13 +46463,15 @@
 "functions": [
 "ros_th3_main"
 ],
-"lines": 1981,
+"lines": 1515,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/rosace/thread3/ros_th3.c",
-"tacle-bench/bench/parallel/rosace/thread3/io.c"
+"tacle-bench/bench/parallel/rosace/thread3/io.c",
+"tacle-bench/bench/parallel/rosace/thread3/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread3/common.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -46437,7 +46518,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -46454,7 +46535,11 @@
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/tc_hand.c",
-"tacle-bench/bench/parallel/DEBIE/code/measure.c"
+"tacle-bench/bench/parallel/DEBIE/code/measure.c",
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/classtab.c",
+"tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -46558,7 +46643,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 8.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -46566,7 +46651,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 9.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -46575,13 +46660,15 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 5259,
+"lines": 3925,
 "try": "wrapper"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
-"tacle-bench/bench/parallel/DEBIE/code/measure.c"
+"tacle-bench/bench/parallel/DEBIE/code/measure.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -47308,7 +47395,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.6,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -47322,7 +47409,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -47501,7 +47589,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/app/powerwindow/powerwindow.c"
+"tacle-bench/bench/app/powerwindow/powerwindow.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_inputs.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -48153,7 +48242,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -48162,12 +48251,13 @@
 "functions": [
 "Set_TC_Error"
 ],
-"lines": 1907,
+"lines": 246,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/tc_hand.c"
+"tacle-bench/bench/parallel/DEBIE/code/tc_hand.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -48213,7 +48303,7 @@
 "bambu": {
 "tries": [
 {
-"s": 12.5,
+"s": 12.1,
 "rc": 1,
 "verdict": "refused",
 "cls": "internal error",
@@ -48221,15 +48311,15 @@
 "try": "plain"
 },
 {
-"s": 13.3,
+"s": 11.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "internal error",
-"why": "elements not yet supported: gep_nodegep_node @427992 struct_ty_node* addr_node @427991 struct_ty_node* @telemetry_data, i64 47i64 0",
+"why": "elements not yet supported: gep_nodegep_node @427991 struct_ty_node* addr_node @427992 struct_ty_node* @telemetry_data, i64 47i64 0",
 "try": "slice"
 },
 {
-"s": 13.7,
+"s": 12.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -48244,14 +48334,17 @@
 "float_mule11m52b_1023nih",
 "int32_to_floate11m52b_1023nih"
 ],
-"lines": 27146,
+"lines": 26817,
 "try": "slice+O1"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/class.c",
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c",
+"tacle-bench/bench/parallel/DEBIE/code/classtab.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "slice+O1"
@@ -49316,7 +49409,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 29.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -49325,13 +49418,14 @@
 "functions": [
 "anagram_init"
 ],
-"lines": 6237,
+"lines": 256086,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/sequential/anagram/anagram.c",
-"tacle-bench/bench/sequential/anagram/anagram_stdlib.c"
+"tacle-bench/bench/sequential/anagram/anagram_stdlib.c",
+"tacle-bench/bench/sequential/anagram/anagram_input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -50815,23 +50909,23 @@
 "bambu": {
 "tries": [
 {
-"s": 11.4,
+"s": 9.1,
 "rc": 1,
 "verdict": "refused",
 "cls": "internal error",
-"why": "Something unexpected happened: 428408 | gep_node",
+"why": "Something unexpected happened: 428416 | gep_node",
 "try": "plain"
 },
 {
-"s": 10.9,
+"s": 8.9,
 "rc": 1,
 "verdict": "refused",
 "cls": "internal error",
-"why": "Something unexpected happened: 428663 | gep_node",
+"why": "Something unexpected happened: 428416 | gep_node",
 "try": "slice"
 },
 {
-"s": 11.9,
+"s": 9.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -50852,7 +50946,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "slice+O1"
@@ -51091,7 +51186,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 8.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -51105,7 +51200,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/app/powerwindow/powerwindow.c"
+"tacle-bench/bench/app/powerwindow/powerwindow.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_inputs.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -51389,7 +51485,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -51398,12 +51494,13 @@
 "functions": [
 "susan_init"
 ],
-"lines": 814,
+"lines": 3011,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/sequential/susan/susan.c"
+"tacle-bench/bench/sequential/susan/susan.c",
+"tacle-bench/bench/sequential/susan/input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -52261,7 +52358,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 9.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -52270,12 +52367,13 @@
 "functions": [
 "dijkstra_find"
 ],
-"lines": 8787,
+"lines": 8590,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/sequential/dijkstra/dijkstra.c"
+"tacle-bench/bench/sequential/dijkstra/dijkstra.c",
+"tacle-bench/bench/sequential/dijkstra/input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -52694,7 +52792,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -52703,12 +52801,13 @@
 "functions": [
 "Start_Conversion"
 ],
-"lines": 1579,
+"lines": 1358,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -53595,7 +53694,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.3,
+"s": 9.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -53613,7 +53712,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -54121,7 +54221,7 @@
 "bambu": {
 "tries": [
 {
-"s": 26.3,
+"s": 25.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -54142,14 +54242,15 @@
 "int32_to_floate8m23b_127nih",
 "int64_to_floate8m23b_127nih"
 ],
-"lines": 72228,
+"lines": 72336,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/sequential/audiobeam/audiobeam.c",
 "tacle-bench/bench/sequential/audiobeam/audiobeamlibmalloc.c",
-"tacle-bench/bench/sequential/audiobeam/audiobeamlibm.c"
+"tacle-bench/bench/sequential/audiobeam/audiobeamlibm.c",
+"tacle-bench/bench/sequential/audiobeam/audiobeaminput.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -54461,7 +54562,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -54471,7 +54572,7 @@
 "powerwindow_DRV_main",
 "powerwindow_debounce_main"
 ],
-"lines": 15825,
+"lines": 15128,
 "try": "plain"
 }
 ],
@@ -54479,7 +54580,8 @@
 "tacle-bench/bench/app/powerwindow/powerwindow.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_DRV.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_debounce.c",
-"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c"
+"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_const_params.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -55903,7 +56005,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.4,
+"s": 9.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -55924,7 +56026,9 @@
 "tacle-bench/bench/parallel/DEBIE/code/class.c",
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
 "tacle-bench/bench/parallel/DEBIE/code/telem.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/classtab.c",
+"tacle-bench/bench/parallel/DEBIE/code/tc_hand.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -56474,7 +56578,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -56482,7 +56586,7 @@
 "try": "plain"
 },
 {
-"s": 8.5,
+"s": 7.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -56496,7 +56600,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/rosace/thread3/ros_th3.c"
+"tacle-bench/bench/parallel/rosace/thread3/ros_th3.c",
+"tacle-bench/bench/parallel/rosace/thread3/common.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -57317,7 +57422,7 @@
 "bambu": {
 "tries": [
 {
-"s": 24.0,
+"s": 22.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -57333,14 +57438,15 @@
 "pm_main",
 "uint32_to_floate8m23b_127nih"
 ],
-"lines": 72599,
+"lines": 72626,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/kernel/pm/pm.c",
 "tacle-bench/bench/kernel/pm/pm_libm.c",
-"tacle-bench/bench/kernel/pm/pm_stdlib.c"
+"tacle-bench/bench/kernel/pm/pm_stdlib.c",
+"tacle-bench/bench/kernel/pm/pm_input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -57853,7 +57959,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -57862,13 +57968,15 @@
 "functions": [
 "MeasureVoltage"
 ],
-"lines": 5659,
+"lines": 1909,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -58462,7 +58570,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.4,
+"s": 7.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -58476,7 +58584,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/kernel/fft/fft.c"
+"tacle-bench/bench/kernel/fft/fft.c",
+"tacle-bench/bench/kernel/fft/fft_input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -58792,7 +58901,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 9.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -58801,12 +58910,13 @@
 "functions": [
 "cjpeg_wrbmp_write_colormap"
 ],
-"lines": 4900,
+"lines": 3551,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/sequential/cjpeg_wrbmp/cjpeg_wrbmp.c"
+"tacle-bench/bench/sequential/cjpeg_wrbmp/cjpeg_wrbmp.c",
+"tacle-bench/bench/sequential/cjpeg_wrbmp/input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -59864,23 +59974,23 @@
 "bambu": {
 "tries": [
 {
-"s": 10.5,
+"s": 11.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "internal error",
-"why": "Something unexpected happened: 428554 | gep_node",
+"why": "Something unexpected happened: 428562 | gep_node",
 "try": "plain"
 },
 {
-"s": 10.0,
+"s": 10.6,
 "rc": 1,
 "verdict": "refused",
 "cls": "internal error",
-"why": "Something unexpected happened: 428554 | gep_node",
+"why": "Something unexpected happened: 428562 | gep_node",
 "try": "slice"
 },
 {
-"s": 10.7,
+"s": 11.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -59902,7 +60012,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "slice+O1"
@@ -60045,7 +60156,7 @@
 "bambu": {
 "tries": [
 {
-"s": 12.0,
+"s": 13.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -60061,7 +60172,8 @@
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -61094,7 +61206,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 9.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -61103,12 +61215,13 @@
 "functions": [
 "lift_wait_for_motor_start"
 ],
-"lines": 1010,
+"lines": 806,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/app/lift/liftlibcontrol.c"
+"tacle-bench/bench/app/lift/liftlibcontrol.c",
+"tacle-bench/bench/app/lift/liftlibio.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -61814,7 +61927,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 9.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -61823,12 +61936,13 @@
 "functions": [
 "Clear_RTX_Errors"
 ],
-"lines": 2139,
+"lines": 246,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -62600,7 +62714,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 9.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -62609,13 +62723,14 @@
 "functions": [
 "lift_ctrl_init"
 ],
-"lines": 759,
+"lines": 246,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/app/lift/liftlibcontrol.c",
-"tacle-bench/bench/app/lift/liftlibio.c"
+"tacle-bench/bench/app/lift/liftlibio.c",
+"tacle-bench/bench/app/lift/lift.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -62673,24 +62788,33 @@
 "bambu": {
 "tries": [
 {
-"s": 8.5,
+"s": 10.5,
+"rc": 1,
+"verdict": "refused",
+"cls": "static function",
+"why": "external-symbols.txt",
+"try": "plain"
+},
+{
+"s": 10.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
 "sim_only": [],
 "sim_ops": [],
 "functions": [
-"Check_No_Errors"
+"unchanged_top"
 ],
-"lines": 2601,
-"try": "plain"
+"lines": 804,
+"try": "wrapper"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
-"how": "plain"
+"how": "wrapper"
 },
 "meaning": {
 "globals": [
@@ -62850,7 +62974,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.8,
+"s": 11.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -62868,7 +62992,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -62935,7 +63060,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.7,
+"s": 10.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -62944,12 +63069,13 @@
 "functions": [
 "WriteMemory"
 ],
-"lines": 2990,
+"lines": 1298,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/tc_hand.c"
+"tacle-bench/bench/parallel/DEBIE/code/tc_hand.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -63358,7 +63484,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 10.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -63368,7 +63494,7 @@
 "powerwindow_PSG_Front_main",
 "powerwindow_debounce_main"
 ],
-"lines": 13815,
+"lines": 13193,
 "try": "plain"
 }
 ],
@@ -63377,7 +63503,8 @@
 "tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_PSG_Front.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_controlexclusion.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_debounce.c",
-"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c"
+"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_const_params.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -64117,7 +64244,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.5,
+"s": 10.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -64131,7 +64258,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -64569,7 +64697,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.3,
+"s": 9.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -64577,7 +64705,7 @@
 "try": "plain"
 },
 {
-"s": 8.6,
+"s": 9.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -64586,7 +64714,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3212,
+"lines": 2741,
 "try": "wrapper"
 }
 ],
@@ -64594,7 +64722,9 @@
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/tc_hand.c",
 "tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -66333,7 +66463,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 9.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -66342,12 +66472,13 @@
 "functions": [
 "copy_output_vars"
 ],
-"lines": 2904,
+"lines": 963,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/rosace/thread1/common.c"
+"tacle-bench/bench/parallel/rosace/thread1/common.c",
+"tacle-bench/bench/parallel/rosace/thread1/assemblage.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -67130,7 +67261,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.6,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -67139,12 +67270,13 @@
 "functions": [
 "SetModeStatusError"
 ],
-"lines": 2101,
+"lines": 947,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -67424,7 +67556,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.5,
+"s": 9.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -67432,7 +67564,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -67446,7 +67578,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/rosace/thread4/ros_th4.c"
+"tacle-bench/bench/parallel/rosace/thread4/ros_th4.c",
+"tacle-bench/bench/parallel/rosace/thread4/common.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -70362,23 +70495,24 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 9.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
 "sim_only": [],
 "sim_ops": [],
 "functions": [
-"Monitor_DPU_Voltage",
-"Read_AD_Channel"
+"Monitor_DPU_Voltage"
 ],
-"lines": 8819,
+"lines": 3595,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -71003,7 +71137,7 @@
 "powerwindow_PSG_BackR_main",
 "powerwindow_debounce_main"
 ],
-"lines": 13815,
+"lines": 13193,
 "try": "plain"
 }
 ],
@@ -71012,7 +71146,8 @@
 "tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_PSG_BackR.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_controlexclusion.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_debounce.c",
-"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c"
+"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_const_params.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -71463,7 +71598,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 8.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -71477,7 +71612,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/app/powerwindow/powerwindow.c"
+"tacle-bench/bench/app/powerwindow/powerwindow.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_inputs.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -72089,7 +72225,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.4,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -72098,14 +72234,16 @@
 "functions": [
 "ros_th1_run_rosace"
 ],
-"lines": 5897,
+"lines": 5729,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/rosace/thread1/ros_th1.c",
 "tacle-bench/bench/parallel/rosace/thread1/io.c",
-"tacle-bench/bench/parallel/rosace/thread1/common.c"
+"tacle-bench/bench/parallel/rosace/thread1/common.c",
+"tacle-bench/bench/parallel/rosace/thread1/assemblage.c",
+"tacle-bench/bench/parallel/rosace/thread1/assemblage_includes.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -72282,7 +72420,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -72296,7 +72434,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/app/lift/liftlibcontrol.c"
+"tacle-bench/bench/app/lift/liftlibcontrol.c",
+"tacle-bench/bench/app/lift/liftlibio.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -72467,7 +72606,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 9.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -72482,7 +72621,8 @@
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -72532,23 +72672,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
-"rc": 1,
-"verdict": "refused",
-"cls": "internal error",
-"why": "elts_size=8 vec_size=0 (elts_size && vec_size)",
-"try": "plain"
-},
-{
-"s": 9.1,
-"rc": 1,
-"verdict": "refused",
-"cls": "internal error",
-"why": "elts_size=8 vec_size=0 (elts_size && vec_size)",
-"try": "slice"
-},
-{
-"s": 9.2,
+"s": 11.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -72557,16 +72681,17 @@
 "functions": [
 "rijndael_dec_init"
 ],
-"lines": 2587,
-"try": "slice+O1"
+"lines": 3790,
+"try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/sequential/rijndael_dec/rijndael_dec.c",
-"tacle-bench/bench/sequential/rijndael_dec/rijndael_dec_libc.c"
+"tacle-bench/bench/sequential/rijndael_dec/rijndael_dec_libc.c",
+"tacle-bench/bench/sequential/rijndael_dec/input_small_enc.c"
 ],
 "verdict": "accepted",
-"how": "slice+O1"
+"how": "plain"
 },
 "meaning": {
 "globals": [
@@ -72619,14 +72744,15 @@
 "functions": [
 "SetSensorUnitOff"
 ],
-"lines": 2574,
+"lines": 2408,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -72975,7 +73101,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 9.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -72984,12 +73110,13 @@
 "functions": [
 "SetErrorStatus"
 ],
-"lines": 2065,
+"lines": 945,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -73386,7 +73513,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -73403,7 +73530,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -73516,23 +73644,24 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 10.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
 "sim_only": [],
 "sim_ops": [],
 "functions": [
-"DPU_SelfTest",
-"Read_AD_Channel"
+"DPU_SelfTest"
 ],
-"lines": 8819,
+"lines": 3595,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -75383,7 +75512,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 10.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -75392,13 +75521,15 @@
 "functions": [
 "ros_th5_run_rosace"
 ],
-"lines": 2287,
+"lines": 2119,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/rosace/thread5/ros_th5.c",
-"tacle-bench/bench/parallel/rosace/thread5/io.c"
+"tacle-bench/bench/parallel/rosace/thread5/io.c",
+"tacle-bench/bench/parallel/rosace/thread5/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread5/common.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -76764,7 +76895,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 10.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -76773,13 +76904,15 @@
 "functions": [
 "Read_AD_Channel"
 ],
-"lines": 5832,
+"lines": 4002,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -76957,7 +77090,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.0,
+"s": 10.1,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -76965,7 +77098,7 @@
 "try": "plain"
 },
 {
-"s": 7.6,
+"s": 10.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -76974,7 +77107,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3143,
+"lines": 2672,
 "try": "wrapper"
 }
 ],
@@ -76982,7 +77115,9 @@
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/tc_hand.c",
 "tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -77093,7 +77228,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 10.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -77102,12 +77237,13 @@
 "functions": [
 "ClearSoftwareError"
 ],
-"lines": 1805,
+"lines": 246,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -77657,7 +77793,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 10.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -77671,7 +77807,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/kernel/fft/fft.c"
+"tacle-bench/bench/kernel/fft/fft.c",
+"tacle-bench/bench/kernel/fft/fft_input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -77768,7 +77905,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 10.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -77777,12 +77914,13 @@
 "functions": [
 "lift_check_cmd"
 ],
-"lines": 1418,
+"lines": 246,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/app/lift/liftlibcontrol.c"
+"tacle-bench/bench/app/lift/liftlibcontrol.c",
+"tacle-bench/bench/app/lift/liftlibio.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -78793,7 +78931,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 10.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -78802,14 +78940,15 @@
 "functions": [
 "CalculateChecksum"
 ],
-"lines": 1176,
+"lines": 254,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/hw_if.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -78859,7 +78998,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 9.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -78873,7 +79012,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/sequential/h264_dec/h264_dec.c"
+"tacle-bench/bench/sequential/h264_dec/h264_dec.c",
+"tacle-bench/bench/sequential/h264_dec/h264_decinput.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -79273,7 +79413,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -79291,7 +79431,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -79756,7 +79897,7 @@
 "bambu": {
 "tries": [
 {
-"s": 6.9,
+"s": 9.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -79764,7 +79905,7 @@
 "try": "plain"
 },
 {
-"s": 7.3,
+"s": 10.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -79773,12 +79914,13 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3167,
+"lines": 3337,
 "try": "wrapper"
 }
 ],
 "files": [
-"tacle-bench/bench/sequential/audiobeam/audiobeam.c"
+"tacle-bench/bench/sequential/audiobeam/audiobeam.c",
+"tacle-bench/bench/sequential/audiobeam/audiobeaminput.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -80022,7 +80164,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 9.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -80031,12 +80173,13 @@
 "functions": [
 "SetSoftwareError"
 ],
-"lines": 1951,
+"lines": 812,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -81326,7 +81469,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 10.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -81335,14 +81478,16 @@
 "functions": [
 "TM_InterruptService"
 ],
-"lines": 3673,
+"lines": 1144,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/telem.c",
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/tc_hand.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -82292,7 +82437,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 33.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -82301,13 +82446,14 @@
 "functions": [
 "anagram_ReadDict"
 ],
-"lines": 6237,
+"lines": 256086,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/sequential/anagram/anagram.c",
-"tacle-bench/bench/sequential/anagram/anagram_stdlib.c"
+"tacle-bench/bench/sequential/anagram/anagram_stdlib.c",
+"tacle-bench/bench/sequential/anagram/anagram_input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -83269,7 +83415,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -83283,7 +83429,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/kernel/pm/pm.c"
+"tacle-bench/bench/kernel/pm/pm.c",
+"tacle-bench/bench/kernel/pm/pm_input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -83453,7 +83600,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -83470,7 +83617,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -83523,7 +83671,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.0,
+"s": 9.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -83532,12 +83680,14 @@
 "functions": [
 "Reboot"
 ],
-"lines": 1073,
+"lines": 254,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/hw_if.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -84185,7 +84335,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 10.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -84194,12 +84344,13 @@
 "functions": [
 "lift_do_cmd"
 ],
-"lines": 759,
+"lines": 246,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/app/lift/liftlibcontrol.c"
+"tacle-bench/bench/app/lift/liftlibcontrol.c",
+"tacle-bench/bench/app/lift/liftlibio.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -84256,7 +84407,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.2,
+"s": 9.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -84274,7 +84425,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -84685,7 +84837,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -84695,7 +84847,7 @@
 "powerwindow_PSG_BackL_main",
 "powerwindow_debounce_main"
 ],
-"lines": 13815,
+"lines": 13193,
 "try": "plain"
 }
 ],
@@ -84704,7 +84856,8 @@
 "tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_PSG_BackL.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_controlexclusion.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_debounce.c",
-"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c"
+"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_const_params.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -85136,7 +85289,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 9.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -85145,12 +85298,14 @@
 "functions": [
 "powerwindow_init_PSG_Front"
 ],
-"lines": 1388,
+"lines": 254,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/app/powerwindow/powerwindow.c"
+"tacle-bench/bench/app/powerwindow/powerwindow.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_DRV.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_PSG_Front.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -85665,7 +85820,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.7,
+"s": 9.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -85679,7 +85834,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -85727,7 +85883,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 10.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -85737,14 +85893,15 @@
 "powerwindow_PW_Control_DRV_main",
 "powerwindow_debounce_main"
 ],
-"lines": 15825,
+"lines": 15128,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_DRV.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_debounce.c",
-"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c"
+"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_const_params.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -85971,7 +86128,7 @@
 "bambu": {
 "tries": [
 {
-"s": 12.4,
+"s": 10.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -85982,7 +86139,7 @@
 "powerwindow_main",
 "powerwindow_powerwindow_control_main"
 ],
-"lines": 34263,
+"lines": 34213,
 "try": "plain"
 }
 ],
@@ -85994,7 +86151,9 @@
 "tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_PSG_BackR.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_PSG_BackL.c",
-"tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_DRV.c"
+"tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_DRV.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_const_params.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_inputs.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -86290,7 +86449,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -86299,12 +86458,13 @@
 "functions": [
 "lift_ctrl_loop"
 ],
-"lines": 9744,
+"lines": 804,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/app/lift/liftlibcontrol.c"
+"tacle-bench/bench/app/lift/liftlibcontrol.c",
+"tacle-bench/bench/app/lift/liftlibio.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -87143,7 +87303,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.8,
+"s": 8.1,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -87151,7 +87311,7 @@
 "try": "plain"
 },
 {
-"s": 8.2,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -87160,13 +87320,15 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 5409,
+"lines": 3599,
 "try": "wrapper"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
-"tacle-bench/bench/parallel/DEBIE/code/measure.c"
+"tacle-bench/bench/parallel/DEBIE/code/measure.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -89847,7 +90009,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -89863,7 +90025,9 @@
 "files": [
 "tacle-bench/bench/parallel/rosace/thread5/ros_th5.c",
 "tacle-bench/bench/parallel/rosace/thread5/common.c",
-"tacle-bench/bench/parallel/rosace/thread5/assemblage.c"
+"tacle-bench/bench/parallel/rosace/thread5/assemblage.c",
+"tacle-bench/bench/parallel/rosace/thread5/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread5/math_all.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -90919,7 +91083,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.0,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -90935,7 +91099,9 @@
 "files": [
 "tacle-bench/bench/parallel/rosace/thread2/ros_th2.c",
 "tacle-bench/bench/parallel/rosace/thread2/common.c",
-"tacle-bench/bench/parallel/rosace/thread2/assemblage.c"
+"tacle-bench/bench/parallel/rosace/thread2/assemblage.c",
+"tacle-bench/bench/parallel/rosace/thread2/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread2/math_all.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -90984,7 +91150,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.1,
+"s": 9.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -90992,7 +91158,7 @@
 "try": "plain"
 },
 {
-"s": 7.1,
+"s": 8.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -91006,7 +91172,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/rosace/thread2/ros_th2.c"
+"tacle-bench/bench/parallel/rosace/thread2/ros_th2.c",
+"tacle-bench/bench/parallel/rosace/thread2/common.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -91414,7 +91581,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.4,
+"s": 9.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -91422,7 +91589,7 @@
 "try": "plain"
 },
 {
-"s": 8.0,
+"s": 9.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -91443,7 +91610,9 @@
 "tacle-bench/bench/parallel/DEBIE/code/class.c",
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
 "tacle-bench/bench/parallel/DEBIE/code/telem.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/classtab.c",
+"tacle-bench/bench/parallel/DEBIE/code/tc_hand.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -91591,7 +91760,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.2,
+"s": 8.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -91599,7 +91768,7 @@
 "try": "plain"
 },
 {
-"s": 7.3,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -91615,7 +91784,8 @@
 "files": [
 "tacle-bench/bench/parallel/rosace/thread1/ros_th1.c",
 "tacle-bench/bench/parallel/rosace/thread1/common.c",
-"tacle-bench/bench/parallel/rosace/thread1/io.c"
+"tacle-bench/bench/parallel/rosace/thread1/io.c",
+"tacle-bench/bench/parallel/rosace/thread1/assemblage.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -92685,7 +92855,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.3,
+"s": 10.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -92702,7 +92872,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/kernel/fft/fft.c"
+"tacle-bench/bench/kernel/fft/fft.c",
+"tacle-bench/bench/kernel/fft/fft_input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -92746,7 +92917,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 8.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -92760,7 +92931,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/sequential/dijkstra/dijkstra.c"
+"tacle-bench/bench/sequential/dijkstra/dijkstra.c",
+"tacle-bench/bench/sequential/dijkstra/input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -92927,7 +93099,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.3,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -92941,7 +93113,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/sequential/h264_dec/h264_dec.c"
+"tacle-bench/bench/sequential/h264_dec/h264_dec.c",
+"tacle-bench/bench/sequential/h264_dec/h264_decinput.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -93050,7 +93223,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.4,
+"s": 9.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -93059,13 +93232,15 @@
 "functions": [
 "ros_th2_run_rosace"
 ],
-"lines": 2871,
+"lines": 2405,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/rosace/thread2/ros_th2.c",
-"tacle-bench/bench/parallel/rosace/thread2/io.c"
+"tacle-bench/bench/parallel/rosace/thread2/io.c",
+"tacle-bench/bench/parallel/rosace/thread2/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread2/common.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -93505,7 +93680,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 9.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -93514,13 +93689,15 @@
 "functions": [
 "ros_th3_run_rosace"
 ],
-"lines": 2287,
+"lines": 2119,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/rosace/thread3/ros_th3.c",
-"tacle-bench/bench/parallel/rosace/thread3/io.c"
+"tacle-bench/bench/parallel/rosace/thread3/io.c",
+"tacle-bench/bench/parallel/rosace/thread3/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread3/common.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -93804,7 +93981,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.5,
+"s": 9.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -93818,7 +93995,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/measure.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -93870,7 +94048,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 9.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -93889,7 +94067,9 @@
 "tacle-bench/bench/parallel/DEBIE/code/tc_hand.c",
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/classtab.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -95406,12 +95586,13 @@
 "functions": [
 "InitClassification"
 ],
-"lines": 4765,
+"lines": 246,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/class.c"
+"tacle-bench/bench/parallel/DEBIE/code/class.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -95584,12 +95765,13 @@
 "functions": [
 "ClearModeStatusError"
 ],
-"lines": 1947,
+"lines": 246,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -95809,7 +95991,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -95818,13 +96000,14 @@
 "functions": [
 "Switch_SU_Off"
 ],
-"lines": 2447,
+"lines": 2441,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -96539,7 +96722,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 8.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -96554,7 +96737,9 @@
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -96626,7 +96811,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -96642,7 +96827,9 @@
 "files": [
 "tacle-bench/bench/parallel/rosace/thread4/ros_th4.c",
 "tacle-bench/bench/parallel/rosace/thread4/common.c",
-"tacle-bench/bench/parallel/rosace/thread4/assemblage.c"
+"tacle-bench/bench/parallel/rosace/thread4/assemblage.c",
+"tacle-bench/bench/parallel/rosace/thread4/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread4/math_all.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -96895,7 +97082,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -97197,14 +97385,15 @@
 "int32_to_floate8m23b_127nih",
 "int64_to_floate8m23b_127nih"
 ],
-"lines": 71438,
+"lines": 71182,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/sequential/audiobeam/audiobeam.c",
 "tacle-bench/bench/sequential/audiobeam/audiobeamlibmalloc.c",
-"tacle-bench/bench/sequential/audiobeam/audiobeamlibm.c"
+"tacle-bench/bench/sequential/audiobeam/audiobeamlibm.c",
+"tacle-bench/bench/sequential/audiobeam/audiobeaminput.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -97436,7 +97625,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -97446,7 +97635,7 @@
 "powerwindow_PW_Control_PSG_Front_main",
 "powerwindow_debounce_main"
 ],
-"lines": 13815,
+"lines": 13193,
 "try": "plain"
 }
 ],
@@ -97454,7 +97643,8 @@
 "tacle-bench/bench/app/powerwindow/powerwindow_PW_Control_PSG_Front.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_controlexclusion.c",
 "tacle-bench/bench/app/powerwindow/powerwindow_debounce.c",
-"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c"
+"tacle-bench/bench/app/powerwindow/powerwindow_powerwindow_control.c",
+"tacle-bench/bench/app/powerwindow/powerwindow_const_params.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -97811,7 +98001,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.2,
+"s": 8.0,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -97819,17 +98009,16 @@
 "try": "plain"
 },
 {
-"s": 10.9,
+"s": 8.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
 "sim_only": [],
 "sim_ops": [],
 "functions": [
-"TC_InterruptService",
 "unchanged_top"
 ],
-"lines": 9907,
+"lines": 1211,
 "try": "wrapper"
 }
 ],
@@ -97837,7 +98026,9 @@
 "tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
 "tacle-bench/bench/parallel/DEBIE/code/tc_hand.c",
 "tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c",
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "wrapper"
@@ -98858,7 +99049,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -98874,7 +99065,9 @@
 "files": [
 "tacle-bench/bench/parallel/rosace/thread1/ros_th1.c",
 "tacle-bench/bench/parallel/rosace/thread1/common.c",
-"tacle-bench/bench/parallel/rosace/thread1/assemblage.c"
+"tacle-bench/bench/parallel/rosace/thread1/assemblage.c",
+"tacle-bench/bench/parallel/rosace/thread1/assemblage_includes.c",
+"tacle-bench/bench/parallel/rosace/thread1/math_all.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -99087,7 +99280,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.0,
+"s": 7.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -99096,12 +99289,13 @@
 "functions": [
 "ClearErrorStatus"
 ],
-"lines": 1769,
+"lines": 246,
 "try": "plain"
 }
 ],
 "files": [
-"tacle-bench/bench/parallel/DEBIE/code/health.c"
+"tacle-bench/bench/parallel/DEBIE/code/health.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -99203,7 +99397,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -99212,14 +99406,15 @@
 "functions": [
 "Start_SU_SwitchingOn"
 ],
-"lines": 3540,
+"lines": 3520,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/measure.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -99344,7 +99539,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 9.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -99353,7 +99548,7 @@
 "functions": [
 "MemoryPatch"
 ],
-"lines": 3561,
+"lines": 2193,
 "try": "plain"
 }
 ],
@@ -99362,7 +99557,8 @@
 "tacle-bench/bench/parallel/DEBIE/code/health.c",
 "tacle-bench/bench/parallel/DEBIE/code/arch/x86/target.c",
 "tacle-bench/bench/parallel/DEBIE/code/hw_if.c",
-"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c"
+"tacle-bench/bench/parallel/DEBIE/code/harness/harness.c",
+"tacle-bench/bench/parallel/DEBIE/code/telem.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -99658,7 +99854,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.4,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -99672,7 +99868,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/kernel/fft/fft.c"
+"tacle-bench/bench/kernel/fft/fft.c",
+"tacle-bench/bench/kernel/fft/fft_input.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -100013,7 +100210,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 8.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -100022,13 +100219,14 @@
 "functions": [
 "RecordEvent"
 ],
-"lines": 4754,
+"lines": 3991,
 "try": "plain"
 }
 ],
 "files": [
 "tacle-bench/bench/parallel/DEBIE/code/telem.c",
-"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c"
+"tacle-bench/bench/parallel/DEBIE/code/arch/x86/wcc_memcpy.c",
+"tacle-bench/bench/parallel/DEBIE/code/tc_hand.c"
 ],
 "verdict": "accepted",
 "how": "plain"
@@ -102958,7 +103156,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 8.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -102972,7 +103170,8 @@
 }
 ],
 "files": [
-"tacle-bench/bench/sequential/audiobeam/audiobeam.c"
+"tacle-bench/bench/sequential/audiobeam/audiobeam.c",
+"tacle-bench/bench/sequential/audiobeam/audiobeaminput.c"
 ],
 "verdict": "accepted",
 "how": "plain"
