@@ -270,8 +270,9 @@ Lemma exec_store_lessdef chunk s a ofs rs1 rs2 m1 m2 (Hm: Mem.extends m1 m2) rs1
     ext_acci (extw m1 m2 Hm) (extw m1' m2' Hm').
 Proof.
   unfold exec_store. intros E R. destr_in E. destr_in E.
-  exploit Mem.storev_extends; [exact Hm | eauto | apply offset_ptr_lessdef; apply R | apply R |].
-  intros (m2' & ST & M'). rewrite ST.
+  pose proof (offset_ptr_lessdef _ _ (eval_offset ge ofs) (R a)) as A. pose proof (R s) as L.
+  destruct (Mem.storev_extends _ _ _ _ _ _ _ _ Hm Heqo A L) as (m2' & ST & M').
+  rewrite ST.
   eexists _, _, M'. split; [reflexivity|]. split.
   - apply regset_lessdef_nextinstr; auto.
   - eapply ext_acci_storev; eauto.
@@ -321,8 +322,8 @@ Proof.
             exists rs2' m2' Hm', Next' v2 m2 true = Next' rs2' m2' b /\ regset_lessdef rs1' rs2' /\
               ext_acci (extw m1 m2 Hm) (extw m1' m2' Hm')).
   { intros v2 L -> ->. eexists _, _, Hm. split; [reflexivity|]. split; [auto|reflexivity]. }
-  assert (R0w: forall r, Val.lessdef (get0w rs1 r) (get0w rs2 r)) by (intros [r|]; simpl; auto).
-  assert (R0x: forall r, Val.lessdef (get0l rs1 r) (get0l rs2 r)) by (intros [r|]; simpl; auto).
+  assert (R0w: forall r, Val.lessdef (get0w rs1 r) (get0w rs2 r)) by (intros [|r]; simpl; auto).
+  assert (R0x: forall r, Val.lessdef (get0l rs1 r) (get0l rs2 r)) by (intros [|r]; simpl; auto).
   destruct i; cbn [exec_instr] in E |- *;
     try discriminate E;
     try (eapply goto_label_lessdef; eassumption);

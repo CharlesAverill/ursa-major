@@ -436,6 +436,7 @@ Local Transparent destroyed_by_op.
   exploit transl_load_correct; eauto. intros [rs2 [P [Q R]]].
   exists rs2; split. eauto.
   split. eapply agree_set_undef_mreg; eauto. congruence.
+  intros; auto with asmgen.
   simpl; congruence.
 
 - (* Mstore *)
@@ -502,11 +503,14 @@ Local Transparent destroyed_by_op.
   assert (ACCI: ext_acci (extw m m'0 Hm) (extw m' m1 Hm1)) by (eapply ext_acci_free'; eauto).
   exploit exec_straight_steps_2; eauto using functions_transl.
   intros (ofs' & P & Q).
+  (* the register is not RA, so this is a jump and not a return *)
+  assert (NRA: x0 <> X1).
+  { intros ->. pose proof (ireg_of_eq _ _ EQ1) as PR. destruct rf; discriminate PR. }
   left; econstructor; split.
   (* execution *)
   eapply plus_right'. eapply exec_straight_exec; eauto.
   econstructor. eexact P. eapply functions_transl; eauto. eapply find_instr_tail. eexact Q.
-  simpl. reflexivity.
+  simpl. rewrite dec_eq_false by exact NRA. reflexivity.
   traceEq.
   (* match states *)
   econstructor; eauto.
@@ -531,6 +535,8 @@ Local Transparent destroyed_by_op.
   erewrite support_free'; eauto.
   etransitivity; eauto. etransitivity; eauto.
   apply agree_set_other; auto with asmgen.
+  apply agree_set_other; auto with asmgen.
+  all: Simpl.
 
 - (* Mbuiltin *)
   inv AT. monadInv H4.
@@ -556,16 +562,15 @@ Local Transparent destroyed_by_op.
   etransitivity; eauto. etransitivity; eauto.
   instantiate (2 := tf); instantiate (1 := x).
   unfold nextinstr. rewrite Pregmap.gss.
-  rewrite set_res_other. rewrite undef_regs_other.
+  rewrite set_res_other. rewrite undef_regs_other_2.
+  rewrite ! Pregmap.gso by congruence.
   rewrite <- H1. simpl. econstructor; eauto.
   eapply code_tail_next_int; eauto.
-  simpl; intros r' [<- | [<- | I]]; [congruence | congruence |].
-  exploit list_in_map_inv; eauto. intros (mr & U & V). subst.
-  auto with asmgen.
+  rewrite preg_notin_charact. intros. auto with asmgen.
   auto with asmgen.
   apply agree_nextinstr. eapply agree_set_res; auto.
-  eapply agree_undef_regs; eauto. intros.
-  simpl. rewrite undef_regs_other_2; auto. Simpl.
+  eapply agree_undef_regs; eauto. intros. rewrite undef_regs_other_2; auto.
+  rewrite ! Pregmap.gso; auto with asmgen.
   congruence.
 
 - (* Mgoto *)
