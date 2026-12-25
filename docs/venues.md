@@ -69,6 +69,35 @@ secrets. It is about units that never call the CPU, and about the unit's side
 of one call ([constant-time.md](constant-time.md)). A section of the paper at
 most.
 
+### The idea that others could use
+
+A verified compiler reasons about values: a pointer is a block and an offset. A
+circuit has bits. Where the two meet, somebody has to say which words are
+pointers. Two known ways out are to rebuild the compiler's memory model with
+concrete addresses, or to assume that the bus knows. Ours leaves the compiler's
+proofs alone:
+
+1. The hardware computes on bits only. The CPU's model reads a word from it with a
+   *strategy* that says whether it is a number or an address, and of what.
+2. Prove that one strategy exists with which the whole system does what the source
+   does and is never stuck for a wrong reading (`ursa_words`, `ursa_board`).
+3. Prove that two readings of the same bits make the same step, for each
+   instruction of the CPU (`exec_same`, `move_same`). So the strategy
+   carries no information: under any other, a run does only what the source does
+   (`ursa_any_strategy`).
+
+Step 3 needs that undefined values keep their bits. In the obvious model, where an
+undefined value stands for any word, it is false (`lost_write`). It costs about 2,300
+lines, 170 to 190 of them for each CPU, and changes nothing in CompCert's passes.
+It should work for any device that is handed addresses by code from a
+compiler with a block memory model: a DMA engine, a driver's
+descriptor ring. We have not tried one.
+
+What is not new: to pick the reading of an integer that makes the program defined is how
+the C and C++ committees want to treat casts (PNVI-ae-udi;
+[related-work.md](related-work.md)), and concrete addresses under a block model
+are CompCertS's and the quasi-concrete model's.
+
 ### Not contributions
 
 A reviewer will say these, so the paper should say them first.
