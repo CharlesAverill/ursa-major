@@ -277,7 +277,6 @@ Section ASM_LINKING.
     Qed.
 
     Hint Resolve
-      eval_branch_support eval_branch_live
       exec_load_support exec_store_support goto_label_support
       exec_load_live exec_store_live goto_label_live : core.
 
@@ -292,31 +291,43 @@ Section ASM_LINKING.
         option_le Bool.le (inner_sp init_sup rs'#SP) (Some live').
     Proof.
       intros Hnb Hm H.
-      destruct instr; cbn in H |- *;
-      repeat
-        lazymatch type of H with
-          | (match ?x with _ => _ end) = _ => destruct x eqn:?
-          | Stuck = _ => inv H
-          | Next' _ _ _ = _ => inv H
-        end;
-      eauto 10 using match_liveness_refl, liveness_top.
-      - (* Pj_r RA: return *)
-        rewrite Pregmap.gso by congruence.
-        pose proof (match_inner_sp nb (rs#SP) Hnb).
-        rewrite Heqo in H. inv H. exists y.
-        intuition auto. constructor. reflexivity.
+      assert (NEXT: forall rs1 m1, Next' rs1 m1 true = Next' rs' m' live -> Mem.support m1 = Mem.support m ->
+        exists live', Next' rs1 m1 true = Next' rs' m' live' /\ match_liveness nb rs'#SP live live' /\
+          Mem.sup_include nb (Mem.support m') /\ option_le Bool.le (inner_sp init_sup rs'#SP) (Some live')).
+      { intros rs1 m1 E S. injection E; clear E; intros; subst. exists true. rewrite S.
+        repeat split; auto using match_liveness_refl, liveness_top. }
+      destruct instr; cbn [exec_instr] in H |- *;
+      try discriminate H;
+      try (apply NEXT; [exact H | reflexivity]);
+      try (exists live; split; [exact H|]; split; [apply match_liveness_refl|]; split;
+           [ solve [ eapply exec_load_support; eassumption | eapply exec_store_support; eassumption
+                   | eapply goto_label_support; eassumption | eapply eval_branch_support; eassumption ]
+           | solve [ eapply exec_load_live; eassumption | eapply exec_store_live; eassumption
+                   | eapply goto_label_live; eassumption | eapply eval_branch_live; eassumption ] ]).
+      - (* Pj_r: a return for [ra], a tail call for the others *)
+        destruct (ireg_eq r RA); [|apply NEXT; [exact H | reflexivity]].
+        pose proof (match_inner_sp nb (rs#SP) Hnb) as I.
+        destruct (inner_sp nb rs#SP) as [b|] eqn:E1; [|discriminate]. injection H; clear H; intros; subst.
+        destruct (inner_sp init_sup rs#SP) as [y|] eqn:E2; [|inv I]. inv I. exists y.
+        rewrite Pregmap.gso by congruence. rewrite E2.
+        repeat split; auto. constructor. apply leb_refl.
       - (* Pallocframe *)
-        destruct zle in Heqo; [|discriminate].
-        apply Mem.support_store in Heqo. rewrite Heqo.
-        apply Mem.support_alloc in Heqp0. rewrite Heqp0.
-        eexists. intuition (eauto using liveness_top; extlia).
+        destruct (Mem.alloc m 0 sz) as [m1 stk] eqn:AL.
+        destruct (Mem.storev Mptr m1 _ _) as [m2|] eqn:ST; [|discriminate].
+        injection H; clear H; intros; subst. exists true.
+        apply Mem.support_storev in ST. apply Mem.support_alloc in AL. rewrite <- ST, AL.
+        repeat split; auto using match_liveness_refl, liveness_top.
+        eapply Mem.sup_include_trans; [exact Hm|]. apply Mem.sup_incr_in2.
       - (* Pfreeframe *)
-        assert (Mem.support m' = Mem.support m). {
-          match goal with F: free' _ _ _ _ = Some _ |- _ => unfold free' in F end. destruct zlt; try congruence.
-          eapply Mem.support_free; eauto.
-        }
-        rewrite H.
-        eexists. intuition (eauto using liveness_top; extlia).
+        destruct (Mem.loadv Mptr m _) as [v|]; [|discriminate].
+        destruct (rs#SP) as [| | | | |stk ofs]; try discriminate.
+        destruct (free' m stk _ _) as [m1|] eqn:FR; [|discriminate].
+        apply NEXT; [exact H|].
+        unfold free' in FR. destruct zlt; [eapply Mem.support_free; eauto | congruence].
+      - (* Pbtbl *)
+        destruct (rs#r); try discriminate. destruct list_nth_z; [|discriminate].
+        exists live. split; [exact H|]. split; [apply match_liveness_refl|].
+        split; [eapply goto_label_support; eassumption | eapply goto_label_live; eassumption].
     Qed.
 
     (** *** [step] *)
