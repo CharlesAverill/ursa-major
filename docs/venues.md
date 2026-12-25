@@ -6,12 +6,19 @@ automation (EDA). Each venue below has a note on fit and on what a paper
 there would need to emphasize. Submission months are typical and shift
 from year to year: check each call for papers.
 
-## What a paper can claim (2026-12-24)
+## What a paper can claim (2026-12-25)
 
-**The thesis: C functions move into hardware without rewriting them, and
-without breaking the program.** Eleven reviews in the style of a program
-committee pushed the claims to these. [models.md](models.md) says which system
-each theorem is about.
+**The thesis: a compiler can move functions of a C program into hardware, and
+prove that the whole program still does what its source does.** The whole program
+is the CPU's code, the circuits, and what passes between them: arguments, memory,
+calls back to the CPU. The theorems hold for three CPUs and go down to netlists.
+That the functions don't have to be rewritten is a property of the compiler, and
+follows from the calls back. It isn't a claim about speed: unchanged code gets slower.
+
+Until 2026-12-25 the thesis was "without rewriting". Thirteen reviews in the
+style of a program committee asked what such a circuit is good for, and
+measuring gave no answer (below, "The position"). [models.md](models.md) says
+which system each theorem is about.
 
 ### Contributions
 
@@ -43,8 +50,8 @@ each theorem is about.
      CompCert's `fib.c` ([fuzzing.md](fuzzing.md)).
    - `ursa_hardware` covers recursion, but not a library function that calls
      back: there, library functions return without doing so.
-3. **An evaluation of the thesis, that says where it loses.**
-   - How much C moves unchanged: all 1573 functions of a corpus compile; with
+3. **An evaluation: how much C it holds for, whether it is right, and what it costs.**
+   - How much C moves unchanged: 1571 of a corpus's 1573 functions compile in the time limit; with
      inlining, 48% never need the CPU, and the rest call it. Vericert accepts
      118. Bambu refuses 103. With a script that passes global variables as pointers, it keeps the
      meaning of 1344 (85%), and 123 (8%) mean something else next to software: `printf`,
@@ -184,29 +191,43 @@ A reviewer will say these, so the paper should say them first.
 | open programs, forward | `ursa_open` |
 | two linked files, forward | `ursa_linked` |
 
-## The position (decided 2026-12-24)
+## The position (decided 2026-12-25)
 
-**Move C into hardware without rewriting it, and without breaking it.** People
-use heterogeneous compilers to keep the rest of the program in software, to
-need no hardware expertise, and to have a program that always runs
-([heterogeneous-compilers.md](heterogeneous-compilers.md), "Why people build
-and use them"). That HLS tools refuse most C isn't the argument: Bambu takes 93%
-of our corpus, pointers and `malloc` included. Nor is it global variables: a script can pass those as
-pointers. What is left is smaller and harder. About 10% of the corpus
-needs `printf`, a shared heap, recursion or function pointers, which such a script can't give. (Another
-5% fails for reasons that a better tool or script may fix.) The compiler can be wrong:
-4 circuits in 350. And whoever integrates the circuit writes glue and tests it.
-Here there is no glue, the program means the same, and that is proved.
+**The integration is what is proved.** Tools that put a C function on an FPGA
+leave a seam: glue code, copies of arguments and globals, a protocol, a memory that
+two sides see. Whoever integrates the circuit writes the glue and tests it. Here the
+compiler makes both sides of the seam from one source, and one theorem covers them.
+
+- *The seam is where it goes wrong.* Bambu, a mature tool, takes 93% of our corpus. With
+  a script that passes globals as pointers, 123 of 1573 functions (8%) still change their
+  meaning next to software: `printf`, a shared heap, function pointers. Our own first protocol was wrong too (`fib.c`), and so was our bus wrapper.
+- *Others prove one side, or a machine for all programs.* Vericert proves the circuit,
+  without a CPU. Lightbulb, CakeML on Silver and Silver Oak prove software next to hardware
+  that somebody wrote. Here the hardware is made from the program. They have a
+  concrete machine below, and we have CompCert's model of one
+  ([related-work.md](related-work.md) §0).
+- *Unchanged code is a consequence.* The CPU does what the circuit can't, so
+  nearly any function can be marked. People ask heterogeneous compilers for that: no hardware
+  expertise, and a program that always runs
+  ([heterogeneous-compilers.md](heterogeneous-compilers.md), "Why people build and use them").
+
+**What the position gives up.** 0 of 1236 unchanged functions beat a Cortex-A53, by
+estimate. We then kept small arrays and constant tables inside the unit, in a prototype:
+the cycles of AES's decryption went from 3,278 to 126, and by the same estimate it is still about 8 times slower than
+software ([local-memory.md](local-memory.md)). So the paper doesn't offer the
+compiler as a way to make C faster. It offers a proved integration, which someone with a function
+worth the hardware can start from.
 
 | question of a reader | answer |
 |---|---|
 | Why a proof, and not tests? | Tests find what they run. Bambu, a mature tool, has 4 wrong circuits in 350 on ordinary C, and two of them showed only when the circuits shared the program's memory ([evaluation.md](evaluation.md) §9). The rewriting is where HLS code goes wrong, and tools that repair it test it, since no compiler guaranteed that the result means the same (HeteroGen, ASPLOS 2022) |
 | Isn't "accepted" easy, if the CPU does what the circuit can't? | Yes. Being accepted says that nothing breaks, not that it runs in hardware: of the 1236 functions that were run, half do at least 99% of their work in the unit, two thirds at least half, and 15% practically nothing. A compiler that asks the CPU for everything is accepted as often, and scores 0 ([evaluation.md](evaluation.md) §10) |
+| Isn't that Lightbulb, or CakeML on Silver? | They prove more of the machine: a processor, and memory as bytes. Their hardware is written by hand and fixed. Ours is made by the compiler for each program, and shares memory and calls with it |
 | Isn't that Vericert? | Vericert compiles whole programs to hardware, without a CPU, calls or I/O, and accepts 118 of the 1573 functions. Most of what it refuses is addresses and operations |
 | Aren't upcalls known? | Yes, from Comrade and Nymble. New are the proof, and that a call can come back into the same unit |
 | Which CPUs? | x86-64, AArch64 and RV64. We ported CompCert's AArch64 and RISC-V back ends to CompCertOC's open simulations, and all the theorems hold for all three ([arm.md](arm.md), [riscv.md](riscv.md)). Each compiler is extracted from the proof |
 | Is it fast? | No, not for unchanged code: 0 of 1236 functions win, by estimate ([evaluation.md](evaluation.md) §10). Moving is not gaining: the gain needs code written for the unit. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 1.6×, also when it calls the CPU between long computations, and by 1.2× when it loads its data. Units that stream a buffer lose. Bambu's circuit for the chain is about 1.1× faster than our best one ([performance.md](performance.md)) |
-| Then why hardware? | Speed is for the functions that repay work on them. The claim is that the first version, of any function, is right without work. Energy is not measured |
+| Then why hardware? | People put functions into hardware anyway, and test the integration. The theorem is about that step. Whether a function is worth it is decided before: by estimate one of ours is, and it was written for the unit. Energy is not measured |
 
 What speaks against it:
 
@@ -215,7 +236,12 @@ What speaks against it:
 - **Compiling is not fitting.** ML-KEM's decryption compiles unchanged and
   does not route; BearSSL's AES takes 20 minutes to.
 - **No unit is both proved and clearly worth having**, but the SHA-3 chain.
-  Memory inside the unit is what is missing most.
+  Small data inside the unit doesn't change that for unchanged code.
+- **The seam is proved on models.** The bus, the memory system and the CPU's
+  memory order are trusted, and those are parts of an integration too. The port has to be
+  coherent with the CPU's caches.
+- **The strongest theorem needs the whole program at once.** Integration is often about
+  parts that are built apart; for those there are `ursa_open` and `ursa_linked`, which are weaker.
 - The corpus is partly made of tests for C compilers, CompCert's among them.
 
 ### Evidence for the fallback
@@ -263,10 +289,10 @@ What speaks against it:
 
 | venue | area | fit | the paper's emphasis |
 |---|---|---|---|
-| **PLDI** (ACM SIGPLAN Conf. on Programming Language Design and Implementation; deadline ≈ Nov) | PL | ★★★ | A verified compiler with an end-to-end theorem, and an evaluation on real code (crypto, flight software). Vericert's scheduling and CompCertO and CompCertOC appeared here. The open objection is a setting that is both proved and useful. |
+| **PLDI** (ACM SIGPLAN Conf. on Programming Language Design and Implementation; deadline ≈ Nov) | PL | ★★★ | A verified compiler with an end-to-end theorem, and an evaluation on real code (crypto, flight software). Vericert's scheduling and CompCertO and CompCertOC appeared here. The open objections are a setting that is both proved and useful, and a theorem as strong for programs that are built in parts. |
 | **POPL** (ACM SIGPLAN Symp. on Principles of Programming Languages; deadline ≈ Jul) | PL theory | ★★★ (if proof-heavy) | The semantic contribution: joining CompCert's semantics with the cycles of a circuit; devices whose state is in the interface; the free clock and fairness. The CompComp / CompCertOC lineage is published here and at PLDI. The semantic part is small (see above), so this is the hardest fit. |
 | **OOPSLA** (SPLASH; deadlines ≈ Oct and Apr) | PL / SE | ★★★ | The systems + PL story with a strong evaluation: the differential fuzzing campaign over real projects, bugs found (e.g. re-entrancy), usability of the attribute-based workflow. |
-| **ASPLOS** (ACM Conf. on Architectural Support for Programming Languages and Operating Systems; several deadlines a year) | arch / PL / OS | ★★★ | Heterogeneous compilation with correctness guarantees; the upcall protocol (greedy event forwarding vs. buffering); performance and area of the generated units; MMIO interface design. Its explicit cross-cutting scope suits this project well. |
+| **ASPLOS** (ACM Conf. on Architectural Support for Programming Languages and Operating Systems; several deadlines a year) | arch / PL / OS | ★★ | Heterogeneous compilation with correctness guarantees, but no gain in speed to show; the upcall protocol (greedy event forwarding vs. buffering); performance and area of the generated units; MMIO interface design. |
 | **CAV** (Computer Aided Verification; deadline ≈ Jan) | formal methods | ★★ | The verification methodology (product semantics, simulation with device stuttering) and tool paper option (Ursa Major as an artifact). |
 | **FMCAD** (Formal Methods in Computer-Aided Design; deadline ≈ May) | FM + EDA | ★★★ | A natural home: formal hardware/software co-verification; HLS correctness; Kôika as a verified backend. Smaller and very receptive to this topic. |
 
@@ -308,8 +334,8 @@ What speaks against it:
 
 1. **Workshop first** (LATTE or CoqPL): the design, the upcall protocol,
    the fuzzing results.
-2. **Main paper: PLDI or ASPLOS**, after the choice of positioning above
-   and the experiment that it needs.
+2. **Main paper: PLDI**, or POPL if the semantics carries it. ASPLOS wants a gain in speed or energy, which
+   there isn't.
 3. **CPP, or JAR for the long version:** the mechanization.
 4. **FMCAD or FPGA:** the hardware evaluation (area, frequency, routing) and
    the comparison with Vericert, on a board.

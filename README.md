@@ -1,12 +1,13 @@
 # Ursa Major
 
-A C compiler that moves functions into hardware without rewriting them, and without breaking the program.
+A C compiler that moves functions into hardware, with a proof that the whole program still does what its source does.
+The proof covers the CPU's code, the circuits, and what passes between them, on x86-64, AArch64 and RV64.
 Mark a function with `__attribute((hardware))`, and it is compiled to a circuit in [Kôika](https://github.com/mit-plv/koika).
 Everything else is compiled to x86-64, AArch64 or RV64 by [CompCert](https://github.com/AbsInt/CompCert).
 What the circuit can't do, like a call to `printf`, it asks the CPU to do.
-So nearly any C function can be marked, recursive ones and ones that call `malloc` included: [evaluation.md](docs/evaluation.md) counts 1573.
+So nearly any C function can be marked as it is, recursive ones and ones that call `malloc` included: [evaluation.md](docs/evaluation.md) counts 1573.
 
-There is a proof that the program still does what its source does, down to the circuits' netlists.
+The proof goes down to the circuits' netlists.
 [UrsaBoard.v](ursa/theories-oc/UrsaBoard.v) contains the main theorem: next to its circuits, the wrappers that connect them to memory, and that memory, the compiled program does what a well-defined source does, unless it runs out of addresses.
 The CPU in it is CompCert's model, with memory in blocks. The circuits see the same memory as bytes, and always up to date: a board needs a port that is coherent with the CPU's caches.
 [UrsaBoardEndless.v](ursa/theories-oc/UrsaBoardEndless.v) adds that if the bus always answers, the program only runs forever if the source does.

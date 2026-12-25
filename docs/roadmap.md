@@ -153,3 +153,15 @@ and what it reads and writes at each upcall), often 1 instead of 20. The
 value-level device refuses other accesses, so the proof of the split shows
 that the stub makes none. Next, for what still doesn't route: sharing
 operators (binding), or splitting a unit.
+
+## After the change of thesis (2026-12-25)
+
+The paper is about the proof of the integration ([venues.md](venues.md)). In this order:
+
+- [ ] Constant tables as logic (`-fhw-tables`), as a proved pass on RTL
+- [ ] The theorem on the board for programs that are built in parts (now only
+  `ursa_open` and `ursa_linked`)
+- [ ] `ursa_any_strategy` for infinite runs
+
+Not planned: a proof of arrays of the frame in registers (`-fhw-frame-regs`), or of block RAM.
+The prototype didn't make unchanged code pay ([local-memory.md](local-memory.md)).
