@@ -46,12 +46,12 @@ each theorem is about.
 3. **An evaluation of the thesis, that says where it loses.**
    - How much C moves unchanged: all 1573 functions of a corpus compile; with
      inlining, 48% never need the CPU, and the rest call it. Vericert accepts
-     118. Bambu accepts 1467, but 599 of them mean something else in a program
-     that stays software around the circuit: mostly, the circuit has its own
-     copy of global variables. Of 350 that were run call by call against the C,
-     Bambu's circuits agree on 203 and Ursa Major's on 349 (the other is
-     undefined behaviour in the C). Two of Bambu's are wrong code. The rest
-     is how Bambu is meant to work, so it isn't an error count
+     118. Bambu refuses 103. With a script that passes global variables as pointers, it keeps the
+     meaning of 1344 (85%), and 123 (8%) mean something else next to software: `printf`,
+     the heap, function pointers. (Without the script, 599.) Of 350 that were run
+     call by call against the C, Bambu's circuits agree on 315 with the script,
+     and Ursa Major's on 349 (the other is undefined behaviour in the C). Four of
+     Bambu's are wrong code. The other differences are how Bambu is meant to work
      ([evaluation.md](evaluation.md) §8, §9).
    - Testing of what is trusted: 1743 configurations of 96 programs, on the
      Cuttlesim models and on the generated Verilog, with no wrong output.
@@ -155,14 +155,15 @@ use heterogeneous compilers to keep the rest of the program in software, to
 need no hardware expertise, and to have a program that always runs
 ([heterogeneous-compilers.md](heterogeneous-compilers.md), "Why people build
 and use them"). That HLS tools refuse most C isn't the argument: Bambu takes 93%
-of our corpus, pointers and `malloc` included. It is that what they accept can
-mean something else next to the rest of the program, without a message: 38%.
-People find that by testing. Here the program means the same, and that is
-proved.
+of our corpus, pointers and `malloc` included. Nor is it global variables: a script can pass those as
+pointers. What is left is smaller and harder. 15% of the corpus is refused or means something
+else, for `printf`, the heap, recursion and function pointers, and no script fixes that. The compiler can be wrong:
+4 circuits in 350. And whoever integrates the circuit writes glue and tests it.
+Here there is no glue, the program means the same, and that is proved.
 
 | question of a reader | answer |
 |---|---|
-| Why a proof, and not tests? | Tests find what they run. Bambu, a mature tool, has 2 wrong circuits in 350 on ordinary C, and a function whose circuit has its own globals is wrong only in some programs ([evaluation.md](evaluation.md) §9). The rewriting is where HLS code goes wrong, and tools that repair it test it, since no compiler guaranteed that the result means the same (HeteroGen, ASPLOS 2022) |
+| Why a proof, and not tests? | Tests find what they run. Bambu, a mature tool, has 4 wrong circuits in 350 on ordinary C, and two of them showed only when the circuits shared the program's memory ([evaluation.md](evaluation.md) §9). The rewriting is where HLS code goes wrong, and tools that repair it test it, since no compiler guaranteed that the result means the same (HeteroGen, ASPLOS 2022) |
 | Isn't "accepted" easy, if the CPU does what the circuit can't? | Yes. Being accepted says that nothing breaks, not that it runs in hardware: 48% never need the CPU, and of the 209 functions that were run, 96 do in every call ([evaluation.md](evaluation.md) §8) |
 | Isn't that Vericert? | Vericert compiles whole programs to hardware, without a CPU, calls or I/O, and accepts 118 of the 1573 functions. Most of what it refuses is addresses and operations |
 | Aren't upcalls known? | Yes, from Comrade and Nymble. New are the proof, and that a call can come back into the same unit |
