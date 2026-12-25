@@ -406,3 +406,253 @@ Proof.
 Qed.
 
 End DRIVER.
+
+(** ** The program *)
+
+Section PROGRAM.
+
+Variable copy_id: ident.
+Variable me: int.
+Variable depth: nat.
+Variable burst: Z.
+Variable p: Asm.program.
+Variable lib: ident -> option (String.string * signature).
+Variable base: Values.block -> Z.
+
+Let q := with_driver copy_id (Internal (driver_fn me)) p.
+Let sk := erase_program p.
+Let se := Genv.symboltbl sk.
+Notation L1 := (Asm.semantics p se).
+Notation L2 := (Asm.semantics q se).
+Notation ge1 := (Genv.globalenv se p).
+Notation ge2 := (Genv.globalenv se q).
+Notation dv := (dma me depth burst).
+Notation src := (source copy_id lib p).
+Notation cpu := (Smallstep.state (Asm.semantics q)).
+Notation move := (move q lib se).
+Notation cregs := (c_regs q).
+Notation cmem := (c_mem q).
+Notation ghist := (ghist dv q).
+Notation gnow := (gnow dv q).
+Notation g_cpu := (g_cpu dv q).
+Notation shadow := (shadow me depth burst q).
+Let DT := Asm.semantics_determinate q se.
+
+(** What the program declares: [copy_next] and the two accessor functions, as
+    functions that are elsewhere.  Their names are different, and they are
+    not in the library. *)
+Definition declares (id: ident) : Prop := exists n sg, (prog_defmap p) ! id = Some (Gfun (External (EF_external n sg))).
+Record drives : Prop := {
+  dr_abi: Archi.win64 = false;
+  dr_copy: declares copy_id; dr_write: declares (mmio_write_ident MK_i64); dr_read: declares (mmio_read_ident MK_i64);
+  dr_reads: forall kk, mmio_read_ident kk = mmio_read_ident MK_i64 -> kk = MK_i64;
+  dr_writes: forall kk, mmio_write_ident kk = mmio_write_ident MK_i64 -> kk = MK_i64;
+  dr_names: forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2;
+  dr_copy_name: forall kk, copy_id <> mmio_read_ident kk /\ copy_id <> mmio_write_ident kk;
+  dr_lib_copy: lib copy_id = None;
+  dr_lib: forall kk, lib (mmio_read_ident kk) = None /\ lib (mmio_write_ident kk) = None
+}.
+Hypothesis DR: drives.
+(** The program with the external call doesn't go wrong. *)
+Hypothesis SAFE: forall beh, program_behaves src beh -> not_wrong beh.
+
+Lemma declared id: declares id -> exists b n sg, Genv.find_symbol se id = Some b /\ Genv.find_funct_ptr ge1 b = Some (External (EF_external n sg)).
+Proof.
+  intros (n & sg & D). destruct (proj1 (Genv.find_info_symbol sk id (Gfun tt))) as (b & S & _); [unfold sk; rewrite erase_program_defmap, D; reflexivity|].
+  change (Genv.find_symbol se id = Some b) in S. exists b, n, sg. split; [exact S|]. unfold Genv.find_funct_ptr. rewrite Genv.find_def_spec, (Genv.find_invert_symbol _ _ S), D. reflexivity.
+Qed.
+
+(** *** Outside the driver the two programs do the same *)
+
+Lemma step_between p1 p2 nb rs m l t s': (forall b o, rs PC = Vptr b o -> Genv.find_funct_ptr (Genv.globalenv se p1) b = Genv.find_funct_ptr (Genv.globalenv se p2) b) ->
+  Asm.step nb (Genv.globalenv se p1) (State rs m l) t s' -> Asm.step nb (Genv.globalenv se p2) (State rs m l) t s'.
+Proof.
+  intros E ST. inv ST; match goal with P: rs PC = _ |- _ => pose proof (E _ _ P) as E1 end; rewrite E1 in *.
+  - eapply exec_step_internal; eauto.
+  - eapply exec_step_builtin; eauto.
+  - eapply exec_step_external; eauto.
+Qed.
+
+Lemma external_between p1 p2 rs m l x: (forall b o, rs PC = Vptr b o -> Genv.find_funct_ptr (Genv.globalenv se p1) b = Genv.find_funct_ptr (Genv.globalenv se p2) b) ->
+  Asm.at_external (Genv.globalenv se p1) (State rs m l) x -> Asm.at_external (Genv.globalenv se p2) (State rs m l) x.
+Proof.
+  intros E AT. inversion AT as [rs1 m1 id sg F]; subst. econstructor. rewrite <- F. unfold Genv.find_funct. destruct (rs PC) as [| | | | |b o]; try reflexivity.
+  destruct (Ptrofs.eq_dec o Ptrofs.zero); [|reflexivity]. symmetry. exact (E _ _ eq_refl).
+Qed.
+
+Lemma off_copy rs: (forall b o, rs PC = Vptr b o -> Genv.find_symbol se copy_id <> Some b) -> forall b o, rs PC = Vptr b o -> Genv.find_funct_ptr ge2 b = Genv.find_funct_ptr ge1 b.
+Proof. intros N b o P. apply others_same. exact (N _ _ P). Qed.
+
+(** *** Where the source is *)
+
+(** The source at the call. *)
+Definition at_copy (s: cpu) bc rs0 m0 bs os bd od n vl : Prop :=
+  exists nb, s = (nb, State rs0 m0 true) /\ Genv.find_symbol se copy_id = Some bc /\ called nb bc rs0 m0 bs os bd od n vl.
+
+Section REACHED.
+
+Variables (s0: Closed.state src) (t0: trace) (s: Closed.state src).
+Hypothesis I0: Closed.initial_state src s0.
+Hypothesis R0: star (Closed.step src) tt s0 t0 s.
+Hypothesis SUP: Mem.sup_include (fst s) (Mem.support (c_mem p s)).
+
+(** An external call that is not in the library. *)
+Lemma lib_names id b rs m t r: lib id = None -> Genv.find_symbol se id = Some b -> rs PC = Vptr b Ptrofs.zero -> env_asm lib se (rs, m) t r -> False.
+Proof. intros N F P E. inv E. assert (b0 = b) by congruence. subst b0. match goal with F2: Genv.find_symbol se ?i = Some b |- _ => pose proof (Genv.find_symbol_injective se _ _ F2 F) end. congruence. Qed.
+
+(** If the source is where [copy_next] is, it is at a call of it, that has an
+    outcome. *)
+Lemma source_copies bc o: Genv.find_symbol se copy_id = Some bc -> c_live p s = true -> c_regs p s PC = Vptr bc o -> exists rs0 m0 bs os bd od n vl, at_copy s bc rs0 m0 bs os bd od n vl.
+Proof.
+  intros FS LV PC0. destruct (dr_copy DR) as (nm & sg & D). destruct (driver_there copy_id (Internal (driver_fn me)) se p bc _ FS D) as [_ F1].
+  destruct (safe_goes src SAFE _ _ _ I0 R0) as [(i & r & FI & FN)|(t & s' & ST)].
+  - exfalso. destruct s as [nb x]. cbn in FN. inv FN. discriminate LV.
+  - destruct s as [nb [rs m l]]. unfold c_live, c_regs, c_mem in *. cbn [fst snd asm_mem] in *. subst l. inversion ST as [s1 t1 s2 ST1|s1 x t1 r s2 AT E AF]; subst.
+    + exfalso. destruct s' as [nb2 x2]. destruct ST1 as [ST1 _]. assert (F2: forall x, Genv.find_funct_ptr ge1 bc = Some x -> x = External (EF_external nm sg)) by congruence.
+      inversion ST1 as [b1 ? ? ? ? ? ? ? ? P1 FI|b1 ? ? ? ? ? ? ? ? ? ? ? ? P1 FI|b1 ef ? ? ? ? ? ? ? ? P1 FI ? CALL]; subst; (assert (b1 = bc) by congruence; subst b1); apply F2 in FI; try discriminate FI. injection FI as ->. exact CALL.
+    + destruct s' as [nb2 x2]. cbn in AT. inversion AT; subst x. destruct E as [E|E].
+      * exfalso. inversion E as [b1 id1 n1 sg1 rs1 m1 tx res mx FS' LI PC' EC]; subst. assert (b1 = bc) by congruence. subst b1. pose proof (Genv.find_symbol_injective se _ _ FS' FS). pose proof (dr_lib_copy DR). congruence.
+      * inversion E as [b1 rs' m' bs os bd od n vl m1 rs1 m2 FS' PC' ARG RAR POS LB RP AP SB OF P1 P2 P3 P4]; subst. assert (b1 = bc) by congruence. subst b1. destruct AF as [AF _]. inv AF.
+        exists rs, m, bs, os, bd, od, n, vl, nb. split; [reflexivity|]. split; [exact FS|].
+        unfold asm_args, loc_arguments in ARG. change Archi.ptr64 with true in ARG. rewrite (dr_abi DR) in ARG. cbn in ARG. injection ARG as A1 A2 A3.
+        constructor; auto. rewrite <- P3. congruence.
+Qed.
+
+(** What the CPU does with the driver in the program: the same as the source,
+    or it is at the driver. *)
+Lemma move_cases t s': move s t s' ->
+  Closed.step src tt s t s' \/ exists bc rs0 m0 bs os bd od n vl, at_copy s bc rs0 m0 bs os bd od n vl.
+Proof.
+  intros M. destruct (move_code q lib se _ _ _ M) as (LV & b & o & PC0 & _). destruct (classic (Genv.find_symbol se copy_id = Some b)) as [FS|N].
+  { right. exists b. exact (source_copies b o FS LV PC0). }
+  left. destruct s as [nb [rs m l]]. unfold c_regs in PC0. cbn [snd] in PC0. assert (OC: forall b1 o1, rs PC = Vptr b1 o1 -> Genv.find_funct_ptr ge2 b1 = Genv.find_funct_ptr ge1 b1) by (apply off_copy; congruence).
+  destruct s' as [nb' x']. destruct M as [[ST E]|x r AT NM E [AF E2]].
+  - apply cstep_prog. split; [exact (step_between _ _ _ _ _ _ _ _ OC ST) | exact E].
+  - eapply cstep_env with (q := x) (r := r); [exact (external_between _ _ _ _ _ _ OC AT) | left; exact E | split; assumption].
+Qed.
+
+(** An access is in the driver only. *)
+Lemma no_access x: Smallstep.at_external L2 s x -> mmio_asm se x -> False.
+Proof.
+  intros AT MM. destruct (ext_code q se _ _ AT) as (LV & b & o & PC0 & _). destruct s as [nb [rs m l]]. unfold c_regs, c_live in *. cbn [snd] in *. subst l.
+  assert (AC: exists id, Genv.find_symbol se id = Some b /\ lib id = None /\ id <> copy_id /\ o = Ptrofs.zero).
+  { inversion AT; subst x. inversion MM as [kk b1 rs1 m1 FS PC1|kk b1 rs1 m1 FS PC1]; subst; rewrite PC0 in PC1; injection PC1 as -> ->.
+    - exists (mmio_read_ident kk). split; [exact FS|]. split; [apply (dr_lib DR)|]. split; [intros E; exact (proj1 (dr_copy_name DR kk) (eq_sym E)) | reflexivity].
+    - exists (mmio_write_ident kk). split; [exact FS|]. split; [apply (dr_lib DR)|]. split; [intros E; exact (proj2 (dr_copy_name DR kk) (eq_sym E)) | reflexivity]. }
+  destruct AC as (id & FS & LI & NC & ->).
+  assert (OC: forall b1 o1, rs PC = Vptr b1 o1 -> Genv.find_funct_ptr ge2 b1 = Genv.find_funct_ptr ge1 b1).
+  { apply off_copy. intros b1 o1 P1 F1. assert (b1 = b) by congruence. subst b1. exact (NC (Genv.find_symbol_injective se _ _ FS F1)). }
+  assert (AT1: Smallstep.at_external L1 (nb, State rs m true) x) by exact (external_between _ _ _ _ _ _ OC AT). pose proof (Asm.semantics_determinate p se) as D1.
+  destruct (safe_goes src SAFE _ _ _ I0 R0) as [(i & r & FI & FN)|(t & s' & ST)]; [exact (sd_final_noext D1 _ _ _ FN AT1)|].
+  inversion ST as [s1 t1 s2 ST1|s1 x2 t1 r s2 A2 E AF]; subst; [eapply (sd_at_external_nostep D1); eauto|]. inversion A2; subst x2. destruct E as [E|E].
+  - exact (lib_names _ _ _ _ _ _ LI FS PC0 E).
+  - inversion E as [b1 rs' m' bs os bd od n vl m1 rs1 m2 FS' PC']; subst. assert (b1 = b) by congruence. subst b1. exact (NC (Genv.find_symbol_injective se _ _ FS FS')).
+Qed.
+
+(** The CPU can go on, or the program has ended. *)
+Lemma goes_on: (exists i, gfinal q sk s i) \/ (exists t s', move s t s') \/ exists bc rs0 m0 bs os bd od n vl, at_copy s bc rs0 m0 bs os bd od n vl.
+Proof.
+  destruct (safe_goes src SAFE _ _ _ I0 R0) as [(i & r & FI & FN)|(t & s' & ST)]; [left; exists i, r; auto|]. right.
+  assert (CO: c_live p s = true /\ exists b o, c_regs p s PC = Vptr b o).
+  { inversion ST as [s1 t1 s2 ST1|s1 x t1 r s2 AT E AF]; subst; [destruct (move_code p lib se s t s' ltac:(apply move_prog; exact ST1)) as (A & b & o & B & _) | destruct (ext_code p se _ _ AT) as (A & b & o & B & _)]; eauto. }
+  destruct CO as (LV & b & o & PC0). destruct (classic (Genv.find_symbol se copy_id = Some b)) as [FS|N].
+  { right. exists b. exact (source_copies b o FS LV PC0). }
+  left. exists t, s'. pose proof no_access as NA. destruct s as [nb [rs m l]]. unfold c_regs in PC0. cbn [snd] in PC0.
+  assert (OC: forall b1 o1, rs PC = Vptr b1 o1 -> Genv.find_funct_ptr ge1 b1 = Genv.find_funct_ptr ge2 b1) by (intros b1 o1 P1; symmetry; revert b1 o1 P1; apply off_copy; congruence).
+  destruct s' as [nb' x']. inversion ST as [s1 t1 s2 ST1|s1 x t1 r s2 AT E AF]; subst.
+  - destruct ST1 as [ST1 E]. apply move_prog. split; [exact (step_between _ _ _ _ _ _ _ _ OC ST1) | exact E].
+  - destruct AF as [AF E2]. pose proof (external_between _ _ _ _ _ _ OC AT) as A2. destruct E as [E|E].
+    + eapply move_lib with (r := r); [exact A2 | | exact E | split; assumption]. intros MM. exact (NA x A2 MM).
+    + exfalso. inversion AT; subst x. inversion E as [b1 rs' m' bs os bd od n vl m1 rs1 m2 FS' PC']; subst. apply N. change (Genv.find_symbol se copy_id = Some b1) in FS'. congruence.
+Qed.
+
+End REACHED.
+
+(** ** The two runs *)
+
+Lemma driver_at bc: Genv.find_symbol se copy_id = Some bc -> Genv.find_funct_ptr ge2 bc = Some (Internal (driver_fn me)).
+Proof. intros FS. destruct (dr_copy DR) as (nm & sg & D). exact (proj1 (driver_there copy_id (Internal (driver_fn me)) se p bc _ FS D)). Qed.
+
+(** At an instruction of the driver the CPU executes it. *)
+Lemma executes nb bc k rs m i rs1 m1 lv: Genv.find_symbol se copy_id = Some bc -> 0 <= k <= 25 -> rs PC = Vptr bc (Ptrofs.repr k) -> find_instr k (driver_code me) = Some i ->
+  exec_instr nb ge2 (driver_fn me) i rs m = Next' rs1 m1 lv ->
+  move (nb, State rs m true) E0 (nb, State rs1 m1 lv) /\ forall t s', move (nb, State rs m true) t s' -> t = E0 /\ s' = (nb, State rs1 m1 lv).
+Proof.
+  intros FS R P FI EX. assert (DA: forall x, Genv.find_funct_ptr ge2 bc = Some x -> x = Internal (driver_fn me)) by (rewrite (driver_at _ FS); congruence).
+  assert (U: Ptrofs.unsigned (Ptrofs.repr k) = k) by (apply Ptrofs.unsigned_repr; unfold Ptrofs.max_unsigned; change Ptrofs.modulus with (2 ^ 64); lia).
+  split.
+  - apply move_prog. split; [|reflexivity]. eapply exec_step_internal; [exact P | exact (driver_at _ FS) | rewrite U; exact FI | exact EX].
+  - intros t [nb' x'] [[ST E]|x r AT _ _ _]; [subst nb'|exfalso].
+    + inversion ST as [b1 o1 f1 i1 ? ? ? ? ? P1 F1 I1 E1|b1 o1 f1 ef1 a1 r1 ? ? v1 ? v2 ? ? P1 F1 I1|b1 ef1 a1 r1 ? ? ? ? ? ? P1 F1]; subst; rewrite P in P1; inversion P1; subst; apply DA in F1; try discriminate F1; injection F1 as ->.
+      * rewrite U in I1. cbn [fn_code driver_fn] in I1. rewrite FI in I1. injection I1 as <-. pose proof (eq_trans (eq_sym EX) E1) as E2. injection E2 as <- <- <-. auto.
+      * rewrite U in I1. cbn [fn_code driver_fn] in I1. rewrite FI in I1. injection I1 as ->. discriminate EX.
+    + inversion AT as [rs2 m2 id sg F]; subst. rewrite P in F. unfold Genv.find_funct in F. destruct (Ptrofs.eq_dec _ _); [apply DA in F; discriminate | discriminate].
+Qed.
+
+(** At a call of the driver the CPU is at an access. *)
+Lemma accesses bc bw br rs0 m0 bs os bd od n vl sp k rs e m nb ml: Genv.find_symbol se (mmio_write_ident MK_i64) = Some bw -> Genv.find_symbol se (mmio_read_ident MK_i64) = Some br ->
+  at_call me bc bw br rs0 m0 bs os bd od n vl sp k rs e m -> Smallstep.at_external L2 (nb, State rs ml true) (rs, ml) /\ mmio_asm se (rs, ml).
+Proof.
+  intros BW BR (C & _). assert (A: forall id b, declares id -> id <> copy_id -> Genv.find_symbol se id = Some b -> rs PC = Vptr b Ptrofs.zero -> Smallstep.at_external L2 (nb, State rs ml true) (rs, ml)).
+  { intros id b DE NE FS P. destruct (declared _ DE) as (b1 & nm & sg & FS1 & F1). assert (b1 = b) by congruence. subst b1.
+    apply (at_external_intro ge2 rs ml nm sg). rewrite P. unfold Genv.find_funct. destruct (Ptrofs.eq_dec _ _); [|congruence]. rewrite <- F1. apply others_same.
+    intros FC. exact (NE (Genv.find_symbol_injective se _ _ FS FC)). }
+  destruct C as [[_ P]|[_ P]].
+  - split; [exact (A _ _ (dr_write DR) (not_eq_sym (proj2 (dr_copy_name DR _))) BW P) | eapply mmio_asm_write; eassumption].
+  - split; [exact (A _ _ (dr_read DR) (not_eq_sym (proj1 (dr_copy_name DR _))) BR P) | eapply mmio_asm_read; eassumption].
+Qed.
+
+(** The source [s], and the CPU [c] with the shadow [e], [m]. *)
+Inductive matched (s c: cpu) (e: engine val) (m: mem) : Prop :=
+  (* the same state, and the engine has nothing to do *)
+  | ma_out: c = s -> m = cmem c -> quiet e -> matched s c e m
+  (* the source is at a call, and the CPU in the driver *)
+  | ma_in bc rs0 m0 bs os bd od n vl nb sp rs ml:
+      s = (nb, State rs0 m0 true) -> Genv.find_symbol se copy_id = Some bc -> called nb bc rs0 m0 bs os bd od n vl ->
+      c = (nb, State rs ml true) -> ~ Mem.sup_In sp nb ->
+      (exists bw br, Genv.find_symbol se (mmio_write_ident MK_i64) = Some bw /\ Genv.find_symbol se (mmio_read_ident MK_i64) = Some br /\
+        inside me bc bw br rs0 m0 bs os bd od n vl sp rs e m) -> matched s c e m.
+
+Record inv (s0: Closed.state src) (t: trace) (h: ghist) : Prop := {
+  in_run: exists s, star (Closed.step src) tt s0 t s /\ Mem.sup_include (fst s) (Mem.support (c_mem p s)) /\ matched s (g_cpu (gnow h)) (fst (shadow h)) (snd (shadow h));
+  in_stands: stands base (fst (shadow h)) (g_dev _ _ (gnow h));
+  in_layout: layout base (snd (shadow h));
+  in_image: image base (snd (shadow h)) (g_pm _ _ (gnow h));
+  in_bytes: bytes (g_pm _ _ (gnow h));
+  in_shaped: shaped (cmem (g_cpu (gnow h))) (snd (shadow h));
+  in_shows: shows base (cregs (g_cpu (gnow h))) (g_regs _ _ (gnow h))
+}.
+
+(** One step of the CPU. *)
+Lemma cpu_follows s0 t s c e m t2 s': Closed.initial_state src s0 -> star (Closed.step src) tt s0 t s -> Mem.sup_include (fst s) (Mem.support (c_mem p s)) ->
+  matched s c e m -> move (with_memory q c m) t2 s' ->
+  exists s2, star (Closed.step src) tt s0 (t ** t2) s2 /\ Mem.sup_include (fst s2) (Mem.support (c_mem p s2)) /\ matched s2 s' e (cmem s').
+Proof.
+  intros I0 R SUP MA M. destruct MA as [-> -> Q|bc rs0 m0 bs os bd od n vl nb sp rs ml -> FS CA -> NS (bw & br & BW & BR & IN)].
+  - rewrite wm_same in M. destruct (move_cases _ _ _ I0 R SUP _ _ M) as [ST|(bc & rs0 & m0 & bs & os & bd & od & n & vl & nb & E & FS & CA)].
+    + exists s'. split; [eapply star_right; [exact R | exact ST | reflexivity]|]. split; [|apply ma_out; auto].
+      rewrite (move_nb q lib sk _ _ _ M). intros b V. exact (proj1 (move_shrinks q lib se _ _ _ M) b (SUP b V)).
+    + subst s. destruct (enters me ge2 nb bc rs0 m0 bs os bd od n vl e CA (dr_abi DR) Q) as (sp & rs1 & m1 & EX & AP).
+      destruct (executes nb bc 0 rs0 m0 _ _ _ _ FS ltac:(lia) (ca_pc _ _ _ _ _ _ _ _ _ _ CA) eq_refl EX) as [_ U]. destruct (U _ _ M) as [-> ->].
+      exists (nb, State rs0 m0 true). rewrite E0_right. split; [exact R|]. split; [exact SUP|].
+      destruct (declared _ (dr_write DR)) as (bw & _ & _ & BW & _). destruct (declared _ (dr_read DR)) as (br & _ & _ & BR & _).
+      eapply ma_in; try eassumption; try reflexivity.
+      * intros V. destruct AP as (_ & _ & H). cbn [holds] in H. destruct H as (_ & (F & _) & _). exact (fr_new _ _ _ _ F (ca_nb _ _ _ _ _ _ _ _ _ _ CA _ V)).
+      * exists bw, br. split; [exact BW|]. split; [exact BR|]. left. exists 1. split; [lia | exact AP].
+  - change (with_memory q (nb, State rs ml true) m) with (nb, State rs m true) in M. destruct IN as [(k & RK & AP)|[(k & AC)|LV]].
+    + destruct (point_runs me ge2 nb bc bw br BW BR (dr_abi DR) rs0 m0 bs os bd od n vl CA sp k rs e m RK AP) as (i & rs1 & m1 & (k1 & RK1 & P & FI) & EX & IN).
+      destruct (executes nb bc k1 rs m _ _ _ _ FS ltac:(lia) P FI EX) as [_ U]. destruct (U _ _ M) as [-> ->].
+      exists (nb, State rs0 m0 true). rewrite E0_right. split; [exact R|]. split; [exact SUP|]. eapply ma_in; try eassumption; try reflexivity. exists bw, br. auto.
+    + exfalso. destruct (accesses _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ nb m BW BR AC) as [AT MM]. destruct M as [ST|x r AT2 NM _ _]; [eapply (sd_at_external_nostep DT); eauto|].
+      rewrite (sd_at_external_determ DT _ _ _ AT2 AT) in NM. exact (NM MM).
+    + destruct (returns me ge2 nb bc (dr_abi DR) rs0 m0 bs os bd od n vl CA copy_id se rs e m FS LV) as (lv & EX & IS & CN).
+      destruct (executes nb bc 25 rs m _ _ _ _ FS ltac:(lia) (proj1 LV) eq_refl EX) as [_ U]. destruct (U _ _ M) as [-> ->].
+      destruct LV as (P & SP1 & RA1 & SV & AX & Q & m1 & ST & OF). assert (SI: Mem.sup_include (Mem.support m0) (Mem.support m)) by (rewrite <- (Mem.support_storebytes _ _ _ _ _ ST); exact (of_support _ _ OF)).
+      exists (nb, State (rs#PC <- (rs RA)) m lv). split; [eapply star_right; [exact R | | reflexivity]|].
+      { eapply cstep_env with (q := (rs0, m0)); [| right; exact CN | split; [|reflexivity]; econstructor; [exact SI | exact IS]].
+        destruct (declared _ (dr_copy DR)) as (b1 & nm & sg & FS1 & F1). assert (b1 = bc) by congruence. subst b1.
+        apply (at_external_intro ge1 rs0 m0 nm sg). rewrite (ca_pc _ _ _ _ _ _ _ _ _ _ CA). unfold Genv.find_funct. destruct (Ptrofs.eq_dec _ _); [exact F1 | congruence]. }
+      split; [intros b V; exact (SI b (ca_nb _ _ _ _ _ _ _ _ _ _ CA b V))|]. apply ma_out; auto.
+Qed.
+
+End PROGRAM.
