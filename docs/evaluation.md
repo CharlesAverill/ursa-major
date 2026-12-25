@@ -291,6 +291,26 @@ circuit. These are not miscompilations, and are counted apart:
   writes, or the reverse. The circuit has a copy, with the initial value
   of the C source. Someone has to write the code that keeps the two equal.
 
+**With glue** (defined 2026-12-24, after the first results and before measuring
+it). Own globals are a matter of configuration as much as of meaning: whoever
+puts Bambu's circuit next to a CPU gives it pointers to the shared memory. So a
+second round lets a script write what an integrator would, without looking at the
+function:
+
+* each global variable that can change and that the function reaches becomes a
+  parameter of the top function, a pointer to it; constant tables that contain the
+  address of such a variable too;
+* in the circuit's C, `x` becomes `(*pointer_to_x)`. Clang's syntax tree gives the
+  places. The top function sets the pointers;
+* in the program, the call gives the addresses.
+
+This is Bambu's usual interface for shared data (a pointer parameter, memory
+outside of the circuit). `--expose-globals` would need copies in and out, whose
+extent somebody has to choose. The glue leaves alone: static variables inside of a
+function, variables of libc, the texts of string literals, `malloc`, `printf` and
+function pointers. The first 350 functions, the harness, the limits and the
+classes stay the same; `-O1` is the second try.
+
 **Right or wrong.** The programs' own calls are the test. The program runs as
 Bambu's testbench (`--simulate`, Verilator, `--tb-memory-mapping=SHARED`), and
 the calls of the function go to the circuit. Around each call, up to a limit,
