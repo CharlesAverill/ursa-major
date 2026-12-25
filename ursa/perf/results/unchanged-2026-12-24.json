@@ -1,6 +1,6 @@
 {
 "format": "ursa-unchanged-1",
-"date": "2026-12-24T14:56:47",
+"date": "2026-12-24T18:38:33",
 "accept": {
 "ccomp_sha256": "7f8af75c6bf091216c1698e7be006c4f179314650e02855748803712de7da99e",
 "timeout_s": 120,
@@ -50,7 +50,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 11.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -58,7 +58,7 @@
 "try": "plain"
 },
 {
-"s": 9.8,
+"s": 11.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -74,7 +74,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 9.5,
+"s": 10.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -166,12 +166,13 @@
 "bambu_run": {
 "rc": 0,
 "calls": 16,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 memory2+10(4 bytes) 7ffd0858064d not 7ffd0bf20a90 BAD",
-"call 2 memory2+10(4 bytes) 7ffd0858064d not 7ffd0f2b039e BAD",
-"call 3 memory2+10(4 bytes) 7ffd0858064d not 7ffd0ec6007e BAD",
-"call 4 memory2+10(4 bytes) 7ffd0858064d not 7ffd0d6e00d7 BAD"
+"call 1 memory2+10(4 bytes) 7ffc0858064d not 7ffc0bf20a90 BAD",
+"call 2 memory2+10(4 bytes) 7ffc0858064d not 7ffc0f2b039e BAD",
+"call 3 memory2+10(4 bytes) 7ffc0858064d not 7ffc0ec6007e BAD",
+"call 4 memory2+10(4 bytes) 7ffc0858064d not 7ffc0d6e00d7 BAD"
 ],
 "n_bad": 16,
 "open": [],
@@ -179,6 +180,20 @@
 "starts": 16,
 "output_ok": true,
 "low": true
+},
+"model_run": {
+"rc": 0,
+"calls": 16,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory2+10(4 bytes) 7fff0858064d not 7fff0bf20a90 BAD",
+"call 2 memory2+10(4 bytes) 7fff0858064d not 7fff0f2b039e BAD",
+"call 3 memory2+10(4 bytes) 7fff0858064d not 7fff0ec6007e BAD",
+"call 4 memory2+10(4 bytes) 7fff0858064d not 7fff0d6e00d7 BAD"
+],
+"n_bad": 16,
+"open": []
 }
 },
 {
@@ -216,7 +231,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 10.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -224,7 +239,7 @@
 "try": "plain"
 },
 {
-"s": 9.8,
+"s": 11.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -232,7 +247,7 @@
 "try": "slice"
 },
 {
-"s": 9.8,
+"s": 10.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -240,7 +255,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 9.5,
+"s": 10.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -486,7 +501,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 10.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -494,7 +509,7 @@
 "try": "plain"
 },
 {
-"s": 10.6,
+"s": 11.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -733,6 +748,17 @@
 "cycles": 217,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+c348(21 bytes) 0 not 587a16dc23c0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -756,7 +782,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 10.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -764,7 +790,7 @@
 "try": "plain"
 },
 {
-"s": 10.4,
+"s": 11.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -775,7 +801,7 @@
 "internal_malloc",
 "unchanged_top"
 ],
-"lines": 7530,
+"lines": 7552,
 "try": "wrapper"
 }
 ],
@@ -807,15 +833,27 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 result 1000f0 not 74f51320fa70 memory1+0(8745 bytes) 7d60 not fa80 BAD"
+"call 1 result 107df0 not 7e72b160fa70 memory1+0(8745 bytes) 7d60 not fa80 BAD"
 ],
 "n_bad": 1,
 "open": [],
-"cycles": 35,
+"cycles": 17160,
 "starts": 1,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 5b8c82099190 not 70b07bc0fa70 memory1+0(8745 bytes) 7d60 not fa80 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -1013,18 +1051,17 @@
 "cycles": 1376
 },
 "bambu_run": {
-"rc": "timeout",
-"calls": 1,
+"rc": 0,
+"calls": 0,
+"null": 8,
 "ok": 0,
 "bad": [],
 "n_bad": 0,
-"open": [
-"call 1"
-],
+"open": [],
 "cycles": 0,
 "starts": 0,
-"output_ok": false,
-"log": "egister_AR: 3\n     - register_SE: 379\n     - register_STD: 11\n     - split_signal: 22\n     - ui_add_node_FU: 45\n     - ui_and_node_FU: 25\n     - ui_concat_bit_node_FU: 3\n     - ui_eq_node_FU: 23\n     - ui_gep_node_FU: 109\n     - ui_lt_node_FU: 1\n     - ui_min_node_FU: 1\n     - ui_mul_node_FU: 44\n     - ui_neg_node_FU: 4\n     - ui_or_node_FU: 30\n     - ui_shl_node_FU: 48\n     - ui_shr_node_FU: 57\n     - ui_sub_node_FU: 3\n     - ui_ternary_add_node_FU: 23\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nERROR: MDPI driver: Unknown parameter address mapping for 0x0000000000000000"
+"output_ok": true,
+"log": "     - ui_sub_node_FU: 3\n     - ui_ternary_add_node_FU: 23\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Driver terminated with code: 0\n- HLS_output/simulation/bambu_testbench.v:263: Verilog $finish\n\tchacha20\n\tietf_chacha20\n\thchacha20\n\txchacha20\n\tpoly1305\n\taead_ietf\n\tblake2b\n\tsha512\n\tsha512_hmac\n\tsha512_hkdf\n\targon2\n\tx25519\n\tedDSA\n\tedDSA_pk\n\ted_25519\n\ted_25519_check\n\telligator_dir\n\telligator_inv\n\tcrypto_wipe\nOK: x25519 dirty\nOK: x25519_inverse\nOK: crypto_verify16\nOK: crypto_verify32\nOK: crypto_verify64"
 }
 },
 {
@@ -1083,14 +1120,16 @@
 "cycles": 20
 },
 "bambu_run": {
-"rc": 1,
-"calls": 0,
-"ok": 0,
+"rc": 0,
+"calls": 4,
+"null": 0,
+"ok": 4,
 "bad": [],
 "n_bad": 0,
 "open": [],
-"output_ok": null,
-"log": ": 0\n  Time to perform module binding: 0.00 seconds\n\n\n  Register binding information for function powerwindow_powerwindow_control_Start:\n    Register allocation algorithm obtains an optimal result: 0 registers\n  Time to perform register binding: 0.00 seconds\n\n  Total number of flip-flops in function powerwindow_powerwindow_control_Start: 0\n\n  Summary of resources:\n     - ASSIGN_GATE: 3\n     - BMEMORY_CTRLN: 1\n     - UUdata_converter_FU: 2\nerror -> Returned error code!\n\n../p/prog: symbol lookup error: HLS_output/simulation/libmdpi_driver.so: undefined symbol: powerwindow_rtCP_pooled_6bUUQf1tASYw"
+"cycles": 8,
+"starts": 4,
+"output_ok": null
 }
 },
 {
@@ -1366,6 +1405,20 @@
 "cycles": 13,
 "starts": 13,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 13,
+"null": 0,
+"ok": 4,
+"bad": [
+"call 3 result 0 not 6 BAD",
+"call 4 result 0 not b BAD",
+"call 5 result 0 not 8 BAD",
+"call 6 result 0 not 6 BAD"
+],
+"n_bad": 9,
+"open": []
 }
 },
 {
@@ -1457,7 +1510,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.5,
+"s": 9.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -1465,7 +1518,7 @@
 "try": "plain"
 },
 {
-"s": 8.5,
+"s": 9.9,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -1473,7 +1526,7 @@
 "try": "slice"
 },
 {
-"s": 10.1,
+"s": 10.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -1483,7 +1536,7 @@
 "internal_memcpy",
 "unchanged_top"
 ],
-"lines": 9449,
+"lines": 9498,
 "try": "slice+wrapper"
 }
 ],
@@ -1644,7 +1697,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 9.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -1652,7 +1705,7 @@
 "try": "plain"
 },
 {
-"s": 9.1,
+"s": 9.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -1660,7 +1713,7 @@
 "try": "slice"
 },
 {
-"s": 9.7,
+"s": 10.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -2011,6 +2064,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 3,
+"null": 0,
 "ok": 3,
 "bad": [],
 "n_bad": 0,
@@ -2146,6 +2200,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 4,
+"null": 0,
 "ok": 4,
 "bad": [],
 "n_bad": 0,
@@ -2281,7 +2336,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.4,
+"s": 9.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -2289,7 +2344,7 @@
 "try": "plain"
 },
 {
-"s": 10.3,
+"s": 11.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -2333,16 +2388,16 @@
 },
 "bambu_run": {
 "rc": 0,
-"calls": 1,
+"calls": 0,
+"null": 1,
 "ok": 0,
-"bad": [
-"call 1 memory0+78(3 bytes) 0 not 753000000000 BAD"
-],
-"n_bad": 1,
+"bad": [],
+"n_bad": 0,
 "open": [],
-"cycles": 1,
-"starts": 1,
-"output_ok": null
+"cycles": 0,
+"starts": 0,
+"output_ok": null,
+"log": "0\n  Time to perform module binding: 0.00 seconds\n\n\n  Register binding information for function unchanged_top:\n    Register allocation algorithm obtains an optimal result: 0 registers\n  Time to perform register binding: 0.00 seconds\n\n  Total number of flip-flops in function unchanged_top: 0\n\n  Summary of resources:\n     - ASSIGN_GATE: 1\n     - UUdata_converter_FU: 1\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Driver terminated with code: 0\n- HLS_output/simulation/bambu_testbench.v:230: Verilog $finish"
 }
 },
 {
@@ -2612,6 +2667,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result fffffff4 not 0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -2704,7 +2770,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 10.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -2712,7 +2778,7 @@
 "try": "plain"
 },
 {
-"s": 7.9,
+"s": 11.5,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -2720,7 +2786,7 @@
 "try": "slice"
 },
 {
-"s": 9.0,
+"s": 11.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -2731,7 +2797,7 @@
 "internal_memset",
 "unchanged_top"
 ],
-"lines": 5460,
+"lines": 5330,
 "try": "slice+wrapper"
 }
 ],
@@ -2950,6 +3016,17 @@
 "cycles": 10,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+30(5 bytes) 0 not ac700000051 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -3050,6 +3127,17 @@
 "cycles": 1111,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+30(11 bytes) 0 not 10000000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -3240,6 +3328,17 @@
 "cycles": 12,
 "starts": 1,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+118(104 bytes) 80000000003b not d4000000003b BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -3376,6 +3475,17 @@
 "cycles": 1974568,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+a8(16409 bytes) 4635df6e448447c0 not 4635df6e448447bf BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -3589,6 +3699,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+82d0(137 bytes) 0 not 3e2aaaab3f000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -3660,6 +3781,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 1 not 0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -3679,7 +3811,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 11.5,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -3687,7 +3819,7 @@
 "try": "plain"
 },
 {
-"s": 8.3,
+"s": 10.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -3696,7 +3828,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1311,
+"lines": 1248,
 "try": "wrapper"
 }
 ],
@@ -3728,11 +3860,12 @@
 "bambu_run": {
 "rc": 0,
 "calls": 3,
+"null": 0,
 "ok": 3,
 "bad": [],
 "n_bad": 0,
 "open": [],
-"cycles": 26,
+"cycles": 33,
 "starts": 3,
 "output_ok": null
 }
@@ -3795,6 +3928,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 9,
+"null": 0,
 "ok": 9,
 "bad": [],
 "n_bad": 0,
@@ -3874,6 +4008,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 0 not ffffff8c BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -4174,6 +4319,17 @@
 "cycles": 2082,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+10(83 bytes) 0 not 3f8000003f800000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -4265,7 +4421,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.7,
+"s": 9.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -4273,7 +4429,7 @@
 "try": "plain"
 },
 {
-"s": 8.0,
+"s": 11.6,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -4281,7 +4437,7 @@
 "try": "slice"
 },
 {
-"s": 8.2,
+"s": 11.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -4291,7 +4447,7 @@
 "internal_memset",
 "unchanged_top"
 ],
-"lines": 5772,
+"lines": 5728,
 "try": "slice+wrapper"
 }
 ],
@@ -4326,7 +4482,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 11.5,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -4334,7 +4490,7 @@
 "try": "plain"
 },
 {
-"s": 8.1,
+"s": 11.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -4343,7 +4499,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1179,
+"lines": 1113,
 "try": "wrapper"
 }
 ],
@@ -4375,6 +4531,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 4,
+"null": 0,
 "ok": 4,
 "bad": [],
 "n_bad": 0,
@@ -4407,7 +4564,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 10.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -4415,7 +4572,7 @@
 "try": "plain"
 },
 {
-"s": 10.8,
+"s": 11.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "missing function",
@@ -4461,7 +4618,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.3,
+"s": 9.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -4469,7 +4626,7 @@
 "try": "plain"
 },
 {
-"s": 8.6,
+"s": 10.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -4489,7 +4646,9 @@
 "how": "wrapper"
 },
 "meaning": {
-"globals": [],
+"globals": [
+"tacle-bench/bench/sequential/audiobeam/audiobeamlibmalloc.c:audiobeam_simulated_heap"
+],
 "indirect": false,
 "volatile": false,
 "dropped": [],
@@ -4510,18 +4669,33 @@
 "bambu_run": {
 "rc": 0,
 "calls": 9,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 result 4000 not 55f0119deb10 memory0+8220(1 bytes) 0 not 14 BAD",
-"call 2 result 4014 not 55f0119deb24 memory0+8220(1 bytes) 14 not 20 BAD",
-"call 3 result 4020 not 55f0119deb30 memory0+8220(1 bytes) 20 not 60 BAD",
-"call 4 result 4060 not 55f0119deb70 memory0+8220(1 bytes) 60 not 6c BAD"
+"call 1 result 4000 not 5efb02e77b10 memory0+8220(1 bytes) 0 not 14 BAD",
+"call 2 result 4014 not 5efb02e77b24 memory0+8220(1 bytes) 14 not 20 BAD",
+"call 3 result 4020 not 5efb02e77b30 memory0+8220(1 bytes) 20 not 60 BAD",
+"call 4 result 4060 not 5efb02e77b70 memory0+8220(1 bytes) 60 not 6c BAD"
 ],
 "n_bad": 9,
 "open": [],
 "cycles": 18,
 "starts": 9,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 9,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 7ec1709d3030 not 5ea3554d1b10 memory0+8220(1 bytes) 0 not 14 BAD",
+"call 2 result 7ec1709d3044 not 5ea3554d1b24 memory0+8220(1 bytes) 14 not 20 BAD",
+"call 3 result 7ec1709d3050 not 5ea3554d1b30 memory0+8220(1 bytes) 20 not 60 BAD",
+"call 4 result 7ec1709d3090 not 5ea3554d1b70 memory0+8220(1 bytes) 60 not 6c BAD"
+],
+"n_bad": 9,
+"open": []
 }
 },
 {
@@ -4593,7 +4767,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 10.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -4601,7 +4775,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 10.5,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -4609,7 +4783,7 @@
 "try": "slice"
 },
 {
-"s": 10.3,
+"s": 10.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -4862,6 +5036,20 @@
 "cycles": 21,
 "starts": 21,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 21,
+"null": 0,
+"ok": 11,
+"bad": [
+"call 2 result 1 not 0 BAD",
+"call 6 result 1 not 0 BAD",
+"call 128 result 1 not 0 BAD",
+"call 512 result 1 not 0 BAD"
+],
+"n_bad": 10,
+"open": []
 }
 },
 {
@@ -4939,6 +5127,17 @@
 "cycles": 30,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+30(20 bytes) b00000000 not 200000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -4958,7 +5157,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.2,
+"s": 10.6,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -4966,7 +5165,7 @@
 "try": "plain"
 },
 {
-"s": 8.1,
+"s": 10.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -4975,7 +5174,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 2924,
+"lines": 2880,
 "try": "wrapper"
 }
 ],
@@ -5007,6 +5206,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 10,
+"null": 0,
 "ok": 10,
 "bad": [],
 "n_bad": 0,
@@ -5033,7 +5233,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.0,
+"s": 10.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -5041,7 +5241,7 @@
 "try": "plain"
 },
 {
-"s": 7.9,
+"s": 10.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -5050,7 +5250,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1311,
+"lines": 1248,
 "try": "wrapper"
 }
 ],
@@ -5082,11 +5282,12 @@
 "bambu_run": {
 "rc": 0,
 "calls": 3,
+"null": 0,
 "ok": 3,
 "bad": [],
 "n_bad": 0,
 "open": [],
-"cycles": 26,
+"cycles": 33,
 "starts": 3,
 "output_ok": null
 }
@@ -5108,7 +5309,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.9,
+"s": 9.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -5116,7 +5317,7 @@
 "try": "plain"
 },
 {
-"s": 7.9,
+"s": 11.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -5160,18 +5361,33 @@
 "bambu_run": {
 "rc": 0,
 "calls": 16,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 result 400 not 5679e8bfb110 BAD",
-"call 2 result 400 not 5679e8bfb110 BAD",
-"call 3 result 400 not 5679e8bfb110 BAD",
-"call 4 result 400 not 5679e8bfb110 BAD"
+"call 1 result 400 not 573c40164110 BAD",
+"call 2 result 400 not 573c40164110 BAD",
+"call 3 result 400 not 573c40164110 BAD",
+"call 4 result 400 not 573c40164110 BAD"
 ],
 "n_bad": 16,
 "open": [],
 "cycles": 16,
 "starts": 16,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 16,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 70ec3bf0a060 not 5fe555f74110 BAD",
+"call 2 result 70ec3bf0a060 not 5fe555f74110 BAD",
+"call 3 result 70ec3bf0a060 not 5fe555f74110 BAD",
+"call 4 result 70ec3bf0a060 not 5fe555f74110 BAD"
+],
+"n_bad": 16,
+"open": []
 }
 },
 {
@@ -5629,6 +5845,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+8018(20 bytes) 0 not 67452301 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -5838,6 +6065,7 @@
 "bambu_run": {
 "rc": 1,
 "calls": 2,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory1+0(15926 bytes) 3ee0 not 5e30 BAD"
@@ -5849,7 +6077,21 @@
 "cycles": 0,
 "starts": 0,
 "output_ok": false,
-"log": "ernary_as_node_FU: 1\n     - ui_xor_node_FU: 21\nerror -> Returned error code!\n\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Simulation exceeds 20000000 cycles\n- HLS_output/simulation/bambu_testbench.v:231: Verilog $finish\nERROR: MDPI driver: Failed to signal remote process (PID: 1382177).\nkill failed: No such process\nERROR: MDPI driver: Abrupt exception: Aborted\nERROR: MDPI driver: Failed to signal remote process (PID: 1382177).\nkill failed: No such process\nERROR: MDPI driver: Abrupt exception: Aborted"
+"log": "ernary_as_node_FU: 1\n     - ui_xor_node_FU: 21\nerror -> Returned error code!\n\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Simulation exceeds 20000000 cycles\n- HLS_output/simulation/bambu_testbench.v:231: Verilog $finish\nERROR: MDPI driver: Failed to signal remote process (PID: 1667055).\nkill failed: No such process\nERROR: MDPI driver: Abrupt exception: Aborted\nERROR: MDPI driver: Failed to signal remote process (PID: 1667055).\nkill failed: No such process\nERROR: MDPI driver: Abrupt exception: Aborted"
+},
+"model_run": {
+"rc": 0,
+"calls": 9,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory1+0(7977 bytes) 3ee0 not 5e30 BAD",
+"call 2 memory1+0(7962 bytes) 5e30 not 7d80 BAD",
+"call 3 memory1+0(7955 bytes) 7d80 not 9cd0 BAD",
+"call 4 memory1+0(7978 bytes) 9cd0 not bc20 BAD"
+],
+"n_bad": 9,
+"open": []
 }
 },
 {
@@ -5924,6 +6166,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+678(5 bytes) 0 not 17774e BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -6313,16 +6566,12 @@
 "bambu_run": {
 "rc": 0,
 "calls": 6,
-"ok": 0,
-"bad": [
-"call 1 result ffffffff not 0 memory2+208(140 bytes) 7ffe83840e48 not d84f1b00249a46 BAD",
-"call 2 result ffffffff not 0 memory2+2a8(136 bytes) 1d50f18 not ffb9ea8fffe77817 BAD",
-"call 3 result ffffffff not 0 memory2+208(144 bytes) 0 not d84f1b00249a46 BAD",
-"call 4 result ffffffff not 0 memory2+2a8(148 bytes) 0 not ffaff5adff3740a7 BAD"
-],
-"n_bad": 6,
+"null": 0,
+"ok": 6,
+"bad": [],
+"n_bad": 0,
 "open": [],
-"cycles": 38976,
+"cycles": 40068,
 "starts": 6,
 "output_ok": true,
 "low": true
@@ -6407,21 +6656,34 @@
 "cycles": 36206
 },
 "bambu_run": {
-"rc": 1,
-"calls": 2,
+"rc": 0,
+"calls": 3,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 memory0+1cb8(17034 bytes) 1c7c not 1c7c00001c7c BAD"
+"call 1 memory0+1ce8(17032 bytes) 0 not 2426262424242423 BAD",
+"call 2 memory0+3b20(14438 bytes) 2323232323232729 not 0 BAD",
+"call 3 memory0+9218(2 bytes) 0 not 72d4 BAD"
 ],
-"n_bad": 1,
-"open": [
-"call 2"
-],
-"cycles": 0,
-"starts": 0,
+"n_bad": 3,
+"open": [],
+"cycles": 839537,
+"starts": 3,
 "output_ok": null,
-"log": "ernary_sa_node_FU: 2\n     - ui_xor_node_FU: 33\nerror -> Returned error code!\n\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Simulation exceeds 20000000 cycles\n- HLS_output/simulation/bambu_testbench.v:207: Verilog $finish\nERROR: MDPI driver: Failed to signal remote process (PID: 1386061).\nkill failed: No such process\nERROR: MDPI driver: Abrupt exception: Aborted\nERROR: MDPI driver: Failed to signal remote process (PID: 1386061).\nkill failed: No such process\nERROR: MDPI driver: Abrupt exception: Aborted",
 "low": true
+},
+"model_run": {
+"rc": 0,
+"calls": 3,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+1ce8(17032 bytes) 0 not 2426262424242423 BAD",
+"call 2 memory0+3b20(14438 bytes) 2323232323232729 not 0 BAD",
+"call 3 memory0+9218(2 bytes) 0 not 72d4 BAD"
+],
+"n_bad": 3,
+"open": []
 }
 },
 {
@@ -6686,6 +6948,17 @@
 "cycles": 29896,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+30(4 bytes) 0 not c09083e6 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -6705,7 +6978,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 12.7,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -6713,7 +6986,7 @@
 "try": "plain"
 },
 {
-"s": 9.9,
+"s": 12.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -6891,7 +7164,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.3,
+"s": 10.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -6899,7 +7172,7 @@
 "try": "plain"
 },
 {
-"s": 8.1,
+"s": 11.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -6908,7 +7181,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 986,
+"lines": 1001,
 "try": "wrapper"
 }
 ],
@@ -6940,6 +7213,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 10,
+"null": 0,
 "ok": 10,
 "bad": [],
 "n_bad": 0,
@@ -7103,6 +7377,20 @@
 "cycles": 70,
 "starts": 14,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 14,
+"null": 0,
+"ok": 6,
+"bad": [
+"call 1 memory0+c280(1 bytes) 0 not 5c000000 BAD",
+"call 2 memory0+c280(1 bytes) 5c000000 not 5c010000 BAD",
+"call 3 memory0+c280(3 bytes) 5c010000 not 5c000101 BAD",
+"call 16 memory0+c280(2 bytes) 15c000000 not 5c010000 BAD"
+],
+"n_bad": 8,
+"open": []
 }
 },
 {
@@ -7250,6 +7538,18 @@
 "cycles": 3990,
 "starts": 3,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 3,
+"null": 0,
+"ok": 1,
+"bad": [
+"call 2 memory0+4780(316 bytes) 579cf95b32e4 not 0 BAD",
+"call 3 memory0+4780(466 bytes) 579cf95b3644 not 0 BAD"
+],
+"n_bad": 2,
+"open": []
 }
 },
 {
@@ -7441,6 +7741,20 @@
 "cycles": 38,
 "starts": 19,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 19,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+3e8(1 bytes) 0 not 100000000 BAD",
+"call 2 memory0+3e8(1 bytes) 100000000 not 200000000 BAD",
+"call 3 memory0+3e8(1 bytes) 200000000 not 300000000 BAD",
+"call 4 memory0+3e8(1 bytes) 300000000 not 400000000 BAD"
+],
+"n_bad": 19,
+"open": []
 }
 },
 {
@@ -7697,6 +8011,17 @@
 "cycles": 1602,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+30(792 bytes) 0 not 1383 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -7980,6 +8305,17 @@
 "cycles": 24602,
 "starts": 1,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory1+0(250 bytes) 40 not 2a0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -8059,6 +8395,17 @@
 "cycles": 7,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 1 not 0 memory0+1c0(232 bytes) 4008000000000000 not 3fc3333333333333 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -8136,6 +8483,17 @@
 "cycles": 0,
 "starts": 0,
 "output_ok": null
+},
+"model_run": {
+"rc": -11,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [],
+"n_bad": 0,
+"open": [
+"call 1"
+]
 }
 },
 {
@@ -8214,6 +8572,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 18,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+268(7 bytes) 1 not 2 memory2+40(4 bytes) deba000000ff not 90f2000000ff BAD",
@@ -8227,6 +8586,20 @@
 "starts": 18,
 "output_ok": true,
 "low": true
+},
+"model_run": {
+"rc": 0,
+"calls": 18,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+268(7 bytes) 1 not 2 memory2+40(4 bytes) deba000000ff not 90f2000000ff BAD",
+"call 2 memory0+268(7 bytes) 3 not 4 memory2+40(4 bytes) 90f2000000ff not f39e000000ff BAD",
+"call 3 memory0+268(7 bytes) 5 not 0 memory2+40(6 bytes) 1848000000ff not dbe0000000ff BAD",
+"call 4 memory0+268(7 bytes) 1 not 2 memory2+40(6 bytes) f39e000000ff not 1843000000ff BAD"
+],
+"n_bad": 18,
+"open": []
 }
 },
 {
@@ -8309,7 +8682,7 @@
 "bambu": {
 "tries": [
 {
-"s": 16.5,
+"s": 17.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -8317,7 +8690,7 @@
 "try": "plain"
 },
 {
-"s": 16.4,
+"s": 17.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -8325,7 +8698,7 @@
 "try": "slice"
 },
 {
-"s": 16.8,
+"s": 16.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -8333,7 +8706,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 18.5,
+"s": 16.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -8499,6 +8872,20 @@
 "cycles": 18,
 "starts": 18,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 18,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 0 not 1 BAD",
+"call 2 result 0 not 63 BAD",
+"call 3 result 0 not 7a BAD",
+"call 4 result 0 not 80 BAD"
+],
+"n_bad": 18,
+"open": []
 }
 },
 {
@@ -8575,6 +8962,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+3d8(1 bytes) 584d860000010100 not 584d860000010101 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -8738,6 +9136,17 @@
 "cycles": 67070,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+88(6 bytes) 0 not 100000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -9198,7 +9607,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.8,
+"s": 11.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -9206,7 +9615,7 @@
 "try": "plain"
 },
 {
-"s": 10.4,
+"s": 10.8,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -9214,7 +9623,7 @@
 "try": "slice"
 },
 {
-"s": 10.5,
+"s": 11.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -9222,7 +9631,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 11.3,
+"s": 9.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -9320,6 +9729,17 @@
 "cycles": 2,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+6d0(2 bytes) 40c3880000000000 not 40c57c0000000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -9384,6 +9804,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 4,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+19228(3 bytes) 0 not d0d0d BAD",
@@ -9397,6 +9818,20 @@
 "starts": 4,
 "output_ok": true,
 "low": true
+},
+"model_run": {
+"rc": 0,
+"calls": 4,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+19228(3 bytes) 0 not d0d0d BAD",
+"call 2 memory0+19228(3 bytes) d0d0d not d0d0d0d0d0d BAD",
+"call 3 memory0+19238(3 bytes) 0 not d0d0d BAD",
+"call 4 memory0+19238(3 bytes) d0d0d not d0d0d0d0d0d BAD"
+],
+"n_bad": 4,
+"open": []
 }
 },
 {
@@ -9484,7 +9919,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.3,
+"s": 10.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -9492,7 +9927,7 @@
 "try": "plain"
 },
 {
-"s": 8.2,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -9501,7 +9936,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1633,
+"lines": 1620,
 "try": "wrapper"
 }
 ],
@@ -9533,6 +9968,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 16,
+"null": 0,
 "ok": 16,
 "bad": [],
 "n_bad": 0,
@@ -9606,14 +10042,12 @@
 "bambu_run": {
 "rc": 0,
 "calls": 2,
-"ok": 0,
-"bad": [
-"call 1 memory1+6610(8216 bytes) 0 not 7cc22ebe85c52e2a BAD",
-"call 2 memory1+87b0(16357 bytes) 0 not c492df3ab060a9a5 BAD"
-],
-"n_bad": 2,
+"null": 0,
+"ok": 2,
+"bad": [],
+"n_bad": 0,
 "open": [],
-"cycles": 7438,
+"cycles": 11418,
 "starts": 2,
 "output_ok": true,
 "low": true
@@ -9697,6 +10131,20 @@
 "cycles": 581,
 "starts": 14,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 14,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+c2a0(7 bytes) 0 not 1 BAD",
+"call 2 memory0+c2a0(6 bytes) 1 not 0 BAD",
+"call 3 memory0+c2a0(13 bytes) 0 not 1 BAD",
+"call 4 memory0+c2a0(5 bytes) 1 not 0 BAD"
+],
+"n_bad": 14,
+"open": []
 }
 },
 {
@@ -9930,6 +10378,20 @@
 "cycles": 256,
 "starts": 16,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 16,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+118(6 bytes) d40000000026 not a60000000026 BAD",
+"call 2 memory0+118(6 bytes) a6000000001c not 9e000000001c BAD",
+"call 3 memory0+118(6 bytes) 9e0000000012 not 8e0000000012 BAD",
+"call 4 memory0+118(6 bytes) 8e0000000008 not 860000000008 BAD"
+],
+"n_bad": 16,
+"open": []
 }
 },
 {
@@ -10005,6 +10467,17 @@
 "cycles": 202,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+30(200 bytes) 0 not 100000001 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -10289,7 +10762,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.2,
+"s": 9.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -10297,7 +10770,7 @@
 "try": "plain"
 },
 {
-"s": 8.1,
+"s": 9.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -10305,7 +10778,7 @@
 "try": "slice"
 },
 {
-"s": 9.1,
+"s": 10.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -10316,7 +10789,7 @@
 "internal_memcpy",
 "unchanged_top"
 ],
-"lines": 9839,
+"lines": 9903,
 "try": "slice+wrapper"
 }
 ],
@@ -10404,6 +10877,17 @@
 "cycles": 16386,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+10(8192 bytes) 4308000043090000 not 4688000046890000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -10547,6 +11031,17 @@
 "cycles": 0,
 "starts": 0,
 "output_ok": null
+},
+"model_run": {
+"rc": -11,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [],
+"n_bad": 0,
+"open": [
+"call 1"
+]
 }
 },
 {
@@ -10851,6 +11346,7 @@
 "bambu_run": {
 "rc": "timeout",
 "calls": 1,
+"null": 0,
 "ok": 1,
 "bad": [],
 "n_bad": 0,
@@ -11029,6 +11525,20 @@
 "cycles": 966,
 "starts": 14,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 14,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+130(1 bytes) 0 not 1 BAD",
+"call 2 memory0+130(1 bytes) 1 not 2 BAD",
+"call 3 memory0+130(1 bytes) 2 not 3 BAD",
+"call 4 memory0+130(1 bytes) 3 not 4 BAD"
+],
+"n_bad": 14,
+"open": []
 }
 },
 {
@@ -11103,6 +11613,20 @@
 "cycles": 11,
 "starts": 11,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 11,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+198(1 bytes) 1 not 0 BAD",
+"call 2 memory0+198(1 bytes) 1 not 0 BAD",
+"call 3 memory0+198(1 bytes) 1 not 0 BAD",
+"call 4 memory0+198(1 bytes) 100000000 not 0 BAD"
+],
+"n_bad": 11,
+"open": []
 }
 },
 {
@@ -11163,13 +11687,10 @@
 "bambu_run": {
 "rc": 0,
 "calls": 4,
-"ok": 1,
-"bad": [
-"call 2 memory2+98(4 bytes) 80 not 636261 BAD",
-"call 3 memory2+98(32 bytes) 80636261 not 4847464544434241 BAD",
-"call 4 memory2+b0(32 bytes) 65646362615a59 not 6665646362615a59 BAD"
-],
-"n_bad": 3,
+"null": 0,
+"ok": 4,
+"bad": [],
+"n_bad": 0,
 "open": [],
 "cycles": 469,
 "starts": 4,
@@ -11271,7 +11792,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.7,
+"s": 9.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -11279,7 +11800,7 @@
 "try": "plain"
 },
 {
-"s": 9.8,
+"s": 12.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -11292,7 +11813,7 @@
 "float_sube11m52b_1023nih",
 "unchanged_top"
 ],
-"lines": 13934,
+"lines": 13956,
 "try": "wrapper"
 }
 ],
@@ -11322,17 +11843,19 @@
 "cycles": 50000030
 },
 "bambu_run": {
-"rc": 0,
+"rc": 1,
 "calls": 1,
+"null": 0,
 "ok": 0,
-"bad": [
-"call 1 result 7ffee7ed7420 not 3fd555551f8aa0ff BAD"
+"bad": [],
+"n_bad": 0,
+"open": [
+"call 1"
 ],
-"n_bad": 1,
-"open": [],
 "cycles": 0,
 "starts": 0,
-"output_ok": true
+"output_ok": false,
+"log": " ui_shl_node_FU: 173\n     - ui_shr_node_FU: 188\n     - ui_sub_node_FU: 5\n     - ui_ternary_add_node_FU: 2\n     - ui_ternary_as_node_FU: 2\n     - ui_xor_node_FU: 35\nerror -> Returned error code!\n\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nERROR: MDPI driver: Abrupt exception: Segmentation fault\nERROR: Sim: Exeception occurred on the host: ABORT\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nERROR: producer failed (1); log: /tmp/claude-1000/s/842085170172/scratchpad/unch/w/tmp/rc3e8550acb7fe7b1/out/HLS_output/simulation/verilator_backend/simulation.log"
 }
 },
 {
@@ -11354,7 +11877,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.6,
+"s": 10.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -11362,7 +11885,7 @@
 "try": "plain"
 },
 {
-"s": 10.5,
+"s": 10.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -11370,7 +11893,7 @@
 "try": "slice"
 },
 {
-"s": 11.5,
+"s": 9.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -11378,7 +11901,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.2,
+"s": 10.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -11488,6 +12011,20 @@
 "cycles": 77,
 "starts": 9,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 9,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+19228(1 bytes) ffffab0ecd17 not ffffff0ecd17 BAD",
+"call 2 memory0+120(2 bytes) ff00000006 not 1ff00000006 BAD",
+"call 3 memory0+120(1 bytes) 1ff00000006 not 4ff00000006 BAD",
+"call 4 memory0+120(2 bytes) 4ff00000006 not 2ff00000006 BAD"
+],
+"n_bad": 9,
+"open": []
 }
 },
 {
@@ -11581,6 +12118,20 @@
 "cycles": 69,
 "starts": 13,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 13,
+"null": 0,
+"ok": 2,
+"bad": [
+"call 1 memory0+660(1 bytes) e100 not e101 BAD",
+"call 4 memory0+198(2 bytes) 0 not 1 BAD",
+"call 5 memory0+1c0(4 bytes) 1 not 0 BAD",
+"call 6 memory0+198(4 bytes) 0 not 1 BAD"
+],
+"n_bad": 11,
+"open": []
 }
 },
 {
@@ -11659,6 +12210,17 @@
 "cycles": 95232,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+3028(6656 bytes) 0 not f8d BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -11800,6 +12362,20 @@
 "cycles": 20,
 "starts": 10,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 10,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 0 not 1 BAD",
+"call 2 result 0 not 1 BAD",
+"call 3 result 0 not 1 BAD",
+"call 4 result 0 not 1 BAD"
+],
+"n_bad": 10,
+"open": []
 }
 },
 {
@@ -11837,7 +12413,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 9.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -11845,7 +12421,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 9.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -11853,7 +12429,7 @@
 "try": "slice"
 },
 {
-"s": 11.2,
+"s": 10.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -11861,7 +12437,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 11.1,
+"s": 9.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -11945,15 +12521,12 @@
 "bambu_run": {
 "rc": 0,
 "calls": 3,
-"ok": 0,
-"bad": [
-"call 1 memory2+90(66 bytes) 0 not eacf018fbf1678ba BAD",
-"call 2 memory2+90(124 bytes) eacf018fbf1678ba not b83806d2616a8d24 BAD",
-"call 3 memory2+90(128 bytes) b83806d2616a8d24 not 92fb14995c6ec7cd BAD"
-],
-"n_bad": 3,
+"null": 0,
+"ok": 3,
+"bad": [],
+"n_bad": 0,
 "open": [],
-"cycles": 1641,
+"cycles": 2290,
 "starts": 3,
 "output_ok": true,
 "low": true
@@ -11980,7 +12553,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.2,
+"s": 9.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -11988,7 +12561,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 10.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -12034,12 +12607,13 @@
 "bambu_run": {
 "rc": "timeout",
 "calls": 5,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 result 100100 not 7d8123600080 memory1+0(2 bytes) 70 not a0 BAD",
-"call 2 result 1000f0 not 7d8123600130 memory1+0(2 bytes) 120 not 150 BAD",
-"call 3 result 1000e0 not 7d81236001e0 memory1+0(3 bytes) 1d0 not 200 BAD",
-"call 4 result 55c9965f02b0 not 7d8123600260 memory1+0(3 bytes) 250 not 280 BAD"
+"call 1 result 100100 not 753b0f800080 memory1+0(2 bytes) 70 not a0 BAD",
+"call 2 result 1000f0 not 753b0f800130 memory1+0(2 bytes) 120 not 150 BAD",
+"call 3 result 1000e0 not 753b0f8001e0 memory1+0(3 bytes) 1d0 not 200 BAD",
+"call 4 result 5e9b0da1f2b0 not 753b0f800260 memory1+0(3 bytes) 250 not 280 BAD"
 ],
 "n_bad": 4,
 "open": [
@@ -12049,6 +12623,21 @@
 "starts": 3,
 "output_ok": false,
 "log": "2\n     - split_signal: 12\n     - ui_add_node_FU: 5\n     - ui_and_node_FU: 2\n     - ui_bitcast_node_FU: 8\n     - ui_concat_bit_node_FU: 1\n     - ui_eq_node_FU: 10\n     - ui_gep_node_FU: 18\n     - ui_gt_node_FU: 5\n     - ui_lt_node_FU: 4\n     - ui_not_node_FU: 4\n     - ui_select_node_FU: 3\n     - ui_shl_node_FU: 4\n     - ui_shr_node_FU: 1\n     - ui_sub_node_FU: 1\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Simulation exceeds 20000000 cycles\n- HLS_output/simulation/bambu_testbench.v:210: Verilog $finish"
+},
+"model_run": {
+"rc": -11,
+"calls": 4,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 57d93ed59490 not 77e5e1600080 memory1+0(2 bytes) 70 not a0 BAD",
+"call 2 result 57d93ed594b0 not 77e5e1600130 memory1+0(2 bytes) 120 not 150 BAD",
+"call 3 result 57d93ed594d0 not 77e5e16001e0 memory1+0(3 bytes) 1d0 not 200 BAD"
+],
+"n_bad": 3,
+"open": [
+"call 4"
+]
 }
 },
 {
@@ -12242,18 +12831,16 @@
 "cycles": 3093
 },
 "bambu_run": {
-"rc": 1,
-"calls": 2,
-"ok": 1,
+"rc": 0,
+"calls": 3,
+"null": 3,
+"ok": 3,
 "bad": [],
 "n_bad": 0,
-"open": [
-"call 2"
-],
-"cycles": 20,
-"starts": 1,
-"output_ok": false,
-"log": "_mul_node_FU: 2\n     - ui_ne_node_FU: 1\n     - ui_not_node_FU: 1\n     - ui_or_node_FU: 3\n     - ui_select_node_FU: 4\n     - ui_shl_node_FU: 276\n     - ui_shr_node_FU: 298\n     - ui_sub_node_FU: 8\n     - ui_ternary_as_node_FU: 3\n     - ui_ternary_sa_node_FU: 1\nerror -> Returned error code!\n\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nERROR: MDPI driver: Unknown parameter address mapping for 0x0000000000000000\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Driver terminated with code: 0\n- HLS_output/simulation/bambu_testbench.v:260: Verilog $finish"
+"open": [],
+"cycles": 1504,
+"starts": 3,
+"output_ok": true
 }
 },
 {
@@ -12407,7 +12994,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 9.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -12415,7 +13002,7 @@
 "try": "plain"
 },
 {
-"s": 10.4,
+"s": 10.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -12424,7 +13011,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 11238,
+"lines": 11197,
 "try": "wrapper"
 }
 ],
@@ -12459,18 +13046,27 @@
 "bambu_run": {
 "rc": 0,
 "calls": 17,
-"ok": 0,
+"null": 0,
+"ok": 16,
 "bad": [
-"call 1 memory0+30(1 bytes) 0 not 100000000 memory2+20(1 bytes) a000000 not 0 BAD",
-"call 2 memory2+20(2 bytes) 6500000030f8ffff not 65000000edffffff BAD",
-"call 3 memory2+20(4 bytes) 6500000030f8ffff not edffffff30f8ffff BAD",
-"call 4 memory2+20(2 bytes) 6400000031f8ffff not 64000000edffffff BAD"
+"call 1 memory0+30(1 bytes) 0 not 100000000 BAD"
 ],
-"n_bad": 17,
+"n_bad": 1,
 "open": [],
-"cycles": 391,
+"cycles": 1479,
 "starts": 17,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 17,
+"null": 0,
+"ok": 16,
+"bad": [
+"call 1 memory0+30(1 bytes) 0 not 100000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -12547,6 +13143,20 @@
 "cycles": 75,
 "starts": 15,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 15,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+30(1 bytes) 0 not 51 BAD",
+"call 2 memory0+30(2 bytes) 51 not ac7 BAD",
+"call 3 memory0+30(1 bytes) ac7 not ac1 BAD",
+"call 4 memory0+30(2 bytes) ac1 not 7a3 BAD"
+],
+"n_bad": 15,
+"open": []
 }
 },
 {
@@ -12895,6 +13505,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result ffffffff not 0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -12914,7 +13535,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.8,
+"s": 9.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -12922,7 +13543,7 @@
 "try": "plain"
 },
 {
-"s": 8.8,
+"s": 9.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -12931,7 +13552,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1848,
+"lines": 1806,
 "try": "wrapper"
 }
 ],
@@ -12963,6 +13584,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 4,
+"null": 0,
 "ok": 4,
 "bad": [],
 "n_bad": 0,
@@ -13030,13 +13652,14 @@
 },
 "bambu_run": {
 "rc": 0,
-"calls": 11,
-"ok": 11,
+"calls": 9,
+"null": 2,
+"ok": 9,
 "bad": [],
 "n_bad": 0,
 "open": [],
-"cycles": 680,
-"starts": 11,
+"cycles": 676,
+"starts": 9,
 "output_ok": true,
 "low": true
 }
@@ -13366,7 +13989,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 9.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -13374,7 +13997,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 10.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -13385,7 +14008,7 @@
 "umoddi3",
 "unchanged_top"
 ],
-"lines": 6874,
+"lines": 6857,
 "try": "wrapper"
 }
 ],
@@ -13602,7 +14225,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 10.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -13610,7 +14233,7 @@
 "try": "plain"
 },
 {
-"s": 9.4,
+"s": 10.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -13619,7 +14242,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3053,
+"lines": 3044,
 "try": "wrapper"
 }
 ],
@@ -13652,6 +14275,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 21,
+"null": 0,
 "ok": 21,
 "bad": [],
 "n_bad": 0,
@@ -13737,7 +14361,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.0,
+"s": 9.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -13745,7 +14369,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 10.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -13790,15 +14414,27 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 result 4000 not 55b0cf25818c memory0+6188(98 bytes) 0 not cf2581a800000000 BAD"
+"call 1 result 4000 not 64c53375718c memory0+6188(98 bytes) 0 not 337571a800000000 BAD"
 ],
 "n_bad": 1,
 "open": [],
 "cycles": 351,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 79d9ad78c060 not 59f80424418c memory0+6188(98 bytes) 0 not 42441a800000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -13901,14 +14537,30 @@
 "cycles": 8
 },
 "bambu_run": {
-"rc": 19,
-"calls": 0,
+"rc": 0,
+"calls": 1,
+"null": 0,
 "ok": 0,
-"bad": [],
-"n_bad": 0,
+"bad": [
+"call 1 memory0+1078(6 bytes) 4c000 not 627ee9c300f0 BAD"
+],
+"n_bad": 1,
 "open": [],
+"cycles": 2,
+"starts": 1,
 "output_ok": null,
-"log": ": REAL and vertex prec: 32 0 32\nerror -> Some operations could not be mapped to any functional unit in the selected resource library. Review the missing operation details reported above. This usually means that bambu does not have an implementation for a required function. If the missing operation comes from user code, provide the implementation of that function. If it comes from a library function (for example expf from the math library), select the appropriate math library with -l<m,m_s,m_newlib,m_musl> as documented in bambu --help. Please check input options/files and run --help if needed."
+"low": true
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+1078(6 bytes) 7d86c9385090 not 5814098080f0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -13983,6 +14635,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+b110(2920 bytes) 0 not 1000000000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -14043,6 +14706,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 11,
+"null": 0,
 "ok": 11,
 "bad": [],
 "n_bad": 0,
@@ -14217,6 +14881,17 @@
 "cycles": 1414,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": -11,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [],
+"n_bad": 0,
+"open": [
+"call 1"
+]
 }
 },
 {
@@ -14359,6 +15034,17 @@
 "cycles": 1216183,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+10(8320 bytes) 0 not 19 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -14504,6 +15190,17 @@
 "cycles": 43,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 0 not 190 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -14899,6 +15596,20 @@
 "cycles": 99,
 "starts": 11,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 11,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+3b0(7 bytes) ea00000000 not ea00000006 BAD",
+"call 2 memory0+3b0(7 bytes) f600000006 not f60000000c BAD",
+"call 3 memory0+3b0(7 bytes) 1020000000c not 10200000012 BAD",
+"call 4 memory0+3b0(7 bytes) 10e00000012 not 10e00000018 BAD"
+],
+"n_bad": 11,
+"open": []
 }
 },
 {
@@ -15098,6 +15809,17 @@
 "cycles": 9407,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": -11,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [],
+"n_bad": 0,
+"open": [
+"call 1"
+]
 }
 },
 {
@@ -15250,6 +15972,17 @@
 "cycles": 32789,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+10(606 bytes) 0 not c000000006 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -15384,6 +16117,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 1,
 "bad": [],
 "n_bad": 0,
@@ -15463,6 +16197,17 @@
 "cycles": 203,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+30(100 bytes) fffffffeffffffff not ffffff9dffffff9c BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -15735,6 +16480,17 @@
 "cycles": 177,
 "starts": 1,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+120(57 bytes) 9 not f00000009 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -15754,7 +16510,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.2,
+"s": 8.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -15762,7 +16518,7 @@
 "try": "plain"
 },
 {
-"s": 10.5,
+"s": 9.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -15771,7 +16527,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1012,
+"lines": 990,
 "try": "wrapper"
 }
 ],
@@ -15803,6 +16559,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 10,
+"null": 0,
 "ok": 10,
 "bad": [],
 "n_bad": 0,
@@ -16073,7 +16830,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.5,
+"s": 10.0,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -16081,7 +16838,7 @@
 "try": "plain"
 },
 {
-"s": 10.3,
+"s": 10.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -16225,6 +16982,15 @@
 "cycles": 224202,
 "starts": 21,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 21,
+"null": 0,
+"ok": 21,
+"bad": [],
+"n_bad": 0,
+"open": []
 }
 },
 {
@@ -16353,6 +17119,17 @@
 "cycles": 35150,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+6018(9 bytes) 0 not 100000001 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -16457,6 +17234,17 @@
 "cycles": 17,
 "starts": 17,
 "output_ok": true
+},
+"model_run": {
+"rc": -11,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [],
+"n_bad": 0,
+"open": [
+"call 1"
+]
 }
 },
 {
@@ -16600,6 +17388,20 @@
 "cycles": 19,
 "starts": 19,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 19,
+"null": 0,
+"ok": 9,
+"bad": [
+"call 1 memory0+9248(1 bytes) 300010100 not e10300010100 BAD",
+"call 3 memory0+9248(1 bytes) e1000b08080b not b08080b BAD",
+"call 4 memory0+9248(1 bytes) 108040408 not e10108040408 BAD",
+"call 256 memory0+9248(1 bytes) ffff0b16160b not aaff0b16160b BAD"
+],
+"n_bad": 10,
+"open": []
 }
 },
 {
@@ -16663,6 +17465,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 1,
 "bad": [],
 "n_bad": 0,
@@ -16732,18 +17535,17 @@
 "cycles": 96
 },
 "bambu_run": {
-"rc": "timeout",
-"calls": 1,
+"rc": 0,
+"calls": 0,
+"null": 12,
 "ok": 0,
 "bad": [],
 "n_bad": 0,
-"open": [
-"call 1"
-],
+"open": [],
 "cycles": 0,
 "starts": 0,
-"output_ok": false,
-"log": ": 24\n     - ui_bitcast_node_FU: 1\n     - ui_concat_bit_node_FU: 3\n     - ui_eq_node_FU: 26\n     - ui_fshl_node_FU: 384\n     - ui_gep_node_FU: 103\n     - ui_lt_node_FU: 6\n     - ui_max_node_FU: 1\n     - ui_min_node_FU: 3\n     - ui_ne_node_FU: 1\n     - ui_neg_node_FU: 3\n     - ui_not_node_FU: 6\n     - ui_or_node_FU: 30\n     - ui_shl_node_FU: 59\n     - ui_shr_node_FU: 26\n     - ui_sub_node_FU: 3\n     - ui_ternary_add_node_FU: 192\n     - ui_xor_node_FU: 406\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nERROR: MDPI driver: Unknown parameter address mapping for 0x0000000000000000"
+"output_ok": true,
+"log": "  - ui_ternary_add_node_FU: 192\n     - ui_xor_node_FU: 406\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Driver terminated with code: 0\n- HLS_output/simulation/bambu_testbench.v:263: Verilog $finish\n\tchacha20\n\tietf_chacha20\n\thchacha20\n\txchacha20\n\tpoly1305\n\taead_ietf\n\tblake2b\n\tsha512\n\tsha512_hmac\n\tsha512_hkdf\n\targon2\n\tx25519\n\tedDSA\n\tedDSA_pk\n\ted_25519\n\ted_25519_check\n\telligator_dir\n\telligator_inv\n\tcrypto_wipe\nOK: x25519 dirty\nOK: x25519_inverse\nOK: crypto_verify16\nOK: crypto_verify32\nOK: crypto_verify64"
 }
 },
 {
@@ -16773,7 +17575,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 11.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -16782,7 +17584,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 11926,
+"lines": 11885,
 "try": "wrapper"
 }
 ],
@@ -16817,18 +17619,27 @@
 "bambu_run": {
 "rc": 0,
 "calls": 16,
-"ok": 1,
+"null": 0,
+"ok": 15,
 "bad": [
-"call 1 memory0+30(1 bytes) 0 not 100000000 memory2+20(1 bytes) a000000 not 0 BAD",
-"call 3 memory2+20(1 bytes) 100000001000000 not 100000000000000 BAD",
-"call 4 memory2+20(1 bytes) 100000002000000 not 100000000000000 BAD",
-"call 5 memory2+20(1 bytes) 100000003000000 not 100000000000000 BAD"
+"call 1 memory0+30(1 bytes) 0 not 100000000 BAD"
 ],
-"n_bad": 15,
+"n_bad": 1,
 "open": [],
-"cycles": 384,
+"cycles": 1929,
 "starts": 16,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 16,
+"null": 0,
+"ok": 15,
+"bad": [
+"call 1 memory0+30(1 bytes) 0 not 100000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -16857,7 +17668,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.2,
+"s": 10.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -16865,7 +17676,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 9.3,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -16873,7 +17684,7 @@
 "try": "slice"
 },
 {
-"s": 11.2,
+"s": 10.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -16881,7 +17692,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 11.3,
+"s": 9.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -17001,7 +17812,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.8,
+"s": 9.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -17009,7 +17820,7 @@
 "try": "plain"
 },
 {
-"s": 10.5,
+"s": 10.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -17054,6 +17865,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 1,
 "bad": [],
 "n_bad": 0,
@@ -17131,13 +17943,31 @@
 },
 "bambu_run": {
 "rc": 1,
-"calls": 0,
+"calls": 2,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+4780(81 bytes) 61f410eb705c not 61f410eb72e4 BAD"
+],
+"n_bad": 1,
+"open": [
+"call 2"
+],
+"cycles": 0,
+"starts": 0,
+"output_ok": null,
+"log": "\n  Summary of resources:\n     - register_SR: 1\nerror -> Returned error code!\n\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Simulation exceeds 20000000 cycles\n- HLS_output/simulation/bambu_testbench.v:210: Verilog $finish\nERROR: MDPI driver: Failed to signal remote process (PID: 1703676).\nkill failed: No such process\nERROR: MDPI driver: Abrupt exception: Aborted\nERROR: MDPI driver: Failed to signal remote process (PID: 1703676).\nkill failed: No such process\nERROR: MDPI driver: Abrupt exception: Aborted"
+},
+"model_run": {
+"rc": -11,
+"calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [],
 "n_bad": 0,
-"open": [],
-"output_ok": null,
-"log": "and address logic): 0\n    Estimated area of MUX21: 0\n    Total estimated area: 0\n    Estimated number of DSPs: 0\n  Time to perform module binding: 0.00 seconds\n\n\n  Register binding information for function anagram_FindAnagram:\n    Register allocation algorithm obtains an optimal result: 0 registers\n  Time to perform register binding: 0.00 seconds\n\n  Total number of flip-flops in function anagram_FindAnagram: 0\n\n  Summary of resources:\n     - register_SR: 1\nerror -> Returned error code!\n\n../p/prog: symbol lookup error: HLS_output/simulation/libmdpi_driver.so: undefined symbol: anagram_achPhrase"
+"open": [
+"call 1"
+]
 }
 },
 {
@@ -17162,7 +17992,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.0,
+"s": 10.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -17170,7 +18000,7 @@
 "try": "plain"
 },
 {
-"s": 10.0,
+"s": 9.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -17178,7 +18008,7 @@
 "try": "slice"
 },
 {
-"s": 11.8,
+"s": 12.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -17190,7 +18020,7 @@
 "sha256_block_data_order",
 "unchanged_top"
 ],
-"lines": 27008,
+"lines": 27024,
 "try": "slice+wrapper"
 }
 ],
@@ -17359,7 +18189,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 9.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -17367,7 +18197,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -17376,7 +18206,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1179,
+"lines": 1113,
 "try": "wrapper"
 }
 ],
@@ -17408,6 +18238,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 4,
+"null": 0,
 "ok": 4,
 "bad": [],
 "n_bad": 0,
@@ -17436,7 +18267,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.6,
+"s": 9.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -17444,7 +18275,7 @@
 "try": "plain"
 },
 {
-"s": 11.3,
+"s": 10.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -17452,7 +18283,7 @@
 "try": "slice"
 },
 {
-"s": 10.7,
+"s": 9.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -17460,7 +18291,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.9,
+"s": 10.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -17606,6 +18437,20 @@
 "cycles": 9,
 "starts": 9,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 9,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+120(1 bytes) 20ff00000006 not ff00000006 BAD",
+"call 2 memory0+120(1 bytes) 21ff00000006 not 1ff00000006 BAD",
+"call 3 memory0+120(1 bytes) 24ff00000006 not 4ff00000006 BAD",
+"call 4 memory0+120(1 bytes) 22ff00000006 not 2ff00000006 BAD"
+],
+"n_bad": 9,
+"open": []
 }
 },
 {
@@ -17701,6 +18546,18 @@
 "cycles": 166,
 "starts": 2,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 2,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+2f0(54 bytes) 0 not 1 BAD",
+"call 2 memory0+2f0(63 bytes) 1 not 100000001 BAD"
+],
+"n_bad": 2,
+"open": []
 }
 },
 {
@@ -17727,7 +18584,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.2,
+"s": 10.1,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -17735,7 +18592,7 @@
 "try": "plain"
 },
 {
-"s": 33.7,
+"s": 34.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -17796,6 +18653,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 1,
 "bad": [],
 "n_bad": 0,
@@ -17877,6 +18735,15 @@
 "cycles": 5983,
 "starts": 8,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 8,
+"null": 0,
+"ok": 8,
+"bad": [],
+"n_bad": 0,
+"open": []
 }
 },
 {
@@ -17951,6 +18818,20 @@
 "cycles": 44,
 "starts": 11,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 11,
+"null": 0,
+"ok": 1,
+"bad": [
+"call 1 memory0+668(1 bytes) ff180000 not 20ff180000 BAD",
+"call 2 memory0+668(1 bytes) ff180000 not 200000ff180000 BAD",
+"call 3 memory0+668(1 bytes) ff180000 not 20000000ff180000 BAD",
+"call 5 memory0+668(1 bytes) 20000000ff180000 not 20200000ff180000 BAD"
+],
+"n_bad": 10,
+"open": []
 }
 },
 {
@@ -18011,6 +18892,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 3,
+"null": 0,
 "ok": 3,
 "bad": [],
 "n_bad": 0,
@@ -18044,7 +18926,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 9.1,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -18052,7 +18934,7 @@
 "try": "plain"
 },
 {
-"s": 9.9,
+"s": 10.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -18182,6 +19064,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 1,
 "bad": [],
 "n_bad": 0,
@@ -18277,7 +19160,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.7,
+"s": 9.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -18285,7 +19168,7 @@
 "try": "plain"
 },
 {
-"s": 11.4,
+"s": 10.1,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -18293,7 +19176,7 @@
 "try": "slice"
 },
 {
-"s": 10.6,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -18302,7 +19185,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 4407,
+"lines": 4397,
 "try": "slice+wrapper"
 }
 ],
@@ -18395,6 +19278,18 @@
 "cycles": 224,
 "starts": 14,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 14,
+"null": 0,
+"ok": 12,
+"bad": [
+"call 256 memory0+88(1 bytes) 100000000 not 0 BAD",
+"call 512 memory0+88(1 bytes) 100000000 not 0 BAD"
+],
+"n_bad": 2,
+"open": []
 }
 },
 {
@@ -18470,6 +19365,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+678(5 bytes) 0 not 17774e BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -18489,7 +19395,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 10.3,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -18559,6 +19465,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 13,
+"null": 0,
 "ok": 2,
 "bad": [
 "call 1 memory0+660(1 bytes) e100 not e101 BAD",
@@ -18571,6 +19478,20 @@
 "cycles": 69,
 "starts": 13,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 13,
+"null": 0,
+"ok": 2,
+"bad": [
+"call 1 memory0+660(1 bytes) e100 not e101 BAD",
+"call 4 memory0+198(2 bytes) 0 not 1 BAD",
+"call 5 memory0+1c0(4 bytes) 1 not 0 BAD",
+"call 6 memory0+198(4 bytes) 0 not 1 BAD"
+],
+"n_bad": 11,
+"open": []
 }
 },
 {
@@ -18822,6 +19743,17 @@
 "cycles": 1422,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+350(100 bytes) 0 not a0000000a BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -19089,6 +20021,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 11,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+19228(1 bytes) 0 not d BAD",
@@ -19102,6 +20035,20 @@
 "starts": 11,
 "output_ok": true,
 "low": true
+},
+"model_run": {
+"rc": 0,
+"calls": 11,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+19228(1 bytes) 0 not d BAD",
+"call 2 memory0+19228(1 bytes) d not d0d BAD",
+"call 3 memory0+19228(1 bytes) d0d not d0d0d BAD",
+"call 4 memory0+19228(1 bytes) d0d0d not d0d0d0d BAD"
+],
+"n_bad": 11,
+"open": []
 }
 },
 {
@@ -19294,6 +20241,17 @@
 "cycles": 162,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+30(194 bytes) 6f7f000000d6 not 2d0ed001ddbd7 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -19317,7 +20275,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 10.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -19325,7 +20283,7 @@
 "try": "plain"
 },
 {
-"s": 40.9,
+"s": 41.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -19354,7 +20312,7 @@
 "scalbnf",
 "unchanged_top"
 ],
-"lines": 135750,
+"lines": 135772,
 "try": "wrapper"
 }
 ],
@@ -19525,7 +20483,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 10.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -19533,7 +20491,7 @@
 "try": "plain"
 },
 {
-"s": 8.6,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -19542,7 +20500,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1466,
+"lines": 1400,
 "try": "wrapper"
 }
 ],
@@ -19574,6 +20532,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 18,
+"null": 0,
 "ok": 18,
 "bad": [],
 "n_bad": 0,
@@ -19879,6 +20838,20 @@
 "cycles": 66,
 "starts": 17,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 17,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+198(1 bytes) 0 not 1 BAD",
+"call 2 memory0+198(3 bytes) 0 not 1 BAD",
+"call 3 memory0+198(3 bytes) 0 not 1 BAD",
+"call 4 memory0+198(3 bytes) 0 not 1 BAD"
+],
+"n_bad": 17,
+"open": []
 }
 },
 {
@@ -19901,7 +20874,7 @@
 "bambu": {
 "tries": [
 {
-"s": 12.5,
+"s": 11.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -19909,7 +20882,7 @@
 "try": "plain"
 },
 {
-"s": 12.4,
+"s": 10.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -19917,7 +20890,7 @@
 "try": "slice"
 },
 {
-"s": 12.5,
+"s": 11.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -19925,7 +20898,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 13.6,
+"s": 11.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -19971,7 +20944,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.8,
+"s": 9.9,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -19979,7 +20952,7 @@
 "try": "plain"
 },
 {
-"s": 10.0,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -19988,7 +20961,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 9570,
+"lines": 9530,
 "try": "wrapper"
 }
 ],
@@ -20023,18 +20996,27 @@
 "bambu_run": {
 "rc": 0,
 "calls": 17,
-"ok": 8,
+"null": 0,
+"ok": 16,
 "bad": [
-"call 1 memory0+30(1 bytes) 0 not 100000000 memory2+20(1 bytes) a000000 not 0 BAD",
-"call 32 memory2+20(1 bytes) 20000001e000000 not 20000000f000000 BAD",
-"call 64 memory2+20(1 bytes) 40000003e000000 not 40000000f000000 BAD",
-"call 128 memory2+20(1 bytes) 70000007e000000 not 700000012000000 BAD"
+"call 1 memory0+30(1 bytes) 0 not 100000000 BAD"
 ],
-"n_bad": 9,
+"n_bad": 1,
 "open": [],
-"cycles": 323,
+"cycles": 1059,
 "starts": 17,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 17,
+"null": 0,
+"ok": 16,
+"bad": [
+"call 1 memory0+30(1 bytes) 0 not 100000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -20095,6 +21077,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 3,
+"null": 0,
 "ok": 3,
 "bad": [],
 "n_bad": 0,
@@ -20124,7 +21107,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.7,
+"s": 9.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -20132,7 +21115,7 @@
 "try": "plain"
 },
 {
-"s": 10.6,
+"s": 10.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -20140,7 +21123,7 @@
 "try": "slice"
 },
 {
-"s": 10.6,
+"s": 9.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -20148,7 +21131,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 11.5,
+"s": 10.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -20384,7 +21367,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.4,
+"s": 10.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -20392,7 +21375,7 @@
 "try": "plain"
 },
 {
-"s": 9.8,
+"s": 9.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -20400,7 +21383,7 @@
 "try": "slice"
 },
 {
-"s": 10.6,
+"s": 10.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -20408,7 +21391,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.8,
+"s": 9.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -20512,6 +21495,17 @@
 "cycles": 3091,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": -11,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [],
+"n_bad": 0,
+"open": [
+"call 1"
+]
 }
 },
 {
@@ -20617,14 +21611,16 @@
 "cycles": 26
 },
 "bambu_run": {
-"rc": 1,
-"calls": 0,
-"ok": 0,
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 1,
 "bad": [],
 "n_bad": 0,
 "open": [],
-"output_ok": null,
-"log": "esult: 6 registers\n  Time to perform register binding: 0.00 seconds\n\n\n  Connection Binding Information for function pm_clean:\n    Number of allocated multiplexers (2-to-1 equivalent): 7\n  Time to perform interconnection binding: 0.01 seconds\n\n  Total number of flip-flops in function pm_clean: 384\n\n  Summary of resources:\n     - ASSIGN_GATE: 11\n     - BMEMORY_CTRLN: 1\n     - MUX2_GATE: 7\n     - UUdata_converter_FU: 3\n     - register_SE: 6\n     - ui_gep_node_FU: 8\nerror -> Returned error code!\n\n../p/prog: symbol lookup error: HLS_output/simulation/libmdpi_driver.so: undefined symbol: pm_lib_data"
+"cycles": 5,
+"starts": 1,
+"output_ok": null
 }
 },
 {
@@ -20737,6 +21733,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 10,
+"null": 0,
 "ok": 10,
 "bad": [],
 "n_bad": 0,
@@ -20883,6 +21880,17 @@
 "cycles": 121,
 "starts": 11,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 11,
+"null": 0,
+"ok": 10,
+"bad": [
+"call 32 memory0+668(1 bytes) 20ff180000 not ff180000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -21016,6 +22024,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+1078(10 bytes) 0 not 621031d6a0f0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -21149,6 +22168,17 @@
 "cycles": 0,
 "starts": 0,
 "output_ok": null
+},
+"model_run": {
+"rc": -11,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [],
+"n_bad": 0,
+"open": [
+"call 1"
+]
 }
 },
 {
@@ -21168,7 +22198,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.8,
+"s": 9.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -21176,7 +22206,7 @@
 "try": "plain"
 },
 {
-"s": 10.9,
+"s": 10.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -21185,7 +22215,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 5236,
+"lines": 5215,
 "try": "wrapper"
 }
 ],
@@ -21217,6 +22247,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 11,
+"null": 0,
 "ok": 11,
 "bad": [],
 "n_bad": 0,
@@ -21462,7 +22493,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 10.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -21470,7 +22501,7 @@
 "try": "plain"
 },
 {
-"s": 12.3,
+"s": 11.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -21514,6 +22545,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 1,
 "bad": [],
 "n_bad": 0,
@@ -21667,7 +22699,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 9.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -21693,7 +22725,7 @@
 "internal_memcpy",
 "unchanged_top"
 ],
-"lines": 9190,
+"lines": 9215,
 "try": "slice+wrapper"
 }
 ],
@@ -21783,6 +22815,20 @@
 "cycles": 17,
 "starts": 17,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 17,
+"null": 0,
+"ok": 10,
+"bad": [
+"call 3 result 0 not 1 BAD",
+"call 4 result 0 not 1 BAD",
+"call 7 result 0 not 1 BAD",
+"call 8 result 0 not 1 BAD"
+],
+"n_bad": 7,
+"open": []
 }
 },
 {
@@ -21982,6 +23028,20 @@
 "cycles": 16,
 "starts": 16,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 16,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 4d not 90 BAD",
+"call 2 result 4d not 9e BAD",
+"call 3 result 4d not 7e BAD",
+"call 4 result 4d not d7 BAD"
+],
+"n_bad": 16,
+"open": []
 }
 },
 {
@@ -22054,6 +23114,17 @@
 "cycles": 138,
 "starts": 1,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+40(123 bytes) 3ff0000000000000 not 4043bd3cc9be45de BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -22269,6 +23340,17 @@
 "cycles": 1163,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+1830(780 bytes) 0 not 62cfa5a1c030 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -22340,6 +23422,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 1 not 0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -22417,7 +23510,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 10.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -22425,7 +23518,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 9.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -22434,7 +23527,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1349,
+"lines": 1305,
 "try": "wrapper"
 }
 ],
@@ -22466,6 +23559,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 20,
+"null": 0,
 "ok": 20,
 "bad": [],
 "n_bad": 0,
@@ -22502,7 +23596,7 @@
 "try": "plain"
 },
 {
-"s": 10.0,
+"s": 10.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -22512,7 +23606,7 @@
 "float_gee11m52b_1023nih",
 "unchanged_top"
 ],
-"lines": 4698,
+"lines": 4677,
 "try": "wrapper"
 }
 ],
@@ -22544,6 +23638,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 12,
+"null": 0,
 "ok": 12,
 "bad": [],
 "n_bad": 0,
@@ -22724,14 +23819,30 @@
 "cycles": 761
 },
 "bambu_run": {
-"rc": 1,
-"calls": 0,
+"rc": 0,
+"calls": 16,
+"null": 0,
 "ok": 0,
+"bad": [
+"call 1 memory0+c1a8(1 bytes) 100 not 10100 BAD",
+"call 2 memory0+c380(1 bytes) 15c not 1015c BAD",
+"call 3 memory0+c250(1 bytes) 15c not 1015c BAD",
+"call 4 memory0+c2e8(1 bytes) 15c not 1015c BAD"
+],
+"n_bad": 16,
+"open": [],
+"cycles": 375,
+"starts": 16,
+"output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 16,
+"null": 0,
+"ok": 16,
 "bad": [],
 "n_bad": 0,
-"open": [],
-"output_ok": null,
-"log": "e_FU: 1\n     - gt_node_FU: 1\n     - multi_read_cond_FU: 18\n     - register_SE: 109\n     - ui_add_node_FU: 6\n     - ui_and_node_FU: 30\n     - ui_concat_bit_node_FU: 3\n     - ui_eq_node_FU: 29\n     - ui_gep_node_FU: 18\n     - ui_gt_node_FU: 6\n     - ui_lt_node_FU: 3\n     - ui_ne_node_FU: 1\n     - ui_not_node_FU: 41\n     - ui_or_node_FU: 2\n     - ui_select_node_FU: 2\n     - ui_shl_node_FU: 4\n     - ui_shr_node_FU: 4\n     - ui_xor_node_FU: 1\nerror -> Returned error code!\n\n../p/prog: symbol lookup error: HLS_output/simulation/libmdpi_driver.so: undefined symbol: powerwindow_rtCP_pooled_6bUUQf1tASYw"
+"open": []
 }
 },
 {
@@ -22760,7 +23871,7 @@
 "bambu": {
 "tries": [
 {
-"s": 12.0,
+"s": 11.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -22768,7 +23879,7 @@
 "try": "plain"
 },
 {
-"s": 10.7,
+"s": 9.5,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -22776,7 +23887,7 @@
 "try": "slice"
 },
 {
-"s": 11.2,
+"s": 9.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -22784,7 +23895,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 11.1,
+"s": 9.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -22875,16 +23986,28 @@
 "bambu_run": {
 "rc": 0,
 "calls": 11,
+"null": 0,
 "ok": 10,
 "bad": [
 "call 64 memory0+140(1 bytes) 300000007 not 700000007 memory2+20(1 bytes) 7f0000000003 not 7f0100000003 BAD"
 ],
 "n_bad": 1,
 "open": [],
-"cycles": 115,
+"cycles": 95,
 "starts": 11,
 "output_ok": true,
 "low": true
+},
+"model_run": {
+"rc": 0,
+"calls": 11,
+"null": 0,
+"ok": 10,
+"bad": [
+"call 64 memory0+140(1 bytes) 300000007 not 700000007 memory2+20(1 bytes) 7f0000000003 not 7f0100000003 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -23009,6 +24132,15 @@
 "cycles": 0,
 "starts": 0,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 1,
+"bad": [],
+"n_bad": 0,
+"open": []
 }
 },
 {
@@ -23219,6 +24351,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 1 not 0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -23440,7 +24583,7 @@
 "bambu": {
 "tries": [
 {
-"s": 12.0,
+"s": 10.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -23448,7 +24591,7 @@
 "try": "plain"
 },
 {
-"s": 11.1,
+"s": 9.8,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -23456,7 +24599,7 @@
 "try": "slice"
 },
 {
-"s": 11.6,
+"s": 10.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -23464,7 +24607,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 11.2,
+"s": 10.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -23564,6 +24707,17 @@
 "cycles": 1544,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+1da0(768 bytes) 0 not 5abca0974799692c BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -23624,13 +24778,14 @@
 },
 "bambu_run": {
 "rc": 0,
-"calls": 12,
-"ok": 12,
+"calls": 11,
+"null": 1,
+"ok": 11,
 "bad": [],
 "n_bad": 0,
 "open": [],
-"cycles": 7370,
-"starts": 12,
+"cycles": 7368,
+"starts": 11,
 "output_ok": true,
 "low": true
 }
@@ -23743,14 +24898,10 @@
 "bambu_run": {
 "rc": 0,
 "calls": 21,
-"ok": 0,
-"bad": [
-"call 1 memory2+50(20 bytes) efcdab8967452301 not 4706816aa9993e36 BAD",
-"call 2 memory2+50(20 bytes) efcdab8967452301 not c37b27aef4286818 BAD",
-"call 3 memory2+50(20 bytes) c37b27aef4286818 not 1c3bd26e84983e44 BAD",
-"call 4 memory2+a0(20 bytes) efcdab8967452301 not bc297925b9ac757b BAD"
-],
-"n_bad": 21,
+"null": 0,
+"ok": 21,
+"bad": [],
+"n_bad": 0,
 "open": [],
 "cycles": 9324,
 "starts": 21,
@@ -23816,6 +24967,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 2,
+"null": 0,
 "ok": 2,
 "bad": [],
 "n_bad": 0,
@@ -24035,6 +25187,18 @@
 "cycles": 10,
 "starts": 2,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 2,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+38(1 bytes) 0 not 5100000000 BAD",
+"call 2 memory0+38(2 bytes) 5100000000 not ac700000000 BAD"
+],
+"n_bad": 2,
+"open": []
 }
 },
 {
@@ -24291,7 +25455,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 9.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -24299,7 +25463,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 9.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -24308,7 +25472,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1318,
+"lines": 1252,
 "try": "wrapper"
 }
 ],
@@ -24342,6 +25506,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 17,
+"null": 0,
 "ok": 16,
 "bad": [
 "call 1 memory0+30(1 bytes) 0 not 100000000 BAD"
@@ -24351,6 +25516,17 @@
 "cycles": 238,
 "starts": 17,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 17,
+"null": 0,
+"ok": 16,
+"bad": [
+"call 1 memory0+30(1 bytes) 0 not 100000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -24501,7 +25677,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 10.0,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -24509,7 +25685,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -24599,6 +25775,7 @@
 "bambu_run": {
 "rc": 1,
 "calls": 1,
+"null": 0,
 "ok": 1,
 "bad": [],
 "n_bad": 0,
@@ -24606,7 +25783,7 @@
 "cycles": 0,
 "starts": 0,
 "output_ok": true,
-"log": "     - register_SR: 1\nerror -> Returned error code!\n\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Simulation exceeds 20000000 cycles\n- HLS_output/simulation/bambu_testbench.v:204: Verilog $finish\nERROR: MDPI driver: Failed to signal remote process (PID: 1461671).\nkill failed: No such process\nERROR: MDPI driver: Abrupt exception: Aborted\nTarget Init.\nTarget Start Test.\nTarget Mark.\nTarget Reboot.\nTarget Reboot.\nTarget Reboot.\nTarget Mark.\nTarget Mark.\nTarget Mark.\nTarget Mark.\nTarget Mark.\nTarget Mark."
+"log": "     - register_SR: 1\nerror -> Returned error code!\n\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Simulation exceeds 20000000 cycles\n- HLS_output/simulation/bambu_testbench.v:204: Verilog $finish\nERROR: MDPI driver: Failed to signal remote process (PID: 1722327).\nkill failed: No such process\nERROR: MDPI driver: Abrupt exception: Aborted\nTarget Init.\nTarget Start Test.\nTarget Mark.\nTarget Reboot.\nTarget Reboot.\nTarget Reboot.\nTarget Mark.\nTarget Mark.\nTarget Mark.\nTarget Mark.\nTarget Mark.\nTarget Mark."
 }
 },
 {
@@ -24626,7 +25803,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 9.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -24634,7 +25811,7 @@
 "try": "plain"
 },
 {
-"s": 8.1,
+"s": 8.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -24643,7 +25820,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 976,
+"lines": 972,
 "try": "wrapper"
 }
 ],
@@ -24675,6 +25852,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 3,
+"null": 0,
 "ok": 3,
 "bad": [],
 "n_bad": 0,
@@ -24701,7 +25879,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 10.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -24709,7 +25887,7 @@
 "try": "plain"
 },
 {
-"s": 8.1,
+"s": 9.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -24718,7 +25896,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1259,
+"lines": 1193,
 "try": "wrapper"
 }
 ],
@@ -24752,6 +25930,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 16,
+"null": 0,
 "ok": 15,
 "bad": [
 "call 1 memory0+30(1 bytes) 0 not 100000000 BAD"
@@ -24761,6 +25940,17 @@
 "cycles": 224,
 "starts": 16,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 16,
+"null": 0,
+"ok": 15,
+"bad": [
+"call 1 memory0+30(1 bytes) 0 not 100000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -24867,7 +26057,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.0,
+"s": 9.5,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -24875,7 +26065,7 @@
 "try": "plain"
 },
 {
-"s": 8.5,
+"s": 11.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -24921,6 +26111,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 1,
 "bad": [],
 "n_bad": 0,
@@ -25002,6 +26193,20 @@
 "cycles": 17,
 "starts": 17,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 17,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 86 not ba BAD",
+"call 2 result 86 not ba BAD",
+"call 3 result 86 not f3 BAD",
+"call 4 result 86 not f3 BAD"
+],
+"n_bad": 17,
+"open": []
 }
 },
 {
@@ -25078,7 +26283,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.5,
+"s": 9.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -25086,7 +26291,7 @@
 "try": "plain"
 },
 {
-"s": 8.2,
+"s": 9.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -25094,7 +26299,7 @@
 "try": "slice"
 },
 {
-"s": 10.4,
+"s": 11.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -25106,7 +26311,7 @@
 "sha256_block_data_order",
 "unchanged_top"
 ],
-"lines": 27008,
+"lines": 27024,
 "try": "slice+wrapper"
 }
 ],
@@ -25145,7 +26350,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -25153,7 +26358,7 @@
 "try": "plain"
 },
 {
-"s": 8.2,
+"s": 9.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -25161,7 +26366,7 @@
 "try": "slice"
 },
 {
-"s": 10.7,
+"s": 11.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -25172,7 +26377,7 @@
 "sha512_block_data_order",
 "unchanged_top"
 ],
-"lines": 31811,
+"lines": 31805,
 "try": "slice+wrapper"
 }
 ],
@@ -25325,18 +26530,17 @@
 "cycles": 178
 },
 "bambu_run": {
-"rc": "timeout",
-"calls": 1,
+"rc": 0,
+"calls": 0,
+"null": 1,
 "ok": 0,
 "bad": [],
 "n_bad": 0,
-"open": [
-"call 1"
-],
+"open": [],
 "cycles": 0,
 "starts": 0,
-"output_ok": false,
-"log": "  - ui_fshl_node_FU: 64\n     - ui_gep_node_FU: 828\n     - ui_gt_node_FU: 6\n     - ui_lt_node_FU: 10\n     - ui_max_node_FU: 2\n     - ui_min_node_FU: 4\n     - ui_mul_node_FU: 5\n     - ui_neg_node_FU: 10\n     - ui_not_node_FU: 12\n     - ui_or_node_FU: 144\n     - ui_shl_node_FU: 541\n     - ui_shr_node_FU: 354\n     - ui_sub_node_FU: 74\n     - ui_ternary_add_node_FU: 35\n     - ui_ternary_as_node_FU: 6\n     - ui_ternary_sa_node_FU: 8\n     - ui_xor_node_FU: 202\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nERROR: MDPI driver: Unknown parameter address mapping for 0x0000000000000000"
+"output_ok": true,
+"log": "     - ui_ternary_sa_node_FU: 8\n     - ui_xor_node_FU: 202\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Driver terminated with code: 0\n- HLS_output/simulation/bambu_testbench.v:263: Verilog $finish\n\tchacha20\n\tietf_chacha20\n\thchacha20\n\txchacha20\n\tpoly1305\n\taead_ietf\n\tblake2b\n\tsha512\n\tsha512_hmac\n\tsha512_hkdf\n\targon2\n\tx25519\n\tedDSA\n\tedDSA_pk\n\ted_25519\n\ted_25519_check\n\telligator_dir\n\telligator_inv\n\tcrypto_wipe\nOK: x25519 dirty\nOK: x25519_inverse\nOK: crypto_verify16\nOK: crypto_verify32\nOK: crypto_verify64"
 }
 },
 {
@@ -25482,6 +26686,17 @@
 "cycles": 119,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+30(9 bytes) 0 not 3f800000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -25553,6 +26768,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 1 not 0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -25629,6 +26855,20 @@
 "cycles": 15,
 "starts": 15,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 15,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 0 not e BAD",
+"call 2 result 0 not a7 BAD",
+"call 3 result 0 not 140 BAD",
+"call 4 result 0 not 1d9 BAD"
+],
+"n_bad": 15,
+"open": []
 }
 },
 {
@@ -25750,6 +26990,17 @@
 "cycles": 313,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+1b0(48 bytes) 0 not 4180000040000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -25813,18 +27064,17 @@
 "cycles": 475
 },
 "bambu_run": {
-"rc": 1,
-"calls": 1,
+"rc": 0,
+"calls": 0,
+"null": 5,
 "ok": 0,
 "bad": [],
 "n_bad": 0,
-"open": [
-"call 1"
-],
+"open": [],
 "cycles": 0,
 "starts": 0,
-"output_ok": false,
-"log": "- ui_shr_node_FU: 47\n     - ui_sub_node_FU: 4\n     - ui_ternary_add_node_FU: 17\n     - ui_xor_node_FU: 42\nerror -> Returned error code!\n\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nERROR: MDPI driver: Unknown parameter address mapping for 0x0000000000000000\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Driver terminated with code: 0\n- HLS_output/simulation/bambu_testbench.v:269: Verilog $finish\n\tchacha20\n\tietf_chacha20\n\thchacha20\n\txchacha20\n\tpoly1305\n\taead_ietf\n\tblake2b\n\tsha512\n\tsha512_hmac\n\tsha512_hkdf\n\targon2\n\tx25519\n\tedDSA\n\tedDSA_pk\n\ted_25519"
+"output_ok": true,
+"log": "    - ui_ternary_add_node_FU: 17\n     - ui_xor_node_FU: 42\nWARNING: Sim: Signal \"User defined signal 1\" was already blocked.\nTiming simulation file: bambu_time_simulation.txt\nReset active: LOW\nSim: Driver terminated with code: 0\n- HLS_output/simulation/bambu_testbench.v:269: Verilog $finish\n\tchacha20\n\tietf_chacha20\n\thchacha20\n\txchacha20\n\tpoly1305\n\taead_ietf\n\tblake2b\n\tsha512\n\tsha512_hmac\n\tsha512_hkdf\n\targon2\n\tx25519\n\tedDSA\n\tedDSA_pk\n\ted_25519\n\ted_25519_check\n\telligator_dir\n\telligator_inv\n\tcrypto_wipe\nOK: x25519 dirty\nOK: x25519_inverse\nOK: crypto_verify16\nOK: crypto_verify32\nOK: crypto_verify64"
 }
 },
 {
@@ -25852,7 +27102,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.3,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -25860,7 +27110,7 @@
 "try": "plain"
 },
 {
-"s": 11.9,
+"s": 9.5,
 "rc": 19,
 "verdict": "refused",
 "cls": "missing function",
@@ -26359,6 +27609,20 @@
 "cycles": 432,
 "starts": 18,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 18,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 0 not 3f800000 BAD",
+"call 2 result 0 not 40000000 BAD",
+"call 3 result 0 not 40280000 BAD",
+"call 4 result 0 not 40500000 BAD"
+],
+"n_bad": 18,
+"open": []
 }
 },
 {
@@ -26378,7 +27642,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.2,
+"s": 9.1,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -26386,7 +27650,7 @@
 "try": "plain"
 },
 {
-"s": 8.3,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -26395,7 +27659,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1197,
+"lines": 1115,
 "try": "wrapper"
 }
 ],
@@ -26428,11 +27692,12 @@
 "bambu_run": {
 "rc": 0,
 "calls": 2,
+"null": 0,
 "ok": 2,
 "bad": [],
 "n_bad": 0,
 "open": [],
-"cycles": 18,
+"cycles": 24,
 "starts": 2,
 "output_ok": null
 }
@@ -26767,6 +28032,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 6,
+"null": 0,
 "ok": 6,
 "bad": [],
 "n_bad": 0,
@@ -27008,6 +28274,7 @@
 "bambu_run": {
 "rc": "timeout",
 "calls": 1,
+"null": 0,
 "ok": 1,
 "bad": [],
 "n_bad": 0,
@@ -27076,6 +28343,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 3,
+"null": 0,
 "ok": 3,
 "bad": [],
 "n_bad": 0,
@@ -27236,6 +28504,20 @@
 "cycles": 9,
 "starts": 9,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 9,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+3d8(1 bytes) 584d860000010100 not 584d860000010101 BAD",
+"call 2 memory0+3d8(1 bytes) ac7310001010100 not ac7310001010101 BAD",
+"call 3 memory0+3d8(1 bytes) ac7310001010100 not ac7310001010101 BAD",
+"call 4 memory0+3d8(1 bytes) ac7310001010100 not ac7310001010101 BAD"
+],
+"n_bad": 9,
+"open": []
 }
 },
 {
@@ -27297,14 +28579,16 @@
 "cycles": 5681
 },
 "bambu_run": {
-"rc": 1,
-"calls": 0,
-"ok": 0,
+"rc": 0,
+"calls": 13,
+"null": 0,
+"ok": 13,
 "bad": [],
 "n_bad": 0,
 "open": [],
-"output_ok": null,
-"log": " - ui_add_node_FU: 12\n     - ui_and_node_FU: 96\n     - ui_bitcast_node_FU: 1\n     - ui_concat_bit_node_FU: 2\n     - ui_eq_node_FU: 41\n     - ui_gep_node_FU: 9\n     - ui_lt_node_FU: 4\n     - ui_mul_node_FU: 1\n     - ui_ne_node_FU: 20\n     - ui_or_node_FU: 53\n     - ui_select_node_FU: 58\n     - ui_shl_node_FU: 84\n     - ui_shr_node_FU: 91\n     - ui_sub_node_FU: 4\n     - ui_ternary_add_node_FU: 1\n     - ui_ternary_as_node_FU: 2\n     - ui_xor_node_FU: 24\nerror -> Returned error code!\n\n../p/prog: symbol lookup error: HLS_output/simulation/libmdpi_driver.so: undefined symbol: audiobeam_mic_locations"
+"cycles": 6266,
+"starts": 13,
+"output_ok": null
 }
 },
 {
@@ -27365,6 +28649,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 12,
+"null": 0,
 "ok": 12,
 "bad": [],
 "n_bad": 0,
@@ -27445,6 +28730,20 @@
 "cycles": 160857,
 "starts": 9,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 9,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+1cd8(26 bytes) 0 not ffdc0000 BAD",
+"call 2 memory0+1cd8(50 bytes) ffdc0000 not c000000000000 BAD",
+"call 3 memory0+1cd8(42 bytes) c000000000000 not ffdc0000 BAD",
+"call 4 memory0+1cd8(39 bytes) ffdc0000 not ffd000000000 BAD"
+],
+"n_bad": 9,
+"open": []
 }
 },
 {
@@ -27588,6 +28887,20 @@
 "cycles": 100,
 "starts": 11,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 11,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 10 not 2 memory0+10(4 bytes) 400000006 not 40700000009 BAD",
+"call 2 memory0+10(1 bytes) 40700000009 not 40700000006 BAD",
+"call 3 result 0 not 7 memory0+10(5 bytes) 40700000005 not 407a700000008 BAD",
+"call 4 result 0 not a7 memory0+10(5 bytes) 407a700000008 not 407a71500000008 BAD"
+],
+"n_bad": 11,
+"open": []
 }
 },
 {
@@ -28015,6 +29328,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result ffffffff not 0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -28075,14 +29399,29 @@
 "cycles": 746
 },
 "bambu_run": {
-"rc": 1,
-"calls": 0,
+"rc": 0,
+"calls": 1,
+"null": 0,
 "ok": 0,
-"bad": [],
-"n_bad": 0,
+"bad": [
+"call 1 memory0+7aa0(372 bytes) 4000 not 58b61fb75c10 BAD"
+],
+"n_bad": 1,
 "open": [],
-"output_ok": null,
-"log": "ata_converter_FU: 1\n     - IUdata_converter_FU: 1\n     - MUX2_GATE: 18\n     - TRUE_DUAL_PORT_BYTE_ENABLING_RAM: 3\n     - UIdata_converter_FU: 1\n     - UUdata_converter_FU: 19\n     - addr_node_FU: 3\n     - bus_merger: 2\n     - join_signal: 6\n     - multi_read_cond_FU: 2\n     - register_SE: 13\n     - shl_node_FU: 1\n     - split_signal: 2\n     - ui_add_node_FU: 2\n     - ui_bitcast_node_FU: 1\n     - ui_eq_node_FU: 2\n     - ui_gep_node_FU: 10\n     - ui_shl_node_FU: 3\nerror -> Returned error code!\n\n../p/prog: symbol lookup error: HLS_output/simulation/libmdpi_driver.so: undefined symbol: pm_lib_data"
+"cycles": 188,
+"starts": 1,
+"output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+7aa0(372 bytes) 73ab1b69b730 not 61f316156c10 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -28164,6 +29503,20 @@
 "cycles": 68,
 "starts": 17,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 17,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+3d8(6 bytes) 584d860000010100 not f290ba0100010100 BAD",
+"call 2 memory0+3d8(7 bytes) f290ba0100010100 not 2b9ef30000010000 BAD",
+"call 3 memory0+3d8(7 bytes) 2b9ef30000010000 not c67ee00100010100 BAD",
+"call 4 memory0+3d8(7 bytes) c67ee00100010100 not 6ed7d00000010000 BAD"
+],
+"n_bad": 17,
+"open": []
 }
 },
 {
@@ -28246,6 +29599,20 @@
 "cycles": 84,
 "starts": 14,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 14,
+"null": 0,
+"ok": 6,
+"bad": [
+"call 2 memory0+c1d8(1 bytes) 0 not 1 BAD",
+"call 3 memory0+c1d8(1 bytes) 1 not 0 BAD",
+"call 4 memory0+c1d8(2 bytes) 0 not 100010000000000 BAD",
+"call 5 memory0+c1d8(2 bytes) 100010000000000 not 0 BAD"
+],
+"n_bad": 8,
+"open": []
 }
 },
 {
@@ -28524,19 +29891,34 @@
 "bambu_run": {
 "rc": 0,
 "calls": 16,
-"ok": 1,
+"null": 0,
+"ok": 0,
 "bad": [
-"call 1 memory0+9110(1 bytes) 44339ba700030500 not 44339ba700030589 BAD",
-"call 2 memory0+9110(1 bytes) 44339ba800010289 not 44339ba800010240 BAD",
-"call 3 memory0+9110(1 bytes) 44339ba900030140 not 44339ba900030128 BAD",
-"call 4 memory0+9110(1 bytes) 44339baa00010228 not 44339baa00010241 BAD"
+"call 1 memory0+9110(1 bytes) 44339ba70003057d not 44339ba700030589 BAD",
+"call 2 memory0+9110(1 bytes) 44339ba800010232 not 44339ba800010240 BAD",
+"call 3 memory0+9110(1 bytes) 44339ba900030119 not 44339ba900030128 BAD",
+"call 4 memory0+9110(1 bytes) 44339baa00010232 not 44339baa00010241 BAD"
 ],
-"n_bad": 15,
+"n_bad": 16,
 "open": [],
-"cycles": 1584,
+"cycles": 2865,
 "starts": 16,
 "output_ok": true,
 "low": true
+},
+"model_run": {
+"rc": 0,
+"calls": 16,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+9110(1 bytes) 44339ba70003057d not 44339ba700030589 BAD",
+"call 2 memory0+9110(1 bytes) 44339ba800010232 not 44339ba800010240 BAD",
+"call 3 memory0+9110(1 bytes) 44339ba900030119 not 44339ba900030128 BAD",
+"call 4 memory0+9110(1 bytes) 44339baa00010232 not 44339baa00010241 BAD"
+],
+"n_bad": 16,
+"open": []
 }
 },
 {
@@ -28608,7 +29990,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.5,
+"s": 10.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -28616,7 +29998,7 @@
 "try": "plain"
 },
 {
-"s": 11.6,
+"s": 9.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -28663,18 +30045,33 @@
 "bambu_run": {
 "rc": 0,
 "calls": 12,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 result 8000 not 5ccbea72305c memory0+4780(8 bytes) 0 not 5ccbea72305c BAD",
-"call 2 result 8018 not 5ccbea723074 memory0+4788(8 bytes) 0 not 5ccbea723074 BAD",
-"call 3 result 8030 not 5ccbea72308c memory0+4790(8 bytes) 0 not 5ccbea72308c BAD",
-"call 4 result 8048 not 5ccbea7230a4 memory0+4798(8 bytes) 0 not 5ccbea7230a4 BAD"
+"call 1 result 8000 not 55bbbe97f05c memory0+4780(8 bytes) 0 not 55bbbe97f05c BAD",
+"call 2 result 8018 not 55bbbe97f074 memory0+4788(8 bytes) 0 not 55bbbe97f074 BAD",
+"call 3 result 8030 not 55bbbe97f08c memory0+4790(8 bytes) 0 not 55bbbe97f08c BAD",
+"call 4 result 8048 not 55bbbe97f0a4 memory0+4798(8 bytes) 0 not 55bbbe97f0a4 BAD"
 ],
 "n_bad": 12,
 "open": [],
 "cycles": 48,
 "starts": 12,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 12,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 7cd77e9657d0 not 5f748e40505c memory0+4780(8 bytes) 0 not 5f748e40505c BAD",
+"call 2 result 7cd77e9657e8 not 5f748e405074 memory0+4788(8 bytes) 0 not 5f748e405074 BAD",
+"call 3 result 7cd77e965800 not 5f748e40508c memory0+4790(8 bytes) 0 not 5f748e40508c BAD",
+"call 4 result 7cd77e965818 not 5f748e4050a4 memory0+4798(8 bytes) 0 not 5f748e4050a4 BAD"
+],
+"n_bad": 12,
+"open": []
 }
 },
 {
@@ -28749,6 +30146,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result ffffffff not 0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -28891,6 +30299,17 @@
 "cycles": 95833,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+4a0(141 bytes) 0 not 60 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -29075,6 +30494,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 8,
+"null": 0,
 "ok": 8,
 "bad": [],
 "n_bad": 0,
@@ -29162,6 +30582,19 @@
 "cycles": 80046,
 "starts": 3,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 3,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+9218(2 bytes) 1c34 not 1e38 memory2+30(6 bytes) 77f68e118192 not 5848c360da1e BAD",
+"call 2 memory0+5550(515 bytes) a2a1a1a4a4a4a39f not a39f memory2+30(6 bytes) 77f68e118396 not 5848c360f652 BAD",
+"call 3 memory0+9218(2 bytes) 3868 not 3a6c memory2+30(6 bytes) 77f68e11859a not 5848c360f652 BAD"
+],
+"n_bad": 3,
+"open": []
 }
 },
 {
@@ -29388,7 +30821,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 9.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -29396,7 +30829,7 @@
 "try": "plain"
 },
 {
-"s": 9.8,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -29416,7 +30849,9 @@
 "how": "wrapper"
 },
 "meaning": {
-"globals": [],
+"globals": [
+"gsm_enc_state"
+],
 "indirect": false,
 "volatile": false,
 "dropped": [],
@@ -29437,15 +30872,27 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 result 400 not 63b200262d58 memory0+1fc8(1 bytes) 0 not 28000000000000 BAD"
+"call 1 result 400 not 5fc499e7fd58 memory0+1fc8(1 bytes) 0 not 28000000000000 BAD"
 ],
 "n_bad": 1,
 "open": [],
 "cycles": 659,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 7629ff46fd78 not 55b7a5a63d58 memory0+1fc8(1 bytes) 0 not 28000000000000 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -29465,7 +30912,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 9.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -29473,7 +30920,7 @@
 "try": "plain"
 },
 {
-"s": 11.0,
+"s": 10.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -29518,18 +30965,33 @@
 "bambu_run": {
 "rc": 0,
 "calls": 12,
+"null": 0,
 "ok": 0,
 "bad": [
-"call 1 result 8000 not 5d82d22d205c memory0+a100(1 bytes) 4164 not 417c BAD",
-"call 2 result 8018 not 5d82d22d2074 memory0+a100(1 bytes) 417c not 4194 BAD",
-"call 3 result 8030 not 5d82d22d208c memory0+a100(1 bytes) 4194 not 41ac BAD",
-"call 4 result 8048 not 5d82d22d20a4 memory0+a100(1 bytes) 41ac not 41c4 BAD"
+"call 1 result 8000 not 5d0237a7b05c memory0+a100(1 bytes) 4164 not 417c BAD",
+"call 2 result 8018 not 5d0237a7b074 memory0+a100(1 bytes) 417c not 4194 BAD",
+"call 3 result 8030 not 5d0237a7b08c memory0+a100(1 bytes) 4194 not 41ac BAD",
+"call 4 result 8048 not 5d0237a7b0a4 memory0+a100(1 bytes) 41ac not 41c4 BAD"
 ],
 "n_bad": 12,
 "open": [],
 "cycles": 24,
 "starts": 12,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 12,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 7dbfbf0b97d0 not 57e33860b05c memory0+a100(1 bytes) 4164 not 417c BAD",
+"call 2 result 7dbfbf0b97e8 not 57e33860b074 memory0+a100(1 bytes) 417c not 4194 BAD",
+"call 3 result 7dbfbf0b9800 not 57e33860b08c memory0+a100(1 bytes) 4194 not 41ac BAD",
+"call 4 result 7dbfbf0b9818 not 57e33860b0a4 memory0+a100(1 bytes) 41ac not 41c4 BAD"
+],
+"n_bad": 12,
+"open": []
 }
 },
 {
@@ -29738,6 +31200,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 1 not 0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -29815,14 +31288,29 @@
 "cycles": 11
 },
 "bambu_run": {
-"rc": 1,
-"calls": 0,
+"rc": 0,
+"calls": 1,
+"null": 0,
 "ok": 0,
-"bad": [],
-"n_bad": 0,
+"bad": [
+"call 1 memory0+5b08(2438 bytes) 0 not 1680 BAD"
+],
+"n_bad": 1,
 "open": [],
-"output_ok": null,
-"log": "i_concat_bit_node_FU: 21\n     - ui_eq_node_FU: 143\n     - ui_gep_node_FU: 31\n     - ui_gt_node_FU: 9\n     - ui_lt_node_FU: 25\n     - ui_mul_node_FU: 5\n     - ui_ne_node_FU: 51\n     - ui_neg_node_FU: 3\n     - ui_not_node_FU: 257\n     - ui_or_node_FU: 171\n     - ui_select_node_FU: 230\n     - ui_shl_node_FU: 323\n     - ui_shr_node_FU: 343\n     - ui_sub_node_FU: 11\n     - ui_ternary_add_node_FU: 3\n     - ui_ternary_as_node_FU: 3\n     - ui_xor_node_FU: 52\nerror -> Returned error code!\n\n../p/prog: symbol lookup error: HLS_output/simulation/libmdpi_driver.so: undefined symbol: audiobeam_mic_locations"
+"cycles": 244216,
+"starts": 1,
+"output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+5b08(2438 bytes) 0 not 1680 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -29842,7 +31330,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 9.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -29850,7 +31338,7 @@
 "try": "plain"
 },
 {
-"s": 7.5,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -29859,7 +31347,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 2494,
+"lines": 2490,
 "try": "wrapper"
 }
 ],
@@ -29891,6 +31379,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 12,
+"null": 0,
 "ok": 12,
 "bad": [],
 "n_bad": 0,
@@ -30046,6 +31535,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+6e8(64 bytes) 0 not 295179a1c9f11941 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -30106,6 +31606,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 15,
+"null": 0,
 "ok": 15,
 "bad": [],
 "n_bad": 0,
@@ -30308,16 +31809,12 @@
 "bambu_run": {
 "rc": 0,
 "calls": 14,
-"ok": 0,
-"bad": [
-"call 1 memory0+8018(40 bytes) 67452301 not 528e20663db0586c BAD",
-"call 2 memory0+8018(38 bytes) 528e20663db0586c not 5276c624a05a1085 BAD",
-"call 3 memory0+8018(37 bytes) 5276c624a05a1085 not 207afdc738cdf332 BAD",
-"call 4 memory0+8018(37 bytes) 207afdc738cdf332 not 7762308c13987987 BAD"
-],
-"n_bad": 14,
+"null": 0,
+"ok": 14,
+"bad": [],
+"n_bad": 0,
 "open": [],
-"cycles": 6398,
+"cycles": 7294,
 "starts": 14,
 "output_ok": null,
 "low": true
@@ -30340,7 +31837,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.3,
+"s": 10.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -30348,7 +31845,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -30357,7 +31854,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1095,
+"lines": 1051,
 "try": "wrapper"
 }
 ],
@@ -30389,6 +31886,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 15,
+"null": 0,
 "ok": 15,
 "bad": [],
 "n_bad": 0,
@@ -30534,6 +32032,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 1 not 0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -30556,7 +32065,7 @@
 "bambu": {
 "tries": [
 {
-"s": 16.2,
+"s": 16.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -30564,7 +32073,7 @@
 "try": "plain"
 },
 {
-"s": 16.6,
+"s": 15.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -30572,7 +32081,7 @@
 "try": "slice"
 },
 {
-"s": 15.7,
+"s": 16.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -30580,7 +32089,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 15.9,
+"s": 15.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -30757,6 +32266,20 @@
 "cycles": 11,
 "starts": 11,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 11,
+"null": 0,
+"ok": 1,
+"bad": [
+"call 2 memory0+3d8(1 bytes) 584d860000010100 not 584d860001010100 BAD",
+"call 3 memory0+3d8(1 bytes) 584d860001010100 not 584d860101010100 BAD",
+"call 4 memory0+3d8(1 bytes) 584d860101010100 not 584d860001010100 BAD",
+"call 5 memory0+3d8(1 bytes) 584d860001010100 not 584d860000010100 BAD"
+],
+"n_bad": 10,
+"open": []
 }
 },
 {
@@ -31189,7 +32712,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 9.5,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -31197,7 +32720,7 @@
 "try": "plain"
 },
 {
-"s": 8.1,
+"s": 9.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -31206,7 +32729,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1313,
+"lines": 1250,
 "try": "wrapper"
 }
 ],
@@ -31238,11 +32761,12 @@
 "bambu_run": {
 "rc": 0,
 "calls": 3,
+"null": 0,
 "ok": 3,
 "bad": [],
 "n_bad": 0,
 "open": [],
-"cycles": 26,
+"cycles": 33,
 "starts": 3,
 "output_ok": null
 }
@@ -31334,7 +32858,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 10.2,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -31342,7 +32866,7 @@
 "try": "plain"
 },
 {
-"s": 9.5,
+"s": 10.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -31451,6 +32975,20 @@
 "cycles": 48,
 "starts": 8,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 8,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+120(3 bytes) f00000009 not 1f00000009 BAD",
+"call 2 memory0+120(3 bytes) 1f00000009 not 3f00000009 BAD",
+"call 3 memory0+120(3 bytes) 3f00000009 not 7f00000009 BAD",
+"call 4 memory0+120(3 bytes) 7f00000009 not ff00000009 BAD"
+],
+"n_bad": 8,
+"open": []
 }
 },
 {
@@ -31530,6 +33068,17 @@
 "cycles": 1543,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+30(512 bytes) 0 not 302020102010100 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -31710,6 +33259,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 17,
+"null": 0,
 "ok": 0,
 "bad": [
 "call 1 memory0+198(5 bytes) 1 not 0 BAD",
@@ -31723,6 +33273,20 @@
 "starts": 17,
 "output_ok": true,
 "low": true
+},
+"model_run": {
+"rc": 0,
+"calls": 17,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 memory0+198(5 bytes) 1 not 0 BAD",
+"call 2 memory0+198(5 bytes) 1 not 0 BAD",
+"call 3 memory0+198(5 bytes) 1 not 0 BAD",
+"call 4 memory0+198(5 bytes) 1 not 0 BAD"
+],
+"n_bad": 17,
+"open": []
 }
 },
 {
@@ -31858,7 +33422,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.2,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -31866,7 +33430,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 10.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -31874,7 +33438,7 @@
 "try": "slice"
 },
 {
-"s": 9.8,
+"s": 9.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -31884,7 +33448,7 @@
 "internal_memcpy",
 "unchanged_top"
 ],
-"lines": 4928,
+"lines": 4881,
 "try": "slice+wrapper"
 }
 ],
@@ -32066,7 +33630,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 9.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -32074,7 +33638,7 @@
 "try": "plain"
 },
 {
-"s": 10.4,
+"s": 9.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -32082,7 +33646,7 @@
 "try": "slice"
 },
 {
-"s": 9.1,
+"s": 9.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -32259,6 +33823,20 @@
 "cycles": 13,
 "starts": 13,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 13,
+"null": 0,
+"ok": 8,
+"bad": [
+"call 2 result 0 not 1 BAD",
+"call 7 result 0 not ffffffff BAD",
+"call 16 result 0 not ffffffff BAD",
+"call 64 result 0 not ffffffff BAD"
+],
+"n_bad": 5,
+"open": []
 }
 },
 {
@@ -32403,7 +33981,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.8,
+"s": 9.9,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -32411,7 +33989,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -32420,7 +33998,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1197,
+"lines": 1115,
 "try": "wrapper"
 }
 ],
@@ -32453,11 +34031,12 @@
 "bambu_run": {
 "rc": 0,
 "calls": 2,
+"null": 0,
 "ok": 2,
 "bad": [],
 "n_bad": 0,
 "open": [],
-"cycles": 14,
+"cycles": 18,
 "starts": 2,
 "output_ok": null
 }
@@ -32489,7 +34068,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.4,
+"s": 10.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -32497,7 +34076,7 @@
 "try": "plain"
 },
 {
-"s": 10.3,
+"s": 9.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -32505,7 +34084,7 @@
 "try": "slice"
 },
 {
-"s": 9.3,
+"s": 9.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -32513,7 +34092,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 9.1,
+"s": 9.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -32633,7 +34212,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 9.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -32649,7 +34228,7 @@
 "try": "slice"
 },
 {
-"s": 10.8,
+"s": 9.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -32657,7 +34236,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.4,
+"s": 9.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -32919,7 +34498,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 8.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -32927,7 +34506,7 @@
 "try": "slice"
 },
 {
-"s": 11.0,
+"s": 9.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -32935,7 +34514,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 11.3,
+"s": 10.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -32981,7 +34560,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.2,
+"s": 9.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -32989,7 +34568,7 @@
 "try": "plain"
 },
 {
-"s": 10.3,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -32998,7 +34577,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 5157,
+"lines": 5115,
 "try": "wrapper"
 }
 ],
@@ -33033,6 +34612,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 6,
+"null": 0,
 "ok": 4,
 "bad": [
 "call 1 memory0+30(1 bytes) 0 not 100000000 BAD",
@@ -33043,6 +34623,18 @@
 "cycles": 130,
 "starts": 6,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 6,
+"null": 0,
+"ok": 4,
+"bad": [
+"call 1 memory0+30(1 bytes) 0 not 100000000 BAD",
+"call 3 memory0+30(1 bytes) 0 not 100000000 BAD"
+],
+"n_bad": 2,
+"open": []
 }
 },
 {
@@ -33129,6 +34721,15 @@
 "cycles": 10135281,
 "starts": 13,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 13,
+"null": 0,
+"ok": 13,
+"bad": [],
+"n_bad": 0,
+"open": []
 }
 },
 {
@@ -33206,6 +34807,17 @@
 "cycles": 0,
 "starts": 0,
 "output_ok": null
+},
+"model_run": {
+"rc": -11,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [],
+"n_bad": 0,
+"open": [
+"call 1"
+]
 }
 },
 {
@@ -33277,6 +34889,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result ffffffff not 0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -33302,7 +34925,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 9.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -33310,7 +34933,7 @@
 "try": "plain"
 },
 {
-"s": 11.4,
+"s": 10.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -33321,7 +34944,7 @@
 "internal_memcpy",
 "unchanged_top"
 ],
-"lines": 15097,
+"lines": 15119,
 "try": "wrapper"
 }
 ],
@@ -33356,6 +34979,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 2,
+"null": 0,
 "ok": 2,
 "bad": [],
 "n_bad": 0,
@@ -33695,6 +35319,7 @@
 "bambu_run": {
 "rc": 1,
 "calls": 1,
+"null": 0,
 "ok": 0,
 "bad": [],
 "n_bad": 0,
@@ -33808,6 +35433,20 @@
 "cycles": 288,
 "starts": 17,
 "output_ok": true
+},
+"model_run": {
+"rc": 0,
+"calls": 17,
+"null": 0,
+"ok": 1,
+"bad": [
+"call 1 memory0+3d8(2 bytes) 584d860000010101 not 584d860000010100 BAD",
+"call 2 memory0+6d0(1 bytes) 5040302010100 not 5040302010200 BAD",
+"call 3 memory0+6d0(1 bytes) 504030201fe00 not 504030201ff00 BAD",
+"call 5 memory0+118(26 bytes) 90000000003b not 85000000003b BAD"
+],
+"n_bad": 16,
+"open": []
 }
 },
 {
@@ -33868,6 +35507,7 @@
 "bambu_run": {
 "rc": 0,
 "calls": 1,
+"null": 0,
 "ok": 1,
 "bad": [],
 "n_bad": 0,
@@ -34075,6 +35715,17 @@
 "cycles": 1,
 "starts": 1,
 "output_ok": null
+},
+"model_run": {
+"rc": 0,
+"calls": 1,
+"null": 0,
+"ok": 0,
+"bad": [
+"call 1 result 1 not 0 BAD"
+],
+"n_bad": 1,
+"open": []
 }
 },
 {
@@ -34637,7 +36288,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.6,
+"s": 9.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -34645,7 +36296,7 @@
 "try": "plain"
 },
 {
-"s": 10.5,
+"s": 9.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -34653,7 +36304,7 @@
 "try": "slice"
 },
 {
-"s": 10.5,
+"s": 9.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -34882,7 +36533,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.4,
+"s": 10.0,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -34890,7 +36541,7 @@
 "try": "plain"
 },
 {
-"s": 11.4,
+"s": 10.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -35813,7 +37464,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.5,
+"s": 9.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -35821,7 +37472,7 @@
 "try": "plain"
 },
 {
-"s": 11.7,
+"s": 11.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -36229,7 +37880,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 8.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -36237,7 +37888,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -36298,7 +37949,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 8.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -36306,7 +37957,7 @@
 "try": "plain"
 },
 {
-"s": 9.5,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -36315,7 +37966,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 902,
+"lines": 880,
 "try": "wrapper"
 }
 ],
@@ -36468,7 +38119,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 9.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -36476,7 +38127,7 @@
 "try": "plain"
 },
 {
-"s": 10.1,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -36703,7 +38354,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -36711,7 +38362,7 @@
 "try": "plain"
 },
 {
-"s": 11.1,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -36722,7 +38373,7 @@
 "internal_malloc",
 "unchanged_top"
 ],
-"lines": 7356,
+"lines": 7344,
 "try": "wrapper"
 }
 ],
@@ -36771,7 +38422,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.4,
+"s": 8.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -36779,7 +38430,7 @@
 "try": "plain"
 },
 {
-"s": 10.5,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -36788,7 +38439,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 5195,
+"lines": 5153,
 "try": "wrapper"
 }
 ],
@@ -37374,7 +39025,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -37382,7 +39033,7 @@
 "try": "plain"
 },
 {
-"s": 11.4,
+"s": 8.6,
 "rc": 19,
 "verdict": "refused",
 "cls": "missing function",
@@ -37542,7 +39193,7 @@
 "bambu": {
 "tries": [
 {
-"s": 15.8,
+"s": 12.4,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -37550,7 +39201,7 @@
 "try": "plain"
 },
 {
-"s": 16.2,
+"s": 13.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -37566,7 +39217,7 @@
 "kernel_rem_pio2f",
 "unchanged_top"
 ],
-"lines": 32782,
+"lines": 32728,
 "try": "wrapper"
 }
 ],
@@ -38198,7 +39849,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -38206,7 +39857,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 9.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -38214,7 +39865,7 @@
 "try": "slice"
 },
 {
-"s": 10.0,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -38222,7 +39873,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 9.7,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -38267,7 +39918,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.4,
+"s": 8.2,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -38275,7 +39926,7 @@
 "try": "plain"
 },
 {
-"s": 12.3,
+"s": 10.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -38438,7 +40089,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 8.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -38446,7 +40097,7 @@
 "try": "plain"
 },
 {
-"s": 10.4,
+"s": 8.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -38455,7 +40106,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 2832,
+"lines": 2851,
 "try": "wrapper"
 }
 ],
@@ -38691,7 +40342,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.3,
+"s": 8.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -38699,7 +40350,7 @@
 "try": "plain"
 },
 {
-"s": 9.9,
+"s": 8.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -38708,7 +40359,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1729,
+"lines": 1716,
 "try": "wrapper"
 }
 ],
@@ -38755,7 +40406,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.8,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -38763,7 +40414,7 @@
 "try": "plain"
 },
 {
-"s": 10.3,
+"s": 8.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -38771,7 +40422,7 @@
 "try": "slice"
 },
 {
-"s": 10.4,
+"s": 8.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -38780,7 +40431,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 6108,
+"lines": 6130,
 "try": "slice+wrapper"
 }
 ],
@@ -38937,7 +40588,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.2,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -38945,7 +40596,7 @@
 "try": "plain"
 },
 {
-"s": 10.3,
+"s": 8.2,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -38953,7 +40604,7 @@
 "try": "slice"
 },
 {
-"s": 10.0,
+"s": 8.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -38962,7 +40613,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1043,
+"lines": 1022,
 "try": "slice+wrapper"
 }
 ],
@@ -39117,7 +40768,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -39125,7 +40776,7 @@
 "try": "plain"
 },
 {
-"s": 10.5,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -39133,7 +40784,7 @@
 "try": "slice"
 },
 {
-"s": 10.0,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -39141,7 +40792,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.0,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -39598,7 +41249,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -39606,7 +41257,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 8.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -39615,7 +41266,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 8256,
+"lines": 8254,
 "try": "wrapper"
 }
 ],
@@ -39668,7 +41319,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 8.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -39676,7 +41327,7 @@
 "try": "plain"
 },
 {
-"s": 9.5,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -39833,7 +41484,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -39841,7 +41492,7 @@
 "try": "plain"
 },
 {
-"s": 9.1,
+"s": 8.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -39906,7 +41557,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.7,
+"s": 8.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -39914,7 +41565,7 @@
 "try": "plain"
 },
 {
-"s": 11.3,
+"s": 9.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -40152,7 +41803,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 8.9,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -40160,7 +41811,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 8.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -40171,7 +41822,7 @@
 "internal_memcmp",
 "unchanged_top"
 ],
-"lines": 6571,
+"lines": 6593,
 "try": "wrapper"
 }
 ],
@@ -40280,7 +41931,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.6,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -40288,7 +41939,7 @@
 "try": "plain"
 },
 {
-"s": 10.3,
+"s": 8.6,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -40296,7 +41947,7 @@
 "try": "slice"
 },
 {
-"s": 10.2,
+"s": 8.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -40305,7 +41956,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1051,
+"lines": 1030,
 "try": "slice+wrapper"
 }
 ],
@@ -40340,7 +41991,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 8.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -40348,7 +41999,7 @@
 "try": "plain"
 },
 {
-"s": 9.5,
+"s": 8.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -40357,7 +42008,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1342,
+"lines": 1279,
 "try": "wrapper"
 }
 ],
@@ -40460,7 +42111,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 8.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -40468,7 +42119,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 8.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -40694,7 +42345,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 8.1,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -40702,7 +42353,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 8.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -40711,7 +42362,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1880,
+"lines": 1838,
 "try": "wrapper"
 }
 ],
@@ -40879,7 +42530,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -40887,7 +42538,7 @@
 "try": "plain"
 },
 {
-"s": 9.4,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -40907,7 +42558,9 @@
 "how": "wrapper"
 },
 "meaning": {
-"globals": [],
+"globals": [
+"tacle-bench/bench/sequential/anagram/anagram_stdlib.c:anagram_simulated_heap"
+],
 "indirect": false,
 "volatile": false,
 "dropped": [],
@@ -41008,7 +42661,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "interface",
@@ -41016,7 +42669,7 @@
 "try": "plain"
 },
 {
-"s": 11.2,
+"s": 9.2,
 "rc": 19,
 "verdict": "refused",
 "cls": "missing function",
@@ -41056,7 +42709,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "interface",
@@ -41064,7 +42717,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 9.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -41073,7 +42726,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 13648,
+"lines": 13741,
 "try": "wrapper"
 }
 ],
@@ -41125,7 +42778,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.2,
+"s": 9.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -41133,7 +42786,7 @@
 "try": "plain"
 },
 {
-"s": 10.1,
+"s": 8.8,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -41141,7 +42794,7 @@
 "try": "slice"
 },
 {
-"s": 10.3,
+"s": 8.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -41149,7 +42802,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.0,
+"s": 9.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -41251,7 +42904,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -41259,7 +42912,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 8.8,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -41267,7 +42920,7 @@
 "try": "slice"
 },
 {
-"s": 10.1,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -41276,7 +42929,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1051,
+"lines": 1030,
 "try": "slice+wrapper"
 }
 ],
@@ -41318,7 +42971,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.3,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -41326,7 +42979,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -41334,7 +42987,7 @@
 "try": "slice"
 },
 {
-"s": 9.9,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -41342,7 +42995,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.2,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -41616,7 +43269,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -41624,7 +43277,7 @@
 "try": "plain"
 },
 {
-"s": 10.3,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -41632,7 +43285,7 @@
 "try": "slice"
 },
 {
-"s": 10.1,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -41640,7 +43293,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 8.9,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -41743,7 +43396,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 8.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -41751,7 +43404,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 8.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -41760,7 +43413,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1397,
+"lines": 1375,
 "try": "wrapper"
 }
 ],
@@ -41936,7 +43589,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -41944,7 +43597,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 8.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -41953,7 +43606,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1750,
+"lines": 1762,
 "try": "wrapper"
 }
 ],
@@ -42059,7 +43712,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -42067,7 +43720,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 7.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -42076,7 +43729,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1869,
+"lines": 1881,
 "try": "wrapper"
 }
 ],
@@ -42877,7 +44530,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.6,
+"s": 7.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -42885,7 +44538,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 7.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -42894,7 +44547,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1179,
+"lines": 1113,
 "try": "wrapper"
 }
 ],
@@ -43192,7 +44845,7 @@
 "bambu": {
 "tries": [
 {
-"s": 16.2,
+"s": 14.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -43200,7 +44853,7 @@
 "try": "plain"
 },
 {
-"s": 16.4,
+"s": 15.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -43208,7 +44861,7 @@
 "try": "slice"
 },
 {
-"s": 17.2,
+"s": 15.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -43216,7 +44869,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 16.9,
+"s": 14.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -43325,7 +44978,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 9.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -43333,7 +44986,7 @@
 "try": "plain"
 },
 {
-"s": 9.1,
+"s": 10.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -43452,7 +45105,7 @@
 "bambu": {
 "tries": [
 {
-"s": 12.2,
+"s": 11.7,
 "rc": -11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -43460,7 +45113,7 @@
 "try": "plain"
 },
 {
-"s": 12.5,
+"s": 9.7,
 "rc": -11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -43468,7 +45121,7 @@
 "try": "slice"
 },
 {
-"s": 13.0,
+"s": 10.2,
 "rc": -11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -43476,7 +45129,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 15.5,
+"s": 11.9,
 "rc": -11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -43631,7 +45284,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.6,
+"s": 7.9,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -43639,7 +45292,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 7.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -43648,7 +45301,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1886,
+"lines": 1844,
 "try": "wrapper"
 }
 ],
@@ -43813,7 +45466,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -43821,7 +45474,7 @@
 "try": "plain"
 },
 {
-"s": 10.8,
+"s": 8.8,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -43829,7 +45482,7 @@
 "try": "slice"
 },
 {
-"s": 10.1,
+"s": 8.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -44405,7 +46058,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 8.9,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -44413,7 +46066,7 @@
 "try": "plain"
 },
 {
-"s": 9.1,
+"s": 8.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -44422,7 +46075,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1125,
+"lines": 1081,
 "try": "wrapper"
 }
 ],
@@ -44472,7 +46125,7 @@
 "bambu": {
 "tries": [
 {
-"s": 12.5,
+"s": 9.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -44480,7 +46133,7 @@
 "try": "plain"
 },
 {
-"s": 12.1,
+"s": 10.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -44488,7 +46141,7 @@
 "try": "slice"
 },
 {
-"s": 11.9,
+"s": 10.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -44496,7 +46149,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 11.5,
+"s": 10.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -44905,7 +46558,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 8.1,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -44913,7 +46566,7 @@
 "try": "plain"
 },
 {
-"s": 9.4,
+"s": 9.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -45289,7 +46942,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -45297,7 +46950,7 @@
 "try": "plain"
 },
 {
-"s": 10.7,
+"s": 8.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -45305,7 +46958,7 @@
 "try": "slice"
 },
 {
-"s": 10.6,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -45317,7 +46970,7 @@
 "gcm_init_4bit",
 "unchanged_top"
 ],
-"lines": 13368,
+"lines": 13376,
 "try": "slice+wrapper"
 }
 ],
@@ -45354,7 +47007,7 @@
 "bambu": {
 "tries": [
 {
-"s": 14.6,
+"s": 14.0,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -45362,7 +47015,7 @@
 "try": "plain"
 },
 {
-"s": 14.6,
+"s": 13.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -45378,7 +47031,7 @@
 "internal_floorf",
 "unchanged_top"
 ],
-"lines": 38962,
+"lines": 38946,
 "try": "wrapper"
 }
 ],
@@ -45899,7 +47552,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -45907,7 +47560,7 @@
 "try": "plain"
 },
 {
-"s": 8.8,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -45916,7 +47569,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3651,
+"lines": 3625,
 "try": "wrapper"
 }
 ],
@@ -46029,7 +47682,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 7.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "interface",
@@ -46037,7 +47690,7 @@
 "try": "plain"
 },
 {
-"s": 16.1,
+"s": 14.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -46049,7 +47702,7 @@
 "crypto_blake2b_update",
 "unchanged_top"
 ],
-"lines": 61040,
+"lines": 60301,
 "try": "wrapper"
 }
 ],
@@ -47055,7 +48708,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.2,
+"s": 8.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -47063,7 +48716,7 @@
 "try": "plain"
 },
 {
-"s": 11.0,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -47120,7 +48773,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "interface",
@@ -47128,7 +48781,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -47137,7 +48790,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 5249,
+"lines": 5267,
 "try": "wrapper"
 }
 ],
@@ -47182,7 +48835,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 8.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -47190,7 +48843,7 @@
 "try": "plain"
 },
 {
-"s": 9.9,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -47198,7 +48851,7 @@
 "try": "slice"
 },
 {
-"s": 10.8,
+"s": 9.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -47206,7 +48859,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.6,
+"s": 10.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -47250,7 +48903,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.5,
+"s": 8.6,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -47258,7 +48911,7 @@
 "try": "plain"
 },
 {
-"s": 10.1,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -47844,7 +49497,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 9.5,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -47861,7 +49514,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1463,
+"lines": 1455,
 "try": "wrapper"
 }
 ],
@@ -48193,7 +49846,7 @@
 "try": "plain"
 },
 {
-"s": 9.0,
+"s": 8.6,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -48201,7 +49854,7 @@
 "try": "slice"
 },
 {
-"s": 9.7,
+"s": 9.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -48211,7 +49864,7 @@
 "ossl_gf_sqr",
 "unchanged_top"
 ],
-"lines": 7399,
+"lines": 7440,
 "try": "slice+wrapper"
 }
 ],
@@ -48461,7 +50114,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 9.1,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -48469,7 +50122,7 @@
 "try": "plain"
 },
 {
-"s": 9.5,
+"s": 8.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -48478,7 +50131,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 4348,
+"lines": 4303,
 "try": "wrapper"
 }
 ],
@@ -48534,7 +50187,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -48542,7 +50195,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 8.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -48550,7 +50203,7 @@
 "try": "slice"
 },
 {
-"s": 9.3,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -48561,7 +50214,7 @@
 "internal_memset",
 "unchanged_top"
 ],
-"lines": 4955,
+"lines": 4825,
 "try": "slice+wrapper"
 }
 ],
@@ -48645,7 +50298,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.3,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -48653,7 +50306,7 @@
 "try": "plain"
 },
 {
-"s": 10.4,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -48673,7 +50326,9 @@
 "how": "wrapper"
 },
 "meaning": {
-"globals": [],
+"globals": [
+"gsm_dec_state"
+],
 "indirect": false,
 "volatile": true,
 "dropped": [],
@@ -48886,7 +50541,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.2,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "interface",
@@ -48894,7 +50549,7 @@
 "try": "plain"
 },
 {
-"s": 11.3,
+"s": 9.6,
 "rc": 19,
 "verdict": "refused",
 "cls": "missing function",
@@ -49090,7 +50745,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.8,
+"s": 10.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -49098,7 +50753,7 @@
 "try": "plain"
 },
 {
-"s": 10.1,
+"s": 8.3,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -49106,7 +50761,7 @@
 "try": "slice"
 },
 {
-"s": 11.4,
+"s": 8.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -49114,7 +50769,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.7,
+"s": 8.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -49372,7 +51027,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 8.5,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -49380,7 +51035,7 @@
 "try": "plain"
 },
 {
-"s": 9.1,
+"s": 8.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -49389,7 +51044,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 820,
+"lines": 839,
 "try": "wrapper"
 }
 ],
@@ -49670,7 +51325,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.3,
+"s": 8.9,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -49678,7 +51333,7 @@
 "try": "plain"
 },
 {
-"s": 11.4,
+"s": 9.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -49849,7 +51504,7 @@
 "bambu": {
 "tries": [
 {
-"s": 13.5,
+"s": 12.0,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -49857,7 +51512,7 @@
 "try": "plain"
 },
 {
-"s": 13.3,
+"s": 11.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -50033,7 +51688,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 8.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -50041,7 +51696,7 @@
 "try": "plain"
 },
 {
-"s": 10.1,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -50153,7 +51808,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 9.2,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -50161,7 +51816,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -50170,7 +51825,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 2496,
+"lines": 2492,
 "try": "wrapper"
 }
 ],
@@ -50353,7 +52008,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 8.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -50361,7 +52016,7 @@
 "try": "plain"
 },
 {
-"s": 11.0,
+"s": 9.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -50903,7 +52558,7 @@
 "bambu": {
 "tries": [
 {
-"s": 12.0,
+"s": 9.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -50911,7 +52566,7 @@
 "try": "plain"
 },
 {
-"s": 10.6,
+"s": 8.5,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -50919,7 +52574,7 @@
 "try": "slice"
 },
 {
-"s": 10.3,
+"s": 8.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -50927,7 +52582,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.1,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -50975,7 +52630,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 8.6,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -50983,7 +52638,7 @@
 "try": "plain"
 },
 {
-"s": 10.4,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -50992,7 +52647,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1613,
+"lines": 1600,
 "try": "wrapper"
 }
 ],
@@ -51106,7 +52761,7 @@
 "bambu": {
 "tries": [
 {
-"s": 13.6,
+"s": 11.5,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -51114,7 +52769,7 @@
 "try": "plain"
 },
 {
-"s": 12.6,
+"s": 11.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -51507,7 +53162,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 8.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -51515,7 +53170,7 @@
 "try": "plain"
 },
 {
-"s": 8.8,
+"s": 7.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -51524,7 +53179,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1318,
+"lines": 1252,
 "try": "wrapper"
 }
 ],
@@ -51698,7 +53353,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 7.7,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -51706,7 +53361,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 8.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -52038,7 +53693,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 8.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -52046,7 +53701,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 8.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -52269,7 +53924,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.6,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -52277,7 +53932,7 @@
 "try": "plain"
 },
 {
-"s": 10.7,
+"s": 8.3,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -52285,7 +53940,7 @@
 "try": "slice"
 },
 {
-"s": 10.2,
+"s": 8.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -52335,7 +53990,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 7.9,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -52343,7 +53998,7 @@
 "try": "plain"
 },
 {
-"s": 10.5,
+"s": 9.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -52606,7 +54261,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.7,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -52614,7 +54269,7 @@
 "try": "plain"
 },
 {
-"s": 9.9,
+"s": 9.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -52622,7 +54277,7 @@
 "try": "slice"
 },
 {
-"s": 10.0,
+"s": 8.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -52630,7 +54285,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 9.9,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -52736,7 +54391,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.4,
+"s": 8.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -52744,7 +54399,7 @@
 "try": "plain"
 },
 {
-"s": 10.3,
+"s": 9.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -52752,7 +54407,7 @@
 "try": "slice"
 },
 {
-"s": 10.3,
+"s": 9.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -52760,7 +54415,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.1,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -53137,7 +54792,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -53145,7 +54800,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -53153,7 +54808,7 @@
 "try": "slice"
 },
 {
-"s": 10.4,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -53161,7 +54816,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.5,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -54067,7 +55722,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -54075,7 +55730,7 @@
 "try": "plain"
 },
 {
-"s": 9.4,
+"s": 8.1,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -54083,35 +55738,27 @@
 "try": "slice"
 },
 {
-"s": 10.1,
-"rc": 0,
-"verdict": "accepted",
-"missing": [],
-"sim_only": [],
-"sim_ops": [],
-"functions": [
-"gcm_ghash_4bit",
-"gcm_gmult_4bit",
-"gcm_init_4bit",
-"internal_memset",
-"unchanged_top"
-],
-"lines": 19037,
+"s": 8.3,
+"rc": 1,
+"verdict": "refused",
+"cls": "recursion",
+"why": "Recursive functions not yet supported: unchanged_top-->unchanged_top",
 "try": "slice+wrapper"
+},
+{
+"s": 8.2,
+"rc": 1,
+"verdict": "refused",
+"cls": "recursion",
+"why": "Recursive functions not yet supported: unchanged_top-->unchanged_top",
+"try": "slice+wrapper+O1"
 }
 ],
 "files": [
 "openssl/crypto/modes/gcm128.c"
 ],
-"verdict": "accepted",
-"how": "slice+wrapper"
-},
-"meaning": {
-"globals": [],
-"indirect": true,
-"volatile": false,
-"dropped": [],
-"heap": false
+"verdict": "refused",
+"how": "slice+wrapper+O1"
 }
 },
 {
@@ -54131,7 +55778,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 7.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -54139,7 +55786,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 7.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -54148,7 +55795,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1333,
+"lines": 1267,
 "try": "wrapper"
 }
 ],
@@ -54580,7 +56227,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 8.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -54588,7 +56235,7 @@
 "try": "plain"
 },
 {
-"s": 10.3,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -54597,7 +56244,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3659,
+"lines": 3617,
 "try": "wrapper"
 }
 ],
@@ -54827,7 +56474,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 9.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -54835,7 +56482,7 @@
 "try": "plain"
 },
 {
-"s": 9.4,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -54956,7 +56603,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -54964,7 +56611,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 9.2,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -54972,7 +56619,7 @@
 "try": "slice"
 },
 {
-"s": 16.1,
+"s": 15.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -54984,7 +56631,7 @@
 "ossl_sm3_block_data_order",
 "unchanged_top"
 ],
-"lines": 39879,
+"lines": 39873,
 "try": "slice+wrapper"
 }
 ],
@@ -55477,7 +57124,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 8.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -55485,7 +57132,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -55963,7 +57610,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 9.1,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -55971,7 +57618,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 9.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -56411,7 +58058,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.4,
+"s": 8.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -56419,7 +58066,7 @@
 "try": "plain"
 },
 {
-"s": 32.5,
+"s": 26.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "missing function",
@@ -57449,7 +59096,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 8.1,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -57457,7 +59104,7 @@
 "try": "plain"
 },
 {
-"s": 9.0,
+"s": 7.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -57747,7 +59394,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.6,
+"s": 7.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -57755,7 +59402,7 @@
 "try": "plain"
 },
 {
-"s": 8.9,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -57764,7 +59411,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 2695,
+"lines": 2748,
 "try": "wrapper"
 }
 ],
@@ -57980,7 +59627,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -57988,7 +59635,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 8.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -57996,7 +59643,7 @@
 "try": "slice"
 },
 {
-"s": 9.5,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -58006,7 +59653,7 @@
 "internal_memcpy",
 "unchanged_top"
 ],
-"lines": 6677,
+"lines": 6647,
 "try": "slice+wrapper"
 }
 ],
@@ -58333,7 +59980,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -58341,7 +59988,7 @@
 "try": "plain"
 },
 {
-"s": 11.4,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -58349,7 +59996,7 @@
 "try": "slice"
 },
 {
-"s": 11.7,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -58357,7 +60004,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 11.9,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -58581,7 +60228,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.3,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -58589,7 +60236,7 @@
 "try": "plain"
 },
 {
-"s": 12.7,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -58597,7 +60244,7 @@
 "try": "slice"
 },
 {
-"s": 12.1,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -58605,7 +60252,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 11.1,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -58710,7 +60357,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -58718,7 +60365,7 @@
 "try": "plain"
 },
 {
-"s": 10.0,
+"s": 9.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -58729,7 +60376,7 @@
 "internal_malloc",
 "unchanged_top"
 ],
-"lines": 7028,
+"lines": 7050,
 "try": "wrapper"
 }
 ],
@@ -58840,7 +60487,7 @@
 "bambu": {
 "tries": [
 {
-"s": 12.3,
+"s": 8.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -58848,7 +60495,7 @@
 "try": "plain"
 },
 {
-"s": 12.7,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -58856,7 +60503,7 @@
 "try": "slice"
 },
 {
-"s": 12.5,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -58864,7 +60511,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 11.9,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -59254,7 +60901,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -59262,7 +60909,7 @@
 "try": "plain"
 },
 {
-"s": 8.8,
+"s": 7.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -59270,7 +60917,7 @@
 "try": "slice"
 },
 {
-"s": 9.3,
+"s": 8.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -59279,7 +60926,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 2183,
+"lines": 2204,
 "try": "slice+wrapper"
 }
 ],
@@ -59389,7 +61036,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.1,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -59397,7 +61044,7 @@
 "try": "plain"
 },
 {
-"s": 10.6,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -59405,7 +61052,7 @@
 "try": "slice"
 },
 {
-"s": 11.1,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -59413,7 +61060,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.7,
+"s": 7.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -59572,7 +61219,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -59580,7 +61227,7 @@
 "try": "plain"
 },
 {
-"s": 8.8,
+"s": 7.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -59589,7 +61236,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1073,
+"lines": 1048,
 "try": "wrapper"
 }
 ],
@@ -59806,7 +61453,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.9,
+"s": 10.9,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -59814,7 +61461,7 @@
 "try": "plain"
 },
 {
-"s": 12.0,
+"s": 11.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -60106,7 +61753,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.8,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "interface",
@@ -60114,7 +61761,7 @@
 "try": "plain"
 },
 {
-"s": 24.8,
+"s": 18.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -60129,7 +61776,7 @@
 "umoddi36432",
 "unchanged_top"
 ],
-"lines": 92988,
+"lines": 93515,
 "try": "wrapper"
 }
 ],
@@ -60342,7 +61989,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 8.8,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -60350,7 +61997,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 8.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -60464,7 +62111,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -60472,7 +62119,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 8.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -60481,7 +62128,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 6230,
+"lines": 6255,
 "try": "wrapper"
 }
 ],
@@ -60702,7 +62349,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.8,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -60710,7 +62357,7 @@
 "try": "plain"
 },
 {
-"s": 10.5,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -60718,7 +62365,7 @@
 "try": "slice"
 },
 {
-"s": 10.4,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -60726,7 +62373,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.2,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -60827,7 +62474,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.6,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -60835,7 +62482,7 @@
 "try": "plain"
 },
 {
-"s": 8.7,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -60844,7 +62491,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 2048,
+"lines": 2036,
 "try": "wrapper"
 }
 ],
@@ -61407,7 +63054,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 8.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -61415,7 +63062,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -61424,7 +63071,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1197,
+"lines": 1113,
 "try": "wrapper"
 }
 ],
@@ -61527,7 +63174,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.7,
+"s": 9.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -61535,7 +63182,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 8.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -61543,7 +63190,7 @@
 "try": "slice"
 },
 {
-"s": 10.4,
+"s": 9.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -61551,7 +63198,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 9.6,
+"s": 8.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -61773,7 +63420,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.7,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -61781,7 +63428,7 @@
 "try": "plain"
 },
 {
-"s": 8.7,
+"s": 8.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -61789,7 +63436,7 @@
 "try": "slice"
 },
 {
-"s": 8.6,
+"s": 7.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -61800,7 +63447,7 @@
 "internal_memset",
 "unchanged_top"
 ],
-"lines": 4900,
+"lines": 4770,
 "try": "slice+wrapper"
 }
 ],
@@ -61903,7 +63550,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.4,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -61911,7 +63558,7 @@
 "try": "plain"
 },
 {
-"s": 8.0,
+"s": 8.2,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -61919,7 +63566,7 @@
 "try": "slice"
 },
 {
-"s": 8.5,
+"s": 8.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -61930,7 +63577,7 @@
 "internal_memset",
 "unchanged_top"
 ],
-"lines": 5717,
+"lines": 5519,
 "try": "slice+wrapper"
 }
 ],
@@ -62021,7 +63668,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -62029,7 +63676,7 @@
 "try": "plain"
 },
 {
-"s": 9.1,
+"s": 9.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "missing function",
@@ -62285,7 +63932,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.0,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -62293,7 +63940,7 @@
 "try": "plain"
 },
 {
-"s": 7.5,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -62301,7 +63948,7 @@
 "try": "slice"
 },
 {
-"s": 7.3,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -62309,7 +63956,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.1,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -62600,7 +64247,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.8,
+"s": 10.7,
 "rc": -11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -62608,7 +64255,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 10.3,
 "rc": -11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -62616,7 +64263,7 @@
 "try": "slice"
 },
 {
-"s": 9.5,
+"s": 10.6,
 "rc": -11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -62624,7 +64271,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.9,
+"s": 11.7,
 "rc": -11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -62797,7 +64444,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.2,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -62805,7 +64452,7 @@
 "try": "plain"
 },
 {
-"s": 7.4,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -62813,7 +64460,7 @@
 "try": "slice"
 },
 {
-"s": 7.1,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -62821,7 +64468,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.3,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -62922,7 +64569,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.5,
+"s": 8.3,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -62930,7 +64577,7 @@
 "try": "plain"
 },
 {
-"s": 8.7,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -63130,7 +64777,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 8.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -63138,7 +64785,7 @@
 "try": "plain"
 },
 {
-"s": 28.7,
+"s": 28.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -63278,7 +64925,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.4,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -63286,7 +64933,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 8.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -63294,7 +64941,7 @@
 "try": "slice"
 },
 {
-"s": 13.7,
+"s": 12.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -63303,7 +64950,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 36576,
+"lines": 36606,
 "try": "slice+wrapper"
 }
 ],
@@ -63517,7 +65164,7 @@
 "bambu": {
 "tries": [
 {
-"s": 16.5,
+"s": 14.3,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -63525,7 +65172,7 @@
 "try": "plain"
 },
 {
-"s": 16.2,
+"s": 15.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -63767,7 +65414,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.7,
+"s": 7.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -63775,7 +65422,7 @@
 "try": "plain"
 },
 {
-"s": 9.5,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -63784,7 +65431,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3759,
+"lines": 3717,
 "try": "wrapper"
 }
 ],
@@ -63890,7 +65537,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 7.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -63898,7 +65545,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -63907,7 +65554,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3036,
+"lines": 3015,
 "try": "wrapper"
 }
 ],
@@ -64141,7 +65788,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.2,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -64149,7 +65796,7 @@
 "try": "plain"
 },
 {
-"s": 7.3,
+"s": 8.3,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -64157,7 +65804,7 @@
 "try": "slice"
 },
 {
-"s": 7.3,
+"s": 8.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -64166,7 +65813,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3356,
+"lines": 3343,
 "try": "slice+wrapper"
 }
 ],
@@ -64312,7 +65959,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.8,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -64320,7 +65967,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -64328,7 +65975,7 @@
 "try": "slice"
 },
 {
-"s": 7.7,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -64336,7 +65983,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.6,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -64447,7 +66094,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.7,
+"s": 8.6,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -64455,7 +66102,7 @@
 "try": "plain"
 },
 {
-"s": 8.2,
+"s": 9.2,
 "rc": 19,
 "verdict": "refused",
 "cls": "missing function",
@@ -64561,7 +66208,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.8,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -64577,7 +66224,7 @@
 "try": "slice"
 },
 {
-"s": 8.5,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -64585,7 +66232,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 8.6,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -64811,7 +66458,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.1,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -64819,7 +66466,7 @@
 "try": "plain"
 },
 {
-"s": 8.3,
+"s": 7.9,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -64930,7 +66577,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 7.9,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -64938,7 +66585,7 @@
 "try": "plain"
 },
 {
-"s": 9.5,
+"s": 7.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -64947,7 +66594,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 2876,
+"lines": 2868,
 "try": "wrapper"
 }
 ],
@@ -65777,7 +67424,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.5,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -65785,7 +67432,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 7.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -66023,7 +67670,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.7,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -66031,7 +67678,7 @@
 "try": "plain"
 },
 {
-"s": 8.0,
+"s": 7.8,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -66039,7 +67686,7 @@
 "try": "slice"
 },
 {
-"s": 8.1,
+"s": 8.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -66048,7 +67695,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3947,
+"lines": 4094,
 "try": "slice+wrapper"
 }
 ],
@@ -66145,7 +67792,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.6,
+"s": 7.6,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -66153,7 +67800,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 9.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -66214,7 +67861,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.7,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -66222,7 +67869,7 @@
 "try": "plain"
 },
 {
-"s": 8.0,
+"s": 8.2,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -66230,7 +67877,7 @@
 "try": "slice"
 },
 {
-"s": 8.0,
+"s": 8.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -66239,7 +67886,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1773,
+"lines": 1792,
 "try": "slice+wrapper"
 }
 ],
@@ -66675,7 +68322,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 8.5,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -66683,7 +68330,7 @@
 "try": "plain"
 },
 {
-"s": 10.1,
+"s": 8.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -66692,7 +68339,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 5400,
+"lines": 5358,
 "try": "wrapper"
 }
 ],
@@ -67041,7 +68688,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 8.0,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -67049,7 +68696,7 @@
 "try": "plain"
 },
 {
-"s": 10.6,
+"s": 9.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -67985,7 +69632,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.7,
+"s": 9.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -67993,7 +69640,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 8.0,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -68001,7 +69648,7 @@
 "try": "slice"
 },
 {
-"s": 8.1,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -68009,7 +69656,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 8.1,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -68113,7 +69760,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 8.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -68121,7 +69768,7 @@
 "try": "plain"
 },
 {
-"s": 9.5,
+"s": 7.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -68130,7 +69777,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1125,
+"lines": 1081,
 "try": "wrapper"
 }
 ],
@@ -68179,7 +69826,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -68187,7 +69834,7 @@
 "try": "plain"
 },
 {
-"s": 11.0,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -68198,7 +69845,7 @@
 "umoddi3",
 "unchanged_top"
 ],
-"lines": 15366,
+"lines": 15364,
 "try": "wrapper"
 }
 ],
@@ -68655,7 +70302,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.9,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -68663,7 +70310,7 @@
 "try": "plain"
 },
 {
-"s": 8.1,
+"s": 7.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -68671,7 +70318,7 @@
 "try": "slice"
 },
 {
-"s": 9.6,
+"s": 9.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -68680,7 +70327,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 23678,
+"lines": 23725,
 "try": "slice+wrapper"
 }
 ],
@@ -69222,7 +70869,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -69230,7 +70877,7 @@
 "try": "plain"
 },
 {
-"s": 9.9,
+"s": 8.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -69239,7 +70886,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 14929,
+"lines": 14930,
 "try": "wrapper"
 }
 ],
@@ -69747,7 +71394,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.9,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -69755,7 +71402,7 @@
 "try": "plain"
 },
 {
-"s": 8.0,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -69763,7 +71410,7 @@
 "try": "slice"
 },
 {
-"s": 7.7,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -69771,7 +71418,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.7,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -70371,7 +72018,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.0,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -70379,7 +72026,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -70387,7 +72034,7 @@
 "try": "slice"
 },
 {
-"s": 7.8,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -70395,7 +72042,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.9,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -70756,7 +72403,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 7.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -70764,7 +72411,7 @@
 "try": "plain"
 },
 {
-"s": 8.9,
+"s": 7.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -70773,7 +72420,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1255,
+"lines": 1192,
 "try": "wrapper"
 }
 ],
@@ -71201,7 +72848,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.8,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -71217,7 +72864,7 @@
 "try": "slice"
 },
 {
-"s": 7.6,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -71225,7 +72872,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.0,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -71270,7 +72917,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 7.9,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -71278,7 +72925,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 7.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -71388,7 +73035,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -71396,7 +73043,7 @@
 "try": "plain"
 },
 {
-"s": 8.1,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -71404,7 +73051,7 @@
 "try": "slice"
 },
 {
-"s": 7.4,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -71412,7 +73059,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.4,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -72067,7 +73714,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 8.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -72075,7 +73722,7 @@
 "try": "plain"
 },
 {
-"s": 7.3,
+"s": 8.0,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -72083,7 +73730,7 @@
 "try": "slice"
 },
 {
-"s": 7.9,
+"s": 9.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -72091,7 +73738,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.9,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -72305,7 +73952,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.2,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -72313,7 +73960,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -72492,7 +74139,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.2,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -72500,7 +74147,7 @@
 "try": "plain"
 },
 {
-"s": 7.4,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -72508,7 +74155,7 @@
 "try": "slice"
 },
 {
-"s": 7.3,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -72516,7 +74163,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.0,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -72693,7 +74340,7 @@
 "bambu": {
 "tries": [
 {
-"s": 6.9,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -72701,7 +74348,7 @@
 "try": "plain"
 },
 {
-"s": 7.1,
+"s": 7.9,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -72709,7 +74356,7 @@
 "try": "slice"
 },
 {
-"s": 9.4,
+"s": 9.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -72718,7 +74365,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 29061,
+"lines": 29089,
 "try": "slice+wrapper"
 }
 ],
@@ -72758,7 +74405,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 7.2,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -72766,7 +74413,7 @@
 "try": "plain"
 },
 {
-"s": 9.5,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -73057,7 +74704,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 8.1,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -73065,7 +74712,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 7.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -73074,7 +74721,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1197,
+"lines": 1113,
 "try": "wrapper"
 }
 ],
@@ -73613,7 +75260,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.6,
+"s": 7.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -73621,7 +75268,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 7.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -73630,7 +75277,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1273,
+"lines": 1251,
 "try": "wrapper"
 }
 ],
@@ -73812,7 +75459,7 @@
 "try": "plain"
 },
 {
-"s": 7.2,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -73820,7 +75467,7 @@
 "try": "slice"
 },
 {
-"s": 7.1,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -73828,7 +75475,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.4,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -73878,7 +75525,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 7.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -73886,7 +75533,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 7.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -73895,7 +75542,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 5068,
+"lines": 5090,
 "try": "wrapper"
 }
 ],
@@ -74569,7 +76216,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -74577,7 +76224,7 @@
 "try": "plain"
 },
 {
-"s": 7.2,
+"s": 7.1,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -74585,7 +76232,7 @@
 "try": "slice"
 },
 {
-"s": 7.8,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -74780,7 +76427,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.0,
+"s": 6.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -74788,7 +76435,7 @@
 "try": "plain"
 },
 {
-"s": 7.6,
+"s": 6.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -74796,7 +76443,7 @@
 "try": "slice"
 },
 {
-"s": 7.7,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -74804,7 +76451,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.7,
+"s": 7.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -74967,7 +76614,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.0,
+"s": 6.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "interface",
@@ -74975,7 +76622,7 @@
 "try": "plain"
 },
 {
-"s": 8.5,
+"s": 8.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "missing function",
@@ -75310,7 +76957,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 7.0,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -75318,7 +76965,7 @@
 "try": "plain"
 },
 {
-"s": 10.1,
+"s": 7.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -75504,7 +77151,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.7,
+"s": 7.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -75512,7 +77159,7 @@
 "try": "plain"
 },
 {
-"s": 8.9,
+"s": 7.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -75747,7 +77394,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.5,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -75755,7 +77402,7 @@
 "try": "plain"
 },
 {
-"s": 7.6,
+"s": 6.9,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -75763,7 +77410,7 @@
 "try": "slice"
 },
 {
-"s": 7.9,
+"s": 7.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -75771,7 +77418,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.9,
+"s": 7.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -75818,7 +77465,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 6.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -75826,7 +77473,7 @@
 "try": "plain"
 },
 {
-"s": 9.0,
+"s": 7.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -75835,7 +77482,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1920,
+"lines": 1895,
 "try": "wrapper"
 }
 ],
@@ -75884,7 +77531,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.0,
+"s": 7.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -75892,7 +77539,7 @@
 "try": "plain"
 },
 {
-"s": 8.0,
+"s": 7.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -75900,7 +77547,7 @@
 "try": "slice"
 },
 {
-"s": 8.0,
+"s": 7.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -75908,7 +77555,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 8.0,
+"s": 7.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -76321,7 +77968,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.6,
+"s": 6.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -76329,7 +77976,7 @@
 "try": "plain"
 },
 {
-"s": 7.7,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -76337,7 +77984,7 @@
 "try": "slice"
 },
 {
-"s": 7.7,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -76345,7 +77992,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.5,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -76568,7 +78215,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.4,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -76576,7 +78223,7 @@
 "try": "plain"
 },
 {
-"s": 8.3,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -76584,7 +78231,7 @@
 "try": "slice"
 },
 {
-"s": 8.1,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -76592,7 +78239,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 8.5,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -76645,7 +78292,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.4,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -76653,7 +78300,7 @@
 "try": "plain"
 },
 {
-"s": 7.4,
+"s": 6.8,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -76661,7 +78308,7 @@
 "try": "slice"
 },
 {
-"s": 8.0,
+"s": 7.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -76669,7 +78316,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 8.0,
+"s": 7.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -76951,7 +78598,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 7.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -76959,7 +78606,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 7.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -76968,7 +78615,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 6312,
+"lines": 6273,
 "try": "wrapper"
 }
 ],
@@ -77082,7 +78729,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.7,
+"s": 6.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -77090,7 +78737,7 @@
 "try": "plain"
 },
 {
-"s": 8.8,
+"s": 7.1,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -77098,7 +78745,7 @@
 "try": "slice"
 },
 {
-"s": 8.7,
+"s": 7.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -77107,7 +78754,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 4376,
+"lines": 4311,
 "try": "slice+wrapper"
 }
 ],
@@ -77714,7 +79361,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.6,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -77722,7 +79369,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 7.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -77730,7 +79377,7 @@
 "try": "slice"
 },
 {
-"s": 7.5,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -77738,7 +79385,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.5,
+"s": 6.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -77833,7 +79480,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.0,
+"s": 7.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -77841,7 +79488,7 @@
 "try": "plain"
 },
 {
-"s": 10.4,
+"s": 7.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -77850,7 +79497,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 9666,
+"lines": 9626,
 "try": "wrapper"
 }
 ],
@@ -77964,7 +79611,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 7.5,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -77972,7 +79619,7 @@
 "try": "plain"
 },
 {
-"s": 9.9,
+"s": 7.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -77981,7 +79628,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 4145,
+"lines": 4100,
 "try": "wrapper"
 }
 ],
@@ -78038,7 +79685,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -78046,7 +79693,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 7.1,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -78054,7 +79701,7 @@
 "try": "slice"
 },
 {
-"s": 8.1,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -78062,7 +79709,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 8.1,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -78109,7 +79756,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 6.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -78117,7 +79764,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 7.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -78126,7 +79773,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3170,
+"lines": 3167,
 "try": "wrapper"
 }
 ],
@@ -78232,7 +79879,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.0,
+"s": 7.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -78240,7 +79887,7 @@
 "try": "plain"
 },
 {
-"s": 18.4,
+"s": 15.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -78493,7 +80140,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.9,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -78501,7 +80148,7 @@
 "try": "plain"
 },
 {
-"s": 9.1,
+"s": 6.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -78927,7 +80574,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -78935,7 +80582,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 8.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -78943,7 +80590,7 @@
 "try": "slice"
 },
 {
-"s": 9.2,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -78951,7 +80598,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 9.1,
+"s": 8.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -79799,7 +81446,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.5,
+"s": 9.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -79807,7 +81454,7 @@
 "try": "plain"
 },
 {
-"s": 10.4,
+"s": 9.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -79815,7 +81462,7 @@
 "try": "slice"
 },
 {
-"s": 10.5,
+"s": 10.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -79823,7 +81470,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 10.7,
+"s": 10.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -79928,7 +81575,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.2,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -79936,7 +81583,7 @@
 "try": "plain"
 },
 {
-"s": 8.3,
+"s": 7.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -79944,7 +81591,7 @@
 "try": "slice"
 },
 {
-"s": 8.9,
+"s": 8.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -79954,7 +81601,7 @@
 "internal_memcpy",
 "unchanged_top"
 ],
-"lines": 8636,
+"lines": 8630,
 "try": "slice+wrapper"
 }
 ],
@@ -80000,7 +81647,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 7.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -80008,7 +81655,7 @@
 "try": "slice"
 },
 {
-"s": 7.6,
+"s": 7.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -80768,7 +82415,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.4,
+"s": 8.5,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -80776,7 +82423,7 @@
 "try": "plain"
 },
 {
-"s": 9.8,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -80949,7 +82596,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 7.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -80957,7 +82604,7 @@
 "try": "plain"
 },
 {
-"s": 8.7,
+"s": 7.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -80966,7 +82613,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1112,
+"lines": 1104,
 "try": "wrapper"
 }
 ],
@@ -81678,7 +83325,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.8,
+"s": 7.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -81686,7 +83333,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 7.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -81695,7 +83342,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1313,
+"lines": 1250,
 "try": "wrapper"
 }
 ],
@@ -81742,7 +83389,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -81750,7 +83397,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 8.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -81759,7 +83406,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3901,
+"lines": 3880,
 "try": "wrapper"
 }
 ],
@@ -81999,7 +83646,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -82007,7 +83654,7 @@
 "try": "plain"
 },
 {
-"s": 8.2,
+"s": 7.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -82016,7 +83663,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1058,
+"lines": 1081,
 "try": "wrapper"
 }
 ],
@@ -82478,7 +84125,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.5,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -82486,7 +84133,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 7.9,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -82494,7 +84141,7 @@
 "try": "slice"
 },
 {
-"s": 8.3,
+"s": 8.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -82503,7 +84150,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 6101,
+"lines": 5985,
 "try": "slice+wrapper"
 }
 ],
@@ -82916,7 +84563,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 7.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -82924,7 +84571,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 7.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -82933,7 +84580,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1579,
+"lines": 1566,
 "try": "wrapper"
 }
 ],
@@ -83153,7 +84800,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.8,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -83161,7 +84808,7 @@
 "try": "plain"
 },
 {
-"s": 8.0,
+"s": 7.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -83169,7 +84816,7 @@
 "try": "slice"
 },
 {
-"s": 8.1,
+"s": 7.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -83178,7 +84825,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 2663,
+"lines": 2621,
 "try": "slice+wrapper"
 }
 ],
@@ -84204,7 +85851,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -84212,7 +85859,7 @@
 "try": "plain"
 },
 {
-"s": 10.0,
+"s": 7.7,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -84220,7 +85867,7 @@
 "try": "slice"
 },
 {
-"s": 10.0,
+"s": 7.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -84230,7 +85877,7 @@
 "internal_memcpy",
 "unchanged_top"
 ],
-"lines": 3994,
+"lines": 3965,
 "try": "slice+wrapper"
 }
 ],
@@ -85122,7 +86769,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.9,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -85130,7 +86777,7 @@
 "try": "plain"
 },
 {
-"s": 8.1,
+"s": 7.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -85138,7 +86785,7 @@
 "try": "slice"
 },
 {
-"s": 8.0,
+"s": 7.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -85147,7 +86794,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 4067,
+"lines": 4044,
 "try": "slice+wrapper"
 }
 ],
@@ -85496,7 +87143,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.3,
+"s": 7.8,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -85504,7 +87151,7 @@
 "try": "plain"
 },
 {
-"s": 10.1,
+"s": 8.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -85651,7 +87298,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.8,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -85659,7 +87306,7 @@
 "try": "plain"
 },
 {
-"s": 7.9,
+"s": 7.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -85667,7 +87314,7 @@
 "try": "slice"
 },
 {
-"s": 7.9,
+"s": 7.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -85676,7 +87323,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 978,
+"lines": 936,
 "try": "slice+wrapper"
 }
 ],
@@ -85892,7 +87539,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -85900,7 +87547,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 7.9,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -85908,7 +87555,7 @@
 "try": "slice"
 },
 {
-"s": 12.5,
+"s": 10.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -85919,7 +87566,7 @@
 "sha512_block_data_order",
 "unchanged_top"
 ],
-"lines": 31811,
+"lines": 31805,
 "try": "slice+wrapper"
 }
 ],
@@ -86131,7 +87778,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -86139,7 +87786,7 @@
 "try": "plain"
 },
 {
-"s": 11.0,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -86150,7 +87797,7 @@
 "internal_malloc",
 "unchanged_top"
 ],
-"lines": 6958,
+"lines": 6980,
 "try": "wrapper"
 }
 ],
@@ -86567,7 +88214,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.7,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -86583,7 +88230,7 @@
 "try": "slice"
 },
 {
-"s": 7.7,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -86591,7 +88238,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.7,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -87040,7 +88687,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.9,
+"s": 7.8,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -87048,7 +88695,7 @@
 "try": "plain"
 },
 {
-"s": 7.9,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -87056,7 +88703,7 @@
 "try": "slice"
 },
 {
-"s": 8.0,
+"s": 7.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -87064,7 +88711,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.4,
+"s": 7.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -87469,7 +89116,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 7.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -87477,7 +89124,7 @@
 "try": "plain"
 },
 {
-"s": 16.4,
+"s": 14.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -87949,7 +89596,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -87957,7 +89604,7 @@
 "try": "plain"
 },
 {
-"s": 8.2,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -87965,7 +89612,7 @@
 "try": "slice"
 },
 {
-"s": 8.1,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -87973,7 +89620,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 8.1,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -88082,7 +89729,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.7,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -88090,7 +89737,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 7.1,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -88098,7 +89745,7 @@
 "try": "slice"
 },
 {
-"s": 7.7,
+"s": 6.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -88107,7 +89754,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1000,
+"lines": 996,
 "try": "slice+wrapper"
 }
 ],
@@ -88620,7 +90267,7 @@
 "bambu": {
 "tries": [
 {
-"s": 11.3,
+"s": 9.0,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -88628,7 +90275,7 @@
 "try": "plain"
 },
 {
-"s": 11.2,
+"s": 8.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -89080,7 +90727,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.7,
+"s": 6.7,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -89088,7 +90735,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 7.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -89096,7 +90743,7 @@
 "try": "slice"
 },
 {
-"s": 7.8,
+"s": 7.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -89104,7 +90751,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.8,
+"s": 7.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -89140,7 +90787,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -89148,7 +90795,7 @@
 "try": "plain"
 },
 {
-"s": 10.5,
+"s": 7.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -89208,7 +90855,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.9,
+"s": 7.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -89216,7 +90863,7 @@
 "try": "plain"
 },
 {
-"s": 9.6,
+"s": 7.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -89225,7 +90872,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1633,
+"lines": 1620,
 "try": "wrapper"
 }
 ],
@@ -89337,7 +90984,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.2,
+"s": 7.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -89345,7 +90992,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 7.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -89527,7 +91174,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.6,
+"s": 7.3,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -89535,7 +91182,7 @@
 "try": "plain"
 },
 {
-"s": 9.7,
+"s": 7.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -89707,7 +91354,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 6.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "interface",
@@ -89715,7 +91362,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 7.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -89767,7 +91414,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 7.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -89775,7 +91422,7 @@
 "try": "plain"
 },
 {
-"s": 10.6,
+"s": 8.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -89944,7 +91591,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.8,
+"s": 7.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -89952,7 +91599,7 @@
 "try": "plain"
 },
 {
-"s": 8.0,
+"s": 7.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -90205,7 +91852,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.1,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -90213,7 +91860,7 @@
 "try": "plain"
 },
 {
-"s": 8.2,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -90221,7 +91868,7 @@
 "try": "slice"
 },
 {
-"s": 8.2,
+"s": 7.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -90229,7 +91876,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 8.1,
+"s": 7.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -90331,7 +91978,7 @@
 "bambu": {
 "tries": [
 {
-"s": 15.0,
+"s": 12.4,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -90339,7 +91986,7 @@
 "try": "plain"
 },
 {
-"s": 15.0,
+"s": 12.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -90576,7 +92223,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.3,
+"s": 6.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -90584,7 +92231,7 @@
 "try": "plain"
 },
 {
-"s": 8.3,
+"s": 7.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -90593,7 +92240,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1095,
+"lines": 1051,
 "try": "wrapper"
 }
 ],
@@ -90707,7 +92354,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.5,
+"s": 7.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -90715,7 +92362,7 @@
 "try": "plain"
 },
 {
-"s": 8.0,
+"s": 7.2,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -90724,7 +92371,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1579,
+"lines": 1566,
 "try": "wrapper"
 }
 ],
@@ -90972,7 +92619,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.7,
+"s": 7.0,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -90980,7 +92627,7 @@
 "try": "plain"
 },
 {
-"s": 8.8,
+"s": 7.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -90989,7 +92636,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 4599,
+"lines": 4591,
 "try": "wrapper"
 }
 ],
@@ -91569,7 +93216,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.0,
+"s": 7.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -91577,7 +93224,7 @@
 "try": "plain"
 },
 {
-"s": 9.3,
+"s": 7.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -91685,7 +93332,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.7,
+"s": 6.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -91693,7 +93340,7 @@
 "try": "plain"
 },
 {
-"s": 7.7,
+"s": 7.2,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -91701,7 +93348,7 @@
 "try": "slice"
 },
 {
-"s": 7.7,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -91710,7 +93357,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1484,
+"lines": 1482,
 "try": "slice+wrapper"
 }
 ],
@@ -92090,7 +93737,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.5,
+"s": 7.9,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -92098,7 +93745,7 @@
 "try": "plain"
 },
 {
-"s": 10.4,
+"s": 11.8,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -93176,7 +94823,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.0,
+"s": 9.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -93184,7 +94831,7 @@
 "try": "plain"
 },
 {
-"s": 8.0,
+"s": 11.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -93193,7 +94840,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 2735,
+"lines": 2727,
 "try": "wrapper"
 }
 ],
@@ -93505,7 +95152,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 11.1,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -93513,7 +95160,7 @@
 "try": "plain"
 },
 {
-"s": 8.5,
+"s": 12.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -93864,7 +95511,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.6,
+"s": 12.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -93872,7 +95519,7 @@
 "try": "plain"
 },
 {
-"s": 8.9,
+"s": 12.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -93881,7 +95528,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 990,
+"lines": 987,
 "try": "wrapper"
 }
 ],
@@ -94223,7 +95870,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 11.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -94231,7 +95878,7 @@
 "try": "plain"
 },
 {
-"s": 8.8,
+"s": 12.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -94240,7 +95887,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1843,
+"lines": 1801,
 "try": "wrapper"
 }
 ],
@@ -94374,7 +96021,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.8,
+"s": 11.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -94382,7 +96029,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 11.1,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -94390,7 +96037,7 @@
 "try": "slice"
 },
 {
-"s": 9.1,
+"s": 9.7,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -94400,7 +96047,7 @@
 "internal_memcpy",
 "unchanged_top"
 ],
-"lines": 3805,
+"lines": 3776,
 "try": "slice+wrapper"
 }
 ],
@@ -95044,7 +96691,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.5,
+"s": 11.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "interface",
@@ -95052,7 +96699,7 @@
 "try": "plain"
 },
 {
-"s": 7.9,
+"s": 9.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -95160,7 +96807,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 10.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -95168,7 +96815,7 @@
 "try": "plain"
 },
 {
-"s": 8.8,
+"s": 9.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -95177,7 +96824,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1259,
+"lines": 1193,
 "try": "wrapper"
 }
 ],
@@ -95388,7 +97035,7 @@
 "bambu": {
 "tries": [
 {
-"s": 16.3,
+"s": 20.0,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -95396,7 +97043,7 @@
 "try": "plain"
 },
 {
-"s": 15.9,
+"s": 20.3,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -95965,7 +97612,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.9,
+"s": 11.9,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -95973,7 +97620,7 @@
 "try": "plain"
 },
 {
-"s": 8.9,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -95982,7 +97629,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 1179,
+"lines": 1113,
 "try": "wrapper"
 }
 ],
@@ -96103,7 +97750,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.8,
+"s": 10.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -96111,7 +97758,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -96119,7 +97766,7 @@
 "try": "slice"
 },
 {
-"s": 7.8,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -96127,7 +97774,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.7,
+"s": 7.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -96164,7 +97811,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.6,
+"s": 10.2,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -96172,7 +97819,7 @@
 "try": "plain"
 },
 {
-"s": 9.5,
+"s": 10.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -96447,7 +98094,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.5,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -96455,7 +98102,7 @@
 "try": "plain"
 },
 {
-"s": 8.1,
+"s": 8.0,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -96463,7 +98110,7 @@
 "try": "slice"
 },
 {
-"s": 8.3,
+"s": 8.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -96484,7 +98131,9 @@
 "how": "slice+wrapper"
 },
 "meaning": {
-"globals": [],
+"globals": [
+"openssl/crypto/des/ecb_enc.c:DES_options.buf"
+],
 "indirect": false,
 "volatile": false,
 "dropped": [],
@@ -96625,7 +98274,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.8,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -96633,7 +98282,7 @@
 "try": "plain"
 },
 {
-"s": 7.6,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -96641,7 +98290,7 @@
 "try": "slice"
 },
 {
-"s": 7.8,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -96649,7 +98298,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 7.8,
+"s": 8.5,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -96694,7 +98343,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.8,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -96702,7 +98351,7 @@
 "try": "plain"
 },
 {
-"s": 8.0,
+"s": 8.6,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -96710,7 +98359,7 @@
 "try": "slice"
 },
 {
-"s": 7.8,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -97777,7 +99426,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.7,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -97785,7 +99434,7 @@
 "try": "plain"
 },
 {
-"s": 8.7,
+"s": 9.4,
 "rc": 19,
 "verdict": "refused",
 "cls": "missing function",
@@ -97890,7 +99539,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.6,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -97898,7 +99547,7 @@
 "try": "plain"
 },
 {
-"s": 7.7,
+"s": 8.3,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -97906,7 +99555,7 @@
 "try": "slice"
 },
 {
-"s": 7.9,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -98127,7 +99776,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.0,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -98135,7 +99784,7 @@
 "try": "plain"
 },
 {
-"s": 9.8,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -98146,7 +99795,7 @@
 "umoddi3",
 "unchanged_top"
 ],
-"lines": 11993,
+"lines": 11991,
 "try": "wrapper"
 }
 ],
@@ -98868,7 +100517,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.7,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -98876,7 +100525,7 @@
 "try": "plain"
 },
 {
-"s": 10.8,
+"s": 9.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -98887,7 +100536,7 @@
 "internal_malloc",
 "unchanged_top"
 ],
-"lines": 7360,
+"lines": 7382,
 "try": "wrapper"
 }
 ],
@@ -99000,7 +100649,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 8.8,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -99008,7 +100657,7 @@
 "try": "plain"
 },
 {
-"s": 9.5,
+"s": 8.5,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -99534,7 +101183,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.2,
+"s": 8.9,
 "rc": 19,
 "verdict": "refused",
 "cls": "interface",
@@ -99542,7 +101191,7 @@
 "try": "plain"
 },
 {
-"s": 10.2,
+"s": 9.1,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -99551,7 +101200,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 5440,
+"lines": 5398,
 "try": "wrapper"
 }
 ],
@@ -100077,7 +101726,7 @@
 "bambu": {
 "tries": [
 {
-"s": 10.1,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -100085,7 +101734,7 @@
 "try": "plain"
 },
 {
-"s": 10.7,
+"s": 9.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -100106,7 +101755,8 @@
 },
 "meaning": {
 "globals": [
-"susan_freeHeapPos"
+"susan_freeHeapPos",
+"susan_simulated_heap"
 ],
 "indirect": false,
 "volatile": false,
@@ -100321,7 +101971,7 @@
 "bambu": {
 "tries": [
 {
-"s": 12.9,
+"s": 11.0,
 "rc": 0,
 "verdict": "refused",
 "cls": "no complete netlist",
@@ -100329,7 +101979,7 @@
 "try": "plain"
 },
 {
-"s": 11.7,
+"s": 11.0,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -100617,7 +102267,7 @@
 "bambu": {
 "tries": [
 {
-"s": 7.7,
+"s": 8.2,
 "rc": 11,
 "verdict": "refused",
 "cls": "opaque structure",
@@ -100625,7 +102275,7 @@
 "try": "plain"
 },
 {
-"s": 7.8,
+"s": 8.7,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -100633,7 +102283,7 @@
 "try": "slice"
 },
 {
-"s": 6.9,
+"s": 8.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -100642,7 +102292,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 986,
+"lines": 982,
 "try": "slice+wrapper"
 }
 ],
@@ -100982,7 +102632,7 @@
 "bambu": {
 "tries": [
 {
-"s": 8.2,
+"s": 9.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -100990,7 +102640,7 @@
 "try": "plain"
 },
 {
-"s": 6.8,
+"s": 8.4,
 "rc": 1,
 "verdict": "refused",
 "cls": "static function",
@@ -100998,7 +102648,7 @@
 "try": "slice"
 },
 {
-"s": 6.6,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -101006,7 +102656,7 @@
 "try": "slice+wrapper"
 },
 {
-"s": 6.5,
+"s": 8.6,
 "rc": 11,
 "verdict": "refused",
 "cls": "tool crash",
@@ -101052,7 +102702,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.1,
+"s": 8.4,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -101060,7 +102710,7 @@
 "try": "plain"
 },
 {
-"s": 9.8,
+"s": 8.9,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -101069,7 +102719,7 @@
 "functions": [
 "unchanged_top"
 ],
-"lines": 3093,
+"lines": 3070,
 "try": "wrapper"
 }
 ],
@@ -101437,7 +103087,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.4,
+"s": 8.3,
 "rc": 11,
 "verdict": "refused",
 "cls": "pointer result",
@@ -101445,7 +103095,7 @@
 "try": "plain"
 },
 {
-"s": 10.5,
+"s": 9.4,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -101508,7 +103158,7 @@
 "bambu": {
 "tries": [
 {
-"s": 9.0,
+"s": 7.9,
 "rc": 11,
 "verdict": "refused",
 "cls": "interface",
@@ -101516,7 +103166,7 @@
 "try": "plain"
 },
 {
-"s": 9.2,
+"s": 7.6,
 "rc": 0,
 "verdict": "accepted",
 "missing": [],
@@ -101526,7 +103176,7 @@
 "modsi3",
 "unchanged_top"
 ],
-"lines": 3786,
+"lines": 3763,
 "try": "wrapper"
 }
 ],

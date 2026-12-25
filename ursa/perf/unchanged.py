@@ -986,7 +986,7 @@ def config(c, r, b, work, low=False):
         w = wrapper(first, top, work, low)
         open(srcs[0], "a").write(w["text"])
         top = TOP
-    if any(MATH.fullmatch(f) for f in r["closure"]["left"].get("libs", [])):
+    if b.get("lm") or any(MATH.fullmatch(f) for f in r["closure"]["left"].get("libs", [])):
         flags.append("-lm")
     return srcs, top, flags
 
@@ -1004,6 +1004,8 @@ def run_bambu(c, r, b, work, whole, ref, timeout, low=False):
                ["--simulate", "--simulator=VERILATOR", "--generate-tb=" + exe, "--tb-memory-mapping=SHARED",
                 "--accept-nonzero-return", "--max-sim-cycles=20000000"] + ["--tb-arg=" + a for a in p.args])
         rc, o, e = fb.sh(cmd, out, timeout, bambu_env(), mem_gb=6)
+        if rc == 19 and not b.get("lm"):
+            return run_bambu(c, r, dict(b, lm=True), work, whole, ref, timeout, low)
         x = {"rc": rc, **calls_of(os.path.join(work, "p"))}
         t = os.path.join(out, "bambu_time_simulation.txt")
         if os.path.exists(t):
@@ -1134,6 +1136,10 @@ def refusal(f):
     k, why = t.get("cls"), str(t.get("why", ""))
     if k == "recursion" or k == "tool crash" and "Segmentation fault" in why and "recursion" in clo:
         return "recursion" if "recursion" in clo else "function pointer" if "indirect" in clo else "crash"
+    if k == "tool crash" and "id_extract_insn" in why:
+        return "a callee returns a structure by value (crash)"
+    if k in ("tool crash", "opaque structure") and f["program"].startswith("openssl/"):
+        return "OpenSSL's error handling, big numbers with a pointer to an incomplete structure (crash)"
     if k == "missing function":
         return "library function: " + ("input, output, system" if any(fb.lib_class(x) == "system" for x in t["why"]) else
                                        "malloc" if any(x in fb.HEAP for x in t["why"]) else "computation")
@@ -1164,6 +1170,50 @@ def outcome(x, whole):
     if whole:
         return "right" if x["output_ok"] else "output differs"
     return "right"
+
+
+# Looked at one by one (docs/evaluation.md §9.4).
+EXAMINED = {
+    ("crypto/aes", "aes_key_setup"): "wrong circuit",
+    ("crypto/aes", "aes_encrypt_ccm"): "wrong circuit",
+    ("crypto/aes", "aes_decrypt_ccm"): "wrong circuit",
+    ("crypto/aes", "aes_ccm_test"): "wrong circuit",
+    ("compcert/fftsp", "dfft"): "libm, last bit",
+    ("compcert/almabench", "planetpv"): "libm, last bit",
+    ("multimedia/epic", "epic_build_pyr"): "undefined behaviour in the C",
+    ("crypto/base64", "base64_test"): "undefined behaviour in the C",
+}
+CAUSES = ["right", "wrong circuit", "a call does nothing", "own heap", "function pointer", "own globals",
+          "own globals, not confirmed", "libm, last bit", "undefined behaviour in the C", "testbench fails",
+          "no end in 400 s", "unexplained"]
+
+
+def cause(f, k, whole):
+    """Why a run is not right, with the evidence that the run gives."""
+    x, o = f[k], outcome(f[k], whole)
+    if o == "right":
+        return "right"
+    if (f["program"], f["function"]) in EXAMINED:
+        return EXAMINED[f["program"], f["function"]]
+    m, c = f.get("model_run", {}), changed(f)
+    if k == "ursa_run":
+        return "unexplained"
+    if o == "different":
+        if m.get("n_bad") and same_log(x, m):
+            return "own heap" if f["meaning"]["heap"] else "own globals"
+        if c == "indirect":
+            return "function pointer"
+        if c == "heap" and all(re.search(r"memory1|result", b) for b in x["bad"]):
+            return "own heap"
+        if f["meaning"]["globals"] and (m.get("n_bad") or m.get("rc") == -11):
+            return "own globals, not confirmed"
+    if o == "output differs" and c == "dropped":
+        return "a call does nothing"
+    if o in ("no simulation", "no harness") or "Unknown parameter address" in x.get("log", ""):
+        return "testbench fails"
+    if x["rc"] == "timeout":
+        return "function pointer" if c == "indirect" else "no end in 400 s"
+    return "unexplained"
 
 
 CHANGED = [("dropped", "a call does nothing (`printf`, `exit`)"), ("heap", "own heap"),
@@ -1202,24 +1252,23 @@ def cmd_report(args):
 
     def whole(f):
         return any(fb.lib_class(x) == "system" for x in f["libs"])
-    kinds = ["right", "different", "output differs", "no end", "no simulation", "no harness", "not called"]
-    rows = []
     run = [f for f in fs if "bambu_run" in f]
-    for name, g, k in [("Ursa Major, all with a caller", [f for f in fs if "ursa_run" in f], "ursa_run"),
-                       ("Ursa Major, those of the next rows", run, "ursa_run"),
-                       ("Bambu, meaning unchanged", [f for f in run if not changed(f)], "bambu_run")] + \
-            [("Bambu, " + t, [f for f in run if changed(f) == k0], "bambu_run") for k0, t in CHANGED]:
-        c = collections.Counter(outcome(f[k], whole(f)) for f in g)
-        rows.append([name, len(g)] + [c[x] for x in kinds])
-    fb.table(["run", "functions"] + kinds, rows)
+    allu = [f for f in fs if "ursa_run" in f]
+    c = collections.Counter(outcome(f["ursa_run"], whole(f)) for f in allu)
+    print("Ursa Major, all functions outside of OpenSSL:", dict(c), "\n")
+    cb = collections.Counter(cause(f, "bambu_run", whole(f)) for f in run)
+    cu = collections.Counter(cause(f, "ursa_run", whole(f)) for f in run)
+    cn = collections.Counter(cause(f, "bambu_run", whole(f)) for f in run if not changed(f))
+    fb.table([f"the same {len(run)} functions", "Ursa Major", "Bambu", "Bambu, meaning unchanged"],
+             [[k, cu[k], cb[k], cn[k]] for k in CAUSES])
     print("calls compared:", {k: sum(f[k]["calls"] for f in run if f[k].get("calls")) for k in ("ursa_run", "bambu_run")})
-    print("\nmeaning unchanged, not right:\n")
-    fb.table(["program", "function", "Bambu", "evidence"],
-             [[f["program"], f["function"], outcome(f["bambu_run"], whole(f)),
+    print("\nBambu, neither right nor explained by the run itself:\n")
+    fb.table(["program", "function", "cause", "evidence"],
+             [[f["program"], f["function"], cause(f, "bambu_run", whole(f)),
                str(f["bambu_run"].get("bad") or f["bambu_run"].get("error") or f["bambu_run"].get("log", ""))[-200:].replace("\n", " ")]
-              for f in run if not changed(f) and outcome(f["bambu_run"], whole(f)) != "right"])
+              for f in run if cause(f, "bambu_run", whole(f)) not in ("right", "own globals", "own heap", "a call does nothing")])
     both = [f for f in run if outcome(f["bambu_run"], whole(f)) == "right" == outcome(f["ursa_run"], whole(f))
-            and f["bambu_run"].get("cycles") and f["ursa_run"].get("starts")]
+            and not f["bambu_run"].get("null") and f["bambu_run"].get("cycles") and f["ursa_run"].get("starts")]
     if both:
         import statistics
 
