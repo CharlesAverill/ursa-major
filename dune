@@ -149,6 +149,7 @@
    (diff ursa/arch/x86/HWArch.v ursa/theories-oc/HWArch.v)
    (diff ursa/arch/x86/HWArchproof.v ursa/theories-oc/HWArchproof.v)
    (diff ursa/arch/x86/HWArchaddr.v ursa/theories-oc/HWArchaddr.v)
+   (diff ursa/arch/x86/UrsaReadInstr.v ursa/theories-oc/UrsaReadInstr.v)
    (diff ursa/arch/x86/UrsaCpuName.v ursa/theories-oc/UrsaCpuName.v)
    (diff ursa/theories/HWBase.v ursa/theories-oc/HWBase.v)
    (diff ursa/theories/HWDatapath.v ursa/theories-oc/HWDatapath.v)

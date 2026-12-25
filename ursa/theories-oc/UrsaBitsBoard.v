@@ -9,7 +9,7 @@
     undefined ([UrsaReadings.lost_product]), and not stuck.  The program can
     write it to a unit, and the rule for a write asks of the word on the bus
     only that it stands for the value, as any word does for an undefined one
-    ([any_word]).  Likewise for a byte of the memory that holds an undefined
+    ([lost_write]).  Likewise for a byte of the memory that holds an undefined
     value.  On a real board the word is what the register holds.
 
     So here the registers hold bits, too ([xstep]):
@@ -79,10 +79,6 @@ Proof.
   intros R. destruct w; cbv zeta iota; unfold asm_args, loc_arguments; loc_arguments_abi; destruct kk; cbn; repeat (constructor; [apply R|]); constructor.
 Qed.
 
-(** Any word stands for an undefined value. *)
-Lemma any_word base z: encodes (penc base) Vundef z.
-Proof. exact I. Qed.
-
 (** ** The board *)
 
 Section BITS.
@@ -145,6 +141,18 @@ Proof.
   - eapply b_write; eauto. match goal with E: i_wdata i = _, A: asm_args _ _ _ = _ |- _ => rewrite E, (write_data _ _ _ _ _ _ A) end.
     match goal with AT: Smallstep.at_external _ _ _ |- _ => destruct s as [nb0 s0]; inv AT end. apply SH.
 Qed.
+
+(** The rule of [UrsaBoard] doesn't say so.  If the program writes a word
+    that a wrong strategy has lost, then the unit can get any word [z]. *)
+Theorem lost_write a s rs m s' W pm o u kd w i kk bb j z:
+  Smallstep.at_external L s (rs, m) -> Genv.find_symbol se (mmio_write_ident kk) = Some bb -> rs Asm.PC = Vptr bb Ptrofs.zero ->
+  asm_args (mmio_write_sig kk) rs m = Vint u :: Vint j :: Vundef :: nil -> is_unit designs u -> W u = existT _ kd w ->
+  window (Int.unsigned j) -> window (i_aridx i) -> i_wr i = true -> i_widx i = Int.unsigned j -> i_ar i = false ->
+  r_fsm (snd (fst (fst w))) = IDLE -> i_wdata i = z ->
+  Smallstep.after_external L s (asm_ret (mmio_write_sig kk) Vundef rs, m) s' ->
+  bstep a Cpu (mkb s W pm o) E0
+    (let S' := wcycle kd i (with_mem kd w pm) in mkb s' (bupd W u (existT _ kd (parts_of kd S'))) (s_m _ S') o).
+Proof. intros. eapply b_write; eauto. exact I. Qed.
 
 (** ** What a cycle of a wrapper does to the flat memory *)
 
