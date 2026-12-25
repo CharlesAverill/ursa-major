@@ -54,6 +54,49 @@ Hello, 3!
 is_even(3) = 0
 ```
 
+## Architecture
+
+Solid boxes are part of the proof, dashed ones are trusted.
+
+Compiling a program:
+
+```mermaid
+flowchart TB
+    src["C source"] --> front["CompCert front end and<br>RTL optimizations"]
+    front -->|other functions| back["CompCert back end"]
+    front -->|hardware functions| stub["Stub<br>starts the circuit, answers its requests"]
+    front -->|hardware functions| kir["State machine in KIR<br>(optimized with -fhw-fast)"]
+    stub --> back
+    back --> asm["Assembly"]
+    kir --> koika["Kôika design"]
+    koika --> net["Netlist"]
+    net --> verilog["Verilog"]
+    koika --> sim["C++ simulation (Cuttlesim)"]
+    classDef trusted stroke-dasharray: 5 5
+    class verilog,sim trusted
+```
+
+Running it, where each hardware function has a circuit and a wrapper:
+
+```mermaid
+flowchart LR
+    cpu["CPU<br>assembly and stubs"]
+    wrap["Wrapper"]
+    circuit["Circuit"]
+    bus["Bus"]
+    mem["Memory"]
+    cpu <-->|"MMIO: arguments, start,<br>status, requests, result"| wrap
+    wrap <--> circuit
+    cpu <--> bus
+    wrap <-->|"loads and stores<br>(-fhw-fast)"| bus
+    bus <--> mem
+    classDef trusted stroke-dasharray: 5 5
+    class bus,mem trusted
+```
+
+Without `-fhw-fast`, the circuit asks the CPU for its loads and stores too.
+[design.md](docs/design.md) has the details.
+
 ## Building
 
 ```bash
@@ -95,6 +138,9 @@ Currently-verified optimizations:
 - [x] Loop unrolling (`-fhw-unroll`)
 - [x] Scheduling (`-fhw-sched`)
 - [x] Narrow registers (`-fhw-narrow`)
+- [x] Simplified expressions (`-fhw-simp`)
+- [x] Cycles that end at loop headers (`-fhw-cut-loops`)
+- [x] Registers shared by lifetime (`-fhw-bind`)
 - [ ] Overlapping memory accesses and on-chip memories (`-fhw-memport`)
 
 ## Layout
