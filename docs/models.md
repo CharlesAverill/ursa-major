@@ -15,7 +15,7 @@ It has one CPU, one thread, and one unit for each hardware function.
 
 | part | what it is |
 |---|---|
-| CPU | a state of CompCert's assembly semantics, of x86-64 or AArch64 ([arm.md](arm.md)): registers that hold CompCert values, and memory made of blocks |
+| CPU | a state of CompCert's assembly semantics, of x86-64, AArch64 ([arm.md](arm.md)) or RV64 ([riscv.md](riscv.md)): registers that hold CompCert values, and memory made of blocks |
 | units | for each unit, the registers of its netlist, with those of its bus port (`pdev`) |
 | record | for the proofs only: each unit's registers when the CPU last dealt with it, as bits and as the values that they stand for (`gdev`) |
 
@@ -137,7 +137,7 @@ about whole programs that are compiled at once: one file, or several with
 | `kproduct_asm` | [UrsaKAsm.v](../ursa/theories-oc/UrsaKAsm.v) | `ursa_open` and `ursa_linked`: open programs and linked files, next to the circuits. A read gives any value that the bits encode, so it has forward simulations only. A clock cycle happens while a read waits. This is where `device_lift` is used |
 | `product` (as `vproduct_t`, `vproduct_f`) | [UrsaDevice.v](../ursa/theories-oc/UrsaDevice.v), [UrsaFastLift.v](../ursa/theories-oc/UrsaFastLift.v) | `gproduct` without the condition that the CPU waits in a polling loop. The source side of `device_lift` |
 | `vproduct_asm` | [UrsaValues.v](../ursa/theories-oc/UrsaValues.v) | `ursa_backward` and `ursa_program`: assembly next to units on values. Deterministic, so the simulation can be turned around |
-| `kproduct` | [UrsaSplitKoika.v](../ursa/theories-oc/UrsaSplitKoika.v) | `ursa_split_koika_correct`: the split program next to the Kôika circuits, on RTL and not assembly. It holds for every CPU, so also for RV64 |
+| `kproduct` | [UrsaSplitKoika.v](../ursa/theories-oc/UrsaSplitKoika.v) | `ursa_split_koika_correct`: the split program next to the Kôika circuits, on RTL and not assembly. It holds for every CPU |
 | `gopen` | [UrsaOpen.v](../ursa/theories-oc/UrsaOpen.v) | `ursa_open_backward`: every behavior of an open program next to the circuits, with recorded values |
 
 `ursa_board_ct` and `ursa_board_erase` are about `board` too: two runs of it, for

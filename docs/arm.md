@@ -111,8 +111,4 @@ extension, which they need, `Asmselfsim.v` has it.
 
 ## Next
 
-1. RV64, by the same steps. Done are the passes up to Mach, the assembly
-   semantics and `Asmgenproof1.v`; missing are `Asmgenproof.v`,
-   `AsmgenproofC.v`, `Asmselfsim.v`, `AsmLinking.v`, `Asmrel.v`,
-   `UrsaReadInstr.v` and `UrsaCpuName.v` ([correctness.md](correctness.md) §3.5).
-2. Barriers: say which ones the MMIO functions of a board need.
+Barriers: say which ones the MMIO functions of a board need.

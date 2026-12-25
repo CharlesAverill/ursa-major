@@ -29,9 +29,10 @@ Two precise points:
   the hypothesis fails.
 
 **What the theorems say about these boards.** The boards below have ARM or
-RISC-V cores. The end-to-end theorems are for x86-64 and AArch64, and the
-compiler for AArch64 is extracted from the proof ([arm.md](arm.md)). The
-theorems don't cover a board's bus and memory order, nor RISC-V.
+RISC-V cores. The end-to-end theorems are for x86-64, AArch64
+([arm.md](arm.md)) and RV64 ([riscv.md](riscv.md)), and all compilers are
+extracted from the proof. The theorems don't cover a board's bus and memory
+order.
 
 ## 2. Boards
 
@@ -39,9 +40,8 @@ Ursa Major's split happens at CompCert's RTL. That is after instruction
 selection, so the operations a unit has to implement are those of the CPU
 (`ursa/arch/<cpu>/HWArch.v`), but before register allocation. The CPU side
 can be any CompCert target for which that file is written, with a back
-end in `compcertoc/`. The end-to-end theorems are for x86-64 and AArch64, on CompCertOC; for RV64
-the units and the split are proved, and the CPU's back end next to them is
-not ([correctness.md](correctness.md)). A board needs: a hard CPU
+end in `compcertoc/`. The end-to-end theorems are for x86-64, AArch64 and RV64,
+on CompCertOC ([correctness.md](correctness.md)). A board needs: a hard CPU
 that CompCert targets, FPGA fabric on the same chip (MMIO latency of tens
 of cycles, not the ≈1 µs of PCIe), Linux or bare-metal support, and a way
 to measure power.
