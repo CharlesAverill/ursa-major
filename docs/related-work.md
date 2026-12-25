@@ -231,6 +231,31 @@ artifact: SJTU-PLV/compcertoc-pldi25-artifact
   (`ursa_any_strategy`). *(P2434 and VIP: from the abstracts and search results,
   not read in full.)*
 
+### Archmage and CompCertCast — Kim, Cho, Lee, Kim, Yoon, Song, Hur (POPL 2025)
+<https://doi.org/10.1145/3704881> *(read: §1, §2, §3 in part, §4.1, §4.3, §4.4, §6)*
+* **What:** CompCert 3.9 with a new memory model, in which an integer can stand for a pointer, down to
+  assembly whose registers and memory hold only integers ("fully physical", §4.3). **The closest work to
+  our strategies.**
+* **The same idea in both:** if a word can be read in two ways, the readings can't lead to two different
+  defined results. Their Theorem 3.1 says it of binary operators, and it is built into the semantics. Ours
+  (`exec_same`, `move_same`) says it of each instruction of the unchanged semantics.
+* **They have:** casts between integers and pointers in the source, optimizations of them, and a program logic.
+  Behaviors are refined whole, infinite ones and running out of memory included.
+* **We have:** devices. Their external calls follow CompCert's axioms, with some changed, and a call that inserts a
+  pointer to no block is ignored (footnote 6). Nothing in the paper is about hardware that computes on the words.
+  We also change none of CompCert's passes or proofs: a memory model that is replaced
+  costs them 24% more code, and the physical assembly 3,000 lines more. Our theorem comes after the compiler, for
+  2,500 lines, and works with the open simulations of CompCertOC.
+* **What a reader can say:** in their assembly a word from a device needs no reading, as every word is an
+  integer. That is right. With CompCertCast as the base, the strategies would not be needed. It is
+  not a compiler for open components in the sense of CompCertO, and has a correctness theorem of another shape, so it
+  would have been another project. Our claim is a way that leaves the compiler alone, and not the first way.
+
+### A Two-Phase Infinite/Finite Low-Level Memory Model — Beck, Yoon, Chen, Zakowski, Zdancewic (TOPLAS 2024)
+<https://arxiv.org/abs/2404.16143>
+* LLVM IR with casts, in a memory without bounds and in a finite one, and a refinement between the
+  two that covers running out of memory. In Coq. *(Read: the introduction and §2.)* No devices in what we read.
+
 ### CompCertS — Besson, Blazy, Wilke (ITP 2015, JAR 2019)
 * CompCert with *symbolic values* and a memory model where pointer bits
   are well-defined (low-level pointer arithmetic, bit operations on

@@ -51,7 +51,12 @@ which system each theorem is about.
      CompCert's `fib.c` ([fuzzing.md](fuzzing.md)).
    - `ursa_hardware` covers recursion, but not a library function that calls
      back: there, library functions return without doing so.
-3. **An evaluation: how much C it holds for, whether it is right, and what it costs.**
+3. **How the CPU may read a device's words, without a change to the compiler.** `any_strategy`: for any
+   device on bits, if one way to read its words as numbers or addresses is right, then under every other the program does
+   only what its source does. Our units are one instance. A DMA engine with a driver, for any
+   program that calls it, is another (`dma_any_strategy`, on x86-64, from assembly). CompCertCast solves the
+   problem inside the compiler; this is a way around it (below).
+4. **An evaluation: how much C it holds for, whether it is right, and what it costs.**
    - How much C moves unchanged: 1571 of a corpus's 1573 functions compile in the time limit; with
      inlining, 48% never need the CPU, and the rest call it. Vericert accepts
      118. Bambu refuses 103. With a script that passes global variables as pointers, it keeps the
@@ -101,8 +106,8 @@ The rest is composition: a lot of proof, and not new in kind.
 
 A verified compiler reasons about values: a pointer is a block and an offset. A
 circuit has bits. Where the two meet, somebody has to say which words are
-pointers. Two known ways out are to rebuild the compiler's memory model with
-concrete addresses, or to assume that the bus knows. Ours leaves the compiler's
+pointers. Two known ways out are to rebuild the compiler's memory model so that
+integers can be pointers, or to assume that the bus knows. Ours leaves the compiler's
 proofs alone:
 
 1. The hardware computes on bits only. The CPU's model reads a word from it with a
@@ -124,7 +129,14 @@ instance. A DMA engine with a driver in assembly is another
 (`dma_any_strategy`), for any program that calls the driver; its source is
 assembly and not C ([devices.md](devices.md)). 1,353 of the lines are about the CPU only.
 
-What is not new: to pick the reading of an integer that makes the program defined is how
+**The closest work is CompCertCast** (POPL 2025; [related-work.md](related-work.md)). It takes the first way out: it
+replaces CompCert's memory model, and its assembly has only integers in registers and memory. There
+a word from a device needs no reading at all. It also has the observation that two readings of one word can't
+give two different results, for binary operators. So this section can't claim the problem or that observation. It can claim
+a proof that comes after an unchanged compiler, and the theorem for any device. That is why it is a contribution
+of the paper and not its thesis.
+
+What is not new either: to pick the reading of an integer that makes the program defined is how
 the C and C++ committees want to treat casts (PNVI-ae-udi;
 [related-work.md](related-work.md)), and concrete addresses under a block model
 are CompCertS's and the quasi-concrete model's.
