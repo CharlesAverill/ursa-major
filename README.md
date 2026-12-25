@@ -112,13 +112,12 @@ Currently-verified optimizations:
 ## Layout
 
 - [ursa/theories-oc](ursa/theories-oc/) - compiler passes and proofs
-- [ursa/theories](ursa/theories/) - the same passes for plain CompCert, the compiler for RV64 (no end-to-end theorem)
-- [ursa/arch](ursa/arch/) - what the passes need to know about each CPU: x86-64, AArch64, and RV64
+- [ursa/arch](ursa/arch/) - what the passes need to know about each CPU: x86-64, AArch64, and RV64 (which has no end-to-end theorem)
 - [ursa/hwgen](ursa/hwgen/) - simulator and Verilog generation
 - [ursa/tests](ursa/tests/) - unit tests and fuzzer
 - [comparison](comparison/) - benchmarks
 - [docs](docs/) - design notes, related work, fuzzing results; [storyline.md](docs/storyline.md) tells how the project developed
-- [compcert](compcert/), [compcertoc](compcertoc/), [koika](koika/) - vendored dependencies
+- [compcertoc](compcertoc/), [koika](koika/) - vendored dependencies
 
 ## License
 

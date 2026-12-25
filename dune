@@ -5,14 +5,10 @@
 ;     instance (compcertoc/ + ursa/{theories-oc,ocaml,include}), by
 ;     ursa/build/build-ccomp-oc.sh, installed into _build/default/dist:
 ;        dist/bin/ccomp  dist/bin/ursa-hwgen  dist/lib/compcert  dist/share
-;   - the same Ursa Major passes on plain CompCert (compcert/ +
-;     ursa/theories), by ursa/build/build-compcert.sh, in dist-3.18/
-;     (for RV64; the end-to-end theorems are not about it, see
-;     docs/correctness.md section 3.5).
 ; `dune test` runs the differential tests (ursa/tests).
 
-; CompCert has no dune files; it is built by its Makefile (rule below).
-(data_only_dirs compcert compcertoc)
+; CompCertOC has no dune files; it is built by its Makefile (rules below).
+(data_only_dirs compcertoc)
 
 ; The CompCertOC proofs (compcertoc/: CompCertO with big-step simulations,
 ; ported to Rocq 9.3) and Ursa Major's end-to-end theories on top of them.
@@ -28,28 +24,6 @@
   (source_tree ursa/theories-oc))
  (action
   (run sh %{dep:ursa/build/build-compcertoc.sh} %{targets})))
-
-; What build-compcert.sh reads, for every CPU.
-(alias
- (name compcert-sources)
- (deps
-  ursa/build/build-compcert.sh
-  ursa/build/sync-tree.sh
-  ursa/build/clean-extraction.sh
-  (glob_files_rec koika/coq/*.vo)
-  (source_tree compcert)
-  (source_tree ursa/theories)
-  (source_tree ursa/ocaml)
-  (source_tree ursa/arch)
-  (source_tree ursa/include)))
-
-(rule
- (targets
-  (dir dist-3.18))
- (deps
-  (alias compcert-sources))
- (action
-  (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist-3.18)))
 
 ; The compiler for AArch64, with a cross toolchain (`dune build @aarch64`; not
 ; part of the default build): extracted from CompCertOC, like the default
@@ -97,17 +71,43 @@
  (name aarch64-proof)
  (deps compcertoc-aarch64.proved))
 
-; Plain CompCert for RISC-V, 64 bits, with a cross toolchain (`dune build @riscv64`; not
-; part of the default build).  `dune build @test-riscv64` runs its tests,
-; under QEMU's user emulation on another CPU.
+; The compiler for RISC-V, 64 bits, with a cross toolchain (`dune build @riscv64`; not
+; part of the default build): extracted from CompCertOC too, but without an
+; end-to-end theorem (compcertoc/URSA.md).  `dune build @test-riscv64` runs
+; its tests, under QEMU's user emulation on another CPU.
 (rule
  (targets
   (dir dist-riscv64))
  (deps
   (env_var URSA_TOOLPREFIX_RISCV64)
-  (alias compcert-sources))
+  ursa/build/build-ccomp-oc.sh
+  ursa/build/sync-tree.sh
+  ursa/build/clean-extraction.sh
+  compcertoc-riscv64.checked
+  (glob_files_rec koika/coq/*.vo)
+  (source_tree compcertoc)
+  (source_tree ursa/theories-oc)
+  (source_tree ursa/ocaml)
+  (source_tree ursa/arch)
+  (source_tree ursa/include))
  (action
-  (run sh %{dep:ursa/build/build-compcert.sh} %{exe:ursa/hwgen/hwgen.exe} dist-riscv64 rv64-linux)))
+  (run sh %{dep:ursa/build/build-ccomp-oc.sh} compcertoc-riscv64.checked %{exe:ursa/hwgen/hwgen.exe} dist-riscv64 riscv64)))
+
+; What is proved for RISC-V: the front end, the passes on RTL, and Ursa
+; Major's passes and circuits, but not the back end.
+(rule
+ (targets compcertoc-riscv64.checked)
+ (deps
+  ursa/build/sync-tree.sh
+  ursa/build/allowed-axioms.txt
+  ursa/build/compcertoc-riscv64-Makefile.config
+  ursa/build/riscv64-theories.txt
+  (glob_files_rec koika/coq/*.vo)
+  (source_tree compcertoc)
+  (source_tree ursa/theories-oc)
+  (source_tree ursa/arch))
+ (action
+  (run sh %{dep:ursa/build/build-compcertoc.sh} compcertoc-riscv64.checked riscv64)))
 
 (alias
  (name riscv64)
@@ -137,7 +137,6 @@
  (name default)
  (deps
   dist
-  dist-3.18
   compcertoc.proved
   (alias_rec all)))
 
@@ -150,8 +149,4 @@
    (diff ursa/arch/x86/HWArchproof.v ursa/theories-oc/HWArchproof.v)
    (diff ursa/arch/x86/HWArchaddr.v ursa/theories-oc/HWArchaddr.v)
    (diff ursa/arch/x86/UrsaReadInstr.v ursa/theories-oc/UrsaReadInstr.v)
-   (diff ursa/arch/x86/UrsaCpuName.v ursa/theories-oc/UrsaCpuName.v)
-   (diff ursa/theories/HWBase.v ursa/theories-oc/HWBase.v)
-   (diff ursa/theories/HWDatapath.v ursa/theories-oc/HWDatapath.v)
-   (diff ursa/theories/RTLtoKIRproof.v ursa/theories-oc/RTLtoKIRproof.v)
-   (diff ursa/theories/RTLtoKIR.v ursa/theories-oc/RTLtoKIR.v))))
+   (diff ursa/arch/x86/UrsaCpuName.v ursa/theories-oc/UrsaCpuName.v))))

@@ -150,9 +150,7 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
   + memory, `Asm` = register file + memory), and the correctness theorem is a
   **simulation convention** between source and target interfaces. Based on
   game semantics.
-* **Reuse: Ursa Major builds on CompCertO**, through CompCertOC (below). An
-  earlier port of its framework to plain CompCert is in `ursa/theories`, for
-  the split on AArch64 and RV64.
+* **Reuse: Ursa Major builds on CompCertO**, through CompCertOC (below).
 * **It already has the picture of a device as a component.** Its Example 1.1
   is a driver for a network card, and Example 3.10 composes the compiled
   driver with models of the I/O primitives and of the card,

@@ -238,7 +238,7 @@ What speaks against it:
 
 | venue | area | angle |
 |---|---|---|
-| **CPP** (Certified Programs and Proofs, with POPL; deadline ≈ Sep) | ITP | the Rocq development: Device.v, RTLtoKIRproof.v, the KIR ⇔ Kôika bridge; reusing CompCert's back-end proofs unchanged |
+| **CPP** (Certified Programs and Proofs, with POPL; deadline ≈ Sep) | ITP | the Rocq development: UrsaDevice.v, RTLtoKIRproof.v, the KIR ⇔ Kôika bridge; reusing CompCert's back-end proofs unchanged |
 | **ITP** (Interactive Theorem Proving; deadline ≈ Feb) | ITP | same as CPP; proof engineering for joining two large Rocq developments (CompCert + Kôika) |
 | **ESOP** / **ETAPS** (deadline ≈ Oct) | PL semantics | the trace-level composition theorem; comparison with CompCertM / CompCertO interfaces |
 | **ICFP** | functional PL | weaker fit, unless the KIR / Kôika semantics side is developed |

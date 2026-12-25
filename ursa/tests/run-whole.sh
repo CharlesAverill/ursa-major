@@ -9,9 +9,9 @@ done
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-CCOMP=${CCOMP:-$root/compcert/ccomp}
+dist=$root/_build/default/dist
+if [ -z "${CCOMP:-}" ]; then CCOMP=$dist/bin/ccomp; STDLIB=${STDLIB:-$dist/lib/compcert}; fi
 export URSA_HWGEN=${URSA_HWGEN:-$root/_build/default/ursa/hwgen/hwgen.exe}
-if [ -z "${STDLIB:-}" ] && [ "$CCOMP" = "$root/compcert/ccomp" ]; then STDLIB=$root/compcert/runtime; fi
 CC="$CCOMP ${STDLIB:+-stdlib $STDLIB}"
 work=$(mktemp -d "${TMPDIR:-/tmp}/ursa-whole.XXXXXX")
 trap 'rm -rf "$work"' EXIT

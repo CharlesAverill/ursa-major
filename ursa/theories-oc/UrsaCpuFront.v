@@ -9,7 +9,7 @@ Require Import Coqlib Maps Errors AST Integers Values Memory Globalenvs Events.
 Require Import LanguageInterface Smallstep.
 Require Import CKLR Inject InjectFootprint Extends Injp Ext InvariantC ValueAnalysis.
 Require Import CallconvBig VCompBig CallConvLibs Composition Invariant.
-Require Import Compopts CallConv Compiler RTLselfsim.
+Require Import Compopts CallConv Compiler Compilerproof RTLselfsim.
 Require SimplLocalsproofC Cshmgenproof CminorgenproofC SelectionproofC RTLgenproofC.
 Require TailcallproofC InliningproofC Renumberproof ConstpropproofC CSEproofC DeadcodeproofC.
 Require HWAddr HWAddrproof HWCoalesce HWCoalesceproof HWInline HWInlineproof HWUnroll HWUnrollproof.

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Mirror source files into a persistent build work tree, for the
-# incremental builds driven by dune (build-compcert.sh,
-# build-compcertoc.sh, build-ccomp-oc.sh).
+# incremental builds driven by dune (build-compcertoc.sh,
+# build-ccomp-oc.sh).
 #
 # Copies every file of the given paths that git does not ignore (tracked
 # or new; generated files are ignored), preserving timestamps so that
