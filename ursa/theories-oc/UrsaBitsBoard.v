@@ -117,10 +117,13 @@ Inductive xstep (a: prov) : label -> bstate -> bits -> trace -> bstate -> bits -
   (* a clock cycle of a wrapper *)
   | x_cycle b u b' r: bstep a (Clock u) b E0 b' -> xstep a (Clock u) b r E0 b' r
   (* the CPU gets an answer: the word that the port has latched *)
-  | x_answer b rs m kk bb u j kd w bits b' r:
-      asks (b_cpu asm b) rs m kk bb u j -> b_dev asm b u = existT _ kd w -> c_reading (snd (fst w)) = true ->
-      plat (existT _ kd (fst (fst (fst w)))) = Some bits -> bstep a (read_label u j bits) b E0 b' ->
-      xstep a (read_label u j bits) b r E0 b' (returned (mmio_read_sig kk) (low_word kk bits) r)
+  | x_answer s rs m m' s' W pm o u kd w i kk bb j bits r:
+      asks s rs m kk bb u j -> is_unit designs u -> W u = existT _ kd w -> calm i -> c_reading (snd (fst w)) = true ->
+      plat (existT _ kd (fst (fst (fst w)))) = Some bits -> cpu_sees base a o m m' ->
+      Smallstep.after_external L s (asm_ret (mmio_read_sig kk) (decode base kk (prov_at j a) bits) rs, m') s' ->
+      xstep a (read_label u j bits) (mkb s W pm o) r E0
+        (let S' := wcycle kd i (with_mem kd w pm) in mkb s' (bupd W u (existT _ kd (parts_of kd S'))) (s_m _ S') None)
+        (returned (mmio_read_sig kk) (low_word kk bits) r)
   (* a write of the CPU: the unit gets the word in the register *)
   | x_write s rs m s' W pm o u kd w i kk bb j v r z:
       Smallstep.at_external L s (rs, m) -> Genv.find_symbol se (mmio_write_ident kk) = Some bb -> rs Asm.PC = Vptr bb Ptrofs.zero ->
@@ -138,7 +141,7 @@ Proof.
   intros X SH. inv X.
   - match goal with M: UrsaReadCpu.move _ _ _ _ _ _ |- _ => inv M end; [apply b_prog; assumption | eapply b_lib; eauto].
   - assumption.
-  - assumption.
+  - eapply b_answer; eauto.
   - eapply b_write; eauto. match goal with E: i_wdata i = _, A: asm_args _ _ _ = _ |- _ => rewrite E, (write_data _ _ _ _ _ _ A) end.
     match goal with AT: Smallstep.at_external _ _ _ |- _ => destruct s as [nb0 s0]; inv AT end. apply SH.
 Qed.
