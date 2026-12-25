@@ -569,8 +569,8 @@ def cmd_report(args):
     rows = []
     for lat in (0, 2, 10, 20):
         q = [best(f, lat)[0] for f in c]
-        rows.append([lat, sum(x > 1 for x in q), sum(x > .5 for x in q), sum(x > .1 for x in q), sum(2 * x > 1 for x in q), f"{max(q):.2f}", f"{statistics.median(q):.4f}"])
-    fb.table(["L", "faster than software", "> 0.5", "> 0.1", "faster at one instruction per cycle", "best", "median"], rows)
+        rows.append([lat, sum(x > 1 for x in q), sum(x > .5 for x in q), sum(x > .1 for x in q), f"{max(q):.2f}", f"{statistics.median(q):.4f}"])
+    fb.table(["L", "faster than software", "> 0.5", "> 0.1", "best", "median"], rows)
     # what the CPU does for the unit is not the unit's merit
     print("In the table: only functions of which the unit does at least half.\n")
     top = sorted((f for f in c if share(f[best(f, 2)[1]]) >= .5), key=lambda f: -best(f, 2)[0])[:args.top]
