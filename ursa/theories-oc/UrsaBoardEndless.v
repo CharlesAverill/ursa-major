@@ -799,6 +799,18 @@ Definition eager (b: bstate asm) (l: label) (b': bstate asm) : Prop :=
     (pending b u -> l = Clock u \/ cpu_moves l) /\
     (forall c, wants (fsm_of asm b u) = Some c -> wants (fsm_of asm b' u) <> Some c).
 
+(** Such steps make a fair run. *)
+Lemma eager_fair (y: nat -> bhist asm) (lb: nat -> label): (forall i, eager (bnow (y i)) (lb i) (bnow (y (S i)))) -> fair_board designs asm p1 y lb.
+Proof.
+  intros ALL. split.
+  - intros i. exists i. split; [lia|]. exact (proj1 (ALL i)).
+  - intros u i. destruct (classic (cpu_asks (bnow (y i)) u -> pending (bnow (y i)) u)) as [X|X]; [exists i; split; [lia | exact X]|].
+    apply imply_to_and in X as [A NP]. exists (S i). split; [lia|]. intros _. exact (proj1 (proj2 (ALL i) u (proj1 A)) A NP).
+  - intros u IU i. exists i. split; [lia|]. exact (proj1 (proj2 (proj2 (ALL i) u IU))).
+  - intros u c IU i. destruct (classic (wants (fsm_of asm (bnow (y i)) u) = Some c)) as [X|X]; [|exists i; split; [lia | exact X]].
+    exists (S i). split; [lia|]. exact (proj2 (proj2 (proj2 (ALL i) u IU)) c X).
+Qed.
+
 Lemma same_support_placed m m': Mem.support m' = Mem.support m -> placed base m m'.
 Proof.
   intros E. assert (X: forall b o, live m' b o -> Mem.valid_block m b) by (intros b o LV; apply Mem.perm_valid_block in LV; unfold Mem.valid_block in *; rewrite <- E; exact LV).
@@ -890,13 +902,7 @@ Proof.
   exists (fun i => proj1_sig (ys i)), (fun i => snd (fst (proj1_sig (nx (ys i))))), (fun i => fst (fst (proj1_sig (nx (ys i))))).
   assert (ALL: forall i, let l := fst (fst (proj1_sig (nx (ys i)))) in run_step l (proj1_sig (ys i)) (snd (fst (proj1_sig (nx (ys i))))) (proj1_sig (ys (S i))) /\ eager (bnow (proj1_sig (ys i))) l (bnow (proj1_sig (ys (S i))))).
   { intros i. change (proj1_sig (ys (S i))) with (snd (proj1_sig (nx (ys i)))). destruct (nx (ys i)) as [[[l t] h'] (A & B0 & C)]. exact (conj A B0). }
-  split; [reflexivity|]. split; [intros i; exact (proj1 (ALL i))|]. split.
-  - intros i. exists i. split; [lia|]. exact (proj1 (proj2 (ALL i))).
-  - intros u i. destruct (classic (cpu_asks (bnow (proj1_sig (ys i))) u -> pending (bnow (proj1_sig (ys i))) u)) as [X|X]; [exists i; split; [lia | exact X]|].
-    apply imply_to_and in X as [A NP]. exists (S i). split; [lia|]. intros _. exact (proj1 (proj2 (proj2 (ALL i)) u (proj1 A)) A NP).
-  - intros u IU i. exists i. split; [lia|]. exact (proj1 (proj2 (proj2 (proj2 (ALL i)) u IU))).
-  - intros u c IU i. destruct (classic (wants (fsm_of asm (bnow (proj1_sig (ys i))) u) = Some c)) as [X|X]; [|exists i; split; [lia | exact X]].
-    exists (S i). split; [lia|]. exact (proj2 (proj2 (proj2 (proj2 (ALL i)) u IU)) c X).
+  split; [reflexivity|]. split; [intros i; exact (proj1 (ALL i))|]. exact (eager_fair _ _ (fun i => proj2 (ALL i))).
 Qed.
 
 (** Of the memory's bus: it is fair if it says often enough, in a clock cycle
