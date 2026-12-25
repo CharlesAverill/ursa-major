@@ -213,8 +213,10 @@ class Bench:
                 c[x[0]] = {"calls": x[1], "all": x[2], "work": x[3], "stub": x[4], "open": x[5]}
         return rc, hashlib.sha256(o.encode()).hexdigest(), c
 
-    def software(self, r):
-        """The program without hardware: its objects, and W of every function."""
+    def software(self, r, inline=True):
+        """The program without hardware: its objects, and W of every function.
+        Without [inline], for the functions that software never calls, because
+        the compiler inlines all their calls (a hardware function it doesn't)."""
         p = un.program(r)
         k = p.repo + "|" + p.name
         d = os.path.join(self.work, "obj-" + self.key, k.replace("/", "-").replace("|", "-"))
@@ -233,12 +235,15 @@ class Bench:
                 open(os.path.join(d, "done"), "w").close()
 
             def go():
-                w = os.path.join(self.tmp, "sw-" + os.path.basename(d))
+                w = os.path.join(self.tmp, "sw-" + os.path.basename(d) + ("" if inline else "-noinline"))
                 shutil.rmtree(w, ignore_errors=True)
                 os.makedirs(w)
                 ids, names = [], {}
                 for n, s in enumerate(srcs):
-                    shutil.copy(os.path.join(d, f"{n}.s"), w)
+                    if inline:
+                        shutil.copy(os.path.join(d, f"{n}.s"), w)
+                    else:
+                        must(fb.fuzz.ccomp_cmd(p, ["-fno-hardware", "-fno-inline"]) + ["-S", s, "-o", f"{n}.s"], w)
                     fs = re.findall(r"^\s*\.type\s+([^,\s]+),\s*@function", open(os.path.join(w, f"{n}.s")).read(), re.M)
                     me = {}
                     for f in fs:
@@ -252,7 +257,7 @@ class Bench:
                 rc, o, c = self.run(p, os.path.join(w, "prog"), ids, w)
                 shutil.rmtree(w)
                 return {"rc": rc, "out": o, "functions": {names[i]: v for i, v in c.items()}}
-            return p, srcs, d, self.sw.get(k, go)
+            return p, srcs, d, self.sw.get(k + ("" if inline else "|noinline"), go)
 
     @staticmethod
     def link(p, w, objs):
@@ -262,6 +267,8 @@ class Bench:
         """The program with the function as hardware."""
         try:
             p, srcs, d, ref = self.software(r)
+            if r["file"] + "|" + r["function"] not in ref["functions"]:
+                ref = self.software(r, False)[3]
         except RuntimeError as e:
             return {"status": "software build failed", "why": str(e)}
         if r["file"] + "|" + r["function"] not in ref["functions"]:
@@ -330,6 +337,8 @@ class Bench:
         """Instructions of the function, compiled by gcc -O3 for the A53."""
         p, srcs, _, ref = self.software(r)
         if r["file"] + "|" + r["function"] not in ref["functions"]:
+            ref = self.software(r, False)[3]
+        if r["file"] + "|" + r["function"] not in ref["functions"]:
             return {"status": "not called"}
         return self.arm.get("|".join((p.repo, r["program"], r["file"], r["function"])), lambda: self.a53_run(r, p, srcs, ref))
 
@@ -374,8 +383,6 @@ def forwarder(r, p, src, work):
     f = os.path.join(work, "sig.c")
     open(f, "w").write(text)
     ret, params = un.signature(f, fn, work)
-    if any("(" in q for q, _ in params):
-        raise RuntimeError("a function pointer as a parameter")
     toks, depth, start, body, done = fb.TOKEN.findall(text), 0, 0, False, False
     for k, t in enumerate(toks):                        # the definition, at depth 0
         if len(t) == 1 and t in "({[":
@@ -397,7 +404,7 @@ def forwarder(r, p, src, work):
             start = k + 1
     if not done:
         raise RuntimeError("definition not found")
-    decl = ", ".join(f"{q} p{i}" for i, (q, _) in enumerate(params)) or "void"
+    decl = ", ".join(q.replace("(*)", f"(*p{i})", 1) if "(*)" in q else f"{q} p{i}" for i, (q, _) in enumerate(params)) or "void"
     call = f"{fn}__sw({', '.join(f'p{i}' for i in range(len(params)))})"
     out = os.path.join(work, "fwd.c")
     open(out, "w").write("".join(toks) + f"\n{ret} {fn}({decl}) {{ {'' if ret == 'void' else 'return '}{call}; }}\n")
