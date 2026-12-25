@@ -87,15 +87,17 @@ proofs alone:
    does and is never stuck for a wrong reading (`ursa_words`, `ursa_board`).
 3. Prove that two readings of the same bits make the same step, for each
    instruction of the CPU (`exec_same`, `move_same`). So the strategy
-   carries no information: under any other, a run does only what the source does
-   (`ursa_any_strategy`).
+   can't steer the program: under any other, a finite run does only what the source does,
+   until the assembly semantics is stuck for a wrong reading, which no processor is
+   (`ursa_any_strategy`). For infinite runs this is not proved.
 
 Step 3 needs that undefined values keep their bits. In the obvious model, where an
 undefined value stands for any word, it is false (`lost_write`). It costs about 2,300
 lines, 170 to 190 of them for each CPU, and changes nothing in CompCert's passes.
 It should work for any device that is handed addresses by code from a
 compiler with a block memory model: a DMA engine, a driver's
-descriptor ring. We have not tried one.
+descriptor ring. We have not tried one. It is a technique, and not a paper's
+main contribution.
 
 What is not new: to pick the reading of an integer that makes the program defined is how
 the C and C++ committees want to treat casts (PNVI-ae-udi;

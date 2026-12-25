@@ -8,7 +8,7 @@ So nearly any C function can be marked, recursive ones and ones that call `mallo
 
 There is a proof that the program still does what its source does, down to the circuits' netlists.
 [UrsaBoard.v](ursa/theories-oc/UrsaBoard.v) contains the main theorem: next to its circuits, the wrappers that connect them to memory, and that memory, the compiled program does what a well-defined source does, unless it runs out of addresses.
-The CPU in it is CompCert's model, with memory in blocks. The circuits see the same memory as bytes.
+The CPU in it is CompCert's model, with memory in blocks. The circuits see the same memory as bytes, and always up to date: a board needs a port that is coherent with the CPU's caches.
 [UrsaBoardEndless.v](ursa/theories-oc/UrsaBoardEndless.v) adds that if the bus always answers, the program only runs forever if the source does.
 They are about `-fhw-fast` circuits without floating point.
 [UrsaWords.v](ursa/theories-oc/UrsaWords.v) contains the theorem for every verified setting, without the wrappers.
