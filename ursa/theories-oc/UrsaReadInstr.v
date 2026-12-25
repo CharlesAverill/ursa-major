@@ -166,3 +166,5 @@ Proof.
 Qed.
 
 End INSTR.
+
+#[export] Hint Resolve rs_nf: same.
