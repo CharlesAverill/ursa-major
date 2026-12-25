@@ -1672,6 +1672,27 @@ about programs that are compiled at once: one file, or several with `-fwhole-pro
   the program otherwise, so the central lemma assumes nothing about the
   hash.
 
+## 6a. The wrapper, as a design
+
+The wrapper `NAME_top` was text that OCaml printed, a transcription of
+`UrsaAdapterFsm.step`, and trusted. It is now a KIR design,
+`UrsaWrapper.wrap`, and its Verilog comes from Kôika's verified compiler and
+Kôika's printer, as the unit's does.
+
+**Why not a language of our own?** The other candidate was a small language of
+expressions, with next-state expressions for the registers and a printer. It
+needs a second printer to trust, with a semantics of Verilog's widths, which is
+where errors in printers were found before (§6). KIR has a semantics, a
+proved conversion to Kôika, a proved way down to the netlist, and a printer
+that is already trusted. The proof is the same for both: that the expressions
+compute `step`.
+
+**Inputs and outputs.** KIR has no ports. An input is the answer to a request
+with a code of its own; an output is the operand of one. The unit's circuit
+does the same with its bus and its loads. The answer to an output is
+kept in a register that nobody reads, because a request that is not used would
+be dropped. `board.ml` answers 0 there, and synthesis removes the register.
+
 ## 7. Files
 
 In `ursa/theories-oc/`, checked by `dune build`:

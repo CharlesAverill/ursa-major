@@ -245,7 +245,7 @@ let kdesign_of ?(sim=false) (d: design) : K.kdesign =
   { K.kd_name = pos_of_int (max 1 d.unit_id); kd_pc_width = d.pcw;
     kd_regs = List.map pos_of_int d.regs; kd_entry = pos_of_int d.entry; kd_rule = rule;
     kd_upcalls = List.map pos_of_int d.upcalls;
-    kd_stores = [];   (* the adapter's, not part of the circuit *)
+    kd_stores = [];   (* the adapter's, not part of the circuit: kd_stores *)
     kd_port = List.map pos_of_int d.port }
 
 (* ---------- KIR -> Kôika: the proved conversion ----------
@@ -281,6 +281,23 @@ let package ?(port=false) d : (unit, char list, unit, unit, int, K.z) Cuttlebone
   match K.kpackage (coq_string (modname d)) kd with
   | Some kp -> Obj.magic kp
   | None -> fail "%s: the design does not convert to Kôika" d.name
+
+(* The stores that the adapter makes for the unit (RTLtoKIR, kd_stores). *)
+let kd_stores d =
+  let chunk = function 1 -> K.Mint8unsigned | 2 -> K.Mint16unsigned | 4 -> K.Mint32 | 8 -> K.Mint64
+    | z -> fail "%s: a store of %d bytes" d.name z in
+  List.rev_map (fun (n, z, r, s) -> (pos_of_int n, ((chunk z, pos_of_int r), pos_of_int s))) d.stores
+
+(* The wrapper of the unit (UrsaWrapper.wrap): [reqs], the codes of its loads,
+   in the order of the ports of the unit's circuit. *)
+let wrapper d ~reread ~single name reqs : (unit, char list, unit, unit, int, K.z) Cuttlebone.Extr.koika_package_t =
+  let codes = List.map (fun c -> kz_of_z (Z.of_int c)) reqs and stores = kd_stores d in
+  let waits = d.fast || reqs <> [] || stores <> [] in
+  let hold = kz_of_z (Z.of_int (if waits then Boardfp.hold else 0)) and single = single && reqs <> [] in
+  if not (K.wrap_ok codes stores hold reread waits single) then fail "%s: no wrapper for this unit (UrsaWrapper.wrap_ok)" d.name;
+  match K.kpackage (coq_string name) (K.wrap codes stores hold reread waits single) with
+  | Some kp -> Obj.magic kp
+  | None -> fail "%s: the wrapper does not convert to Kôika" d.name
 
 let sim_package : K.z Cuttlebone.Extr.sim_package_t = Obj.magic K.ksim
 let verilog_package : K.z Cuttlebone.Extr.verilog_package_t = Obj.magic K.kverilog
@@ -822,9 +839,7 @@ let constant_time specs (ds: design list) =
       | l ->
           List.iter (fun d ->
               if d.memport <> [] then fail (Printf.sprintf "%s: constant time: not for the old memory ports (-fhw-memport)" d.name);
-              let chunk = function 1 -> K.Mint8unsigned | 2 -> K.Mint16unsigned | 4 -> K.Mint32 | _ -> K.Mint64 in
-              let kd = { (kdesign_of d) with K.kd_stores =
-                List.map (fun (n, z, r, s) -> (pos_of_int n, ((chunk z, pos_of_int r), pos_of_int s))) d.stores } in
+              let kd = { (kdesign_of d) with K.kd_stores = kd_stores d } in
               List.iter print_endline (Ct.describe_public ~names:d.names ~decls:d.decls ~arity:(List.length d.params) sp);
               match Ct.check kd ~pos:pos_of_int ~params:d.params ~names:d.names ~bases:d.bases ~globals:(globals_of d) ~services:d.services sp with
               | Ok m -> Printf.printf "%s: %s\n%!" d.name m
@@ -863,9 +878,21 @@ let () =
       (* the unit with its board wrapper (not for the old memory ports) *)
       if !verilog && d.memport = [] then begin
         let m = modname d and kd = kdesign_of d in
-        let text = In_channel.with_open_text (Filename.concat !outdir (m ^ ".v")) In_channel.input_all in
-        Out_channel.with_open_text (Filename.concat !outdir (m ^ "_top.v")) (fun oc ->
-            output_string oc (Board.top ~reread:!reread ~fast:d.fast ~single:(K.single_ok kd) ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg kd)) ~stores:d.stores text))
+        let file s = Filename.concat !outdir (m ^ s ^ ".v") in
+        let read s = In_channel.with_open_text (file s) In_channel.input_all in
+        let srcs = List.sort_uniq compare (List.map (fun (_, _, r, _) -> r) d.stores) in
+        let core, reqs = Board.core ~name:m ~pcw:d.pcw ~rd:(int_of_pos (K.rdreg kd)) ~srcs (read "") in
+        let text =
+          if List.exists (fun c -> c < 256) reqs then
+            Boardfp.top ~reread:!reread ~name:m ~pcw:d.pcw ~srcs ~stores:d.stores ~reqs ~core
+          else begin
+            Backends.Rtl.main !outdir (m ^ "_ctl")
+              (Cuttlebone.Graphs.graph_of_verilog_package (wrapper d ~reread:!reread ~single:(K.single_ok kd) (m ^ "_ctl") reqs) verilog_package);
+            let ctl = read "_ctl" in
+            Sys.remove (file "_ctl");
+            Board.top ~name:m ~pcw:d.pcw ~srcs ~reqs ~core ~ctl
+          end in
+        Out_channel.with_open_text (file "_top") (fun oc -> output_string oc text)
       end)
     designs;
   let verilated =

@@ -1,212 +1,124 @@
-(* The Verilog of a unit for a board: NAME_top wraps the circuit that
-   Kôika's compiler printed with
-
+(* The Verilog of a unit for a board: NAME_top.  It has
    - an AXI4-Lite slave (64-bit data): the MMIO registers, register [i] at
      byte offset 8*i (KIR.kreg_index);
-   - an AXI4-Lite master (64-bit data): the memory, at the CPU's addresses;
-   - the adapter (UrsaAdapter, KIR.KEext): in a cycle where the circuit
-     makes requests, its clock enable is off until every answer is
-     latched.  A load's address is 0 when the circuit does not make it
-     (KIRopt.gact), and its latch then holds 0.  When the unit stops at a
-     store (status 0, HWFast.xstore) the adapter stores and resumes it at
-     the next node.  The state machine that loads and stores is
-     UrsaAdapterFsm.step, and proved (UrsaBoard.ursa_board); this text is a
-     transcription of it, and tests/board.sh compares the two.
+   - an AXI4-Lite master (64-bit data): the memory, at the CPU's addresses.
 
-   The circuit is that of UrsaBusPort.bus_design: the ports that read and
-   write its registers and the clock enable are part of the Kôika design,
-   and proved (UrsaBusNet, UrsaPorts).  This file gives it the two words of
-   the bus in each cycle.
+   Inside are two circuits that Kôika's compiler printed:
+   - NAME_core, the unit with its bus port (UrsaBusPort.bus_design);
+   - NAME_ctl, the wrapper (UrsaWrapper.wrap): it gives the unit the two
+     words of the bus in each cycle, holds its clock enable off until every
+     load of the cycle is answered, makes its stores, and lets the CPU's read
+     of the status wait.  Its netlist is proved to be the machine of the
+     theorems (UrsaWrapperNet.wrapper_step).
 
-   A unit made with -fhw-fast (or that uses the memory or an FPU) runs only while the CPU waits for
-   its status: the wrapper holds that read until the unit stops, or for
-   [hold] clock cycles, and answers BUSY then.  It first finishes the loads
-   of the cycle it is in, and a store, so that these are within one read:
-   a unit never uses the memory while the CPU executes instructions.  This
-   is the system of the theorems about -fhw-fast (UrsaBus: a clock cycle
-   takes a pending read).  Other units run all the time (UrsaMain).
+   This file only connects them.  Trusted (correctness.md section 6):
+   [circuit], which puts ports in place of the instances of ext_N, and the
+   list of the connections in [top].  Tested by tests/board.sh and
+   tests/verilog.sh.
 
-   With [~reread], the default, the read is also answered after each store, as in the
-   theorems (UrsaBoard): the CPU then reads again.  It costs such a
-   read per store.  Without, the unit goes on under the same read.
-
-   If the memory answers with an error, the unit stops for good, and every
-   read of its registers is answered with an error (SLVERR), as a load of
-   the CPU from there would be.  This is not in the theorems, which have a
-   memory without errors.
-
-   Trusted: correctness.md section 6.  Tested against the C++ model by
-   running programs with it (URSA_VERILATOR, tests/verilog.sh).
-
-   With [single] (UrsaOneReq.single_ok: no cycle has two requests, as
-   mostly with -fhw-load-ports=1), it is a transcription of
-   UrsaOneAnswer.step1 (UrsaBoardOne.ursa_board_one): one register holds the
-   answer for all the loads, and [lat] and the choice of the request are
-   wires: lat[k] is that register if done[k], and else 0, which is what the
-   registers lat[k] of the general wrapper hold.  This saves 64 flip-flops
-   and a multiplexer input per load of the program.
-
-   The circuit's text is not changed, but for wires in place of the
-   instances of ext_N (the inputs of the design), and ports. *)
-
-type req = { code: int; arg: string; out: string }
+   A unit with floating point has another wrapper, boardfp.ml. *)
 
 let fail fmt = Printf.ksprintf (fun s -> prerr_endline ("ursa-hwgen: board: " ^ s); exit 1) fmt
 
 let re_ext = Str.regexp "^\text_\\([0-9]+\\) [A-Za-z0-9_]+(\\.CLK(CLK), \\.RST_N(RST_N), \\.arg(\\(.*\\)), \\.out(\\([A-Za-z0-9_]+\\)));$"
 
-(* The longest that a read of the status waits, in clock cycles. *)
-let hold = 4096
+(* The text of a circuit between its header and its [endmodule].  [ext code
+   arg out] is the text in place of an instance of ext_[code]. *)
+let circuit name ext (text: string) : string =
+  let b = Buffer.create 65536 in
+  let add s = Buffer.add_string b s; Buffer.add_char b '\n' in
+  List.iter (fun l ->
+      if Str.string_match re_ext l 0 then
+        add (ext (int_of_string (Str.matched_group 1 l)) (Str.matched_group 2 l) (Str.matched_group 3 l))
+      else if String.length l > 6 && String.sub l 0 6 = "module" then ()
+      else add l) (String.split_on_char '\n' text);
+  let t = Buffer.contents b in
+  match Str.search_backward (Str.regexp_string "endmodule") t (String.length t - 1) with
+  | e -> String.sub t 0 e
+  | exception Not_found -> fail "%s: no endmodule" name
 
 (* UrsaBusPort.bus_ctl, bus_dat *)
 let bus_ctl = 512 and bus_dat = 513
 
-(* [stores]: node, size, register, next node; [rd]: the register that
-   latches what the CPU reads (UrsaBusPort.rdreg) *)
-let top ?(reread=true) ?(single=false) ~fast ~name ~pcw ~rd ~(stores: (int * int * int * int) list) (text: string) : string =
-  let lines = String.split_on_char '\n' text in
+(* The unit: NAME_core, and the codes of its requests (q0, q1..).  [srcs]: the
+   registers that it stores; [rd]: the one that latches what the CPU reads
+   (UrsaBusPort.rdreg). *)
+let core ~name ~pcw ~rd ~srcs text : string * int list =
   let reqs = ref [] in
-  let body = Buffer.create 65536 in
-  let add s = Buffer.add_string body s; Buffer.add_char body '\n' in
-  let core = name ^ "_core" in
-  List.iter (fun l ->
-      if Str.string_match re_ext l 0 then begin
-        let r = { code = int_of_string (Str.matched_group 1 l); arg = Str.matched_group 2 l;
-                  out = Str.matched_group 3 l } in
-        if r.code = bus_ctl then add (Printf.sprintf "\tassign %s = bus_ctl;" r.out)
-        else if r.code = bus_dat then add (Printf.sprintf "\tassign %s = bus_dat;" r.out)
-        else begin
-          let k = List.length !reqs in
-          reqs := r :: !reqs;
-          add (Printf.sprintf "\tassign q%d_arg = %s;\n\tassign %s = q%d_out;" k r.arg r.out k)
-        end
-      end else if String.length l > 6 && String.sub l 0 6 = "module" then ()   (* printed below *)
-      else add l) lines;
-  let reqs = Array.of_list (List.rev !reqs) in
-  let nq = Array.length reqs in
-  let srcs = List.sort_uniq compare (List.map (fun (_, _, r, _) -> r) stores) in
+  let body = circuit name (fun code arg out ->
+      if code = bus_ctl then Printf.sprintf "\tassign %s = bus_ctl;" out
+      else if code = bus_dat then Printf.sprintf "\tassign %s = bus_dat;" out
+      else begin
+        let k = List.length !reqs in
+        reqs := code :: !reqs;
+        Printf.sprintf "\tassign q%d_arg = %s;\n\tassign %s = q%d_out;" k arg out k
+      end) text in
   let b = Buffer.create 65536 in
   let p fmt = Printf.bprintf b fmt in
-  p "// Generated by ursa-hwgen (ursa/hwgen/board.ml): the circuit of a unit\n// (UrsaBusPort.bus_design), and its board-level wrapper.\n\n";
-  p "module %s(input wire[0:0] CLK, input wire[0:0] RST_N,\n" core;
+  p "module %s_core(input wire[0:0] CLK, input wire[0:0] RST_N,\n" name;
   p "\tinput wire[63:0] bus_ctl, input wire[63:0] bus_dat, output wire[63:0] bus_rd,\n";
   p "\toutput wire[1:0] o_cmd, output wire[1:0] o_status, output wire[%d:0] o_pc, output wire[63:0] o_ret" (pcw - 1);
   List.iter (fun r -> p ",\n\toutput wire[63:0] o_x%d" r) srcs;
-  for k = 0 to nq - 1 do p ",\n\toutput wire[127:0] q%d_arg, input wire[63:0] q%d_out" k k done;
-  p ");\n";
-  let btext = Buffer.contents body in
-  let endm = try Str.search_backward (Str.regexp_string "endmodule") btext (String.length btext - 1)
-    with Not_found -> fail "%s: no endmodule" name in
-  Buffer.add_string b (String.sub btext 0 endm);
-  p "\tassign o_cmd = cmd;\n\tassign o_status = status;\n\tassign o_pc = pc;\n\tassign o_ret = ret;\n";
+  List.iteri (fun k _ -> p ",\n\toutput wire[127:0] q%d_arg, input wire[63:0] q%d_out" k k) !reqs;
+  p ");\n%s\tassign o_cmd = cmd;\n\tassign o_status = status;\n\tassign o_pc = pc;\n\tassign o_ret = ret;\n" body;
   List.iter (fun r -> p "\tassign o_x%d = x%d;\n" r r) srcs;
   p "\tassign bus_rd = x%d;\nendmodule\n\n" rd;
-  (* the wrapper *)
-  let nq1 = max nq 1 in
-  let fpu = Array.exists (fun r -> r.code < 256) reqs in
-  let loads = List.filter (fun k -> reqs.(k).code >= 256) (List.init nq Fun.id) in
-  let single = single && nq > 0 && not fpu in
-  let bytes k = reqs.(k).code - 256 in
-  let any f = String.concat " | " (List.init nq f) in   (* at most one is not 0 *)
-  (* no answer is there any more: [done] and [lat] of the loads *)
-  let clear ind = if single then p "%sanswer <= 64'b0;\n" ind else List.iter (fun k -> p "%slat[%d] <= 64'b0;\n" ind k) loads in
+  Buffer.contents b, List.rev !reqs
+
+(* The codes of the wrapper's inputs and outputs (UrsaWrapper: I_req, I_x, O_,
+   O_lat) *)
+let base = 1_000_000
+let i_req k = base + 64 + 3 * k and i_x r = base + 65 + 3 * r and o_ j = base + 32 + j and o_lat k = base + 66 + 3 * k
+
+(* [ctl]: the text of the wrapper's circuit *)
+let top ~name ~pcw ~srcs ~(reqs: int list) ~core ~ctl : string =
+  let b = Buffer.create 65536 in
+  let p fmt = Printf.bprintf b fmt in
+  let is_out c = let c = c - base in c >= 32 && c < 64 || c >= 64 && c mod 3 = 0 in
+  let ports = ref [] in
+  let body = circuit name (fun c arg out ->
+      let first = not (List.mem c !ports) in
+      if first then ports := c :: !ports;
+      if not (is_out c) then Printf.sprintf "\tassign %s = i_%d;" out c
+      else if first then Printf.sprintf "\twire[127:0] a_%d = %s;\n\tassign o_%d = a_%d[127:64];\n\tassign %s = 64'b0;" c arg c c out
+      else fail "%s: the output %d of the wrapper is there twice" name c) ctl in
+  p "// Generated by ursa-hwgen (ursa/hwgen/board.ml): the circuit of a unit\n// (UrsaBusPort.bus_design), that of its wrapper (UrsaWrapper.wrap), and what connects them.\n\n%s" core;
+  p "module %s_ctl(input wire[0:0] CLK, input wire[0:0] RST_N" name;
+  List.iter (fun c -> if is_out c then p ",\n\toutput wire[63:0] o_%d" c else p ",\n\tinput wire[63:0] i_%d" c) (List.rev !ports);
+  p ");\n%sendmodule\n\n" body;
   p "module %s_top(input wire CLK, input wire RST_N,\n" name;
   p "\t// AXI4-Lite slave: the unit's registers\n";
-  p "\tinput wire[18:0] s_awaddr, input wire s_awvalid, output wire s_awready,\n\tinput wire[63:0] s_wdata, input wire[7:0] s_wstrb, input wire s_wvalid, output wire s_wready,\n\toutput wire[1:0] s_bresp, output reg s_bvalid, input wire s_bready,\n";
-  p "\tinput wire[18:0] s_araddr, input wire s_arvalid, output wire s_arready,\n\toutput reg[63:0] s_rdata, output wire[1:0] s_rresp, output reg s_rvalid, input wire s_rready,\n";
+  p "\tinput wire[18:0] s_awaddr, input wire s_awvalid, output wire s_awready,\n\tinput wire[63:0] s_wdata, input wire[7:0] s_wstrb, input wire s_wvalid, output wire s_wready,\n\toutput wire[1:0] s_bresp, output wire s_bvalid, input wire s_bready,\n";
+  p "\tinput wire[18:0] s_araddr, input wire s_arvalid, output wire s_arready,\n\toutput wire[63:0] s_rdata, output wire[1:0] s_rresp, output wire s_rvalid, input wire s_rready,\n";
   p "\t// AXI4-Lite master: the memory\n";
-  p "\toutput wire[63:0] m_awaddr, output reg m_awvalid, input wire m_awready,\n\toutput wire[63:0] m_wdata, output wire[7:0] m_wstrb, output reg m_wvalid, input wire m_wready,\n\tinput wire[1:0] m_bresp, input wire m_bvalid, output wire m_bready,\n";
-  p "\toutput wire[63:0] m_araddr, output reg m_arvalid, input wire m_arready,\n\tinput wire[63:0] m_rdata, input wire[1:0] m_rresp, input wire m_rvalid, output wire m_rready);\n\n";
-  p "\twire ce, latch, run;\n\twire[1:0] o_cmd;\n\twire[%d:0] pc;\n\treg[%d:0] st_next;\n\twire[1:0] status;\n\twire[63:0] ret;\n" (pcw - 1) (pcw - 1);
+  p "\toutput wire[63:0] m_awaddr, output wire m_awvalid, input wire m_awready,\n\toutput wire[63:0] m_wdata, output wire[7:0] m_wstrb, output wire m_wvalid, input wire m_wready,\n\tinput wire[1:0] m_bresp, input wire m_bvalid, output wire m_bready,\n";
+  p "\toutput wire[63:0] m_araddr, output wire m_arvalid, input wire m_arready,\n\tinput wire[63:0] m_rdata, input wire[1:0] m_rresp, input wire m_rvalid, output wire m_rready);\n\n";
+  p "\twire[1:0] cmd, status;\n\twire[%d:0] pc;\n\twire[63:0] ret, bus_rd;\n" (pcw - 1);
   List.iter (fun r -> p "\twire[63:0] x%d;\n" r) srcs;
-  for k = 0 to nq - 1 do p "\twire[127:0] q%d;\n" k done;
-  if single then begin
-    p "\treg[63:0] answer;        // of the one load of this cycle\n\treg[%d:0] done;\n\twire[63:0] lat[0:%d];     // the answers\n" (nq - 1) (nq - 1);
-    List.iter (fun k ->
-        if bytes k = 8 then p "\tassign lat[%d] = done[%d] ? answer : 64'b0;   // a load of 8 bytes\n" k k
-        else p "\tassign lat[%d] = {%d'b0, done[%d] ? answer[%d:0] : %d'b0};   // a load of %d bytes\n" k (64 - 8 * bytes k) k (8 * bytes k - 1) (8 * bytes k) (bytes k)) loads
-  end else
-  (* mem2reg: Yosys would take [lat] for a memory with several write ports
-     per load, and needs time and space for their square *)
-  p "\t(* mem2reg *) reg[63:0] lat[0:%d];      // the answers\n\t(* mem2reg *) reg[127:0] key[0:%d];     // operands of the last operation (floating point)\n\treg[%d:0] done;\n" (nq1 - 1) (nq1 - 1) (nq1 - 1);
-  p "\n\t// CPU side: one write and one read at a time.  A read is latched by the\n\t// circuit, and given to the CPU in the next cycle.\n";
-  p "\treg[2:0] fsm;\n\tlocalparam IDLE = 3'd0, READ = 3'd1, WRITE = 3'd2, FPU = 3'd3, NEXT = 3'd4, RESUME = 3'd5;\n";
-  p "\twire wr = s_awvalid && s_wvalid && !s_bvalid && fsm == IDLE;\n\tassign s_awready = wr;\n\tassign s_wready = wr;\n\tassign s_bresp = 2'b00;\n";
-  let waits = fast || nq > 0 || stores <> [] in
-  p "\treg reading, waiting;\n\treg[15:0] ridx, held;\n\tassign s_arready = !s_rvalid && !reading && !waiting;\n\treg fault;   // the memory has answered with an error\n\tassign s_rresp = {fault, 1'b0};\n\twire[63:0] rdata;\n";
-  p "\talways @(posedge CLK)\n\t\tif (!RST_N) begin\n\t\t\ts_bvalid <= 1'b0;\n\t\t\ts_rvalid <= 1'b0;\n\t\t\treading <= 1'b0;\n\t\t\twaiting <= 1'b0;\n\t\t\tridx <= 16'd0;\n\t\t\theld <= 16'd0;\n\t\tend else begin\n";
-  p "\t\t\tif (wr) s_bvalid <= 1'b1; else if (s_bready) s_bvalid <= 1'b0;\n\t\t\tif (s_arvalid && s_arready) begin\n\t\t\t\tridx <= s_araddr[18:3];\n\t\t\t\twaiting <= 1'b1;\n\t\t\t\theld <= 16'd%d;\n\t\t\tend else if (latch) waiting <= 1'b0;\n\t\t\telse if (held != 16'd0) held <= held - 16'd1;\n\t\t\treading <= latch;\n\t\t\tif (reading) begin\n\t\t\t\ts_rvalid <= 1'b1;\n\t\t\t\ts_rdata <= rdata;\n\t\t\tend else if (s_rready) s_rvalid <= 1'b0;\n\t\tend\n\n" (if waits then hold else 0);
-  p "\t// the words of the bus (UrsaBusNet.w_tick, w_write, w_idle): the CPU's\n\t// writes, and the adapter's when it resumes the unit after a store\n";
-  p "\twire we = wr || fsm == NEXT || fsm == RESUME;\n";
-  p "\twire[30:0] widx = fsm == NEXT ? 31'd2 : wr ? {15'b0, s_awaddr[18:3]} : 31'd0;   // RESUME: cmd\n";
-  p "\twire[63:0] ctl = {15'b0, ridx, widx, we, ce && !we};\n";
-  p "\twire[63:0] dat = fsm == NEXT ? {%d'b0, st_next} : fsm == RESUME ? 64'd2 : s_wdata;\n\n" (64 - pcw);
-  p "\t%s core(.CLK(CLK), .RST_N(RST_N), .bus_ctl(ctl), .bus_dat(dat), .bus_rd(rdata),\n" core;
-  p "\t\t.o_cmd(o_cmd), .o_status(status), .o_pc(pc), .o_ret(ret)";
+  List.iteri (fun k c -> p "\twire[127:0] q%d;   // a load of %d bytes\n\twire[63:0] lat%d;\n" k (c - 256) k) reqs;
+  (* the outputs that are used below *)
+  let outs = ["ctl"; "dat"; "word"; "wdata"; "strb"; "rready"; "bready"; "arvalid"; "awvalid"; "wvalid"; "wr"; "arready"; "bvalid"; "rvalid"; "fault"; "rdata"] in
+  p "\twire[63:0] %s;\n\n" (String.concat ", " (List.map (( ^ ) "w_") outs));
+  p "\t%s_core core(.CLK(CLK), .RST_N(RST_N), .bus_ctl(w_ctl), .bus_dat(w_dat), .bus_rd(bus_rd),\n\t\t.o_cmd(cmd), .o_status(status), .o_pc(pc), .o_ret(ret)" name;
   List.iter (fun r -> p ", .o_x%d(x%d)" r r) srcs;
-  for k = 0 to nq - 1 do p ",\n\t\t.q%d_arg(q%d), .q%d_out(lat[%d])" k k k k done;
-  p ");\n\n\t// requests of this cycle that are not answered yet\n\twire[%d:0] need;\n" (nq1 - 1);
-  if nq = 0 then p "\tassign need = 1'b0;\n";
-  Array.iteri (fun k r ->
-      if r.code >= 256 then p "\tassign need[%d] = q%d[127:64] != 64'b0 && !done[%d];\n" k k k
-      else p "\tassign need[%d] = !(done[%d] && key[%d] == q%d);\n" k k k k) reqs;
-  p "\n\t// the store that the unit stopped at\n\treg was_busy;\n\twire posted = was_busy && status == 2'd0;\n\treg[63:0] st_data;\n\treg[3:0] st_size;\n";
-  p "\talways @(*) begin\n\t\tst_data = 64'b0; st_size = 4'd0; st_next = pc;\n\t\tcase (pc)\n";
-  List.iter (fun (n, z, r, s) ->
-      p "\t\t%d'd%d: begin st_data = x%d; st_size = 4'd%d; st_next = %d'd%d; end\n" pcw n r z pcw s) stores;
-  p "\t\tdefault: ;\n\t\tendcase\n\tend\n\n";
-  p "\t// the request being served\n\treg[15:0] cur;\n\treg[63:0] addr, wdat, op_a, op_b;\n\treg[3:0] size;\n\treg[7:0] op;\n\treg second;\n\treg[63:0] low;\n";
-  p "\tassign ce = fsm == IDLE && need == {%d{1'b0}} && !posted%s;\n" nq1
-    (if waits then " && run" else "");
-  p "\twire[2:0] off = addr[2:0];\n\twire twoword = {1'b0, off} + size > 4'd8;   // two words\n";
-  p "\twire[63:0] word = {addr[63:3], 3'b000} + (second ? 64'd8 : 64'd0);\n\tassign m_araddr = word;\n\tassign m_awaddr = word;\n";
-  p "\twire[127:0] wshift = {64'b0, wdat} << {off, 3'b000};\n\twire[15:0] strb = ((16'd1 << size) - 16'd1) << off;\n";
-  p "\tassign m_wdata = second ? wshift[127:64] : wshift[63:0];\n\tassign m_wstrb = second ? strb[15:8] : strb[7:0];\n\tassign m_rready = fsm == READ;\n\tassign m_bready = fsm == WRITE;\n";
-  p "\twire[127:0] both = second ? {m_rdata, low} : {64'b0, m_rdata};\n\twire[63:0] shifted = both >> {off, 3'b000};\n";
-  p "\twire[63:0] loaded = size == 4'd8 ? shifted : shifted & ((64'd1 << {size, 3'b000}) - 64'd1);\n";
-  (* the read is latched when the unit has stopped and has nothing posted,
-     or after [hold] cycles, but not between the loads of a cycle; a read of
-     another register at once *)
-  p "\twire stopped = o_cmd == 2'd0 && status != 2'd1 && !posted && fsm == IDLE;\n";
-  p "\twire partial = %s;   // some loads of this cycle are answered\n"
-    (match loads with [] -> "1'b0" | _ -> String.concat " || " (List.map (Printf.sprintf "done[%d]") loads));
-  p "\tassign run = %s;   // the unit may use the memory\n" (if waits then "waiting && ridx == 16'd1 && !latch" else "1'b1");
-  p "\tassign latch = waiting && (ridx != 16'd1 || stopped || (fsm == IDLE && (fault || (held == 16'd0 && !posted && !partial)))%s);\n"
-    (if reread then " || fsm == RESUME" else "");
-  p "\twire fpu_done;\n\twire[63:0] fpu_res;\n\treg fpu_start;\n";
-  if fpu then p "\tursa_fpu fpu(.CLK(CLK), .RST_N(RST_N), .start(fpu_start), .op(op), .a(op_a), .b(op_b), .done(fpu_done), .res(fpu_res));\n"
-  else p "\tassign fpu_done = 1'b0;\n\tassign fpu_res = 64'b0;\n";
-  p "\n\talways @(posedge CLK)\n\t\tif (!RST_N) begin\n\t\t\tfsm <= IDLE; done <= {%d{1'b0}}; was_busy <= 1'b0; second <= 1'b0; fpu_start <= 1'b0; fault <= 1'b0;\n" nq1;
-  clear "\t\t\t";
-  p "\t\t\tm_arvalid <= 1'b0; m_awvalid <= 1'b0; m_wvalid <= 1'b0;\n\t\tend else begin\n\t\t\tfpu_start <= 1'b0;\n";
-  p "\t\t\tif ((m_rvalid && m_rready && m_rresp[1]) || (m_bvalid && m_bready && m_bresp[1])) fault <= 1'b1;\n";
-  p "\t\t\tcase (fsm)\n\t\t\tIDLE:\n\t\t\t\tif (wr) begin\n\t\t\t\t\tdone <= {%d{1'b0}};   // other operands, perhaps\n" nq1;
-  clear "\t\t\t\t\t";
-  p "\t\t\t\tend else if (posted) begin\n";
-  p "\t\t\t\t\tfsm <= WRITE; addr <= ret; wdat <= st_data; size <= st_size; second <= 1'b0;\n\t\t\t\t\tm_awvalid <= 1'b1; m_wvalid <= 1'b1;\n\t\t\t\tend\n";
-  if single then begin
-    p "\t\t\t\telse if (run && need != %d'b0) begin\n\t\t\t\t\tfsm <= READ; second <= 1'b0; m_arvalid <= 1'b1;\n" nq;
-    p "\t\t\t\t\tcur <= %s;\n" (any (fun k -> Printf.sprintf "(need[%d] ? 16'd%d : 16'd0)" k k));
-    p "\t\t\t\t\taddr <= %s;\n" (any (fun k -> Printf.sprintf "q%d[127:64]" k));
-    p "\t\t\t\t\tsize <= %s;\n\t\t\t\tend\n" (any (fun k -> Printf.sprintf "(need[%d] ? 4'd%d : 4'd0)" k (bytes k)))
-  end else
-  Array.iteri (fun k r ->
-      if r.code >= 256 then
-        p "\t\t\t\telse if (run && need[%d]) begin\n\t\t\t\t\tfsm <= READ; cur <= 16'd%d; addr <= q%d[127:64]; size <= 4'd%d; second <= 1'b0; m_arvalid <= 1'b1;\n\t\t\t\tend\n" k k k (r.code - 256)
-      else
-        p "\t\t\t\telse if (run && need[%d]) begin\n\t\t\t\t\tfsm <= FPU; cur <= 16'd%d; op <= 8'd%d; op_a <= q%d[127:64]; op_b <= q%d[63:0]; key[%d] <= q%d; fpu_start <= 1'b1;\n\t\t\t\tend\n" k k r.code k k k k) reqs;
-  (* a load is answered anew in every cycle; an operation is not *)
-  p "\t\t\t\telse if (ce) begin   // a clock cycle of the unit\n\t\t\t\t\twas_busy <= status == 2'd1;\n";
-  if single then p "\t\t\t\t\tdone <= %d'b0;\n" nq
-  else List.iter (fun k -> p "\t\t\t\t\tdone[%d] <= 1'b0;\n" k) loads;
-  clear "\t\t\t\t\t";
-  p "\t\t\t\tend\n\t\t\tREAD: begin\n\t\t\t\tif (m_arready) m_arvalid <= 1'b0;\n\t\t\t\tif (m_rvalid) begin\n";
-  p "\t\t\t\t\tif (twoword && !second) begin low <= m_rdata; second <= 1'b1; m_arvalid <= 1'b1; end\n\t\t\t\t\telse begin %s; fsm <= IDLE; end\n\t\t\t\tend\n\t\t\tend\n"
-    (if single then "answer <= loaded; done <= done | need" else "lat[cur] <= loaded; done[cur] <= 1'b1");
-  p "\t\t\tWRITE: begin\n\t\t\t\tif (m_awready) m_awvalid <= 1'b0;\n\t\t\t\tif (m_wready) m_wvalid <= 1'b0;\n\t\t\t\tif (m_bvalid) begin\n";
-  p "\t\t\t\t\tif (twoword && !second) begin second <= 1'b1; m_awvalid <= 1'b1; m_wvalid <= 1'b1; end\n\t\t\t\t\telse fsm <= NEXT;\n\t\t\t\tend\n\t\t\tend\n";
-  if not single then p "\t\t\tFPU: if (fpu_done) begin lat[cur] <= fpu_res; done[cur] <= 1'b1; fsm <= IDLE; end\n";
-  p "\t\t\tNEXT: fsm <= RESUME;\n\t\t\tRESUME: begin\n\t\t\t\twas_busy <= 1'b0; done <= {%d{1'b0}}; fsm <= IDLE;\n" nq1;
-  clear "\t\t\t\t";
-  p "\t\t\tend\n\t\t\tdefault: fsm <= IDLE;\n\t\t\tendcase\n\t\tend\nendmodule\n";
+  List.iteri (fun k _ -> p ",\n\t\t.q%d_arg(q%d), .q%d_out(lat%d)" k k k k) reqs;
+  let bit s = "{63'b0, " ^ s ^ "}" in
+  let conn = List.mapi (fun c s -> (base + c, s))
+      ["{62'b0, cmd}"; "{62'b0, status}"; Printf.sprintf "{%d'b0, pc}" (64 - pcw); "ret";
+       bit "m_arready"; bit "m_rvalid"; "m_rdata"; bit "m_rresp[1]";
+       bit "m_awready"; bit "m_wready"; bit "m_bvalid"; bit "m_bresp[1]";
+       bit "s_awvalid"; bit "s_wvalid"; "{48'b0, s_awaddr[18:3]}"; "s_wdata"; bit "s_bready";
+       bit "s_arvalid"; "{48'b0, s_araddr[18:3]}"; bit "s_rready"; "bus_rd"]
+    @ List.mapi (fun k _ -> (i_req k, Printf.sprintf "q%d[127:64]" k)) reqs
+    @ List.map (fun r -> (i_x r, Printf.sprintf "x%d" r)) srcs
+    @ List.mapi (fun j s -> (o_ j, "w_" ^ s)) outs
+    @ List.mapi (fun k _ -> (o_lat k, Printf.sprintf "lat%d" k)) reqs in
+  p ");\n\t%s_ctl ctl(.CLK(CLK), .RST_N(RST_N)" name;
+  List.iter (fun c -> match List.assoc_opt c conn with
+      | Some s -> p ",\n\t\t.%s_%d(%s)" (if is_out c then "o" else "i") c s
+      | None -> fail "%s: the wrapper has no port %d" name c) (List.rev !ports);
+  p ");\n\n\tassign s_awready = w_wr[0], s_wready = w_wr[0], s_bvalid = w_bvalid[0], s_bresp = 2'b00;\n";
+  p "\tassign s_arready = w_arready[0], s_rvalid = w_rvalid[0], s_rdata = w_rdata, s_rresp = {w_fault[0], 1'b0};   // SLVERR\n";
+  p "\tassign m_araddr = w_word, m_arvalid = w_arvalid[0], m_rready = w_rready[0];\n";
+  p "\tassign m_awaddr = w_word, m_awvalid = w_awvalid[0], m_wdata = w_wdata, m_wstrb = w_strb[7:0], m_wvalid = w_wvalid[0], m_bready = w_bready[0];\nendmodule\n";
   Buffer.contents b
