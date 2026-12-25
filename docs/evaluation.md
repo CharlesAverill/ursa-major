@@ -791,4 +791,4 @@ tried to bring there by small steps did not arrive. What is known to win was wri
 * One program's inputs per function. With longer inputs, a call's fixed cost would matter less.
 * `lms_calc` prints another result on AArch64 with `gcc -O3` (floating point; not examined). Its count was used.
 * The routing ran next to other jobs, with a limit in seconds.
-* The compiler is the one of commit `0fad7753`, before `compcert/` was removed. It was not measured again after that.
+* The compiler is the one of commit `d8de7475`, before `compcert/` was removed. It was not measured again after that.

@@ -188,7 +188,7 @@ external memory).
 
 ### History
 
-The first run (commit ad37f574, before the optimizations above) found
+The first run (commit e076f505, before the optimizations above) found
 four things:
 - `-fhw-fast` loads were serialized (cycles ≈ 3 × loads);
 - Bambu's lead came from on-chip memories;

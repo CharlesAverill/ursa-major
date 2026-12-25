@@ -192,7 +192,7 @@ hardware functions only fixed that timeout. Two later runs:
 - the same plus `-fhw-unroll`: **1743/1743 PASS**.
 
 **Scheduling with renaming (2026-12-21).** Run f8 used every flag plus
-`-fhw-unroll`, with the scheduler of 32e668c5 (memory disambiguation,
+`-fhw-unroll`, with the scheduler of c5b9a8f4 (memory disambiguation,
 dead-store elimination, register renaming, segment scheduling). It gave
 **1741 PASS and 2 build timeouts**: base64's `base64_test` and
 monocypher's `crypto_eddsa_check_equation`. No output was wrong.

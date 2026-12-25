@@ -9,7 +9,7 @@
    "gcc": "gcc",
    "cc_runner": "gcc"
   },
-  "commit": "fa168c02",
+  "commit": "9f991bda",
   "host_cpu": "Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz",
   "host": "Linux-6.17.9-76061709-generic-x86_64-with-glibc2.35",
   "reps": 5,

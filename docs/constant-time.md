@@ -301,7 +301,7 @@ hashes. The rejected `branch.c` takes 47 to 57 cycles, and `leftover.c` 6 to
 ML-DSA, tiny-AES-c, crypto-algorithms and TACLeBench, each compiled alone as a
 unit (`ursa/perf/ct_study.py`; results in `ursa/perf/results/ct_study.json`).
 Labels and public parameters (`ct_cases.py`) are from the documentation and
-the source, and were committed before the check was run (b92e3507): 80
+the source, and were committed before the check was run (4eda8798): 80
 functions are constant time by design; 8 branch on something that is public
 by its use, but is marked secret here; 24 are known not to be constant time
 (tables, early exits, division). Only proved settings, no `-fhw-memport`.
