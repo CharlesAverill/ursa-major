@@ -330,8 +330,14 @@ away and measured again.
 | tool | accepted unchanged | accepted, meaning changed | refused | timeout |
 |---|---|---|---|---|
 | Ursa Major | 1571 | 0 | 0 | 2 |
-| Bambu | 868 (55%) | 599 (38%) | 103 (7%) | 3 |
+| Bambu, the function as it is | 868 (55%) | 599 (38%) | 103 (7%) | 3 |
+| Bambu, with a script's glue for global variables | 1344 (85%) | 123 (8%) | 103 (7%) | 3 |
 | Vericert (section 8; 60 s, one try) | 118 | not examined | 1379 | 76 |
+
+**The 38% were mostly configuration.** 488 of the 599 have their own copy of global
+variables, and a script removes that for all but 12. What is left, 8%, is of
+another kind (below). So the number to quote for Bambu next to a CPU is 85% kept,
+8% changed, 7% refused, and not 38%.
 
 **Bambu refuses little.** 93% go through, most of them (1146) in the plain way.
 186 needed a wrapper, 83 a slice, 49 both, 3 a slice and `-O1`. "HLS rejects most
@@ -345,12 +351,12 @@ Monocypher takes 3 minutes, `ammunition_arithm_test` more than 2.
 
 **Accepted, meaning changed** (by the strongest; a function can have several):
 
-| | functions |
-|---|---|
-| dropped: `printf` (50), with `putchar` (4), `exit` (1) | 50 |
-| own heap | 15 |
-| calls a function pointer | 46 |
-| own globals | 488 |
+| | as it is | with glue |
+|---|---|---|
+| dropped: `printf` (50), with `putchar` (4), `exit` (1) | 50 | 50 |
+| own heap | 15 | 15 |
+| calls a function pointer | 46 | 46 |
+| own globals | 488 | 12 |
 
 * *Dropped.* By default Bambu defines `printf(...)` as nothing (`bambu --help`,
   `--experimental-setup`). It gives no message.
@@ -359,10 +365,25 @@ Monocypher takes 3 minutes, `ammunition_arithm_test` more than 2.
   pointer it doesn't end.
 * *Globals* are most of it, and the corpus is a reason: TACLeBench programs keep
   their data in global variables. It isn't an error of Bambu, whose circuits are
-  meant to own their data. In a small test the circuit saw neither the program's
+  meant to own their data. In a small test, without glue, the circuit saw neither the program's
   writes nor the reverse, also with `--expose-globals`,
   `--memory-allocation-policy=NO_BRAM` or `--tb-memory-mapping=SHARED`. The first
   gives a port, with which one can write the copies by hand.
+
+**The glue** (9.1) concerns 622 functions, those that reach a variable that can
+change. Bambu takes 618 of them with it. For a function it is 14 lines (median; 90%
+need at most 109, the longest 573), 2 variables and 11 changed places in the C. No
+one has to understand the function, but the C does change: "without rewriting" holds
+for the programmer, not for the text.
+
+* 4 are refused with the glue: 3 for recursion or a crash that comes with it, 1 for a
+  call through a pointer. They count above as they are without it (3 with own
+  globals). `anagram_main` was accepted before probably because its private globals
+  never change, so that the code with the recursion could be removed.
+* 9 still share a static variable inside of a function, which the script leaves
+  alone. One could move it out by script too.
+* What no such script does: `printf`, a shared heap, function pointers, recursion.
+  These are 123 changed and at least 45 refused functions (11% together).
 
 **Refused**, by the reason:
 
@@ -388,41 +409,52 @@ can compare. (304 plain, 44 with a wrapper, 2 slices. For 33 of them Bambu's
 testbench, which compiles the source as C++, needed a wrapper too.) Both tools run
 the same functions; up to 21 calls of each, about 2600 in all.
 
-| | Ursa Major | Bambu | Bambu, only "unchanged" |
+| | Ursa Major | Bambu, as it is | Bambu, with glue |
 |---|---|---|---|
-| functions | 350 | 350 | 193 |
-| right | 349 | 203 | 182 |
-| **wrong circuit** | 0 | **2** | 1 |
-| own globals | 0 | 113 | 3 |
+| functions | 350 | 350 | 350 |
+| right | 349 | 203 | 315 |
+| **wrong circuit** | 0 | **2** | **4** |
+| own globals | 0 | 113 | 4 |
 | own globals, not confirmed | 0 | 5 | 0 |
-| own heap | 0 | 3 | 0 |
-| a call does nothing | 0 | 8 | 0 |
-| function pointer | 0 | 7 | 0 |
+| own heap | 0 | 3 | 3 |
+| a call does nothing | 0 | 8 | 8 |
+| function pointer | 0 | 7 | 7 |
 | libm: the last bit differs from glibc's | 0 | 2 | 2 |
-| undefined behaviour in the C | 1 | 1 | 1 |
+| undefined behaviour in the C | 1 | 1 | 0 |
 | Bambu's testbench can't pass a null pointer | 0 | 4 | 4 |
-| no end within 20 million cycles | 0 | 2 | 0 |
+| no end | 0 | 2 | 1 |
+| refused with the glue | 0 | 0 | 2 |
 
-So of the 147 that are not right, 2 are wrong code. How the rest is known:
+The glue applies to 159 of the 350; the others were not run again.
+
+**What the glue does.** Of the 113 + 5 with own globals, 110 become right, 2 turn out
+to be wrong circuits, 2 are refused and 4 stay. The two that didn't end were waiting
+for a variable, and are right. One that was right by accident no longer ends in 400 s
+(`Acquisition_Tests`, DEBIE's whole test loop). The 4 that stay: static variables
+inside of functions (3), and one that stores the address of a constant table of the
+circuit. Of the 320 functions whose meaning the glue keeps, by the analysis of 9.2,
+308 are right.
+
+**How the causes are known**, without glue (the 147 that are not right):
 
 * *Own globals.* The C code that Bambu got was also compiled by clang into a
   library with global variables of its own, and put in the place of the circuit.
   For 113 functions exactly the same calls differ, in the same places and by the
-  same values. For 5 the library itself dies at a pointer that nobody set. The 3
-  among the "unchanged" write a variable that nobody else reads, or addresses of
-  their own tables: the analysis of 9.2 misses the latter.
+  same values. For 5 the library itself dies at a pointer that nobody set. The glue
+  confirms it, and the same check was made with it.
 * *libm.* Bambu's `sin` and `sinf` differ from glibc's by one unit in the last
   place in a few percent of the calls. C allows that.
 * *Undefined behaviour.* `epic_build_pyr` reads past the end of an array
-  (AddressSanitizer). Bambu is not to blame.
-* The two without an end drop `printf`, and were not examined further.
+  (AddressSanitizer). Bambu is not to blame. With the glue it reads the same bytes
+  as the C program.
 
 **Ursa Major's one difference** is `base64_test`, which compares a buffer that it
 never set. The C program fails too when the stack isn't clean before the call.
 With `buf = {0}` the unit is right. On all 1197 functions that are called and
 that the harness can compare, 1196 are right.
 
-**Bambu's wrong circuits:**
+**Bambu's wrong circuits** (4 of 350). The last two were hidden behind the private
+globals:
 
 * `aes_key_setup` (crypto-algorithms): every S-box access reads 0, so all round
   keys are wrong, also from the unmodified file. Reduced to 15 lines without
@@ -434,6 +466,14 @@ that the harness can compare, 1196 are right.
   use it and are not in the sample, are wrong for the same reason.
 * `aes_ccm_test` returns 0 instead of 1. It contains the same key setup; without
   that defect it is still wrong. The second cause was not found.
+* `setup_bodies` (compcert/nbody): two multiplications of doubles by different
+  constants give results 2^1024 too small. Reduced to two lines, without glue:
+  `ursa/perf/repro/bambu_mul.c`. It needs `-m64`, which these runs use because a
+  64-bit CPU's pointers need it; without it the circuit is right. Bambu's own testbench
+  reports it.
+* `Convert_AD` (DEBIE): the result of the conversion is stored as 0. With
+  `--serialize-memory-accesses`, which ignores the alias analysis, it is right. The
+  plain C code of the glue, compiled by clang, is right too. Not reduced.
 
 ### 9.4 What rewriting the refused ones would take
 
@@ -452,7 +492,10 @@ This is an estimate from reading; nothing was rewritten.
 * **Bambu's circuits are faster.** On the 136 functions that both get right and
   where Ursa Major makes no upcall, Bambu needs half the cycles (ratio 2.13,
   geometric mean; Ursa Major needs fewer for 19). And Ursa Major's memory answers
-  without a wait here, while Bambu's external memory takes 2 cycles for a read. Cycles for one call:
+  without a wait here, while Bambu's external memory takes 2 cycles for a read.
+  With the glue, Bambu's data are in the shared memory too: its circuits then need
+  twice their cycles (25 functions), and the ratio is 1.87 over 182 functions.
+  Cycles for one call, without glue:
 
   | | Ursa Major | Bambu |
   |---|---|---|
@@ -470,12 +513,20 @@ This is an estimate from reading; nothing was rewritten.
 
 ### 9.6 Limits
 
-* Vitis HLS and SmartHLS (LegUp) were not run. Nothing here is about them.
+* Vitis HLS and SmartHLS were not run. Nothing here is about them.
+* LegUp 4.0 has a hybrid flow for a CPU and accelerators, the closest relative. It
+  can't be run here: its server doesn't answer, the archived
+  [download page](https://web.archive.org/web/20171225170411/http://legup.eecg.utoronto.ca/download.php)
+  asks for a name and a licence that forbids passing it on, and its
+  [manual](https://web.archive.org/web/2016/http://legup.eecg.utoronto.ca/docs/4.0/legup-4.0-doc.pdf)
+  needs Altera's `sopc_builder` and ModelSim to simulate the hybrid system.
+* The glue is ours. An integrator might write better glue (copies in bursts, fewer
+  pointers), or put the pointers in registers behind a bus. It was checked in simulation only.
 * The corpus is a compiler's: CompCert's and TACLeBench's programs, crypto,
   libcrypto. It was collected for CompCert, so our front end takes all of it, and
   it has many small functions. Code written for HLS would suit Bambu better.
 * Taking functions one at a time suits a tool with a CPU. Bambu's users give it a
-  whole kernel with its data. Then its own globals are an advantage.
+  whole kernel with its data. Then its own globals are an advantage: they are faster.
 * The harness leaves out 81 functions: 70 with static local variables, 11 with
   structures by value. It doesn't run OpenSSL (175 functions), and 120 are never called.
 * "Meaning changed" is a static analysis of the LLVM code, checked by the runs of 9.3 only.
