@@ -25,6 +25,7 @@ import os
 import random
 import re
 import shutil
+import statistics
 import sys
 import threading
 
@@ -1348,7 +1349,7 @@ def cmd_glue(args, out):
         if g["verdict"] != "accepted":
             f["glue_run"] = {"error": "Bambu: " + g["verdict"]}
             return
-        ref = cu.d["ref|" + r["program"] + "|" + program(r).repo]
+        ref = cu.get("ref|" + r["program"] + "|" + program(r).repo, lambda: reference(c, r, wd("ref", key(f))))
         b = dict(f["bambu"], how=g["how"], lm=g["lm"])
         f["glue_run"] = cr.get(key(f), lambda: run_bambu(c, r, b, wd("r", key(f)), whole(f), ref, 400, glue=True))
         if f["glue_run"].get("n_bad"):
@@ -1361,6 +1362,8 @@ def cmd_glue(args, out):
         list(pool.map(run, first))
         print("runs done", flush=True)
         list(pool.map(accept, todo))
+    for f in todo:                           # of what the glue leaves, only what matters outside
+        f["glue"]["left"] = [x for x in f["glue"]["left"] if x in f["meaning"].get("globals", [])]
     print(collections.Counter(f["glue"]["verdict"] for f in todo))
 
 
@@ -1422,6 +1425,10 @@ EXAMINED = {
     ("multimedia/epic", "epic_build_pyr"): "undefined behaviour in the C",
     ("crypto/base64", "base64_test"): "undefined behaviour in the C",
 }
+EXAMINED_GLUE = {                                        # §9.4, runs with the glue
+    ("compcert/nbody", "setup_bodies"): "wrong circuit",
+    ("space/debie", "Convert_AD"): "wrong circuit",
+}
 CAUSES = ["right", "wrong circuit", "a call does nothing", "own heap", "function pointer", "own globals",
           "own globals, not confirmed", "libm, last bit", "undefined behaviour in the C", "testbench fails",
           "no end in 400 s", "unexplained"]
@@ -1450,6 +1457,8 @@ def cause(f, k, whole):
         return "a call does nothing"
     if c == "indirect":
         return "function pointer"
+    if x.get("rc") == "timeout" and not x.get("null"):
+        return "no end in 400 s"
     if not x["calls"] and x.get("null"):
         return "testbench fails"                 # all calls have a null pointer
     if o in ("no simulation", "no harness") or "Unknown parameter address" in x.get("log", ""):
@@ -1462,6 +1471,59 @@ def cause(f, k, whole):
 CHANGED = [("dropped", "a call does nothing (`printf`, `exit`)"), ("heap", "own heap"),
            ("indirect", "calls a function pointer: waits for hardware at that address"),
            ("globals", "own copy of a global variable that other code uses")]
+
+
+def glued(f):
+    """The function as it is with the glue: its run, and what still changes."""
+    g, m = f.get("glue", {}), f.get("meaning", {})
+    if not g.get("variables"):
+        return f
+    ok = g.get("verdict") == "accepted"
+    m = dict(m, globals=[x for x in m.get("globals", []) if not ok or x in g["left"]])
+    out = dict(f, meaning=m)
+    if "glue_run" in f:
+        out.update(bambu_run=f["glue_run"], model_run=f.get("glue_model", {}))
+    return out
+
+
+def report_glue(fs, whole):
+    acc = [f for f in fs if f["bambu"]["verdict"] == "accepted"]
+    gl = [f for f in acc if f.get("glue", {}).get("variables")]
+    if not gl:
+        return
+    print(f"\nWith glue: {len(gl)} of {len(acc)} accepted functions reach a variable that can change.\n")
+    fb.table(["Bambu, with the glue", "functions"], collections.Counter(f["glue"].get("verdict") for f in gl).most_common())
+    b, a = collections.Counter(changed(f) for f in acc), collections.Counter(changed(glued(f)) for f in acc)
+    fb.table(["accepted", "without glue", "with glue"], [["meaning unchanged", b[None], a[None]]] + [[t, b[k], a[k]] for k, t in CHANGED])
+    ok = [f["glue"] for f in gl if f["glue"].get("verdict") == "accepted"]
+    med = statistics.median
+    print(f"for each function: variables median {med(g['variables'] for g in ok):.0f}, at most {max(g['variables'] for g in ok)}; "
+          f"lines median {med(g['lines'] for g in ok):.0f}, at most {max(g['lines'] for g in ok)}; "
+          f"changed references median {med(g['references'] for g in ok):.0f}, at most {max(g['references'] for g in ok)}\n")
+    run = [f for f in fs if "bambu_run" in f]
+    if not any("glue_run" in f for f in run):
+        return
+
+    def why(f):
+        x = f["bambu_run"]
+        return "refused with the glue" if str(x.get("error", "")).startswith("Bambu: ") else cause(f, "bambu_run", whole(f))
+    before = {key(f): why(f) for f in run}
+    after = {key(f): EXAMINED_GLUE.get((f["program"], f["function"]), "") or why(glued(f)) for f in run}
+    cu = collections.Counter(cause(f, "ursa_run", whole(f)) for f in run)
+    cb, ca = collections.Counter(before.values()), collections.Counter(after.values())
+    fb.table([f"the same {len(run)} functions", "Ursa Major", "Bambu", "Bambu with glue"],
+             [[k, cu[k], cb[k], ca[k]] for k in CAUSES + ["refused with the glue"]])
+    fb.table(["before", "after", "functions"], [[x, y, n] for (x, y), n in collections.Counter(
+        (before[k], after[k]) for k in before if before[k] != after[k]).most_common()])
+    fb.table(["program", "function", "before", "after", "evidence"],
+             [[f["program"], f["function"], before[key(f)], after[key(f)],
+               str(f["glue_run"].get("bad") or f["glue_run"].get("error") or f["glue_run"].get("log", ""))[-200:].replace("\n", " ")]
+              for f in run if "glue_run" in f and after[key(f)] != "right"])
+    q = [f for f in run if "glue_run" in f and before[key(f)] == after[key(f)] == "right" and f["glue_run"].get("starts")
+         and f["glue_run"]["starts"] == f["bambu_run"].get("starts")]
+    if q:
+        print(f"cycles, with / without glue, both right: {len(q)} functions, geometric mean "
+              f"{statistics.geometric_mean(max(f['glue_run']['cycles'], 1) / max(f['bambu_run']['cycles'], 1) for f in q):.2f}")
 
 
 def cmd_report(args):
@@ -1513,8 +1575,6 @@ def cmd_report(args):
     both = [f for f in run if outcome(f["bambu_run"], whole(f)) == "right" == outcome(f["ursa_run"], whole(f))
             and not f["bambu_run"].get("null") and f["bambu_run"].get("cycles") and f["ursa_run"].get("starts")]
     if both:
-        import statistics
-
         def per(f, k):
             return f[k]["cycles"] / f[k]["starts"]
         for t, g in (("no upcalls", [f for f in both if not f["ursa_run"]["upcalls"]]),
@@ -1523,6 +1583,7 @@ def cmd_report(args):
                 q = [per(f, "ursa_run") / max(per(f, "bambu_run"), 1) for f in g]
                 print(f"cycles, Ursa Major / Bambu, {t}: {len(g)} functions, geometric mean {statistics.geometric_mean(q):.2f}, "
                       f"median {statistics.median(q):.2f}, Ursa Major fewer in {sum(x < 1 for x in q)}")
+    report_glue(fs, whole)
     return 0
 
 
