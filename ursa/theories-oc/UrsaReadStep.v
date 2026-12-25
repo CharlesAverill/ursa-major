@@ -18,7 +18,7 @@
     number.  [same_trace]: equal, up to that. *)
 
 Require Import Coqlib Maps AST Integers Floats Values Memory Globalenvs Events.
-Require Import Locations Conventions Mach.
+Require Import Builtins0 Builtins1 Builtins Locations Conventions Mach.
 Require Import UrsaCircuit UrsaFlat UrsaLayout UrsaDecode RTLtoKIRproof UrsaReadings UrsaReadInstr UrsaKAsm UrsaCloseCC.
 Require Import CA PregClass.
 Require Import Asm.
@@ -206,5 +206,171 @@ Proof.
   - eapply G; [exact (al_layout2 _ _ _ _ AL) | exact (al_2 _ _ _ _ AL) | exact D2 | exact S2 | eassumption | eassumption].
 Qed.
 
+Lemma normalize_same v1 v2 ty: same v1 v2 -> same (Val.normalize v1 ty) (Val.normalize v2 ty).
+Proof. intros V. destruct v1; try exact (same_undef_l _ _); destruct v2, ty; try exact (same_undef_l _ _); try exact (same_undef_r _ _); try exact V. Qed.
+
+Lemma mull'_same a1 a2 b1 b2: same a1 a2 -> same b1 b2 -> same (Val.mull' a1 b1) (Val.mull' a2 b2).
+Proof. revert a1 a2 b1 b2. same2. Qed.
+
+Local Ltac num :=
+  first [apply mull'_same; assumption |
+  repeat match goal with
+  | |- same (match ?v with _ => _ end) _ => destruct v; try exact (same_undef_l _ _)
+  | |- same _ (match ?v with _ => _ end) => destruct v; try exact (same_undef_r _ _)
+  end; same_inj; apply same_refl].
+
+(** The built-in functions that CompCert defines. *)
+Lemma known_same bf args1 args2 r1 r2: list_forall2 same args1 args2 ->
+  bs_sem _ (builtin_function_sem bf) args1 = Some r1 -> bs_sem _ (builtin_function_sem bf) args2 = Some r2 -> same r1 r2.
+Proof.
+  intros AS E1 E2. destruct bf as [b|b]; destruct b;
+    cbv beta iota delta [builtin_function_sem standard_builtin_sem platform_builtin_sem bs_sem mkbuiltin_n1t mkbuiltin_n2t mkbuiltin_n1p mkbuiltin_v1t mkbuiltin_v1p mkbuiltin_v2t mkbuiltin_v2p proj_num] in E1, E2;
+    try discriminate E1;
+    repeat match goal with
+    | H: list_forall2 _ (_ :: _) _ |- _ => inv H
+    | H: list_forall2 _ nil _ |- _ => inv H
+    | H: match ?l with nil => _ | _ :: _ => _ end = Some _ |- _ => destruct l; try discriminate
+    end;
+    try (injection E1 as <-; injection E2 as <-; solve [auto with same | num]);
+    try (match type of E1 with ?f ?v ?w = _ => destruct v; try discriminate; destruct w; try discriminate end;
+         match type of E2 with ?f ?v ?w = _ => destruct v; try discriminate; destruct w; try discriminate end; same_inj; rewrite E1 in E2; injection E2 as <-; apply same_refl);
+    try (match type of E1 with match ?v with _ => _ end = _ => destruct v; try discriminate end; match type of E2 with match ?v with _ => _ end = _ => destruct v; try discriminate end;
+         same_inj; rewrite E1 in E2; injection E2 as <-; apply same_refl).
+  - (* select *) destruct v0; try discriminate. destruct args1 as [|v1 [|w1 [|]]]; try discriminate.
+    repeat match goal with H: list_forall2 _ (_ :: _) _ |- _ => inv H | H: list_forall2 _ nil _ |- _ => inv H end.
+    match goal with X: same (Vint _) ?v |- _ => destruct v; try discriminate end. same_inj. cbv beta iota in E1, E2. injection E1 as <-. injection E2 as <-. apply normalize_same. destruct (Int.eq _ _); assumption.
+Qed.
+
+Lemma respects_known name sg bf: lookup_builtin_function name sg = Some bf -> respects (EF_builtin name sg) /\ respects (EF_runtime name sg).
+Proof.
+  intros L. assert (X: forall ef, external_call ef = builtin_or_external_sem name sg -> respects ef).
+  { intros ef EF args1 m1 t1 r1 m1' args2 m2 t2 r2 m2' pm AS AL C1 C2 _. rewrite EF in *. unfold builtin_or_external_sem in *. rewrite L in *.
+    pose proof C1 as C. inv C1. inv C2. split; [do 3 eexists; split; [exact C | constructor]|]. intros _. split; [eapply known_same; eauto | eauto]. }
+  split; apply X; reflexivity.
+Qed.
+
 End EVENTS.
+
+(** ** The code *)
+
+Section CODE.
+
+Variable ge: Asm.genv.
+
+(** The place [(b, o)] is an instruction, or an external function. *)
+Definition code_at (b: block) (o: Z) : Prop :=
+  (exists f, Genv.find_funct_ptr ge b = Some (Internal f) /\ find_instr o (fn_code f) <> None) \/
+  (exists ef, Genv.find_funct_ptr ge b = Some (External ef) /\ o = 0).
+
+Definition code_apart : Prop :=
+  forall b1 o1 b2 o2 z, code_at b1 (Ptrofs.unsigned o1) -> code_at b2 (Ptrofs.unsigned o2) -> penc base b1 o1 z -> penc base b2 o2 z ->
+    z <> 0 /\ b1 = b2 /\ o1 = o2.
+
+(** The external functions that the program calls. *)
+Inductive used : external_function -> Prop :=
+  | used_builtin b f o ef args res: Genv.find_funct_ptr ge b = Some (Internal f) -> find_instr o (fn_code f) = Some (Pbuiltin ef args res) -> used ef
+  | used_external b ef: Genv.find_funct_ptr ge b = Some (External ef) -> used ef.
+
+Hypothesis APART: code_apart.
+Hypothesis RESP: forall ef, used ef -> respects ge ef.
+Variable nb: sup.
+
+Lemma step_code rs m t s: step nb ge (State rs m true) t s -> exists b o, rs PC = Vptr b o /\ code_at b (Ptrofs.unsigned o).
+Proof.
+  intros ST. inv ST; match goal with P: rs PC = Vptr ?b ?o |- _ => exists b, o; split; [exact P|] end;
+    first [left; eexists; split; [eassumption | congruence] | right; eexists; split; [eassumption | reflexivity]].
+Qed.
+
+Lemma external_code rs m q l: at_external ge (State rs m l) q -> l = true /\ exists b o, rs PC = Vptr b o /\ code_at b (Ptrofs.unsigned o).
+Proof.
+  intros AT. inv AT. split; [reflexivity|].
+  match goal with H: Genv.find_funct _ ?v = _ |- _ => destruct v as [| | | | |b o] eqn:E; try discriminate; cbn in H; destruct (Ptrofs.eq_dec o Ptrofs.zero); [subst o|discriminate] end.
+  exists b, Ptrofs.zero. split; [reflexivity|]. right. eauto.
+Qed.
+
+Lemma same_pc b1 o1 b2 o2: code_at b1 (Ptrofs.unsigned o1) -> code_at b2 (Ptrofs.unsigned o2) -> same (Vptr b1 o1) (Vptr b2 o2) -> Vptr b1 o1 = Vptr b2 o2.
+Proof. intros C1 C2 (z & E1 & E2). destruct (APART _ _ _ _ _ C1 C2 E1 E2) as (_ & -> & ->). reflexivity. Qed.
+
+(** *** Arguments *)
+
+Section ARGS.
+
+Variables rs1 rs2: regset.
+Variables m1 m2: mem.
+Variable pm: Z -> Z.
+Hypothesis R: regs_same rs1 rs2.
+Hypothesis A: alike pm m1 m2.
+
+Lemma builtin_arg_same (p: preg) a v1: eval_builtin_arg ge rs1 (rs1 p) m1 a v1 -> forall v2, eval_builtin_arg ge rs2 (rs2 p) m2 a v2 -> same v1 v2.
+Proof.
+  induction 1; intros w2 E; inv E; try apply same_refl.
+  - apply R.
+  - eapply same_load; [exact A | apply same_offset_ptr; apply (R p) | eassumption | eassumption].
+  - apply same_offset_ptr. apply (R p).
+  - eapply same_load; [exact A | apply same_refl | eassumption | eassumption].
+  - apply same_longofwords; auto.
+  - change Archi.ptr64 with true. apply same_addl; auto.
+Qed.
+
+Lemma builtin_args_same p al vl1: eval_builtin_args ge rs1 (rs1 p) m1 al vl1 -> forall vl2, eval_builtin_args ge rs2 (rs2 p) m2 al vl2 -> list_forall2 same vl1 vl2.
+Proof. induction 1; intros vl2 E; inv E; constructor; eauto using builtin_arg_same. Qed.
+
+Lemma extcall_arg_same l v1 v2: extcall_arg rs1 m1 l v1 -> extcall_arg rs2 m2 l v2 -> same v1 v2.
+Proof.
+  intros E1 E2. inv E1; inv E2; [apply R|]. eapply same_load; [exact A | apply same_offset_ptr; apply R | eassumption | eassumption].
+Qed.
+
+Lemma extcall_args_same sg vl1 vl2: extcall_arguments rs1 m1 sg vl1 -> extcall_arguments rs2 m2 sg vl2 -> list_forall2 same vl1 vl2.
+Proof.
+  unfold extcall_arguments. generalize (loc_arguments sg). intros l E1. revert vl2. induction E1 as [|p l v1 vl1 P _ IH]; intros vl2 E2; inv E2; constructor; [|auto].
+  match goal with X: extcall_arg_pair rs2 m2 _ _ |- _ => inv P; inv X end; [eauto using extcall_arg_same | apply same_longofwords; eauto using extcall_arg_same].
+Qed.
+
+Lemma locset_same l: same (make_locset_rs rs1 m1 (rs1 preg_sp) l) (make_locset_rs rs2 m2 (rs2 preg_sp) l).
+Proof.
+  destruct l as [r|[] ofs ty]; cbn; try apply same_refl; [apply R|]. unfold load_stack.
+  destruct (Mem.loadv _ m1 _) eqn:L1; [|exact (same_undef_l _ _)]. destruct (Mem.loadv _ m2 _) eqn:L2; [|exact (same_undef_r _ _)].
+  eapply same_load; [exact A | apply same_offset_ptr; apply R | exact L1 | exact L2].
+Qed.
+
+Lemma asm_args_same sg: list_forall2 same (asm_args sg rs1 m1) (asm_args sg rs2 m2).
+Proof.
+  unfold asm_args. induction (loc_arguments sg) as [|p l IH]; cbn [map]; constructor; [|exact IH].
+  destruct p; cbn; [apply locset_same | apply same_longofwords; apply locset_same].
+Qed.
+
+End ARGS.
+
+(** ** A step *)
+
+Theorem step_same pm rs1 m1 t1 rs1' m1' l1 rs2 m2 t2 rs2' m2' l2:
+  regs_same rs1 rs2 -> alike pm m1 m2 -> layout base m2' ->
+  step nb ge (State rs1 m1 true) t1 (State rs1' m1' l1) -> step nb ge (State rs2 m2 true) t2 (State rs2' m2' l2) ->
+  (exists t rs m l, step nb ge (State rs1 m1 true) t (State rs m l) /\ same_trace ge t t2) /\
+  (same_trace ge t1 t2 -> regs_same rs1' rs2' /\ exists pm', alike pm' m1' m2').
+Proof.
+  intros R A LA S1 S2. destruct (step_code _ _ _ _ S1) as (b1 & o1 & P1 & C1). destruct (step_code _ _ _ _ S2) as (b2 & o2 & P2 & C2).
+  assert (E: rs1 PC = rs2 PC) by (rewrite P1, P2; apply same_pc; auto; rewrite <- P1, <- P2; apply R).
+  pose proof S1 as S0. inv S1; inv S2;
+    match goal with X: rs1 PC = _, Y: rs2 PC = _ |- _ => pose proof (eq_trans (eq_trans (eq_sym X) E) Y) as EQ; injection EQ; intros; subst end;
+    repeat match goal with F: Genv.find_funct_ptr ge ?b = _, G: Genv.find_funct_ptr ge ?b = _ |- _ => rewrite F in G; inv G end;
+    try discriminate;
+    repeat match goal with F: find_instr ?o ?c = _, G: find_instr ?o ?c = _ |- _ => rewrite F in G; inv G end;
+    try discriminate; try match goal with X: exec_instr _ _ _ (Pbuiltin _ _ _) _ _ = _ |- _ => discriminate X end.
+  - split; [do 4 eexists; split; [exact S0 | apply same_trace_refl]|]. intros _.
+    match goal with X: exec_instr _ _ _ _ rs1 _ = _, Y: exec_instr _ _ _ _ rs2 _ = _ |- _ =>
+      destruct (exec_same base nb ge _ _ _ _ _ _ _ (fun p => same_sym _ _ _ (R p)) (alike_sym _ _ _ A) (eq_sym E) _ _ _ _ _ _ Y X LA) as (R' & pm' & A') end.
+    split; [intros p; apply same_sym; apply R' | exists pm'; apply alike_sym; exact A'].
+  - match goal with X: external_call ?ef _ ?a1 m1 _ _ _, Y: external_call ?ef _ ?a2 m2 _ _ _ |- _ =>
+      assert (AS: list_forall2 same a1 a2) by (eapply builtin_args_same; eassumption);
+      destruct (RESP ef ltac:(eapply used_builtin; eassumption) _ _ _ _ _ _ _ _ _ _ _ AS A X Y LA) as [(t & r & m & CX & ST) RES] end.
+    split; [do 4 eexists; split; [eapply exec_step_builtin; eauto | exact ST]|]. intros TT. destruct (RES TT) as (V & X). split; [auto 10 with same | exact X].
+  - match goal with X: external_call ?ef _ ?a1 m1 _ _ _, Y: external_call ?ef _ ?a2 m2 _ _ _ |- _ =>
+      assert (AS: list_forall2 same a1 a2) by (eapply extcall_args_same; eassumption);
+      destruct (RESP ef ltac:(eapply used_external; eassumption) _ _ _ _ _ _ _ _ _ _ _ AS A X Y LA) as [(t & r & m & CX & ST) RES] end.
+    split; [do 4 eexists; split; [eapply exec_step_external; eauto | exact ST]|]. intros TT. destruct (RES TT) as (V & X). split; [|exact X].
+    apply rs_set; [auto 10 with same | apply R].
+Qed.
+
+End CODE.
 End STEP.
