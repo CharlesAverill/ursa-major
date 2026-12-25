@@ -591,7 +591,7 @@ nothing that matters:
   glitches within a clock cycle, and faults.
 - **Below the netlist**: the Verilog printer, synthesis, and place and route
   are trusted, as they are for correctness. The board's wrapper is proved as
-  a state machine (`UrsaAdapterFsm.v`, `UrsaOneAnswer.v`); its Verilog text is printed by hand.
+  a state machine (`UrsaAdapterFsm.v`, `UrsaOneAnswer.v`), and its netlist is that machine (`UrsaWrapperNet.v`).
 - **Values.** It is no statement that the result, or the data of loads and
   stores, does not reveal the secret.
 - **The public inputs.** The time may depend on them in any way.

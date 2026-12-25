@@ -293,7 +293,7 @@ let kd_stores d =
 let wrapper d ~reread ~single name reqs : (unit, char list, unit, unit, int, K.z) Cuttlebone.Extr.koika_package_t =
   let codes = List.map (fun c -> kz_of_z (Z.of_int c)) reqs and stores = kd_stores d in
   let waits = d.fast || reqs <> [] || stores <> [] in
-  let hold = kz_of_z (Z.of_int (if waits then Boardfp.hold else 0)) and single = single && reqs <> [] in
+  let hold = kz_of_z (Z.of_int (if waits then Board.hold else 0)) and single = single && reqs <> [] in
   if not (K.wrap_ok codes stores hold reread waits single) then fail "%s: no wrapper for this unit (UrsaWrapper.wrap_ok)" d.name;
   match K.kpackage (coq_string name) (K.wrap codes stores hold reread waits single) with
   | Some kp -> Obj.magic kp
@@ -856,7 +856,7 @@ let () =
     [ "-o", Arg.Set_string outdir, "DIR output directory";
       "-no-verilog", Arg.Clear verilog, " do not generate Verilog";
       "-constant-time", Arg.String (fun s -> ct := s :: !ct), "FUNC[:public=x,y,...][:mem=x+k,...][:result=g,...][:release=g,...][:keep][:with-calls] check that the cycles and the addresses of a unit, and what it gives to the CPU, depend on these parameters only (docs/constant-time.md)";
-      "-no-reread", Arg.Clear reread, " the board wrapper goes on under the same read of the CPU after a store of a unit: fewer reads, not covered by ursa_board (board.ml; also URSA_REREAD=0)" ]
+      "-no-reread", Arg.Clear reread, " the board wrapper goes on under the same read of the CPU after a store of a unit: fewer reads, not covered by ursa_board (UrsaWrapper; also URSA_REREAD=0)" ]
     (fun s -> input := s) "ursa-hwgen prog.kir -o DIR";
   if !input = "" || !outdir = "" then fail "usage: ursa-hwgen prog.kir -o DIR";
   let text = In_channel.with_open_text !input In_channel.input_all in

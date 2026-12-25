@@ -14,9 +14,6 @@
 
 type req = { code: int }
 
-(* The longest that a read of the status waits, in clock cycles. *)
-let hold = 4096
-
 (* [stores]: node, size, register, next node; [core]: Board.core's text *)
 let top ~reread ~name ~pcw ~srcs ~(stores: (int * int * int * int) list) ~(reqs: int list) ~core:text : string =
   let core = name ^ "_core" in
@@ -46,7 +43,7 @@ let top ~reread ~name ~pcw ~srcs ~(stores: (int * int * int * int) list) ~(reqs:
   p "\twire wr = s_awvalid && s_wvalid && !s_bvalid && fsm == IDLE;\n\tassign s_awready = wr;\n\tassign s_wready = wr;\n\tassign s_bresp = 2'b00;\n";
   p "\treg reading, waiting;\n\treg[15:0] ridx, held;\n\tassign s_arready = !s_rvalid && !reading && !waiting;\n\treg fault;   // the memory has answered with an error\n\tassign s_rresp = {fault, 1'b0};\n\twire[63:0] rdata;\n";
   p "\talways @(posedge CLK)\n\t\tif (!RST_N) begin\n\t\t\ts_bvalid <= 1'b0;\n\t\t\ts_rvalid <= 1'b0;\n\t\t\treading <= 1'b0;\n\t\t\twaiting <= 1'b0;\n\t\t\tridx <= 16'd0;\n\t\t\theld <= 16'd0;\n\t\tend else begin\n";
-  p "\t\t\tif (wr) s_bvalid <= 1'b1; else if (s_bready) s_bvalid <= 1'b0;\n\t\t\tif (s_arvalid && s_arready) begin\n\t\t\t\tridx <= s_araddr[18:3];\n\t\t\t\twaiting <= 1'b1;\n\t\t\t\theld <= 16'd%d;\n\t\t\tend else if (latch) waiting <= 1'b0;\n\t\t\telse if (held != 16'd0) held <= held - 16'd1;\n\t\t\treading <= latch;\n\t\t\tif (reading) begin\n\t\t\t\ts_rvalid <= 1'b1;\n\t\t\t\ts_rdata <= rdata;\n\t\t\tend else if (s_rready) s_rvalid <= 1'b0;\n\t\tend\n\n" hold;
+  p "\t\t\tif (wr) s_bvalid <= 1'b1; else if (s_bready) s_bvalid <= 1'b0;\n\t\t\tif (s_arvalid && s_arready) begin\n\t\t\t\tridx <= s_araddr[18:3];\n\t\t\t\twaiting <= 1'b1;\n\t\t\t\theld <= 16'd%d;\n\t\t\tend else if (latch) waiting <= 1'b0;\n\t\t\telse if (held != 16'd0) held <= held - 16'd1;\n\t\t\treading <= latch;\n\t\t\tif (reading) begin\n\t\t\t\ts_rvalid <= 1'b1;\n\t\t\t\ts_rdata <= rdata;\n\t\t\tend else if (s_rready) s_rvalid <= 1'b0;\n\t\tend\n\n" Board.hold;
   p "\t// the words of the bus (UrsaBusNet.w_tick, w_write, w_idle): the CPU's\n\t// writes, and the adapter's when it resumes the unit after a store\n";
   p "\twire we = wr || fsm == NEXT || fsm == RESUME;\n";
   p "\twire[30:0] widx = fsm == NEXT ? 31'd2 : wr ? {15'b0, s_awaddr[18:3]} : 31'd0;   // RESUME: cmd\n";

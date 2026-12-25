@@ -22,7 +22,7 @@
     [R_fault]: the memory has answered with an error.  The theorems are
     about a memory without errors, and [waits = true].
 
-    Floating point is not here: board.ml has a wrapper for that. *)
+    Floating point is not here: boardfp.ml has a wrapper for that. *)
 
 Require Import Coqlib AST Memdata.
 Require Import KIR KIRwf.

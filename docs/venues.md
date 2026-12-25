@@ -255,7 +255,7 @@ compiler makes both sides of the seam from one source, and one theorem covers th
   change their meaning next to software use what it documents that it doesn't support.
 - *What of the seam is proved*: the protocol, the arguments, calls that come back, loads and stores through
   the wrapper's state machine, and the code on both sides. *What is trusted*: coherence with the CPU's caches,
-  address translation, memory order and barriers, the bus, and the text of the wrapper's Verilog.
+  address translation, memory order and barriers, the bus, and the connections in the wrapper's Verilog.
 - *Others prove one side, or a machine for all programs.* Vericert proves the circuit,
   without a CPU. Lightbulb, CakeML on Silver and Silver Oak prove software next to hardware
   that somebody wrote. Here the hardware is made from the program. They have a

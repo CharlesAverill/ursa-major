@@ -1,4 +1,4 @@
-// The floating-point unit of the board wrapper (ursa/hwgen/board.ml), for
+// The floating-point unit of the board wrapper (ursa/hwgen/boardfp.ml), for
 // simulation: the host's arithmetic, after a few cycles.  A board needs a
 // module with this interface built from its vendor's operators or
 // HardFloat: [start] for one cycle with the operands, then [done] for one

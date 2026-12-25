@@ -20,6 +20,9 @@
 
 let fail fmt = Printf.ksprintf (fun s -> prerr_endline ("ursa-hwgen: board: " ^ s); exit 1) fmt
 
+(* The longest that a read of the status waits, in clock cycles. *)
+let hold = 4096
+
 let re_ext = Str.regexp "^\text_\\([0-9]+\\) [A-Za-z0-9_]+(\\.CLK(CLK), \\.RST_N(RST_N), \\.arg(\\(.*\\)), \\.out(\\([A-Za-z0-9_]+\\)));$"
 
 (* The text of a circuit between its header and its [endmodule].  [ext code
