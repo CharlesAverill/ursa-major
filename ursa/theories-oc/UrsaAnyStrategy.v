@@ -374,4 +374,130 @@ Proof.
     + exists pm0. rewrite C1, C2. split; [|exact AL]. change (wcycle kd i (with_mem kd w pm)) with (UrsaBoard.wcycle hold kd i (with_mem kd w pm)). rewrite PM. exact NR.
 Qed.
 
+(** The bits don't stop the board: each of its steps has some. *)
+Lemma step_has_bits a a2 n b1 b2 r l t b2': facts a n -> brel n b1 -> sync b1 b2 r \/ over b2 ->
+  bstep a2 l b2 t b2' -> bplaced b2 b2' -> exists b r', xstep a2 l b2 r t b r' /\ bplaced b2 b /\ b_cpu b = b_cpu b2'.
+Proof.
+  intros FA BR SO ST PL.
+  (* the CPU by itself *)
+  assert (CPU: forall s t0 s' W pm pm' o, b2 = mkb s W pm o -> b2' = mkb s' W pm' o -> move s t0 s' ->
+            exists b r', xstep a2 Cpu b2 r t0 b r' /\ bplaced b2 b /\ b_cpu b = b_cpu b2').
+  { intros s t0 s' W pm pm' o -> -> M. destruct SO as [S|(O & _)]; [|exfalso; exact (O _ _ M)].
+    pose proof S as [[SD SP SO SN S1 S2 (pm0 & NR & AL)] SL]. cbn [UrsaBoard.b_cpu UrsaBoard.b_dev UrsaBoard.b_pm UrsaBoard.b_own] in *.
+    destruct (sync_move _ _ _ _ _ _ _ FA BR S M) as (t1 & s1 & M1). pose proof (move_own _ _ _ _ BR M1) as OW. rewrite OW in SO. subst o. change (pm = pm0) in NR. rewrite <- NR in AL. clear NR pm0.
+    destruct (bits_after base asm lib se APART RESP RLIB r pm s t0 s' S2 (al_2 _ _ _ _ AL) (al_layout2 _ _ _ _ AL) (alike_layout _ _ _ _ AL (move_shrinks asm lib se _ _ _ M) PL) M) as (r' & pm2 & BY & SH & IM & AG).
+    exists (mkb s' W pm2 None), r'. split; [apply x_cpu; assumption|]. split; [exact PL | reflexivity]. }
+  destruct ST as [s t0 s' W pm pm' o STP IM BY|s q t0 rr s' W pm pm' o AT N E AF IM BY|s W pm o u kd w i IU WU CA NRD AR|s rs m m' s' W pm o u kd w i kk bb j bts ASK IU WU CA RD PLT SE AF
+                 |s rs m s' W pm o u kd w i kk bb j v AT FS PC ARG IU WU WI1 WI2 IW IX IA IDL ENC AF].
+  - eapply CPU; try reflexivity. apply move_prog. exact STP.
+  - eapply CPU; try reflexivity. eapply move_lib; eassumption.
+  - eexists _, r. split; [apply x_cycle; eapply b_cycle; eassumption | split; [exact PL | reflexivity]].
+  - eexists _, _. split; [eapply x_answer; eassumption | split; [exact PL | reflexivity]].
+  - set (i' := mkinputs (i_arready i) (i_rgo i) (i_awready i) (i_wready i) (i_bgo i) (i_wr i) (i_widx i) (r (data_reg kk)) (i_ar i) (i_aridx i)).
+    eexists _, _. split; [eapply x_write with (i := i') (z := 0); try eassumption; reflexivity | split; [exact PL | reflexivity]].
+Qed.
+
+(** ** Runs *)
+
+Variable src: Closed.semantics.
+Variable pi0: bstrategy asm.
+Notation B0 := (board base designs asm lib p1 hold pi0).
+(** [UrsaBoard.ursa_board_backed]. *)
+Hypothesis GOOD: forall h0 t h, Closed.initial_state B0 h0 -> star (Closed.step B0) (Closed.globalenv B0) h0 t h ->
+  faithful_board src base designs asm lib p1 hold pi0 t h /\ backed base designs asm lib p1 pi0 h.
+
+(** The run of [pi0] next to a run of [pi]. *)
+Definition next_to (h0: bhist asm) (t: trace) (x: bhist asm * bits) : Prop :=
+  exists t1 h1, star (Closed.step B0) tt h0 t1 h1 /\ same_trace t1 t /\
+    (sync (bnow asm h1) (bnow asm (fst x)) (snd x) \/ over (bnow asm (fst x))).
+
+Lemma next_step pi h0 t x t2 x': Closed.initial_state B0 h0 -> next_to h0 t x -> Closed.step (bits_board pi) tt x t2 x' -> next_to h0 (t ** t2) x'.
+Proof.
+  intros I0 (t1 & h1 & R & T & S) (l & b & X & PL & E). destruct (GOOD _ _ _ I0 R) as (_ & _ & n & FA & BR). destruct S as [S|O].
+  - destruct (sync_step _ _ _ _ _ _ _ _ _ _ FA BR S X PL) as (t3 & b1 & ST & PL1 & T3 & S0).
+    assert (R': star (Closed.step B0) tt h0 (t1 ** t3) (BThen asm h1 l t3 b1)) by (eapply star_right; [exact R | constructor; [exact ST | exact PL1] | reflexivity]).
+    exists (t1 ** t3), (BThen asm h1 l t3 b1). split; [exact R'|]. split; [exact (same_trace_app base se _ _ _ _ T T3)|].
+    destruct (GOOD _ _ _ I0 R') as (_ & _ & n' & FA' & BR'). rewrite E. cbn [bnow] in *. exact (sync_or_over _ _ _ _ _ FA' BR' S0).
+  - assert (Z: t2 = E0 /\ b_cpu b = b_cpu (bnow asm (fst x))).
+    { destruct O as (O1 & O2 & _). inversion X as [s t' s' W pm pm' o rx rx' M2 SH2 IM2 BY2 AG EL E1 EE|b0 u b' rx B2|s rs m m' s' W pm o u kd w i kk bb j bts rx ASK2 IU WU CA RD PLT SE2 AF2 EL E1 EE|s rs m s' W pm o u kd w i kk bb j v rx z AT2 FS2 PC2 ARG2 IU WU WI1 WI2 IW IX IA IDL WD AF2 EL E1 EE].
+      - exfalso. rewrite <- E1 in O1. exact (O1 _ _ M2).
+      - subst. split; [reflexivity|]. inv B2; try reflexivity; exfalso; match goal with E: read_label _ _ _ = Clock _ |- _ => unfold read_label in E; destruct (_ && _) in E; discriminate E end.
+      - exfalso. rewrite <- E1 in O2. exact (O2 _ (proj1 ASK2)).
+      - exfalso. rewrite <- E1 in O2. exact (O2 _ AT2). }
+    destruct Z as (-> & EC). rewrite E0_right. exists t1, h1. split; [exact R|]. split; [exact T|]. right. rewrite E. cbn [bnow].
+    unfold over, bfinal. rewrite EC. exact O.
+Qed.
+
+Lemma next_run pi h0 x t x': Closed.initial_state B0 h0 -> star (Closed.step (bits_board pi)) tt x t x' -> forall t0, next_to h0 t0 x -> next_to h0 (t0 ** t) x'.
+Proof.
+  intros I0. induction 1 as [x|x1 t1 x2 t2 x3 t ST _ IH E]; intros t0 N; [rewrite E0_right; exact N|]. subst t. rewrite <- Eapp_assoc. apply IH. eapply next_step; eauto.
+Qed.
+
+Lemma next_start pi x: Closed.initial_state (bits_board pi) x -> exists h0, Closed.initial_state B0 h0 /\ next_to h0 E0 x.
+Proof.
+  intros (b & E & I & SH). exists (BStart asm b). assert (I0: Closed.initial_state B0 (BStart asm b)) by (exists b; auto). split; [exact I0|].
+  exists E0, (BStart asm b). split; [apply star_refl|]. split; [apply same_trace_refl|]. left. rewrite E. cbn [bnow].
+  destruct I as (_ & LAY & _ & IM & _ & OW). split; [|reflexivity]. constructor; auto. exists (b_pm b). rewrite OW. split; [reflexivity|].
+  constructor; [exact (shaped_refl base _) | exact LAY | exact IM | exact IM].
+Qed.
+
+(** What one can say of a run on the board with bits, after the events [t],
+    at [x]. *)
+Record as_source (pi: bstrategy asm) (t: trace) (x: bhist asm * bits) : Prop := {
+  (** the events so far are the source's *)
+  as_events: exists beh t1, program_behaves src beh /\ behavior_prefix t1 beh /\ same_trace t1 t;
+  (** if the program has ended, the source ends so *)
+  as_end: forall i, bfinal asm p1 (bnow asm (fst x)) i -> exists t1, program_behaves src (Terminates t1 i) /\ same_trace t1 t;
+  (** and each step that the board has under this strategy, it has here *)
+  as_steps: forall l t' b, bstep (pi (fst x)) l (bnow asm (fst x)) t' b -> bplaced (bnow asm (fst x)) b ->
+    exists b' x', Closed.step (bits_board pi) tt x t' x' /\ bnow asm (fst x') = b' /\ b_cpu b' = b_cpu b
+}.
+
+Theorem every_strategy pi x0 t x: Closed.initial_state (bits_board pi) x0 -> star (Closed.step (bits_board pi)) tt x0 t x -> as_source pi t x.
+Proof.
+  intros I ST. destruct (next_start _ _ I) as (h0 & I0 & N0). destruct (next_run _ _ _ _ _ I0 ST _ N0) as (t1 & h1 & R & T & S). change (E0 ** t) with t in T.
+  destruct (GOOD _ _ _ I0 R) as (FB & _ & n & FA & BR). constructor.
+  - destruct (fb_events _ _ _ _ _ _ _ _ _ _ FB) as (beh & A & B). eauto.
+  - intros i F. destruct S as [S|(_ & _ & O)]; [|destruct (O _ F)]. exists t1. split; [|exact T]. apply (fb_end _ _ _ _ _ _ _ _ _ _ FB).
+    destruct (final_facts _ _ F) as (L2 & _ & RS2). destruct (goes_code _ _ _ FA BR) as [(i1 & F1)|(L1 & _)]; [|destruct S; congruence].
+    destruct (final_facts _ _ F1) as (_ & _ & RS1). pose proof (shows_same base _ _ _ (sy_1 _ _ _ (proj1 S)) (sy_2 _ _ _ (proj1 S)) preg_int_res) as X.
+    rewrite RS1, RS2 in X. same_inj. exact F1.
+  - intros l t' b B PL. destruct (step_has_bits _ _ _ _ _ (snd x) _ _ _ FA BR S B PL) as (b' & r' & X & PL' & EC).
+    exists b', (BThen asm (fst x) l t' b', r'). split; [exists l, b'; auto | auto].
+Qed.
+
 End ANY.
+
+(** ** The theorem *)
+
+Theorem ursa_any_strategy opts p asm designs:
+  proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
+  (* ursa-hwgen checks these; units with floating point are left out *)
+  (forall kd f, In (kd, f) designs -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
+  exists p1,
+    SimplExpr.transl_program p = OK p1 /\
+    forall base lib hold, let src := source_c lib p in let se := Genv.symboltbl (erased p1) in let ge := Genv.globalenv se asm in
+      (forall beh, program_behaves src beh -> not_wrong beh) ->
+      (* instructions and functions have different addresses, and not 0 *)
+      code_apart base ge ->
+      (* what is not in the program goes by the bits: the built-in functions
+         that it uses, and the library *)
+      (forall ef, used ge ef -> respects base se ef) ->
+      (forall id n sg, lib id = Some (n, sg) -> respects base se (EF_runtime n sg)) ->
+      forall pi: bstrategy asm, let B := bits_board base designs asm lib p1 hold pi in
+        forall x0 t x, Closed.initial_state B x0 -> star (Closed.step B) (Closed.globalenv B) x0 t x ->
+          as_source base designs asm lib p1 hold src pi t x.
+Proof.
+  intros PV T OKS. destruct (ursa_board_backed opts p asm designs PV T OKS) as (p1 & P1 & X). exists p1. split; [exact P1|].
+  intros base lib hold src se ge SAFE APART RESP RLIB pi B x0 t x I ST.
+  destruct (X base lib hold SAFE) as (pi0 & Y). cbv zeta in Y.
+  destruct (classic (exists h0, Closed.initial_state (board base designs asm lib p1 hold pi0) h0)) as [(h0 & I0)|N].
+  - assert (RW: designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2) by (exact (proj1 (proj2 (Y h0 E0 h0 I0 (star_refl _ _ _))))).
+    exact (every_strategy base designs asm lib p1 hold RW APART RESP RLIB src pi0 Y pi x0 t x I ST).
+  - exfalso. apply N. destruct I as (b & _ & I & _). exists (BStart asm b), b. auto.
+Qed.
+
+(** If no event shows an address as that of a global, the events are the
+    same. *)
+Corollary same_events base se t1 t: Forall no_addr t1 -> Forall no_addr t -> same_trace base se t1 t -> t1 = t.
+Proof. apply same_trace_eq. Qed.
