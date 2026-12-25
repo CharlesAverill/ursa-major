@@ -555,3 +555,240 @@ This is an estimate from reading; nothing was rewritten.
 * "Meaning changed" is a static analysis of the LLVM code, checked by the runs of 9.3 only.
 * It compares simulations. No board, no synthesis.
 * The programs' inputs are few. "Right" means right on up to 21 calls.
+
+## 10. How much of the work moves, and does it pay? (2026-12-24)
+
+"Accepted" (section 9) is not "moved into hardware": a compiler whose circuits
+ask the CPU for everything would be accepted as often. This section measures how
+much of a function's work its unit does, whether any unchanged function would
+beat the CPU, and what it takes to get one there. `ursa/perf/share.py` measures;
+results in `ursa/perf/results/share-2026-12-24.json`.
+
+### 10.1 Protocol (written before the measurement)
+
+**Work** is counted in executed CPU instructions, by a plugin for QEMU's user
+emulation, on x86-64. The same run gives the same count.
+
+* *W* = the instructions of all calls of the function in the software build
+  (`ccomp -fno-hardware`), with everything that it calls, libc too.
+* *C* = the part of it that the CPU still does in the build with the unit: the
+  instructions of the functions that the unit calls, with everything that they
+  call, plus what each upcall is for: 1 instruction for a load, a store, an
+  address, an operation or the call itself, 2 for a comparison with its branch,
+  and 2 for every 8 bytes of a copied structure.
+* The **share in hardware** is 1 − *C*/*W*, and 0 if that is negative. (It can
+  be: a function that software inlines has a call and a frame when a unit calls
+  it.) One number for a function: the sum over all its calls in the program's run.
+  If a callee calls the function again, that call's unit counts as hardware too.
+* **Overhead** is counted apart, and not in the share: the instructions of the
+  stub (saving registers, the arguments, asking for the status, choosing the
+  service), and the accesses to the unit over the bus. The simulator's own
+  instructions are in neither. What the stub does for an upcall is in *C* and also in
+  the overhead: the two can't be told apart there.
+* **Relief**: the instructions that the CPU executes for the call in the build
+  with the unit (stub and callees), against *W*. Below 1, the CPU has less to do.
+  A function can have a share of 90% and a relief above 1.
+
+**Settings.** `default`; `fast` (`-fhw-fast`); `inline` (`-fhw-fast -fhw-inline
+-fhw-inline-loops`); and `tuned` for 10.4: `inline` with `-fhw-load-ports=1
+-fhw-sched -fhw-simp -fhw-cut-loops -fhw-chain=12`, the options of
+`performance.md` that gave the fastest unit. The theorems cover all of them.
+
+**Functions.** The 209 of section 8, and all others outside of OpenSSL that their
+program calls. One function at a time is hardware. The program's output has
+to be right.
+
+**The baseline.** A "compiler" that upcalls everything accepts every function
+too. It is made with the same compiler: the unit of `f` only calls the software
+`f`, and returns what it returns. It runs through the same measurement, on the 209.
+
+**Does it pay?** The estimate of `performance.md` for a Cortex-A53 at 1.33 GHz
+next to the unit:
+
+* *software*: the instructions of `gcc -O3` for AArch64, counted in QEMU, at
+  two per cycle, the most that an A53 can issue. That is the best case for software;
+  one per cycle is given too.
+* *unit*: (cycles + (loads + stores) × (L + 6)) / clock + 150 ns × (bus accesses +
+  stores) + the CPU's instructions, at two per cycle. L is the memory's latency,
+  2, 10 or 20 cycles.
+* First every function with a clock that flatters the unit: 71 MHz, the best that
+  any of our units has reached. What survives, or comes close, is placed
+  and routed, and gets its own clock.
+
+**The walk (10.5).** The function: the public function of the corpus' SHA-3,
+`keccak` of CompCert's tests (after Saarinen's "readable" code). Why this one:
+a chain of SHA-3 hashes, written for the unit, is the only kernel that we know to win.
+So the walk tests the rewriting, not the choice of the algorithm; and it is the most
+favourable choice that we know, not a typical one.
+
+**Changed after the first runs.** (1) Software calls some functions nowhere, because the
+compiler inlines them everywhere, which it does not do with a hardware function. For
+these, *W* is from a software build with `-fno-inline`. (2) In the first
+version of the baseline the compiler inlined some small functions into the forwarding unit, so
+that it did their work. They are no longer static. (3) In the walk the
+flags also have `-fhw-inline-size=5000` and `-fhw-unroll`: without the first, `keccakf` is not inlined.
+
+### 10.2 The share
+
+1398 functions outside of OpenSSL; 1236 are called by their program. Every one that ran to its end gave the
+right output: 4927 programs in the four settings. 17 runs did not end in 300 s of emulation (11 in
+`default`, 6 in `fast`); all ended in `inline` and `tuned`, with a limit of 40 minutes.
+
+Functions by the share of their work that the unit does:
+
+| setting | functions | ≥ 99% | 90 to 99% | 50 to 90% | 1 to 50% | < 1% | mean | median |
+|---|---|---|---|---|---|---|---|---|
+| `default` | 1225 | 75 | 59 | 467 | 375 | 249 | 45% | 48% |
+| `fast` | 1230 | 471 | 62 | 140 | 320 | 237 | 56% | 70% |
+| `inline` | 1236 | **618 (50%)** | 81 | 116 | 239 | **182 (15%)** | 66% | 99% |
+| `tuned` | 1236 | 618 | 81 | 116 | 239 | 182 | 66% | 99% |
+| *baseline: upcalls everything* | 198 | 0 | 0 | 0 | 3 | 195 | 0% | 0% |
+
+* **The measure separates them.** The baseline accepts these functions too, and has a share of 0
+  (3 functions get 1 to 3%: the simulator uses the same `malloc` as the program, which changes the
+  path through it. That is the noise of the measure.) It was made for the functions of
+  section 8; 4 of 202 failed to build, since they have parameters of an anonymous structure type.
+* **"Accepted" overstates what moves.** Of the functions that Ursa Major accepts and that are called, a
+  third does less than half of its work in the unit, and one in seven nearly nothing.
+* Section 8's functions alone (202 different ones; 7 of the 209 share their code with others) are
+  a little better: 105 of 196 at ≥ 99%, 26 below 1%, mean 70%.
+
+**The larger the function, the smaller the share** (`inline`):
+
+| instructions per call, callees included | functions | ≥ 99% | < 1% | mean share |
+|---|---|---|---|---|
+| less than 100 | 474 | 346 | 0 | 91% |
+| 100 to 1,000 | 242 | 139 | 1 | 74% |
+| 1,000 to 10,000 | 180 | 67 | 21 | 59% |
+| 10,000 and more | 340 | 66 | 160 | 31% |
+
+Large functions mostly call others, and calls that are not inlined go to the CPU. So the count
+of functions flatters the compiler: what moves completely is mostly small.
+
+By domain (`inline`):
+
+| domain | functions | ≥ 99% | 90 to 99% | 50 to 90% | 1 to 50% | < 1% | mean |
+|---|---|---|---|---|---|---|---|
+| crypto | 362 | 157 | 15 | 15 | 72 | 103 | 53% |
+| dsp | 180 | 129 | 8 | 14 | 15 | 14 | 84% |
+| space | 169 | 72 | 14 | 19 | 51 | 13 | 64% |
+| kernel | 142 | 67 | 18 | 27 | 21 | 9 | 77% |
+| general | 98 | 59 | 1 | 9 | 24 | 5 | 73% |
+| multimedia | 96 | 62 | 8 | 6 | 7 | 13 | 78% |
+| compcert | 70 | 33 | 5 | 8 | 18 | 6 | 66% |
+| automotive | 69 | 28 | 10 | 2 | 21 | 8 | 61% |
+| flight | 41 | 7 | 0 | 14 | 10 | 10 | 45% |
+| networking | 7 | 4 | 1 | 1 | 0 | 1 | 83% |
+| control | 2 | 0 | 1 | 1 | 0 | 0 | 80% |
+
+### 10.3 What the CPU pays for it
+
+| setting | functions | stub: instructions per call, median | bus accesses per call, median | relief below 1 | below 0.1 | median relief | share ≥ 90%, but relief ≥ 1 |
+|---|---|---|---|---|---|---|---|
+| `default` | 1225 | 509 | 81 | 20 | 2 | 3.95 | 123 |
+| `fast` | 1230 | 70 | 12 | 319 | 113 | 1.21 | 271 |
+| `inline` | 1236 | 53 | 8 | 501 (41%) | 192 | 1.01 | 289 |
+| *baseline* | 198 | 29 | 4 | 7 | 0 | 1.08 | 0 |
+
+**A high share does not mean that the CPU has less to do.** For 59% of the functions it executes as many
+instructions as before, or more, only to talk to the unit. `fib` is 94% in hardware, and costs the CPU
+4 times the instructions of the software: the unit asks for each recursive call. In the `default`
+setting that holds for nearly all. The instructions say nothing about time: a bus access is one
+instruction, and takes about 150 ns.
+
+### 10.4 Does an unchanged function win?
+
+**No. 0 of 1236**, in the best of the four settings for each function, at 71 MHz, for L = 2, 10 and 20.
+
+* **It is not close.** The best function of which the unit does at least half reaches 0.09 of the speed of
+  the CPU; the median of all is 0.005. At one instruction per cycle for the software, none wins either.
+* Some functions get up to 0.83, but there the CPU does the work, and the unit nothing. They are not in this table:
+
+| program | function | speedup, L=2 | L=20 | software, µs | unit, µs | of it logic | memory | bus | cycles |
+|---|---|---|---|---|---|---|---|---|---|
+| bitcount | `bitcount_bit_shifter` | 0.09 | 0.09 | 0.08 | 0.93 | 0.32 | 0 | 0.60 | 23 |
+| audiobeam, quicksort | `__ieee754_sqrtf` | 0.06 | 0.04 | 0.11 | 1.91 | 0.39 | 0.45 | 1.05 | 28 |
+| Monocypher | `chacha20_rounds` | 0.04 | 0.02 | 0.38 | 8.80 | 2.18 | 3.61 | 3.00 | 155 |
+| gsm_enc | `gsm_enc_div` | 0.04 | 0.04 | 0.03 | 0.98 | 0.22 | 0 | 0.75 | 16 |
+| susan | `susan_thin` | 0.03 | 0.01 | 24.7 | 836 | 168 | 667 | 1.4 | 11,921 |
+
+What stops them, one cost at a time (a function can have several):
+
+* the 4 bus accesses of an empty call (0.6 µs) take longer than the whole function in software: 835 of 1236;
+* all its bus accesses do: 1097;
+* its loads and stores do, one at a time, at L = 2: 800;
+* **the logic itself.** With a free bus, a free memory and a free stub, still none of the 815 functions of
+  which a unit does at least half would win; the best gets 0.28. At 71 MHz a unit has to do the work of 37 CPU
+  instructions in each cycle to be even, and ordinary C gives it far less.
+
+So for unchanged code a better bus is not enough. Nothing was placed and routed here, because nothing came
+close, and 71 MHz is already the best that any unit has reached.
+
+### 10.5 From unchanged to useful: one walk
+
+`keccak` hashes a message (the function of the corpus' SHA-3 program that others call; 10.1 says
+why this one). The program calls it 29 times, 25 of them with 100,000 bytes. The patches are in
+`ursa/perf/walk/`; `share.py walk` applies them.
+
+* **0.** The file as it is, setting `inline`.
+* **1.** Flags only: all calls inlined, loops unrolled, scheduling (all proved).
+* **2.** The state of the permutation in 25 variables instead of an array; positions as constants instead of a table.
+* **3.** The round constants computed instead of read from a table.
+* **4.** The state stays in variables from block to block: the permutation is written into `keccak`'s loop.
+* **5.** The message is read, and the hash written, in words instead of bytes. Now the message has to be aligned to 8 bytes:
+  the function's interface has changed.
+
+| step | lines (− +) | share | cycles per call | loads | stores | upcalls | LUTs | clock | speedup, L=2 | L=10 | L=20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | 0 | 2.7% | 119,980 | 97,017 | 10,845 | 1,202 | 12,852 | 36.4 MHz | 0.044 | 0.027 | 0.018 |
+| 1 | 0 | 100% | 6,005,956 | 1,562,821 | 1,591,613 | 4 | 68,934 | none | (0.002) | (0.002) | (0.001) |
+| 2 | −36 +37 | 100% | 318,767 | 155,697 | 40,783 | 4 | 50,001 | none | (0.050) | (0.030) | (0.020) |
+| 3 | −1 +6 | 100% | 290,026 | 126,956 | 40,783 | 4 | 47,480 | none | (0.056) | (0.034) | (0.023) |
+| 4 | −55 +47 | 100% | 119,968 | 86,231 | 66 | 3 | 55,074 | none | (0.14) | (0.077) | (0.049) |
+| 5 | −6 +4 | 100% | 44,349 | 10,780 | 10 | 3 | 21,892 | none | (0.87) | (0.53) | (0.35) |
+
+Means over the 29 calls; cycles without the memory's stalls. The software is `gcc -O3` on the unchanged file (or on step 2,
+the same within 0.1%; it is slower on the later steps). *None*: it did not route
+within 25 minutes, on an ECP5-85k with the options of `performance.md`: seeds 1, 9 and 5 for step 5, seed 1 for the others.
+In parentheses: at 71 MHz, a clock that it does not have.
+
+* **It never becomes useful.** The only step that has a clock is step 0, and it is 23 times slower than software.
+* **Flags alone make it worse.** The share goes from 3% to 100%, and the time up 18 times, even at twice the clock: the
+  permutation now runs in the unit, with its state in the CPU's memory. *A high share is not a merit in itself.*
+* **Step 5 on paper.** The generated Verilog in Verilator, with the stalls, takes 126,680 cycles for 100,000 bytes at L = 2, less than the
+  estimate (an access costs L + 4 cycles there, not L + 6). It would be even with software at 68 MHz for L = 2, 122 MHz
+  for L = 10, 190 MHz for L = 20. The one unit with loads that did route, `sha3log`, has 44 MHz.
+  There, step 5 would reach 0.65 at L = 2.
+* **Why.** SHA-3 costs the CPU 1.4 µs per 72-byte block here. The unit needs 9 loads for one, one after the other, with its clock stopped, and
+  that alone takes 0.8 µs at L = 2 and 1.8 µs at L = 10. `performance.md` predicts it: a unit that streams from memory loses. The chain wins since it reads
+  no message. No small change to `keccak` gives that; it needs another problem, or a wider memory port in the wrapper.
+* **Why it doesn't route** was not found. The chain's unit has the same rounds in 6,864 LUTs. Fewer branches in a cycle
+  (`-fhw-branches=0`) give 17,155 LUTs and 76,434 instead of 51,432 cycles for 100,000 bytes, and that doesn't route either (three seeds).
+* **The walk is a rewriting.** 98 lines go and 94 come, in a function and its callee that have 89, tables and helpers
+  not counted. It is mechanical, but steps 2 and 4 have to be made by someone who knows why.
+* **Right at each step**: the program's output, and 800 messages of 0 to 499 bytes with the four lengths of the
+  hash, against the unchanged code. Step 5 also in Verilog, with random timing.
+
+### 10.6 What it means for the claim
+
+"C functions move into hardware without rewriting and without breaking": this section confirms the second half
+again. The first half holds for half of the functions completely, for two thirds by half or more, and by name only for one in seven.
+**Moving is not the same as gaining**: no unchanged function gains time, by a wide margin, and the one function that we
+tried to bring there by small steps did not arrive. What is known to win was written for the unit
+(`performance.md`).
+
+### 10.7 Limits
+
+* The share counts x86-64 instructions of CompCert's code. An instruction is not a unit of time: a load that misses the cache counts
+  like an addition. The stub's instructions in 10.4 are those of x86-64 too, not of AArch64.
+* In 10.4 the functions that the unit calls are CompCert's code, and the software is `gcc -O3`'s. That is a handicap for units with a small share, not for
+  the ones in the table.
+* The settings are four. Other flags (`-fhw-unroll`, more loads per cycle) were tried only in the walk, and
+  the unverified ones (`-fhw-memport`, on-chip memories) not at all.
+* All times are estimates; no board. The clock is of an ECP5, and the CPU of another chip (`performance.md`). On a fabric three times faster,
+  the best unchanged unit would still lose with a free bus (0.28 × 3 < 1).
+* OpenSSL (175 functions) is left out: its functions were not run. 162 functions are never called.
+* One program's inputs per function. With longer inputs, a call's fixed cost would matter less.
+* `lms_calc` prints another result on AArch64 with `gcc -O3` (floating point; not examined). Its count was used.
+* The routing ran next to other jobs, with a limit in seconds.
+* The compiler is the one of commit `0fad7753`, before `compcert/` was removed. It was not measured again after that.
