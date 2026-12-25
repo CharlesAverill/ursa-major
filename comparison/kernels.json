@@ -23,6 +23,27 @@
    "bambu_param_size": "in:16,out:16,key:240"
   },
   {
+   "name": "aes-dec",
+   "src": "crypto-algorithms",
+   "top": "aes_decrypt",
+   "cflags": [],
+   "bambu_param_size": "in:16,out:16,key:240"
+  },
+  {
+   "name": "des3",
+   "src": "crypto-algorithms",
+   "top": "three_des_crypt",
+   "cflags": [],
+   "bambu_param_size": "in:8,out:8,key:288"
+  },
+  {
+   "name": "sha-tacle",
+   "src": "tacle-bench/bench/kernel/sha",
+   "top": "sha_transform",
+   "cflags": [],
+   "bambu_param_size": "sha_info:184"
+  },
+  {
    "name": "tiny-aes",
    "src": "tiny-AES-c",
    "top": "AES_ECB_encrypt",

@@ -5,9 +5,8 @@
   local.py select [-j N]    setting A on every function of §10 with 1,000
                             instructions per call: which fit the rule
   local.py run    [-j N]    the six settings on the selected functions
-  local.py luts   [-j N]    LUTs of the best unit before and after
+  local.py luts   [-j N]    LUTs of the best unit before and after (--top)
   local.py pnr              place and route what comes within a factor of 2
-  local.py extra  [-j N]    what needs a change of the source, or more than flags
   local.py report           the tables, as Markdown
 
 It uses share.py's measurement (§10.1) and its estimate.  Environment: as for
@@ -147,12 +146,20 @@ def pool(j, fn, jobs):
         return list(p.map(one, jobs))
 
 
-def load(path):
+def load(path, fill=False):
+    """[fill]: B and C for the B+ and C+ that were not run (cmd_run)."""
+    if fill:
+        d = load(path)
+        for r in d["functions"]:
+            for s in ("B", "C"):
+                if r.get("selected") and s in r and s + "+" not in r and not affected(r):
+                    r[s + "+"] = {**r[s], "filled": True}
+        return d
     return json.load(open(path)) if os.path.exists(path) else {"format": "ursa-local-1", "settings": SETTINGS, "functions": []}
 
 
 def save(path, d):
-    fs = d.pop("functions")
+    fs = [{k: v for k, v in r.items() if not (isinstance(v, dict) and v.get("filled"))} for r in d.pop("functions")]
     text = json.dumps({**d, "functions": ["@"]}).replace('["@"]', "[\n" + ",\n".join(json.dumps(x) for x in fs) + "\n]")
     open(path, "w").write(re.sub(r"/(?:home|tmp)/[^\s\"\\\\:]*/", "", text) + "\n")
     d["functions"] = fs
@@ -206,15 +213,23 @@ def cmd_select(args):
           collections.Counter(r["domain"] for r in good if r["selected"]))
 
 
+def affected(r):
+    """Has the unit frame registers or a table with the new flags?"""
+    return bool(r["shape"].get("table")) or any(" registers of " in x and " in " in x for x in r["shape"]["why"])
+
+
 def cmd_run(args):
+    """A+ for all.  Where the new flags find nothing to do, that differed from
+    A by the second round of optimizations only (0 to 18% of the cycles), and
+    B+ and C+ are not run: B and C count for them."""
     b, d = sh.Bench(args.work), load(args.out)
     fs = only(args, [r for r in d["functions"] if r.get("selected")])
-    jobs = [(r, s) for s in args.settings.split(",") for r in fs]
+    jobs = [(r, s) for s in args.settings.split(",") for r in fs if s in ("B", "C", "A", "A+") or affected(r)]
     for (r, s), x in zip(jobs, pool(args.j, lambda j: b.one(*j), jobs)):
         r[s] = x
     save(args.out, d)
     for s in args.settings.split(","):
-        print(s, collections.Counter(r[s]["status"] for r in fs))
+        print(s, collections.Counter(r.get(s, {}).get("status") for r in fs))
 
 
 def speed(r, s, lat, mhz=sh.MHZ):
@@ -225,9 +240,14 @@ def speed(r, s, lat, mhz=sh.MHZ):
     return a / h
 
 
+# Functions without a result: the unit does nothing, and that is no speedup.
+DEAD = {("compcert/aes", "do_bench"): "its result is not used, so the compiler removed the encryption (before the new flags too); the software build does it"}
+
+
 def best(r, new, lat=2):
-    """The best setting without or with the new flags: speedup, setting."""
-    q = [(speed(r, s, lat), s) for s in SETTINGS if s.endswith("+") == new and speed(r, s, lat) is not None]
+    """The best setting without or with the new flags: speedup, setting.  As in
+    10.4, only settings in which the unit does at least half of the work."""
+    q = [(speed(r, s, lat), s) for s in SETTINGS if s.endswith("+") == new and speed(r, s, lat) is not None and sh.share(r[s]) >= .5]
     return max(q) if q else None
 
 
@@ -254,22 +274,30 @@ def synth(f, flags, w, limit):
 
 
 def cmd_luts(args):
-    d = load(args.out)
-    fs = [r for r in only(args, d["functions"]) if r.get("selected") and best(r, True)]
+    d = load(args.out, True)
+    fs = [r for r in only(args, d["functions"]) if r.get("selected") and best(r, True) and (r["program"], r["function"]) not in DEAD]
     fs.sort(key=lambda r: -best(r, True)[0])
     jobs = [(r, new) for r in fs[:args.top] for new in (True, False) if best(r, new)]
     c = fb.Cache(os.path.join(args.work, "luts.jsonl"))
 
     def one(j):
+        """The best setting that has a circuit: Verilog generation is stopped
+        at 6 GB of memory, synthesis after 20 minutes."""
         r, new = j
-        s = best(r, new)[1]
-        w = os.path.join(args.work, "tmp", "syn-" + re.sub(r"\W", "_", key(r)) + s.replace("+", "p"))
+        q = sorted(((speed(r, s, 2), s) for s in SETTINGS if s.endswith("+") == new and speed(r, s, 2) and sh.share(r[s]) >= .5), reverse=True)
+        tried = {}
+        for v, s in q:
+            w = os.path.join(args.work, "tmp", "syn-" + re.sub(r"\W", "_", key(r)) + s.replace("+", "p"))
 
-        def go():
-            x = synth(r, SETTINGS[s], w, 1200)
-            shutil.rmtree(w, ignore_errors=True)
-            return {"setting": s, **x}
-        return c.get(key(r) + "|" + s, go)
+            def go():
+                x = synth(r, SETTINGS[s], w, 1200)
+                shutil.rmtree(w, ignore_errors=True)
+                return {"setting": s, **x}
+            x = c.get(key(r) + "|" + s, go)
+            if x["status"] == "ok":
+                break
+            tried[s] = x["status"]
+        return {**x, "speedup": round(v, 4), **({"no_circuit": tried} if tried else {})}
     for (r, new), x in zip(jobs, pool(args.j, one, jobs)):
         r["luts_after" if new else "luts_before"] = x
     save(args.out, d)
@@ -277,13 +305,14 @@ def cmd_luts(args):
 
 def cmd_pnr(args):
     """What is within a factor of 2 at L = 2: every seed, its clock."""
-    d = load(args.out)
+    d = load(args.out, True)
     oss = os.path.join(os.environ["OSS_CAD"], "bin")
-    fs = [r for r in only(args, d["functions"]) if r.get("selected") and best(r, True) and best(r, True)[0] >= args.near]
+    fs = [r for r in only(args, d["functions"]) if r.get("selected") and best(r, True) and best(r, True)[0] >= args.near
+          and (r["program"], r["function"]) not in DEAD]
     c = fb.Cache(os.path.join(args.work, "pnr.jsonl"))
     for r in sorted(fs, key=lambda r: -best(r, True)[0]):
         r["pnr"] = {}
-        for s in [s for s in SETTINGS if s.endswith("+") and (speed(r, s, 2) or 0) >= args.near]:
+        for s in [s for s in args.settings.split(",") if s.endswith("+") and (speed(r, s, 2) or 0) >= args.near]:
             w = os.path.join(args.work, "tmp", "pnr-" + re.sub(r"\W", "_", key(r)) + s.replace("+", "p"))
 
             def go():
@@ -302,63 +331,23 @@ def cmd_pnr(args):
     save(args.out, d)
 
 
-# What needs more than flags, reported apart: the file that is put before the
-# source, or a patch; and other settings.
-EXTRA = [("libc.h", None, [("crypto/aes", "aes_encrypt_cbc"), ("crypto/aes", "aes_encrypt_cbc_mac"), ("crypto/tiny-aes", "AES_CTR_xcrypt_buffer"),
-                           ("crypto/tiny-aes", "AES_CBC_decrypt_buffer"), ("compcert/sha3", "keccak"), ("crypto/blowfish", "blowfish_key_setup")], []),
-         (None, "aes-bench.patch", [("compcert/aes", "do_bench")], []),
-         (None, "monocypher-volatile.patch", [("crypto/monocypher", "crypto_x25519")], ["-fhw-inline-size=20000", "-fhw-frame-regs=512"])]
-
-
-def cmd_extra(args):
-    b, d = sh.Bench(args.work), load(args.out)
-    old = {(f["program"], f["function"]): f for f in json.load(open(OLD))["functions"]}
-    c, jobs = fb.Cache(os.path.join(args.work, "extra.jsonl")), []
-    for head, patch, fs, more in EXTRA:
-        for k in fs:
-            f = old[k]
-            if not only(args, [f]):
-                continue
-            p, srcs, o, ref = b.software(f)
-            if f["file"] + "|" + f["function"] not in ref["functions"]:
-                ref = b.software(f, False)[3]
-            src = next(s for s in srcs if os.path.relpath(s, fb.corpus.CORPORA) == f["file"])
-            w = os.path.join(args.work, "extra", re.sub(r"\W", "_", key(f)))
-            os.makedirs(w, exist_ok=True)
-            new = os.path.join(w, os.path.basename(src))
-            if head:
-                open(new, "w").write(f'#include "{os.path.join(HERE, "local", head)}"\n#include "{src}"\n')
-            else:
-                shutil.copy(src, new)
-                sh.must(["patch", "-s", new, os.path.join(HERE, "local", patch)], w)
-            jobs += [(f, s, head or patch, new, more, (p, srcs, o, ref)) for s in args.settings.split(",")]
-
-    def one(j):
-        f, s, what, new, more, soft = j
-        return c.get("|".join((key(f), what, s)), lambda: b.hardware(f, what + s, *soft, (new, SETTINGS[s] + more)))
-    for (f, s, what, *_), x in zip(jobs, pool(args.j, one, jobs)):
-        d.setdefault("extra", {}).setdefault(key(f) + "|" + what, {})[s] = x
-        if x["status"] == "ok":
-            r = {**f, s: x}
-            print(key(f), what, s, "share %.2f" % sh.share(x), *(f"{k} {x[k] / x['calls']:,.0f}" for k in ("cycles", "loads", "stores", "bus")),
-                  "speedup", *(f"{speed(r, s, lat) or 0:.3f}" for lat in (2, 10, 20)), flush=True)
-        else:
-            print(key(f), what, s, x["status"], x.get("why", "")[:200], flush=True)
-    save(args.out, d)
-
-
 def per_call(x, k):
     return x[k] / x["calls"]
 
 
 def cmd_report(args):
     import statistics
-    d = load(args.out)
+    d = load(args.out, True)
     fs = [r for r in d["functions"] if r.get("selected")]
     print(len(d["functions"]), "functions with 1,000 instructions per call; setting A:", dict(collections.Counter(r["A"]["status"] for r in d["functions"])))
     print("share >= 90%:", sum(r["A"]["status"] == "ok" and sh.share(r["A"]) >= .9 for r in d["functions"]), "selected:", len(fs))
     fb.table(["setting", "status"], [[s, dict(collections.Counter(r.get(s, {}).get("status") for r in fs))] for s in SETTINGS])
-    ok = [r for r in fs if best(r, True) and best(r, False)]
+    dead = [r for r in fs if (r["program"], r["function"]) in DEAD]
+    for r in dead:
+        (v0, s0), (v1, s1) = best(r, False), best(r, True)
+        print(f"not counted: {key(r)}: {v0:.2f} ({s0}), {v1:.2f} ({s1}): {DEAD[r['program'], r['function']]}")
+    print("B+ and C+ filled from B and C (the flags find nothing):", sum(not affected(r) for r in fs))
+    ok = [r for r in fs if best(r, True) and best(r, False) and r not in dead]
     for name, g in (("crypto", [r for r in ok if r["domain"] == "crypto"]), ("all", ok)):
         rows = []
         for new in (False, True):
@@ -368,14 +357,13 @@ def cmd_report(args):
                              f"{max(q):.3f}", f"{statistics.median(q):.4f}"])
         print("##", name)
         fb.table(["", "L", "functions", "faster than software", "> 0.5", "> 0.1", "best", "median"], rows)
-        acc = [(sum(per_call(r[best(r, new)[1]], k) for k in ("loads", "stores")) for new in (False, True)) for r in g]
-        acc = [(a, b) for a, b in acc]
+        acc = [tuple(sum(per_call(r[best(r, new)[1]], k) for k in ("loads", "stores")) for new in (False, True)) for r in g]
         print("loads and stores: fewer in", sum(b < .99 * a for a, b in acc), "of", len(acc), "; none left:", sum(b == 0 < a for a, b in acc),
               "; at most half left:", sum(b <= .5 * a and a > 0 for a, b in acc), "; geometric mean of cycles after/before:",
               f"{statistics.geometric_mean([per_call(r[best(r, True)[1]], 'cycles') / per_call(r[best(r, False)[1]], 'cycles') for r in g]):.3f}")
         # an ideal platform: a free bus, memory and stub
         q = sorted(((r["a53"]["work"] / r["a53"]["calls"] / 2 / sh.CPU / ((x["cycles"] / sh.MHZ + x["callees"] / 2 / sh.CPU) / x["calls"]), key(r), s)
-                    for r in g for s in SETTINGS if s.endswith("+") and r[s]["status"] == "ok" for x in [r[s]]), reverse=True)
+                    for r in g for s in SETTINGS if s.endswith("+") and r[s]["status"] == "ok" and sh.share(r[s]) >= .5 for x in [r[s]]), reverse=True)
         print("free bus, memory and stub:", len({k for v, k, _ in q if v > 1}), "faster; best", [(round(v, 2), k.split("|")[-1], s) for v, k, s in q[:4]], "\n")
     rows = []
     for r in sorted(ok, key=lambda r: -best(r, True)[0])[:args.top if args.top < 1000 else 10]:
@@ -419,7 +407,7 @@ def cmd_report(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["select", "run", "luts", "pnr", "report", "extra", "try"])
+    ap.add_argument("cmd", choices=["select", "run", "luts", "pnr", "report", "try"])
     ap.add_argument("-j", type=int, default=2)
     ap.add_argument("--work", default="/tmp/ursa-local")
     ap.add_argument("--settings", default=",".join(SETTINGS))

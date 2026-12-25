@@ -429,6 +429,14 @@ Verilog.
 to the clock enables (a registered enable in the wrapper, which is proved, so the
 proof has to follow); one address adder for all loads of a port; and
 memory inside the unit.
+## Small data in the unit (2026-12-25)
+
+Arrays of the function's frame in registers and const tables as logic (`-fhw-frame-regs`,
+`-fhw-tables`: a prototype, **not proved**), on 206 unchanged functions. AES' `aes_decrypt` goes from 3,278 to 126
+cycles and from 1,868 to 92 memory accesses, and 72 functions get 1.9 times faster on
+average. **None beats the A53**: the best reaches 0.12 of its speed at an assumed 71 MHz (0.043 before). What is left are
+the accesses to the caller's data, one at a time, and the logic. The two circuits that were routed have 40 and 41 MHz. Table, costs, and Bambu on the same source: [local-memory.md](local-memory.md).
+
 ## Fewer reads of the status (2026-12-23)
 
 The board wrapper holds the CPU's read of the status while a `-fhw-fast`

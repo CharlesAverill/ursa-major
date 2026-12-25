@@ -724,6 +724,11 @@ What stops them, one cost at a time (a function can have several):
 So for unchanged code a better bus is not enough. Nothing was placed and routed here, because nothing came
 close, and 71 MHz is already the best that any unit has reached.
 
+**With small data in the unit?** Also no (2026-12-25, [local-memory.md](local-memory.md), "Measured before
+proving"): 0 of 205 functions with 1,000 instructions per call and a share of at least 90%. Arrays of the frame in registers and
+const tables as logic (`-fhw-frame-regs`, `-fhw-tables`, not proved) make some functions up to 23 times
+faster, but the best then has 0.12 of the CPU's speed (it was 0.043 before, for the same functions).
+
 ### 10.5 From unchanged to useful: one walk
 
 `keccak` hashes a message (the function of the corpus' SHA-3 program that others call; 10.1 says
@@ -784,7 +789,8 @@ tried to bring there by small steps did not arrive. What is known to win was wri
 * In 10.4 the functions that the unit calls are CompCert's code, and the software is `gcc -O3`'s. That is a handicap for units with a small share, not for
   the ones in the table.
 * The settings are four. Other flags (`-fhw-unroll`, more loads per cycle) were tried only in the walk, and
-  the unverified ones (`-fhw-memport`, on-chip memories) not at all.
+  the unverified ones (`-fhw-memport`, on-chip memories) not at all. `-fhw-frame-regs` and `-fhw-tables`, not proved either, were measured later
+  (local-memory.md), on a part of the functions.
 * All times are estimates; no board. The clock is of an ECP5, and the CPU of another chip (`performance.md`). On a fabric three times faster,
   the best unchanged unit would still lose with a free bus (0.28 × 3 < 1).
 * OpenSSL (175 functions) is left out: its functions were not run. 162 functions are never called.

@@ -1,0 +1,154 @@
+{
+ "date": "2026-12-25",
+ "ncalls": 8,
+ "ursa_mem_latency": "2",
+ "results": [
+  {
+   "kernel": "aes-dec",
+   "top": "aes_decrypt",
+   "tools": {
+    "gcc": {
+     "checksum": 3788876693
+    },
+    "bambu": {
+     "checksum": 3788876693,
+     "calls": 8,
+     "cycles_per_call": 561.0,
+     "fmax_mhz_est": 126.00647665351568,
+     "area_est": 16386,
+     "yosys_cells": {
+      "LUT4": 20439,
+      "CCU2C": 2961,
+      "TRELLIS_FF": 13632,
+      "MULT18X18D": 0,
+      "DP16KD": 2
+     },
+     "fmax_mhz": 43.76,
+     "luts": 26361,
+     "ffs": 13632,
+     "dsp": 0,
+     "bram": 2,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 3788876693,
+     "calls": 8,
+     "cycles_per_call": 1408.0,
+     "fmax_mhz_est": 121.38573952963877,
+     "area_est": 15484,
+     "yosys_cells": {
+      "LUT4": 21944,
+      "CCU2C": 2821,
+      "TRELLIS_FF": 13291,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "fmax_mhz": 44.44,
+     "luts": 27586,
+     "ffs": 13291,
+     "dsp": 0,
+     "bram": 0,
+     "correct": true
+    }
+   }
+  },
+  {
+   "kernel": "des3",
+   "top": "three_des_crypt",
+   "tools": {
+    "gcc": {
+     "checksum": 3637962188
+    },
+    "bambu": {
+     "checksum": 3637962188,
+     "calls": 8,
+     "cycles_per_call": 415.0,
+     "fmax_mhz_est": 104.0756002237582,
+     "area_est": 8935,
+     "yosys_cells": {
+      "LUT4": 3427,
+      "CCU2C": 1113,
+      "TRELLIS_FF": 2748,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "fmax_mhz": 93.04,
+     "luts": 5653,
+     "ffs": 2748,
+     "dsp": 0,
+     "bram": 0,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 3637962188,
+     "calls": 8,
+     "cycles_per_call": 823.0,
+     "fmax_mhz_est": 160.29237298055511,
+     "area_est": 2379,
+     "yosys_cells": {
+      "LUT4": 4298,
+      "CCU2C": 1113,
+      "TRELLIS_FF": 2821,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "fmax_mhz": 92.16,
+     "luts": 6524,
+     "ffs": 2821,
+     "dsp": 0,
+     "bram": 0,
+     "correct": true
+    }
+   }
+  },
+  {
+   "kernel": "sha-tacle",
+   "top": "sha_transform",
+   "tools": {
+    "gcc": {
+     "checksum": 2505381367
+    },
+    "bambu": {
+     "checksum": 2505381367,
+     "calls": 8,
+     "cycles_per_call": 457.0,
+     "fmax_mhz_est": 104.42991708264614,
+     "area_est": 5914,
+     "yosys_cells": {
+      "LUT4": 45955,
+      "CCU2C": 700,
+      "TRELLIS_FF": 8245,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "fmax_mhz": 33.66,
+     "luts": 47355,
+     "ffs": 8245,
+     "dsp": 0,
+     "bram": 0,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 2505381367,
+     "calls": 8,
+     "cycles_per_call": 673.0,
+     "fmax_mhz_est": 123.94338264743766,
+     "area_est": 6382,
+     "yosys_cells": {
+      "LUT4": 4565,
+      "CCU2C": 596,
+      "TRELLIS_FF": 3054,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "fmax_mhz": 84.12,
+     "luts": 5757,
+     "ffs": 3054,
+     "dsp": 0,
+     "bram": 0,
+     "correct": true
+    }
+   }
+  }
+ ]
+}
