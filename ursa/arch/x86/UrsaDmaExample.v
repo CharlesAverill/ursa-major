@@ -20,6 +20,7 @@ Require Import LanguageInterface Smallstep.
 Require Import Conventions Conventions1 Conventions2 PregClass Machregs.
 Require Import HWStub RTLtoKIRproof UrsaFlat UrsaLayout UrsaDecode UrsaKAsm UrsaKAsmProof UrsaClose UrsaCloseCC UrsaCloseInit UrsaAdapterData.
 Require Import ClosedSmallstep ClosedBehaviors UrsaReadings UrsaReadStep UrsaReadCpu UrsaAnyDevice UrsaDma UrsaDmaCopy UrsaDmaDriver.
+Require UrsaLayer2 UrsaTheorem.
 Require Import Asm.
 From Stdlib Require Import Classical.
 Import ListNotations.
@@ -305,6 +306,14 @@ Qed.
 
 End RUN.
 
+Lemma init_ok id v: In (id, Gvar v) (prog_defs sk) -> Genv.init_data_list_aligned 0 (gvar_init v) /\
+  forall i o, In (Init_addrof i o) (gvar_init v) -> exists b, Genv.find_symbol (Genv.symboltbl sk) i = Some b.
+Proof.
+  intros IN. unfold sk, erase_program, copies in IN. cbn in IN.
+  destruct IN as [IN|[IN|[IN|[IN|[IN|[IN|[]]]]]]]; try discriminate IN; injection IN as _ <-; (split; [cbn; repeat match goal with |- _ /\ _ => split end; try exact Logic.I; apply Z.divide_1_l|]);
+    intros i o J; cbn in J; repeat (destruct J as [J|J]; [discriminate J|]); destruct J.
+Qed.
+
 (** Every run of the source ends, and returns [src[3]]. *)
 Theorem copies_ends beh: program_behaves src beh -> beh = Terminates E0 (Int.repr 4).
 Proof.
@@ -315,10 +324,7 @@ Proof.
   intros B. destruct B as [s beh [q [IQ IS]] B|NI].
   - apply (ends_behaves src (Int.repr 4) s); [|exact B]. inversion IQ as [m0 b m sp M0 SM A0]; subst. assert (E: Some b = Some bm) by (rewrite <- SM; exact BM). injection E as ->.
     destruct s as [nb s]. destruct IS as [IS ->]. inversion IS; subst. eapply run_ends; eassumption.
-  - exfalso. destruct (Genv.init_mem_exists sk) as (m0 & M0).
-    { intros id v IN. unfold sk, erase_program, copies in IN. cbn in IN.
-      destruct IN as [IN|[IN|[IN|[IN|[IN|[IN|[]]]]]]]; try discriminate IN; injection IN as _ <-; (split; [cbn; repeat match goal with |- _ /\ _ => split end; try exact Logic.I; apply Z.divide_1_l|]);
-        intros i o J; cbn in J; repeat (destruct J as [J|J]; [discriminate J|]); destruct J. }
+  - exfalso. destruct (Genv.init_mem_exists sk init_ok) as (m0 & M0).
     destruct (Mem.alloc m0 0 0) as [m sp] eqn:A0. apply (NI (Mem.support m, State (init_regs bm sp) m true)). exists (init_regs bm sp, m). split; [econstructor; [exact M0 | exact BM | exact A0]|]. split; [|reflexivity].
     econstructor; [|discriminate|discriminate]. change (init_regs bm sp PC) with (Vptr bm Ptrofs.zero). unfold Genv.find_funct. destruct (Ptrofs.eq_dec _ _); [exact FM | congruence].
 Qed.
@@ -331,16 +337,21 @@ Variables (me: int) (depth: nat) (burst: Z) (base: Values.block -> Z).
 Let q := with_driver copy_id (Internal (driver_fn me)) p.
 Let ge2 := Genv.globalenv se q.
 
+Lemma functions b f: Genv.find_funct_ptr ge2 b = Some f ->
+  (exists id, Genv.find_symbol se id = Some b) /\ (f = Internal main_fn \/ f = Internal (driver_fn me) \/ exists n sg, f = External (EF_external n sg)).
+Proof.
+  intros F. unfold Genv.find_funct_ptr in F. destruct (Genv.find_def ge2 b) as [[g|]|] eqn:E; try discriminate F. injection F as ->. unfold ge2 in E. rewrite Genv.find_def_spec in E.
+  destruct (Genv.invert_symbol se b) as [id|] eqn:IV; [|discriminate E]. split; [exists id; exact (Genv.invert_find_symbol _ _ IV)|].
+  apply in_prog_defmap in E. unfold q, with_driver in E. cbn [prog_defs] in E. apply in_map_iff in E. destruct E as ([i g] & E & IN).
+  unfold put_driver in E. cbn [fst snd] in E. destruct (peq i copy_id).
+  - injection E as _ E. destruct g; [injection E as <-; auto | discriminate E].
+  - injection E as _ ->. cbn in IN. repeat (destruct IN as [IN|IN]; [inversion IN; subst; eauto|]). destruct IN.
+Qed.
+
 (** The external functions are only the accessors. *)
 Lemma copies_used ef: used ge2 ef -> respects base se ef.
 Proof.
-  intros U.
-  assert (D: forall b f, Genv.find_funct_ptr ge2 b = Some f -> f = Internal main_fn \/ f = Internal (driver_fn me) \/ exists n sg, f = External (EF_external n sg)).
-  { intros b f F. unfold Genv.find_funct_ptr in F. destruct (Genv.find_def ge2 b) as [[g|]|] eqn:E; try discriminate F. injection F as ->. unfold ge2 in E. rewrite Genv.find_def_spec in E.
-    destruct (Genv.invert_symbol se b) as [id|]; [|discriminate E]. apply in_prog_defmap in E. unfold q, with_driver in E. cbn [prog_defs] in E. apply in_map_iff in E. destruct E as ([i g] & E & IN).
-    unfold put_driver in E. cbn [fst snd] in E. destruct (peq i copy_id).
-    - injection E as _ E. destruct g; [injection E as <-; auto | discriminate E].
-    - injection E as _ ->. cbn in IN. repeat (destruct IN as [IN|IN]; [inversion IN; subst; eauto|]). destruct IN. }
+  intros U. pose proof (fun b f F => proj2 (functions b f F)) as D.
   inversion U as [b f o ef' args res F I|b ef' F]; subst.
   - exfalso. assert (N: forall c, Forall (fun i => match i with Pbuiltin _ _ _ => False | _ => True end) c -> forall o, find_instr o c = Some (Pbuiltin ef args res) -> False).
     { induction 1 as [|i c H _ IH]; intros o' X; [discriminate X|]. cbn [find_instr] in X. destruct (zeq o' 0); [injection X as ->; exact H | exact (IH _ X)]. }
@@ -362,6 +373,68 @@ Proof.
   - split.
     + rewrite (copies_ends _ PB) in E. destruct beh'; try discriminate E. cbn in E. injection E as E _. symmetry in E. apply app_eq_nil in E. destruct E as [-> _]. inversion T. reflexivity.
     + intros i F. destruct (EN i F) as (t2 & PB2 & _). apply copies_ends in PB2. congruence.
+Qed.
+
+(** The other hypothesis, on the addresses, can be met, too: there are
+    addresses for the blocks with which code is apart and the board has a
+    start. *)
+Lemma sup_info (Q: globdef unit unit -> Prop) (l: list (ident * globdef unit unit)) b: (forall i g, In (i, g) l -> Q g) ->
+  forall g0: Genv.symtbl, (Mem.sup_In b (Genv.genv_sup g0) -> exists g, Genv.find_info g0 b = Some g /\ Q g) ->
+  Mem.sup_In b (Genv.genv_sup (Genv.add_globals g0 l)) -> exists g, Genv.find_info (Genv.add_globals g0 l) b = Some g /\ Q g.
+Proof.
+  induction l as [|[i g] l IH]; intros A g0 H0; [exact H0|]. cbn [Genv.add_globals List.fold_left]. apply IH; [intros j h IN; apply (A j h); right; exact IN|].
+  unfold Genv.find_info. cbn [Genv.add_global Genv.genv_sup Genv.genv_info snd]. rewrite NMap.gsspec.
+  destruct (NMap.elt_eq b _) as [E|N]; [intros _; exists g; split; [reflexivity | apply (A i g); left; reflexivity]|]. intros IN.
+  apply Mem.sup_incr_tid_in in IN; [|red; pose proof (Mem.tid_valid (Genv.genv_sup g0)); lia]. destruct IN as [E|IN]; [contradiction | exact (H0 IN)].
+Qed.
+
+Lemma find_instr_range c: forall o, find_instr o c <> None -> 0 <= o < Z.of_nat (length c).
+Proof.
+  induction c as [|i c IH]; intros o N; [destruct N; reflexivity|]. cbn [find_instr length] in *. destruct (zeq o 0); [lia|]. specialize (IH _ N). lia.
+Qed.
+
+Theorem copies_start pi: exists base h0, code_apart base ge2 /\ Closed.initial_state (device_board (dma me depth burst) base q no_lib sk pi) h0.
+Proof.
+  destruct (Genv.init_mem_exists sk init_ok) as (m0 & M0). destruct (Mem.alloc m0 0 0) as [m sp] eqn:A0. destruct (placed_at main_id _ ltac:(cbn; auto)) as (bm & BM & _ & DM).
+  set (bs := Mem.sup_list (Mem.support m0)).
+  assert (TOT: total (fun _ => 0) (fun _ => 100) bs = 600) by (unfold bs; rewrite <- (Genv.init_mem_genv_sup _ M0); reflexivity).
+  pose (b0 := place (fun _ => 0) (fun _ => 100) bs 1).
+  assert (RG: forall b o, Mem.sup_In b (Mem.support m0) -> 0 <= o < 100 -> 1 <= b0 b + o < 601).
+  { intros b o IN R. apply Mem.sup_list_in in IN. pose proof (place_range (fun _ => 0) (fun _ => 100) bs 1 b o IN R) as X. rewrite TOT in X. fold b0 in X. lia. }
+  assert (AP: forall b1 o1 b2 o2, Mem.sup_In b1 (Mem.support m0) -> Mem.sup_In b2 (Mem.support m0) -> b1 <> b2 -> 0 <= o1 < 100 -> 0 <= o2 < 100 -> b0 b1 + o1 <> b0 b2 + o2).
+  { intros b1 o1 b2 o2 I1 I2. apply Mem.sup_list_in in I1, I2. exact (place_apart (fun _ => 0) (fun _ => 100) bs 1 b1 o1 b2 o2 I1 I2). }
+  assert (LV: forall b o, live m b o -> Mem.sup_In b (Mem.support m0) /\ 0 <= o < 100).
+  { intros b o P. pose proof (Mem.perm_alloc_inv _ _ _ _ _ A0 _ _ _ _ P) as X. destruct (eq_block b sp); [lia|]. pose proof (Mem.perm_valid_block _ _ _ _ _ X) as V. split; [exact V|].
+    red in V. rewrite <- (Genv.init_mem_genv_sup _ M0) in V.
+    destruct (sup_info (fun g => match g with Gvar v => init_data_list_size (gvar_init v) = 16 | _ => True end) (prog_defs sk) b) with (g0 := Genv.empty_stbl (prog_public sk)) as (g & FI & SZ);
+      [| intros IN; destruct (Mem.empty_in _ IN) | exact V|].
+    { intros i g IN. unfold sk, erase_program, copies in IN. cbn in IN. destruct IN as [IN|[IN|[IN|[IN|[IN|[IN|[]]]]]]]; injection IN as _ <-; reflexivity || exact Logic.I. }
+    pose proof (Genv.init_mem_characterization_gen _ M0 b FI) as CH. destruct g as [f|v].
+    - destruct CH as [_ CH]. destruct (CH _ _ _ X). lia.
+    - destruct CH as (_ & CH & _). destruct (CH _ _ _ X) as [R _]. lia. }
+  assert (CA: forall b o, code_at ge2 b o -> Mem.sup_In b (Mem.support m0) /\ 0 <= o < 100).
+  { intros b o C. assert (F: exists f, Genv.find_funct_ptr ge2 b = Some f) by (destruct C as [(f & F & _)|(ef & F & _)]; eauto). destruct F as (f & F). destruct (functions _ _ F) as ((id & FS) & D).
+    split; [rewrite <- (Genv.init_mem_genv_sup _ M0); exact (Genv.genv_symb_range _ _ FS)|]. destruct C as [(f' & F' & I)|(ef & _ & ->)]; [|lia].
+    apply find_instr_range in I. rewrite F in F'. injection F' as ->. destruct D as [D|[D|(n & sg & D)]]; try discriminate D; injection D as ->; cbn in I; lia. }
+  assert (LA: layout b0 m).
+  { constructor.
+    - intros b o P. destruct (LV _ _ P) as [IN R]. pose proof (RG _ _ IN R). change UrsaCircuit.M64 with 18446744073709551616. lia.
+    - intros b1 o1 b2 o2 N P1 P2. destruct (LV _ _ P1) as [IN1 R1]. destruct (LV _ _ P2) as [IN2 R2]. auto. }
+  destruct (UrsaTheorem.image_exists _ _ (layout_realizes _ _ LA)) as (pm & IM).
+  exists b0, (GStart _ q (mkg (dma me depth burst) q (Mem.support m, State (init_regs bm sp) m true) (fun r => UrsaLayer2.bits_of b0 (init_regs bm sp r)) (mkengine 0 0 0 [] []) (fun z => (pm z) mod 256))).
+  split.
+  - intros b1 o1 b2 o2 z C1 C2 Z1 Z2. destruct (CA _ _ C1) as [IN1 R1]. destruct (CA _ _ C2) as [IN2 R2]. pose proof (RG _ _ IN1 R1) as Q1. pose proof (RG _ _ IN2 R2) as Q2.
+    unfold UrsaCircuit.penc in Z1, Z2. change UrsaCircuit.M64 with 18446744073709551616 in Z1, Z2. rewrite Z.mod_small in Z1, Z2 by lia. split; [lia|]. destruct (eq_block b1 b2) as [->|N]; [|exfalso; apply (AP _ _ _ _ IN1 IN2 N R1 R2); lia].
+    split; [reflexivity|]. rewrite <- (Ptrofs.repr_unsigned o1), <- (Ptrofs.repr_unsigned o2). f_equal. lia.
+  - eexists. split; [reflexivity|]. split; [|split; [split; reflexivity|]; split; [exact LA|]; split; [|split]].
+    + exists (init_regs bm sp, m). split; [econstructor; [exact M0 | exact BM | exact A0]|]. split; [|reflexivity]. econstructor; [|discriminate|discriminate].
+      change (init_regs bm sp PC) with (Vptr bm Ptrofs.zero). unfold Genv.find_funct. destruct (Ptrofs.eq_dec _ _); [|congruence].
+      transitivity (Genv.find_funct_ptr ge bm); [|unfold Genv.find_funct_ptr; rewrite DM; reflexivity]. apply others_same. intros E.
+      exact (names_ne 0 3 _ _ eq_refl eq_refl ltac:(discriminate) (Genv.find_symbol_injective se _ _ BM E)).
+    + intros b o mv L. specialize (IM _ _ _ L). cbn [g_pm g_cpu] in *. unfold byte_ok in *; destruct mv as [|by0|v q0 n0]; [exact Logic.I | rewrite IM; apply Z.mod_small; apply Byte.unsigned_range |].
+      destruct IM as [Q|Q]; [left; exact Q | right; rewrite Q; apply Zmod_mod].
+    + intros z. apply Z.mod_pos_bound. lia.
+    + intros r. apply UrsaLayer2.bits_of_enc.
 Qed.
 
 End BOARD.
