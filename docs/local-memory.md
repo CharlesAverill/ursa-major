@@ -1,6 +1,7 @@
 # Memory inside the unit: a design note
 
-Not implemented. What it would take to keep two kinds of data in the unit
+A design note, with a prototype of its cheapest parts at the end ("Measured before
+proving"). Nothing here is proved. What it would take to keep two kinds of data in the unit
 instead of in the CPU's memory: arrays of the function's own stack frame whose
 address does not escape, and constant tables. Line numbers are estimates from
 the sizes of the proofs that are most like each part.
@@ -206,3 +207,45 @@ synthesis recognizes as a block RAM, which only a test can show.
    leave the bus. The stores alone take more than one cycle each on AXI.
 3. Not: caches or copies of globals (`-fhw-local-globals`). They
    need coherence with the CPU at every call.
+
+## Measured before proving (2026-12-25)
+
+Does ordinary, unchanged code pay off if small data stays inside the unit? By
+[evaluation.md](evaluation.md) §10.4, 0 of 1236 functions beat the CPU without it.
+
+### Protocol (written before the measurement)
+
+**The prototype.** Two flags, off by default, **not proved**, on the path of
+`-fhw-fast` without `-fhw-memport`:
+
+- `-fhw-tables=BYTES`: a load from a `const` global of at most so many bytes becomes logic.
+- `-fhw-frame-regs=WORDS`: arrays of the unit's own frame, if no address of the frame
+  escapes, become registers, at most so many in all. A constant index is a move, a
+  variable one multiplexers.
+
+**Functions.** Of the functions that §10 measured (all but OpenSSL's), those that
+
+1. execute at least 1,000 instructions per call in software (*W*, callees included);
+2. have a share of at least 90% in the unit, with callees inlined (setting A below);
+3. have a loop, or a load from a `const` global, after inlining.
+
+All domains, by the same rule. Crypto is reported apart.
+
+**Settings**, at most six per function. All have `-fhw-fast -fhw-inline
+-fhw-inline-loops -fhw-inline-size=5000 -fhw-load-ports=1 -fhw-sched -fhw-simp
+-fhw-cut-loops`, and
+
+- A: `-fhw-chain=12`
+- B: `-fhw-chain=12 -fhw-unroll=1000`
+- C: `-fhw-chain=24 -fhw-unroll=4000`
+
+*Before*: the best of A, B and C. *After*: the best of the same three with
+`-fhw-tables=4096 -fhw-frame-regs=128`. A setting that does not compile in 20 minutes or
+does not end in the time limit of the run does not count.
+
+**The estimate** is that of §10.4: the same formula, constants, software counts, and L = 2, 10, 20.
+71 MHz first. What is then within a factor of 2 of software at L = 2 is placed and routed
+(ECP5-85k, `ursa/perf/synth.sh` with `--router2-alt-weights`, seeds 1, 9 and 5, 25 minutes
+each), and gets its own clock. A design that does not route does not win.
+
+**Right**: every program that is measured has to print what the software build prints.
