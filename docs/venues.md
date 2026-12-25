@@ -156,8 +156,9 @@ need no hardware expertise, and to have a program that always runs
 ([heterogeneous-compilers.md](heterogeneous-compilers.md), "Why people build
 and use them"). That HLS tools refuse most C isn't the argument: Bambu takes 93%
 of our corpus, pointers and `malloc` included. Nor is it global variables: a script can pass those as
-pointers. What is left is smaller and harder. 15% of the corpus is refused or means something
-else, for `printf`, the heap, recursion and function pointers, and no script fixes that. The compiler can be wrong:
+pointers. What is left is smaller and harder. About 10% of the corpus
+needs `printf`, a shared heap, recursion or function pointers, which such a script can't give. (Another
+5% fails for reasons that a better tool or script may fix.) The compiler can be wrong:
 4 circuits in 350. And whoever integrates the circuit writes glue and tests it.
 Here there is no glue, the program means the same, and that is proved.
 
