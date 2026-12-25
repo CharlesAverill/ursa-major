@@ -2,7 +2,7 @@ Require Import Coqlib Errors Events Globalenvs Ctypes AST Memory Values Integers
 Require Import LanguageInterface.
 Require Import Smallstep SmallstepClosed.
 Require Import ValueAnalysis.
-Require Import Compiler.
+Require Import Compiler Compilerproof.
 
 Lemma inject_Vnullptr_forward : forall j v,
     Val.inject j Vnullptr v -> v = Vnullptr.

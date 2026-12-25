@@ -4,7 +4,7 @@
 #
 # compcertoc/ is SJTU-PLV's CompCertOC (PLDI 2025 artifact: CompCertO with
 # big-step simulations whose worlds are accessible across external calls),
-# ported to Rocq 9.3; see compcertoc/URSA.md.  Like build-compcert.sh, the build happens in a
+# ported to Rocq 9.3; see compcertoc/URSA.md.  The build happens in a
 # persistent work tree, _build/ursa-compcertoc, kept in sync (rsync,
 # preserving timestamps) with the tracked sources, so it is incremental.
 # On success, writes the stamp file given as $1.
@@ -16,12 +16,17 @@ src=$(cd ../.. && pwd)
 koika=$(realpath koika/coq)             # the vendored Koika, compiled by dune
 # With a second argument, aarch64: the same for CompCertOC configured for
 # AArch64, in its own work tree.  Its files are compcertoc/aarch64 and ursa/arch/aarch64.
+# With riscv64: what holds for RISC-V, which has no end-to-end theorem.  The
+# Makefile of CompCertOC leaves out the proofs about assembly, and
+# riscv64-theories.txt lists the theories that do not need them.
 target=${2:-x86_64}
 case "$target" in
   x86_64)  arch=x86;     archdirs="x86_64 x86"; work=$src/_build/ursa-compcertoc
            config=$src/ursa/build/compcertoc-Makefile.config ;;
   aarch64) arch=aarch64; archdirs=aarch64;      work=$src/_build/ursa-compcertoc-aarch64
            config=$src/ursa/build/compcertoc-aarch64-Makefile.config ;;
+  riscv64) arch=riscV;   archdirs=riscV;        work=$src/_build/ursa-compcertoc-riscv64
+           config=$src/ursa/build/compcertoc-riscv64-Makefile.config ;;
   *) echo "unknown target $target"; exit 1 ;;
 esac
 mkdir -p "$work"
@@ -63,7 +68,7 @@ cd "$work/ursa/theories-oc"
   echo "-Q $koika Koika"
   echo "-R . compcert.ursa"
   echo "-arg -w -arg -all"
-  ls *.v
+  if [ "$arch" = riscV ]; then grep -v '^#' "$src/ursa/build/riscv64-theories.txt"; else ls *.v; fi
 } >_CoqProject.new
 cmp -s _CoqProject.new _CoqProject || { mv _CoqProject.new _CoqProject; rocq makefile -f _CoqProject -o Makefile.ursa >>"$log" 2>&1; }
 rm -f _CoqProject.new
@@ -84,6 +89,22 @@ check_axioms() {
   extra=$(comm -23 "$work/AxiomCheck.$1" "$3")
   [ -z "$extra" ] || { echo "$1 depends on unexpected axioms: $extra"; exit 1; }
 }
+if [ "$arch" = riscV ]; then
+  # What there is: the split on RTL, and the passes on hardware functions
+  # (with their oracles).
+  check_axioms ursa_split_koika_correct UrsaSplitKoika "$src/ursa/build/allowed-axioms.txt"
+  { cat "$src/ursa/build/allowed-axioms.txt"; printf 'HWFast.cut\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed.txt"
+  for f in HWAddrproof HWCoalesceproof HWInlineproof HWUnrollproof; do
+    check_axioms transf_program_correct "$f" "$work/allowed.txt"
+  done
+  for f in HWRenameproof HWSchedproof; do
+    check_axioms transf_program_correct_reserved "$f" "$work/allowed.txt"
+  done
+  check_axioms fast_design_vfast HWFastproof "$work/allowed.txt"
+  { echo "CompCertOC up to Mach, the split and the passes on hardware functions checked for RISC-V (log: $log)"
+    echo "sources: $(cat ./*.v | sha256sum | cut -d' ' -f1)"; } >"$stamp"
+  exit 0
+fi
 if [ "$arch" = aarch64 ]; then
   # Also CompCert's own parameters for AArch64: the variant of the ABI
   # (instead of Archi.win64), and an oracle about the alignment of symbols.
@@ -94,9 +115,12 @@ if [ "$arch" = aarch64 ]; then
   for t in ursa_open_aarch64 ursa_circuits_aarch64; do check_axioms "$t" UrsaCpuName "$work/allowed.txt"; done
   for t in ursa_open ursa_linked ursa_backward ursa_program; do check_axioms "$t" UrsaTheorem "$work/allowed.txt"; done
   for t in ursa_circuits ursa_timing; do check_axioms "$t" UrsaTheorem "$work/choice.txt"; done
+  check_axioms ursa_split_koika_correct UrsaSplitKoika "$work/allowed.txt"
   check_axioms ursa_hardware UrsaMain "$work/choice.txt"
   check_axioms ursa_words UrsaWords "$work/choice.txt"
   check_axioms ursa_board UrsaBoard "$work/choice.txt"
+  check_axioms ursa_any_strategy UrsaAnyStrategy "$work/choice.txt"
+  check_axioms defined_respects UrsaReadStep "$work/choice.txt"
   check_axioms ursa_one_memory UrsaOneMemory "$work/choice.txt"
   check_axioms ursa_board_ct UrsaBoardCT "$work/choice.txt"
   check_axioms ursa_board_erase UrsaBoardErase "$work/choice.txt"
@@ -109,6 +133,8 @@ if [ "$arch" = aarch64 ]; then
   exit 0
 fi
 check_axioms ursa_correct UrsaEnd "$src/ursa/build/allowed-axioms.txt"
+# The split on RTL, for any CPU.
+check_axioms ursa_split_koika_correct UrsaSplitKoika "$src/ursa/build/allowed-axioms.txt"
 # -fhw-fast: the same axioms, plus the OCaml oracles of the passes on
 # hardware functions, whose answers are checked (any answer is sound).
 { cat "$src/ursa/build/allowed-axioms.txt"; printf 'HWFast.cut\nHWInline.hw_inline_set\nHWRename.rename\nHWSched.schedule\nHWUnroll.unroll\n'; } | sort >"$work/allowed-fast.txt"
@@ -185,6 +211,11 @@ if [ -f UrsaMain.v ]; then
   check_axioms ursa_hardware_endless UrsaMain "$work/choice-allowed-fast.txt"
   [ ! -f UrsaWords.v ] || check_axioms ursa_words UrsaWords "$work/choice-allowed-fast.txt"
   [ ! -f UrsaBoard.v ] || check_axioms ursa_board UrsaBoard "$work/choice-allowed-fast.txt"
+  if [ -f UrsaAnyStrategy.v ]; then
+    check_axioms ursa_any_strategy UrsaAnyStrategy "$work/choice-allowed-fast.txt"
+    check_axioms defined_respects UrsaReadStep "$src/ursa/build/allowed-axioms.txt"
+    fast="$fast; every strategy checked"
+  fi
   [ ! -f UrsaOneMemory.v ] || check_axioms ursa_one_memory UrsaOneMemory "$work/choice-allowed-fast.txt"
   fast="$fast; ursa_hardware checked"
 fi

@@ -39,7 +39,7 @@ and `Asmgen.symbol_is_aligned` (an oracle, for addressing modes).
 
 A reader has to believe `compcertoc/aarch64/Asm.v`. The instructions, the
 registers and what each instruction computes are CompCert's
-(`compcert/aarch64/Asm.v`), except for the points below. `diff` shows them,
+(`aarch64/Asm.v` of CompCert 3.18), except for the points below. `diff` shows them,
 and nothing else.
 
 1. **The two parts of a symbol's address.** `adrp` gives the high part, and
@@ -97,6 +97,7 @@ variables.
 | `compcertoc/<cpu>/Oprel.v` | operations and memory relations; was in `cklr/RTLrel.v` |
 | `compcertoc/<cpu>/PregClass.v`, `Conventions2.v` | kinds of registers, locations of arguments; were in `CallConv.v`, `CallConvLibs.v` |
 | `ursa/arch/<cpu>/HWArchproof.v`, `HWArchaddr.v` | operations in the circuits; addresses and constants |
+| `ursa/arch/<cpu>/UrsaReadInstr.v` | an instruction depends on the bits of its operands (for `ursa_any_strategy`) |
 | `ursa/arch/<cpu>/UrsaCpuName.v` | the instance |
 
 `ursa/theories-oc` has the x86-64 copies of the files of `ursa/arch`
@@ -110,5 +111,8 @@ extension, which they need, `Asmselfsim.v` has it.
 
 ## Next
 
-1. RV64, by the same steps.
+1. RV64, by the same steps. Done are the passes up to Mach, the assembly
+   semantics and `Asmgenproof1.v`; missing are `Asmgenproof.v`,
+   `AsmgenproofC.v`, `Asmselfsim.v`, `AsmLinking.v`, `Asmrel.v`,
+   `UrsaReadInstr.v` and `UrsaCpuName.v` ([correctness.md](correctness.md) §3.5).
 2. Barriers: say which ones the MMIO functions of a board need.

@@ -131,4 +131,13 @@ Proof.
     injection E; intros <-; reflexivity.
 Qed.
 
+(** What the analysis says of the result of an operation that computes an
+    address. *)
+Lemma resolve_op_ok k rs op a args m p v:
+  holds k rs -> op_addr op = Some a -> resolve k a args = Some p ->
+  eval_operation ge sp op rs##args m = Some v -> pok p v.
+Proof.
+  intros K OA R E. rewrite (op_addr_ok op a rs##args m OA) in E. eapply resolve_ok; eauto.
+Qed.
+
 End RUN.

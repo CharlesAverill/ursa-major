@@ -129,14 +129,15 @@ The timing does not matter: a program does the same for every one
 ## Beside the way
 
 These systems are for other theorems. None is stronger than `hardware`
-about whole programs of one file.
+about whole programs that are compiled at once: one file, or several with
+`-fwhole-program`.
 
 | system | where | for |
 |---|---|---|
 | `kproduct_asm` | [UrsaKAsm.v](../ursa/theories-oc/UrsaKAsm.v) | `ursa_open` and `ursa_linked`: open programs and linked files, next to the circuits. A read gives any value that the bits encode, so it has forward simulations only. A clock cycle happens while a read waits. This is where `device_lift` is used |
 | `product` (as `vproduct_t`, `vproduct_f`) | [UrsaDevice.v](../ursa/theories-oc/UrsaDevice.v), [UrsaFastLift.v](../ursa/theories-oc/UrsaFastLift.v) | `gproduct` without the condition that the CPU waits in a polling loop. The source side of `device_lift` |
 | `vproduct_asm` | [UrsaValues.v](../ursa/theories-oc/UrsaValues.v) | `ursa_backward` and `ursa_program`: assembly next to units on values. Deterministic, so the simulation can be turned around |
-| `vproduct`, `cproduct`, `kproduct` | [ursa/theories](../ursa/theories) | the split on plain CompCert, for AArch64 and RV64, with values, KIR and Kôika circuits. RTL, not assembly |
+| `kproduct` | [UrsaSplitKoika.v](../ursa/theories-oc/UrsaSplitKoika.v) | `ursa_split_koika_correct`: the split program next to the Kôika circuits, on RTL and not assembly. It holds for every CPU, so also for RV64 |
 | `gopen` | [UrsaOpen.v](../ursa/theories-oc/UrsaOpen.v) | `ursa_open_backward`: every behavior of an open program next to the circuits, with recorded values |
 
 `ursa_board_ct` and `ursa_board_erase` are about `board` too: two runs of it, for

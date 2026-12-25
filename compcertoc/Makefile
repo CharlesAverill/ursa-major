@@ -270,7 +270,7 @@ endif
 
 # Putting everything together (in driver/)
 
-DRIVER=Compopts.v CallConv.v CA.v Compiler.v
+DRIVER=Compopts.v CallConv.v CA.v Compiler.v Compilerproof.v
 
 # Complements.v
 
@@ -318,6 +318,13 @@ EXPORTLIB= Ctypesdefs.v Clightdefs.v Csyntaxdefs.v
 
 FILES=$(VLIB) $(COMMON) $(CKLR) $(BACKEND) $(CFRONTEND) $(CLOSE) $(CONCUR) $(DRIVER) $(FLOCQ) \
   $(MENHIRLIB) $(PARSER) $(EXPORTLIB)
+
+# Ursa Major: on RISC-V the compiler is not proved down to assembly.  These
+# proofs are for the other CPUs only (URSA.md).
+ifeq ($(ARCH),riscV)
+UNPROVED=Asmgenproof.v Asmrel.v AsmLinking.v AsmgenproofC.v Asmselfsim.v Composition.v Compilerproof.v
+FILES:=$(filter-out $(UNPROVED), $(FILES))
+endif
 
 # Generated source files
 

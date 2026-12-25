@@ -150,9 +150,7 @@ and J. Gordon Stewart's dissertation *Verified Separate Compilation for C*
   + memory, `Asm` = register file + memory), and the correctness theorem is a
   **simulation convention** between source and target interfaces. Based on
   game semantics.
-* **Reuse: Ursa Major builds on CompCertO**, through CompCertOC (below). An
-  earlier port of its framework to plain CompCert is in `ursa/theories`, for
-  the split on AArch64 and RV64.
+* **Reuse: Ursa Major builds on CompCertO**, through CompCertOC (below).
 * **It already has the picture of a device as a component.** Its Example 1.1
   is a driver for a network card, and Example 3.10 composes the compiled
   driver with models of the I/O primitives and of the card,
@@ -218,6 +216,20 @@ artifact: SJTU-PLV/compcertoc-pldi25-artifact
   is a cast that *realizes* the block; the stub's upcall converts them back.
   Not used: the theorems give every block an address (`base`) and keep
   CompCert's memory model (correctness.md §4).
+
+### Provenance by angelic choice: PNVI-ae-udi, P2434, VIP
+* When a program casts an integer to a pointer, which object does it point to?
+  WG14's preferred model leaves some casts open until the use shows it
+  ("user disambiguation"), and WG21's
+  [P2434](https://open-std.org/JTC1/SC22/WG21/docs/papers/2024/p2434r1.html)
+  picks, by angelic choice, an answer that makes the program defined, if there is one.
+  [VIP](https://pub.ista.ac.at/~msammler/paper/vip.pdf) (POPL 2022) verifies C code with
+  such casts, with proofs in Coq.
+* Our strategy (`UrsaWords.v`, `UrsaBoard.v`) is the same kind of choice, at another place:
+  not a cast in the source, but a word that the CPU gets from a circuit. We
+  also prove that the choice does not matter for what a run does
+  (`ursa_any_strategy`). *(P2434 and VIP: from the abstracts and search results,
+  not read in full.)*
 
 ### CompCertS — Besson, Blazy, Wilke (ITP 2015, JAR 2019)
 * CompCert with *symbolic values* and a memory model where pointer bits

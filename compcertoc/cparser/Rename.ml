@@ -48,7 +48,7 @@ let enter_public env id =
 (* If the same identifier has already been declared,
    don't rename a second time *)
 
-let rename env id =
+let rename_one env id =
   try
     (IdentMap.find id env.re_id, env)
   with Not_found ->
@@ -69,6 +69,21 @@ let rename env id =
         re_public = env.re_public;
         re_used = StringSet.add newname env.re_used } )
 
+(* Ursa Major, -fwhole-program: the program is several files, each elaborated
+   on its own, one after the other.  A public name is one thing in all of them
+   ([enter_public]), a static or local one is not.  A structure or union that
+   several files define has an identifier in each; [same] gives one of
+   them, if the definitions are the same. *)
+
+let same : ident IdentMap.t ref = ref IdentMap.empty
+
+let rename env id =
+  match IdentMap.find id !same with
+  | exception Not_found -> rename_one env id
+  | id1 ->
+      let (id', env') = rename_one env id1 in
+      (id', { env' with re_id = IdentMap.add id id' env'.re_id })
+
 (* Monadic map to thread an environment *)
 
 let rec mmap (f: rename_env -> 'a -> 'b * rename_env) env = function
@@ -82,6 +97,7 @@ let rec mmap (f: rename_env -> 'a -> 'b * rename_env) env = function
 
 let ident env id =
   try
+    let id = try IdentMap.find id !same with Not_found -> id in
     IdentMap.find id env.re_id
   with Not_found ->
     Diagnostics.fatal_error Diagnostics.no_loc "internal error: rename: %s__%d unbound"
@@ -271,7 +287,144 @@ let rec reserve_public env = function
         | _ -> env in
       reserve_public env' rem
 
+(* Which structures and unions are the same.  Two definitions are if they have
+   the same tag, and the same fields with the same types, where a
+   structure in a type is the same if... : the coarsest such partition, by
+   refinement.  An incomplete structure is the only complete one with its tag,
+   if there is only one. *)
+
+let merge_composites (p: globdecl list) : ident IdentMap.t =
+  let defs = Hashtbl.create 97 and incomplete = Hashtbl.create 97
+  and named = Hashtbl.create 97 in
+  let order = ref [] in
+  List.iter (fun g -> match g.gdesc with
+    | Gcompositedef(k, id, a, m) ->
+        if not (Hashtbl.mem defs id) then order := id :: !order;
+        Hashtbl.replace defs id (k, a, m)
+    | Gcompositedecl(k, id, _) -> Hashtbl.replace incomplete id k
+    | Gtypedef(id, ty) -> Hashtbl.replace named id ty
+    | _ -> ()) p;
+  let order = List.rev !order in
+  let cls : (ident, int) Hashtbl.t = Hashtbl.create 97 in
+  let kind id = match Hashtbl.find_opt defs id with
+    | Some (k, _, _) -> Some k | None -> Hashtbl.find_opt incomplete id in
+  (* the classes of the complete ones with a tag *)
+  let of_tag : (struct_or_union option * string, int list) Hashtbl.t = Hashtbl.create 97 in
+  let count () =
+    Hashtbl.reset of_tag;
+    List.iter (fun id ->
+      let key = (kind id, id.name) in
+      let l = Option.value ~default:[] (Hashtbl.find_opt of_tag key) in
+      let c = Hashtbl.find cls id in
+      if not (List.mem c l) then Hashtbl.replace of_tag key (c :: l)) order in
+  let the_only id =
+    if id.name = "" then None else
+    match Hashtbl.find_opt of_tag (kind id, id.name) with Some [c] -> Some c | _ -> None in
+  (* a type as a value that can be compared: no stamps, no names of
+     parameters, typedefs expanded *)
+  let tag id = match Hashtbl.find_opt cls id with
+    | Some c -> string_of_int c
+    | None -> match the_only id with
+        | Some c -> string_of_int c
+        | None -> if id.name = "" then Printf.sprintf "?%d" id.stamp else "?" ^ id.name in
+  let none = { name = ""; stamp = 0 } in
+  let rec ty t = match t with
+    | TPtr(t, a) -> TPtr(ty t, a)
+    | TArray(t, n, a) -> TArray(ty t, n, a)
+    | TFun(r, ps, v, a) -> TFun(ty r, Option.map (List.map (fun (_, t) -> (none, ty t))) ps, v, a)
+    | TNamed(id, a) ->
+        (match Hashtbl.find_opt named id with
+         | Some t -> TFun(ty t, None, false, a)     (* any pair of a type and attributes *)
+         | None -> TNamed({ id with stamp = 0 }, a))
+    | TStruct(id, a) -> TStruct({ name = tag id; stamp = 0 }, a)
+    | TUnion(id, a) -> TUnion({ name = tag id; stamp = 0 }, a)
+    | TEnum(id, a) -> TEnum({ id with stamp = 0 }, a)
+    | t -> t in
+  let refine key =
+    let num = Hashtbl.create 97 in
+    let l = List.map (fun id ->
+      let k = key id in
+      match Hashtbl.find_opt num k with
+      | Some n -> (id, n)
+      | None -> let n = Hashtbl.length num in Hashtbl.add num k n; (id, n)) order in
+    List.iter (fun (id, n) -> Hashtbl.replace cls id n) l;
+    count ();
+    Hashtbl.length num in
+  let signature id =
+    let (k, a, m) = Hashtbl.find defs id in
+    (* a string: the generic hash looks only at a part of a big value *)
+    Marshal.to_string
+      ((try Hashtbl.find cls id with Not_found -> 0), k, id.name, a,
+       List.map (fun f -> (f.fld_name, ty f.fld_typ, f.fld_bitfield, f.fld_anonymous)) m)
+      [Marshal.No_sharing] in
+  let rec loop n = let n' = refine signature in if n' <> n then loop n' in
+  loop (refine (fun id -> Marshal.to_string (kind id, id.name) [Marshal.No_sharing]));
+  let first = Hashtbl.create 97 in
+  List.iter (fun id ->
+    let c = Hashtbl.find cls id in
+    if not (Hashtbl.mem first c) then Hashtbl.add first c id) order;
+  let add id r m = if r = id then m else IdentMap.add id r m in
+  let m = List.fold_left (fun m id -> add id (Hashtbl.find first (Hashtbl.find cls id)) m)
+      IdentMap.empty order in
+  (* incomplete ones with a tag, and no complete one: one of them *)
+  let inc = Hashtbl.create 97 in
+  Hashtbl.fold (fun id k m ->
+    if Hashtbl.mem defs id then m else
+    match the_only id with
+    | Some c -> add id (Hashtbl.find first c) m
+    | None ->
+        if id.name = "" || Hashtbl.mem of_tag (Some k, id.name) then m else
+        match Hashtbl.find_opt inc (k, id.name) with
+        | Some r -> add id r m
+        | None -> Hashtbl.add inc (k, id.name) id; m) incomplete m
+
 (* Rename the program *)
+
+(* [globdecls], and the environment after it *)
+let globdecls_env env p =
+  let (p', env') = List.fold_left (fun (l, env) g ->
+    let (g', env') = globdecl env g in (g' :: l, env')) ([], env) p in
+  (List.rev p', env')
+
+(* [extern T a[]] in one file, [T a[10]] in another: C says that the type of [a]
+   in the program has the size (6.2.7).  CompCert's linker wants the same type
+   in both. *)
+let array_sizes p =
+  let size = Hashtbl.create 97 in
+  let public sto = sto <> Storage_static in
+  List.iter (fun g -> match g.gdesc with
+    | Gdecl(sto, id, TArray(_, Some n, _), _) when public sto ->
+        Hashtbl.replace size id.name n
+    | _ -> ()) p;
+  fun g -> match g.gdesc with
+    | Gdecl(sto, id, TArray(t, None, a), None) when public sto && Hashtbl.mem size id.name ->
+        { g with gdesc = Gdecl(sto, id, TArray(t, Some (Hashtbl.find size id.name), a), None) }
+    | _ -> g
+
+let files ps =
+  let ps = List.map (List.map (array_sizes (List.concat ps))) ps in
+  let all = List.concat ps in
+  same := merge_composites all;
+  (* In each file, of the definitions that are the same keep the first, and of
+     the declarations the first, if it is before the definition: a later one
+     would make the structure incomplete again. *)
+  let once p =
+    let seen = Hashtbl.create 97 and defined = Hashtbl.create 97 in
+    let rep id = try IdentMap.find id !same with Not_found -> id in
+    List.filter (fun g -> match g.gdesc with
+      | Gcompositedecl(_, id, _) ->
+          let id = rep id in
+          not (Hashtbl.mem seen id) && (Hashtbl.add seen id (); true)
+      | Gcompositedef(_, id, _, _) ->
+          let id = rep id in
+          not (Hashtbl.mem defined id) &&
+          (Hashtbl.replace seen id (); Hashtbl.add defined id (); true)
+      | _ -> true) p in
+  let (ps', _) = List.fold_left (fun (l, env) p ->
+      let (p', env') = globdecls_env env (once p) in (p' :: l, env'))
+    ([], reserve_public (reserve_builtins()) all) ps in
+  same := IdentMap.empty;
+  List.rev ps'
 
 let program p =
   globdecls

@@ -1,4 +1,4 @@
-# Ursa Major (see compcert/.gitignore for CompCert's build products)
+# Ursa Major (see compcertoc/.gitignore for CompCert's build products)
 _build/
 _opam
 *.install

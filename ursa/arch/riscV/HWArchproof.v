@@ -73,4 +73,30 @@ Proof.
   all: unfold op32, op32i, op64i; hw.
 Qed.
 
+(** An address, for the units that load and store themselves. *)
+Lemma tr_addressing64_range a args ea:
+  tr_addressing64 a args = Some ea -> mask 64 (snd (eval_kexpr W st ea)) = snd (eval_kexpr W st ea).
+Proof.
+  destruct a; cbn [tr_addressing64]; try discriminate;
+  destruct args as [|a1 [|a2 [|]]]; try discriminate; intros E; inv E;
+  unfold bin, rd, z64c;
+  cbn [eval_kexpr eval_binop snd]; rewrite !W64; apply mask_mask.
+Qed.
+
+Lemma tr_addressing64_correct m a args ea (rs: regset) va:
+  realizes base m ->
+  tr_addressing64 a args = Some ea ->
+  (forall r, In r args -> enc rs#r (st (KRpseudo r))) ->
+  eval_addressing empty_ge Vundef a rs##args = Some va ->
+  enc va (mask 64 (snd (eval_kexpr W st ea))).
+Proof.
+  intros REAL TA ENC EV.
+  destruct a as [n|id o|o]; try discriminate.
+  - destruct args as [|r [|]]; try discriminate. cbn in EV. inv EV.
+    destruct (rs#r) as [| | | | |b o] eqn:V; try exact I.
+    eapply tr_operation_correct with (op := Oaddlimm (Ptrofs.to_int64 n)) (rs := rs) (args := r :: nil) (m := m); eauto.
+    cbn. rewrite V. cbn. assert (P: Archi.ptr64 = true) by reflexivity. rewrite ?P.
+    rewrite (Ptrofs.of_int64_to_int64 P). reflexivity.
+Qed.
+
 End DATAPATH.

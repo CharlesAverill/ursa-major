@@ -27,7 +27,8 @@ CPUs. `ursa_board_ct` adds timing.
 | **`ursa_words`** | CompCert C, and the assembly next to the printed netlists, without recorded values in the state: reads decode bits, and a strategy says which words are addresses | whole programs, finite runs, and infinite ones with fair clocks |
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
-| **`ursa_board`** | CompCert C, and the assembly next to the netlists in their wrappers, with one flat memory behind a bus that takes any time (`-fhw-fast`, no floating point) | whole programs, finite runs |
+| **`ursa_board`** | CompCert C, and the assembly next to the netlists in their wrappers, with the CPU's memory laid out flat behind a bus that takes any time (`-fhw-fast`, no floating point) | whole programs, finite runs |
+| `ursa_any_strategy` | the same as `ursa_board`, for every strategy, on the board with bits in the CPU's registers (§3b) | whole programs, finite runs |
 | **`ursa_board_endless`** | the same as `ursa_board`: what a fair infinite run does is a behavior of the source | whole programs, infinite runs with fair clocks and buses |
 | `ursa_board_one`, `ursa_board_one_endless` | `ursa_board_erase` and `ursa_board_endless`, with the wrapper that `ursa-hwgen` prints for a unit that makes at most one load in a cycle | whole programs, finite and infinite runs |
 | `ursa_board_words` | `ursa_board_ct`, where the CPU has written the same words to the public registers | whole programs, finite runs |
@@ -229,14 +230,8 @@ with state shared through the interface**, linked to the CPU-side program
 by an operator through which a verified compiler for the CPU side lifts
 (`kasm_fsim`). The split is verified once, at RTL.
 
-**The build on plain CompCert.** A second `ccomp` (`dist-3.18`) is built
-from plain CompCert 3.18 (`compcert/`) and the same Ursa Major sources
-(`ursa/theories`). It is there for RV64, for which we have no back end on
-CompCertOC. That copy contains an earlier, self-contained port of CompCertO's framework
-(`LanguageInterface.v`, `OpenSmallstep.v`, `OpenLinking.v`,
-`RTLopen.v`) and checks Layers 1–3 at the RTL level against it
-(`ursa_split_koika_correct`). See §3.5 for what this means for the
-theorem.
+**RV64.** Its back end in `compcertoc/riscV` has no end-to-end theorem. What
+holds for it is listed in §3.5.
 
 ## 2. The central lemma (proved, no admits)
 
@@ -255,8 +250,7 @@ Theorem ursa_split_correct p tp designs:
 
 `cc_ready` passes queries and replies unchanged. On the target side it
 attaches the state of the units, which must be ready at every call and
-return across the interface (§3.3). (The copy in `ursa/theories`
-states the same lemma with `cc_id` and private device state.)
+return across the interface (§3.3).
 
 In words: if the split turns the RTL program `p` into the program `tp`,
 in which each hardware function is replaced by its stub, and into the
@@ -383,23 +377,9 @@ on one side and the Kôika circuits on the other.
 
 ### 2b.1 Statement
 
-`ursa/theories/UrsaLayer2.v` (on plain CompCert; the CompCertOC copy
-keeps the unit-level lemmas, which `kasm_fsim` uses):
-
-```coq
-Theorem circuit_fsim base designs L:
-  designs_ok designs ->
-  forward_simulation cc_id cc_id (vproduct (units_of designs) L) (cproduct base designs L).
-
-Theorem ursa_split_circuits_correct base p tp designs:
-  ursa_split p = OK (tp, designs) ->
-  forward_simulation (cc_id @ cc_id) (cc_id @ cc_id)
-    (reserve_mmio (RTLo.semantics p))
-    (cproduct base designs (RTLo.semantics tp)).
-```
-
-`cproduct` is the device product (the same `product` construction as in
-Layer 1) whose devices are the *generated circuits*:
+Each clock cycle and each bus access of a value-level unit is matched by
+the *generated circuit* (`unit_tick`, `kread_correct` and `kwrite_correct` in
+`ursa/theories-oc/UrsaUnit.v`). In this layer:
 
 * the state of a unit is a KIR register state (`kstate`: `cmd`,
   `status`, `pc`, `ret`, pseudo-registers as integers of their widths);
@@ -415,9 +395,8 @@ Layer 1) whose devices are the *generated circuits*:
 
 `designs_ok` (each design is `transl_function id f` for a function that
 passed `stub_bounds_ok`) holds for every output of `ursa_split`
-(`ursa_split_designs_ok`). `Print Assumptions ursa_split_circuits_correct`
-lists the same axioms and parameters as `ursa_split_correct` (§2.1),
-plus the classical axioms on the reals that CompCert's floats use.
+(`UrsaLayer2.ursa_split_designs_ok`). Layer 3 lifts these lemmas to whole
+programs.
 
 ### 2b.2 Values and addresses
 
@@ -485,29 +464,30 @@ made about the hardware. The theorem holds for every `base`.
 * **Bus** (`UrsaUnit.kread_correct`, `kwrite_correct`): reads return
   bits that encode `vread`; writes that `vwrite` accepts preserve
   `unit_enc`.
-* **Product** (`UrsaLayer2.circuit_fsim`): lock-step simulation of the
-  two products. The CPU side is identical. Device ticks and bus answers
-  are matched by the lemmas above, and in unrealized memories by the
-  canonical encoding of the next value-level state.
 
 ## 2c. Layer 3: Kôika (proved, no admits)
 
 ### 2c.1 Statement
 
-`ursa/theories/UrsaLayer3.v` (plain CompCert). In the CompCertOC copy, the
-unit-level lemmas `tick_sim` and `answer_sim` (a value-level clock cycle
-or bus access is matched by the Kôika circuit) are what `kasm_fsim`
-uses at the assembly level (§3.2).
+`ursa/theories-oc/UrsaSplitKoika.v`:
 
 ```coq
 Theorem ursa_split_koika_correct base p tp designs:
   ursa_split p = OK (tp, designs) ->
-  forward_simulation (cc_id @ cc_id) (cc_id @ cc_id)
-    (reserve_mmio (RTLo.semantics p))
-    (kproduct base designs (RTLo.semantics tp)).
+  RTLtyping.wt_program p ->
+  forward_simulation ((wt_c @ cc_ready) @ cc_circuits base designs) ((wt_c @ cc_ready) @ cc_circuits base designs)
+    (reserve_mmio (RTL.semantics p))
+    (kproduct base designs (RTL.semantics tp)).
 ```
 
-`kproduct` (`UrsaLayer3.v`) is the device product whose units are Kôika
+This is about RTL on both sides, so it holds for every CPU, also for one
+whose back end is not proved. `cc_circuits` leaves queries and replies
+unchanged and says that the circuits' registers encode the units'. The
+end-to-end theorem (§3) uses the lemmas below it, `tick_sim` and
+`answer_sim` (`UrsaLayer3.v`: a value-level clock cycle or bus access is
+matched by the Kôika circuit), next to the assembly program.
+
+`kproduct` is the device product whose units are Kôika
 register files. A unit's state is a pair of its design and an
 `env_t ContextEnv` over Kôika registers `index n`: `cmd`, `status`, `pc`,
 `ret`, then one register per pseudo-register of the design (`kd_regs`),
@@ -566,7 +546,7 @@ design passing it converts.
 * **Multiplier** (`KIRopt.oact_kcycle`): the 64-bit product rewrite
   preserves `kcycle`; `KoikaUnit.krel_cycle` composes it with
   `cycle_ok`.
-* **Product** (`UrsaLayer3.koika_fsim`): lock-step simulation of the
+* **Product** (`UrsaSplitKoika.koika_fsim`): lock-step simulation of the
   value-level product by the Kôika product. Layer 2's KIR states serve
   as witnesses: `unit_tick`, the bus lemmas, and the canonical encoding
   in unrealized memories.
@@ -781,20 +761,27 @@ holds because `tp` passes Allocation.
 * **AArch64.** `dune build @aarch64` builds `dist-aarch64` in the same way,
   from CompCertOC configured for AArch64 ([arm.md](arm.md)).
   `dune build @test-aarch64` tests it under QEMU.
-* **The other build.** Plain CompCert 3.18 with the same Ursa Major passes
-  (`ursa/theories`) is used for RV64 (`dist-riscv64`), and for x86-64 as
-  `dist-3.18`. The end-to-end theorems are not about it; what is proved there is the split
-  at the RTL level (`ursa_split_koika_correct`).
-* **RISC-V** (`dune build @riscv64`). The part of the
+* **RISC-V.** `dune build @riscv64` builds `dist-riscv64` in the same way too,
+  but there is no end-to-end theorem for it. The part of the
   passes that depends on the CPU is `ursa/arch/<cpu>/HWArch.v`: the
   hardware meaning of its operations, conditions and addressing modes.
-  `ursa/arch/<cpu>/HWArchproof.v` proves that they agree with CompCert's
-  `Op.v`, and `ursa_split_koika_correct` holds for each CPU: the split
-  at the RTL level, down to the Kôika circuits, for the default units. On
-  RISC-V it assumes `Archi.ptr64 = true`, since CompCert treats RV32 and
-  RV64 in one development. For RISC-V nothing more is proved:
-  not the step from RTL to assembly, nor `-fhw-fast`. The evidence there is
-  testing ([fuzzing.md](fuzzing.md)).
+  The build checks for RISC-V (`compcertoc-riscv64.checked`):
+  * every pass of CompCertOC but the last, from C to Mach, each by itself;
+  * that `HWArch.v` agrees with CompCert's `Op.v` (`HWArchproof.v`);
+  * the split on RTL, down to the Kôika circuits, for the default units
+    (`ursa_split_koika_correct`, §2c);
+  * the passes on hardware functions (`HW*proof.v`), and the fast units at the
+    circuit level (`HWFastproof.v`). `ursa/build/riscv64-theories.txt`
+    has the list of files.
+
+  Missing are Asmgen's proof on open assembly, so also the composition of
+  the passes, and everything about the assembly next to the circuits. The
+  evidence there is testing ([fuzzing.md](fuzzing.md)). Only 64 bits are
+  supported: `Archi.ptr64` is `true`, not a parameter as in CompCert.
+  Until 2026-12-25 `dist-riscv64` was the same passes on plain CompCert.
+  Lost with it: CompCert's own proof for RV64 (Asmgen included), the
+  pass that removes unused static globals, and the reference interpreter
+  (`ccomp -interp`).
 * **`realizes`** (§2b.2): a tick of a circuit is specified only in
   memories where `base` keeps valid pointers non-null and distinct. This
   holds in every run whose allocations are apart (`UrsaLayout.v`).
@@ -937,8 +924,39 @@ the target:
   (`points_unique`), and so does the address one past the end of a block
   (`ends_unique`). Real hardware does not ask: it copies the bits. The
   question comes from the assembly semantics. What stays trusted is that the
-  CPU does what that semantics defines, as for CompCert itself. Not proved:
-  that all strategies which don't get stuck do the same.
+  CPU does what that semantics defines, as for CompCert itself.
+* **Every strategy.** "There is a strategy" sounds as if an oracle did a part
+  of the work. `ursa_any_strategy` (`UrsaAnyStrategy.v`) is for every one:
+  a run has the source's events for as long as it goes, and if it ends, so
+  does the source. A wrong strategy can only make the assembly semantics
+  stuck, which no processor is.
+
+  It is not true of `board` as `UrsaBoard.v` states it. If a strategy calls a
+  number an address, then a product of that number is undefined and the
+  program goes on. It can write it to a unit, and the rule for a write allows
+  any word on the bus for an undefined value (`lost_write`); the same goes for
+  the bytes of an undefined value in memory. So the theorem is about the board
+  with *bits* in the CPU's registers (`UrsaBitsBoard.xstep`): a unit gets the
+  word of the register, and a step of the CPU leaves the bits that the
+  assembly semantics gives for any reading of the bits before it, as integers
+  or as pointers, for which it is defined. This rules out no step of `board`
+  under any strategy, only wrong bits for what is undefined (`as_steps`).
+
+  The core is that two readings of the same bits make the same step
+  (`move_same`; `exec_same` for one instruction, on each CPU). It is assumed
+  that
+  - no two instructions or functions have the same address, and none has
+    address 0 (`code_apart`). CompCert gives the code of a function one byte,
+    so `layout` does not say it;
+  - library functions, inline assembly and volatile accesses go by the bits of
+    their arguments (`respects`). It is proved for the other built-in
+    functions (`defined_respects`: `memcpy`, `malloc`, `free`, annotations and
+    those that CompCert computes).
+
+  Events are compared up to `same_trace`: the address of a global can appear
+  as that global or as a number. For events without globals this is equality
+  (`same_trace_eq`). Not covered: infinite runs, and that a strategy is not
+  stuck, which only the one of `ursa_board` is known to be.
 * **The bus does not wait.** Everywhere above, a read of a unit's status
   is answered when the unit is ready. Here it is answered at once, with
   BUSY while the unit runs, and the stub's loop reads again. A sequence
@@ -1125,7 +1143,7 @@ value-level product to the circuits.
   `cc_compcert_k` as `ursa_correct`. `ursa_split_fast_designs`: the
   designs of `ursa_split_fast` pass the checks this needs.
 
-Two changes to `HWFast.v` (mirrored in `ursa/theories/`), neither
+Two changes to `HWFast.v`, neither
 changing what a stub observes: a return also writes `pc` (the node of
 the return, as the one-step unit has it), and the compiler validates
 the state set (`fast_check`, in `UrsaCompiler.split_def_fast`): the
@@ -1375,7 +1393,7 @@ load its address is 0, which the adapter reads as "no request".
 
 CompCert values are abstract (`Vint`, `Vlong`, `Vfloat`, `Vsingle`,
 `Vptr b ofs`, `Vundef`); hardware registers hold 64-bit vectors. The
-relation `encodes v z` (`ursa/theories/RTLtoKIRproof.v`) is:
+relation `encodes v z` (`ursa/theories-oc/RTLtoKIRproof.v`) is:
 
 | CompCert value | hardware register (64 bits) |
 |---|---|
@@ -1436,7 +1454,7 @@ absolute value became upcalls.
 
 ## 5. Joining the *time*: Kôika cycles vs. RTL steps
 
-KIR (`ursa/theories/KIR.v`) is given a cycle semantics `kcycle rule st = Some st'`
+KIR (`ursa/theories-oc/KIR.v`) is given a cycle semantics `kcycle rule st = Some st'`
 mirroring Kôika's one-rule-at-a-time semantics for a design with **one
 rule** and **only port-0 reads/writes**: reads see the beginning-of-cycle
 state, writes are applied at the end of the cycle, a register is written at
@@ -1446,7 +1464,7 @@ coincide (Kôika's own theorem, `Koika.CompilerCorrectness`).
 
 Remaining obligations on this side:
 
-* ✅ **KIR → Kôika** (`ursa/theories/KIRtoKoika.v`, §2c):
+* ✅ **KIR → Kôika** (`ursa/theories-oc/KIRtoKoika.v`, §2c):
   `kcycle rule st = Some st'` implies that Kôika's `interp_cycle` of the
   converted rule maps the encoding of `st` to that of `st'`.
 * ✅ **Write-once** (`RTLtoKIRproof.unit_rule_write_once`): the
@@ -1502,7 +1520,7 @@ The hypotheses:
 * A file without hardware does not mention them.
 
 This is a forward simulation. The backward and whole-program theorems are
-about programs of one file.
+about programs that are compiled at once: one file, or several with `-fwhole-program` (§6).
 
 ## 5b. What the theorem does not say
 
@@ -1527,6 +1545,16 @@ about programs of one file.
 
 ## 6. Trusted computing base
 
+* `-fwhole-program`: the theorems about whole programs are about one program.
+  For several C files, that program is what CompCert's own linker for
+  source programs makes of them (`Ctypes.link_program`, extracted: the definition
+  of linking in CompCert's theorem on separate compilation). It wants that names
+  fit: no static name in two files, one name for a structure that
+  several files define, the size of an array in each declaration. `Rename.files`
+  (OCaml, about 150 lines) sees to that before, and is trusted as the
+  elaborator is. If two files don't agree on a name, they are refused.
+  `tests/run-whole.sh` tests it, and the 38 programs of the
+  corpus that have several files link.
 * CompCert's TCB (parser before C AST? no — CompCert's elaborator, the
   assembler, linker, the OCaml extraction).
 * `C2C` recognizes the `hardware` attribute (unverified OCaml, trivial).
@@ -1634,7 +1662,7 @@ about programs of one file.
   CompCert's x86 semantics on the payloads of NaNs.
 * The extraction of `ccomp` to OCaml, and the unverified OCaml parts of
   the driver (as for CompCert). The theorem is about the
-  default `dist` compiler, not about `dist-3.18` (§3.5).
+  compilers for x86-64 and AArch64, not the one for RV64 (§3.5).
 * Unit numbers (`HWStub.unit_id_of`, a hash) must be distinct on the
   hardware functions of a program. `ursa_split` checks this and refuses
   the program otherwise, so the central lemma assumes nothing about the
@@ -1642,43 +1670,26 @@ about programs of one file.
 
 ## 7. Files
 
-**On plain CompCert** (`ursa/theories/`, built into `dist-3.18`):
-
-| file | content | status |
-|---|---|---|
-| `ursa/theories/LanguageInterface.v`, `OpenSmallstep.v`, `OpenLinking.v` | CompCertO framework, ported to CompCert master and Rocq 9.3 (§1b) | ✅ CompCertO's proofs carried over |
-| `ursa/theories/OpenGenv.v` | CompCertO-style global environment from a symbol table | ✅ |
-| `ursa/theories/RTLopen.v` | RTL as an open component | ✅ (definitions) |
-| `ursa/theories/UrsaDevice.v` | device product, `product_fsim_cc`, value-level units | ✅ |
-| `ursa/theories/KIR.v` | KIR syntax, cycle semantics `kcycle` | ✅ (definitions) |
-| `ursa/theories/RTLtoKIR.v` | translation to KIR | ✅ (definitions) |
-| `ursa/theories/HWStub.v` | stub generation | ✅ (definitions) |
-| `ursa/theories/UrsaStubspec.v` | structural specification of the generated stubs, proved for `transl_stub` | ✅ |
-| `ursa/theories/UrsaCompiler.v` | pipeline, `ursa_split` | ✅ (definitions) |
-| `ursa/theories/UrsaSplitproof.v` | **the central lemma** `ursa_split_correct`, composition corollaries | ✅ no admits |
-| `ursa/theories/RTLtoKIRproof.v` | value encoding; first datapath lemmas; write-once | ✅ |
-| `ursa/theories/UrsaCircuit.v` | pointer encoding, `realizes`; `tr_condition_correct`, `tr_operation_correct` for every translated condition and operation | ✅ no admits |
-| `ursa/theories/UrsaUnit.v` | dispatch tree; `unit_tick` (one `vtick` = one `kcycle`); bus register map (`kread`, `kwrite`), reset state | ✅ no admits |
-| `ursa/theories/UrsaLayer2.v` | circuit device product `cproduct`; `circuit_fsim`; **`ursa_split_circuits_correct`** (Layers 1 + 2) | ✅ no admits |
-| `ursa/theories/Device.v` | trace-level MMIO events, device LTS, erasure (closed form, §3b) | ✅ definitions, basic lemmas |
-| `ursa/theories/KIRwf.v` | static width check `kd_wf`, run by the compiler | ✅ (definitions) |
-| `ursa/theories/UrsaBits.v` | Kôika bit-vector primitives as integers | ✅ no admits |
-| `ursa/theories/KIRtoKoika.v` | conversion to Kôika typed syntax; `conv_ok`, `conva_ok`, `cycle_ok` (against Kôika's `interp_cycle`), `conva_wf` | ✅ no admits, no axioms |
-| `ursa/theories/KIRopt.v` | 64-bit products from 32-bit multipliers; `oact_kcycle` | ✅ no admits |
-| `ursa/theories/KoikaUnit.v` | a design's Kôika register file, reset, bus, `krel` | ✅ no admits |
-| `ursa/theories/HWCoalesce.v` | register coalescing of hardware functions (definitions; the proof is in the CompCertOC copy) | ✅ (definitions) |
-| `ursa/theories/UrsaLayer3.v` | Kôika device product `kproduct`; `koika_fsim`; **`ursa_split_koika_correct`** (Layers 1 + 2 + 3) | ✅ no admits |
-
-**On CompCertOC** (`ursa/theories-oc/`, checked by `dune build`; the
-files above have copies there):
+In `ursa/theories-oc/`, checked by `dune build`:
 
 | file | content | status |
 |---|---|---|
 | `compcertoc/` | CompCertOC, ported to CompCert 3.18 and Rocq 9.3 (`compcertoc/URSA.md`) | ✅ CompCertOC's proofs, standard axioms |
 | `UrsaDevice.v` | device product with the device state in queries and replies (`li_dev`), value-level units | ✅ |
+| `KIR.v`, `KIRwf.v` | KIR syntax, cycle semantics `kcycle`; the static width check `kd_wf`, run by the compiler | ✅ (definitions) |
+| `RTLtoKIR.v`, `RTLtoKIRproof.v` | translation to KIR; value encoding, first datapath lemmas, write-once | ✅ no admits |
+| `HWStub.v`, `UrsaStubspec.v` | stub generation; structural specification of the stubs, proved for `transl_stub` | ✅ no admits |
+| `UrsaCompiler.v` | pipeline, `ursa_split` | ✅ (definitions) |
+| `UrsaCircuit.v` | pointer encoding, `realizes`; `tr_condition_correct`, `tr_operation_correct` for every translated condition and operation | ✅ no admits |
+| `UrsaUnit.v` | dispatch tree; `unit_tick` (one `vtick` = one `kcycle`); bus register map (`kread`, `kwrite`), reset state | ✅ no admits |
+| `UrsaBits.v` | Kôika bit-vector primitives as integers | ✅ no admits |
+| `KIRtoKoika.v` | conversion to Kôika typed syntax; `conv_ok`, `conva_ok`, `cycle_ok` (against Kôika's `interp_cycle`), `conva_wf` | ✅ no admits, no axioms |
+| `KIRopt.v` | 64-bit products from 32-bit multipliers; `oact_kcycle` | ✅ no admits |
+| `KoikaUnit.v` | a design's Kôika register file, reset, bus, `krel` | ✅ no admits |
 | `UrsaTyping.v` | principal RTL typing invariant `pt_state`, preserved by RTL and `reserve_mmio` | ✅ no admits |
 | `UrsaSplitproof.v` | Layer 1 under `cc_ready` | ✅ no admits |
 | `UrsaLayer2.v`, `UrsaLayer3.v` | Layers 2–3 at the unit level (`tick_sim`, `answer_sim`) | ✅ no admits |
+| `UrsaSplitKoika.v` | the split on RTL down to Kôika, for every CPU: `koika_fsim`, **`ursa_split_koika_correct`** (Layers 1 + 2 + 3) | ✅ no admits, axioms checked by the build |
 | `UrsaVRel.v` | value-level units under memory injections (`vtick_inject`, `vread_inject`, `vwrite_inject`) | ✅ no admits |
 | `UrsaFrontOC.v` | front end as a big-step simulation (`front_gs`), MMIO reflection, `reserve_fsim` | ✅ no admits |
 | `UrsaBackOC.v` | back end under `cc_compcert` (`backend_gs`) | ✅ no admits |
@@ -1709,6 +1720,7 @@ files above have copies there):
 | `UrsaCT.v`, `UrsaCTNet.v`, `UrsaCTPort.v`, `UrsaCTStart.v` | timing that does not depend on secrets: **`ct_run`**, **`ct_calls`**, `ct_wrapper`, `ct_start` | ✅ no admits, axioms checked by the build |
 | `UrsaBoardCT.v` | correctness and constant time of the same system: **`ursa_board_ct`**, `ursa_boards_ct` | ✅ no admits, axioms checked by the build |
 | `UrsaOneReq.v`, `UrsaOneAnswer.v`, `UrsaBoardOne.v`, `UrsaBoardOneEndless.v` | the wrapper that keeps one answer: `single_sound`, `one_same`, **`ursa_board_one`**, `ursa_board_one_endless` | ✅ no admits, axioms checked by the build |
+| `UrsaReadings.v`, `UrsaReadInstr.v` (for each CPU), `UrsaReadStep.v`, `UrsaReadCpu.v`, `UrsaBitsBoard.v`, `UrsaAnyStrategy.v` | two readings of the same bits, and every strategy: `exec_same`, `step_same`, `move_same`, `bits_after`, `ursa_any_strategy` | ✅ no admits, axioms checked by the build |
 | `UrsaPublic.v`, `UrsaStubArgs.v`, `UrsaBoardArgs.v` | the public registers, from the arguments of a call: `public_same`, `split_stubs`, `ursa_board_words` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapterLive.v`, `UrsaBoardEndless.v` | infinite runs of the board, with fair clocks and buses: **`ursa_board_endless`**, `ursa_board_runs`, `ursa_board_ends`, `fair_signals` | ✅ no admits, axioms checked by the build |
 | `UrsaRoom.v` | addresses for the blocks of a run, with a bound on what is in use at a time: `room_in_use`, `circuits_have_room_in_use`, `board_has_room` | ✅ no admits, axioms checked by the build |

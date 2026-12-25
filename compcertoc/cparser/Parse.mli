@@ -29,3 +29,12 @@ val preprocessed_file:
           The optional arguments indicate which source-to-source
           transformations to perform.  They default to [false] or [`Off]
           (do not perform). *)
+
+val preprocessed_files:
+  ?unblock: bool ->
+  ?switch_norm: [`Off | `Partial | `Full] ->
+  ?struct_passing: bool ->
+  ?packed_structs: bool ->
+  (string * string) list -> C.program list
+      (** Ursa Major: the same for the files (name, text) of one program,
+          with names that fit together ([Rename.files]). *)

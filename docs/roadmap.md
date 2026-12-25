@@ -25,14 +25,13 @@ The gaps left, easiest to hardest (2026-12-22):
 - [x] the memory-layout assumption (`realizes`): it follows from
   allocations being apart (`ursa/theories-oc/UrsaLayout.v`)
 - [x] CompCert 3.18 under the end-to-end theorems: CompCertOC and all
-  the proofs are on the 3.18 base (`compcertoc/URSA.md`). `dist-3.18`,
-  plain CompCert, stays for RV64, unproved
+  the proofs are on the 3.18 base (`compcertoc/URSA.md`)
 
 CPUs: AArch64 and RV64 work (`dune build @aarch64 @riscv64`, `ursa/arch`),
 proved at the RTL level down to the circuits, for the default units
-(correctness.md §3.5). The theorems on CompCertOC hold for AArch64 too ([arm.md](arm.md)), and
-its compiler is extracted from there.
-RV64 has no CompCertOC back end.
+(correctness.md §3.5). The end-to-end theorems hold for AArch64 too ([arm.md](arm.md)).
+All compilers are extracted from CompCertOC. For RV64, the proof of
+Asmgen and what follows it are missing.
 
 From an outside review of the design (2026-12-22):
 

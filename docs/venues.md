@@ -18,13 +18,19 @@ each theorem is about.
 1. **A theorem about the whole program next to its generated circuits.**
    `ursa_board` ([UrsaBoard.v](../ursa/theories-oc/UrsaBoard.v)): the compiled
    program (x86-64 or AArch64), next to its units' netlists, their wrappers
-   and one flat memory, does what the CompCert C source does.
+   and the memory that they load from and store to as bytes, does what the
+   CompCert C source does.
    `ursa_board_endless`: also in infinite runs, if the bus answers. It joins
    CompCert's compiler on open programs (CompCertOC), a verified HLS pass and
    Kôika's verified compiler to netlists. No step alone is new in kind. The
-   CPU works on CompCert's memory blocks, and the flat memory is their image
-   under a map from blocks to addresses. Which words are addresses is said by
-   a strategy that the theorem says exists.
+   CPU is CompCert's model of it, with memory in blocks: it doesn't run on the
+   flat memory. The flat memory is the image of the blocks under a map from
+   blocks to addresses, by the definition of the system, after each step of
+   the CPU. The circuits compute on its bytes and addresses. Which words are addresses is said by
+   a strategy. The theorem says that one exists with which nothing gets stuck, and
+   `ursa_any_strategy` that a run under any other does only what the
+   source does. That one is about finite runs, with bits in the CPU's registers, and
+   assumes that library functions go by the bits of their arguments.
 2. **A proof of upcalls, with re-entry.** The idea is not new: Comrade (2007)
    and Nymble (2013) call it software services
    ([related-work.md](related-work.md)). A hardware function can stop
@@ -40,12 +46,12 @@ each theorem is about.
 3. **An evaluation of the thesis, that says where it loses.**
    - How much C moves unchanged: all 1573 functions of a corpus compile; with
      inlining, 48% never need the CPU, and the rest call it. Vericert accepts
-     118. Bambu accepts 1467, but 599 of them mean something else in a program
-     that stays software around the circuit: mostly, the circuit has its own
-     copy of global variables. Of 350 that were run call by call against the C,
-     Bambu's circuits agree on 203 and Ursa Major's on 349 (the other is
-     undefined behaviour in the C). Two of Bambu's are wrong code. The rest
-     is how Bambu is meant to work, so it isn't an error count
+     118. Bambu refuses 103. With a script that passes global variables as pointers, it keeps the
+     meaning of 1344 (85%), and 123 (8%) mean something else next to software: `printf`,
+     the heap, function pointers. (Without the script, 599.) Of 350 that were run
+     call by call against the C, Bambu's circuits agree on 315 with the script,
+     and Ursa Major's on 349 (the other is undefined behaviour in the C). Four of
+     Bambu's are wrong code. The other differences are how Bambu is meant to work
      ([evaluation.md](evaluation.md) §8, §9).
    - Testing of what is trusted: 1743 configurations of 96 programs, on the
      Cuttlesim models and on the generated Verilog, with no wrong output.
@@ -62,6 +68,35 @@ of a unit that a proved checker accepts looks the same on the bus for all
 secrets. It is about units that never call the CPU, and about the unit's side
 of one call ([constant-time.md](constant-time.md)). A section of the paper at
 most.
+
+### The idea that others could use
+
+A verified compiler reasons about values: a pointer is a block and an offset. A
+circuit has bits. Where the two meet, somebody has to say which words are
+pointers. Two known ways out are to rebuild the compiler's memory model with
+concrete addresses, or to assume that the bus knows. Ours leaves the compiler's
+proofs alone:
+
+1. The hardware computes on bits only. The CPU's model reads a word from it with a
+   *strategy* that says whether it is a number or an address, and of what.
+2. Prove that one strategy exists with which the whole system does what the source
+   does and is never stuck for a wrong reading (`ursa_words`, `ursa_board`).
+3. Prove that two readings of the same bits make the same step, for each
+   instruction of the CPU (`exec_same`, `move_same`). So the strategy
+   carries no information: under any other, a run does only what the source does
+   (`ursa_any_strategy`).
+
+Step 3 needs that undefined values keep their bits. In the obvious model, where an
+undefined value stands for any word, it is false (`lost_write`). It costs about 2,300
+lines, 170 to 190 of them for each CPU, and changes nothing in CompCert's passes.
+It should work for any device that is handed addresses by code from a
+compiler with a block memory model: a DMA engine, a driver's
+descriptor ring. We have not tried one.
+
+What is not new: to pick the reading of an integer that makes the program defined is how
+the C and C++ committees want to treat casts (PNVI-ae-udi;
+[related-work.md](related-work.md)), and concrete addresses under a block model
+are CompCertS's and the quasi-concrete model's.
 
 ### Not contributions
 
@@ -113,21 +148,33 @@ A reviewer will say these, so the paper should say them first.
   settings they do.
 - **A benefit from upcalls or shared memory**, other than accepting more
   programs (counted below).
+- **The strongest theorem for every program.** `ursa_board` is about whole
+  programs, without floating point in the units, and whose library functions don't
+  call back. A program of several files has to be compiled at once
+  (`-fwhole-program`). That covers 76% of the corpus's functions; 13% have floating point,
+  and 11% are OpenSSL's, which is built file by file
+  ([evaluation.md](evaluation.md) §8).
 - **A verified system on a board.** The CPU is CompCert's assembly
   semantics. The bus, the memory system, the FPU and the Verilog printer are
   trusted. The boards have ARM or RISC-V cores. The theorems cover AArch64,
   without its memory order ([arm.md](arm.md)), and not RISC-V.
-- **Overlap, on-chip memory or pipelines.** While a unit runs, the CPU only
-  polls. No verified unit has a memory of its own, or a pipeline.
+- **Concurrency.** While a `-fhw-fast` unit runs, the CPU waits: for a held
+  read of the unit's status, up to 70 µs at 60 MHz, without interrupts. So a unit is a synchronous
+  coprocessor, and the CPU is its server for calls and I/O. A CPU and an
+  accelerator that work on the same memory at once, which other heterogeneous
+  systems are built for, are not covered. The proof forces this: C has one
+  thread, and the source says in which order memory is used. A unit that
+  overlaps with the CPU needs an argument that they touch different memory.
+- **Overlap, on-chip memory or pipelines.** No verified unit has a memory of its own, or a pipeline.
 
 | what holds | theorem |
 |---|---|
-| the CPU, the netlists in their wrappers and one flat memory: correct, and accepted units have the same bus trace for all secrets; `-fhw-fast`, no floating point, finite runs | **`ursa_board_ct`** |
+| the CPU (with memory in blocks), the netlists in their wrappers and the flat image of that memory: correct, and accepted units have the same bus trace for all secrets; `-fhw-fast`, no floating point, finite runs | **`ursa_board_ct`** |
 | the same system, infinite runs if the bus answers and the clocks go on: a unit that never ends, where the source does, is ruled out | `ursa_board_endless`, `ursa_board_runs` |
-| the CPU and the netlists with ports and clock, reads decode bits, whole one-file programs | **`ursa_words`** |
+| the CPU and the netlists with ports and clock, reads decode bits, whole programs compiled at once | **`ursa_words`** |
 | the same with recorded values, finite runs | **`ursa_hardware`** |
 | the same, infinite runs with fair clocks | **`ursa_hardware_endless`** |
-| circuits clocked while the CPU waits, whole one-file programs, all behaviors | `ursa_circuits` |
+| circuits clocked while the CPU waits, whole programs compiled at once, all behaviors | `ursa_circuits` |
 | open programs, forward | `ursa_open` |
 | two linked files, forward | `ursa_linked` |
 
@@ -138,14 +185,17 @@ use heterogeneous compilers to keep the rest of the program in software, to
 need no hardware expertise, and to have a program that always runs
 ([heterogeneous-compilers.md](heterogeneous-compilers.md), "Why people build
 and use them"). That HLS tools refuse most C isn't the argument: Bambu takes 93%
-of our corpus, pointers and `malloc` included. It is that what they accept can
-mean something else next to the rest of the program, without a message: 38%.
-People find that by testing. Here the program means the same, and that is
-proved.
+of our corpus, pointers and `malloc` included. Nor is it global variables: a script can pass those as
+pointers. What is left is smaller and harder. About 10% of the corpus
+needs `printf`, a shared heap, recursion or function pointers, which such a script can't give. (Another
+5% fails for reasons that a better tool or script may fix.) The compiler can be wrong:
+4 circuits in 350. And whoever integrates the circuit writes glue and tests it.
+Here there is no glue, the program means the same, and that is proved.
 
 | question of a reader | answer |
 |---|---|
-| Why a proof, and not tests? | The rewriting is where HLS code goes wrong, and tools that repair it test it, since no compiler guaranteed that the result means the same (HeteroGen, ASPLOS 2022) |
+| Why a proof, and not tests? | Tests find what they run. Bambu, a mature tool, has 4 wrong circuits in 350 on ordinary C, and two of them showed only when the circuits shared the program's memory ([evaluation.md](evaluation.md) §9). The rewriting is where HLS code goes wrong, and tools that repair it test it, since no compiler guaranteed that the result means the same (HeteroGen, ASPLOS 2022) |
+| Isn't "accepted" easy, if the CPU does what the circuit can't? | Yes. Being accepted says that nothing breaks, not that it runs in hardware: 48% never need the CPU, and of the 209 functions that were run, 96 do in every call ([evaluation.md](evaluation.md) §8) |
 | Isn't that Vericert? | Vericert compiles whole programs to hardware, without a CPU, calls or I/O, and accepts 118 of the 1573 functions. Most of what it refuses is addresses and operations |
 | Aren't upcalls known? | Yes, from Comrade and Nymble. New are the proof, and that a call can come back into the same unit |
 | Which CPUs? | x86-64 and AArch64. We ported CompCert's AArch64 back end to CompCertOC's open simulations, and all the theorems hold for both ([arm.md](arm.md)). Both compilers are extracted from the proof. RV64 is supported without an end-to-end theorem |
@@ -218,7 +268,7 @@ What speaks against it:
 
 | venue | area | angle |
 |---|---|---|
-| **CPP** (Certified Programs and Proofs, with POPL; deadline ≈ Sep) | ITP | the Rocq development: Device.v, RTLtoKIRproof.v, the KIR ⇔ Kôika bridge; reusing CompCert's back-end proofs unchanged |
+| **CPP** (Certified Programs and Proofs, with POPL; deadline ≈ Sep) | ITP | the Rocq development: UrsaDevice.v, RTLtoKIRproof.v, the KIR ⇔ Kôika bridge; reusing CompCert's back-end proofs unchanged |
 | **ITP** (Interactive Theorem Proving; deadline ≈ Feb) | ITP | same as CPP; proof engineering for joining two large Rocq developments (CompCert + Kôika) |
 | **ESOP** / **ETAPS** (deadline ≈ Oct) | PL semantics | the trace-level composition theorem; comparison with CompCertM / CompCertO interfaces |
 | **ICFP** | functional PL | weaker fit, unless the KIR / Kôika semantics side is developed |
