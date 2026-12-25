@@ -120,9 +120,9 @@ undefined value stands for any word, it is false (`lost_write`). It costs about 
 lines, 170 to 190 of them for each CPU, and changes nothing in CompCert's passes.
 It works for any device that is handed addresses by code from a
 compiler with a block memory model (`any_strategy`), and our units are an
-instance. A DMA engine fits the interface, but no driver is
-proved for it. A paper that makes this its center needs
-that ([devices.md](devices.md) says what is left). 1,353 of the lines are about the CPU only.
+instance. A DMA engine with a driver in assembly is another
+(`dma_any_strategy`), for any program that calls the driver; its source is
+assembly and not C ([devices.md](devices.md)). 1,353 of the lines are about the CPU only.
 
 What is not new: to pick the reading of an integer that makes the program defined is how
 the C and C++ committees want to treat casts (PNVI-ae-udi;

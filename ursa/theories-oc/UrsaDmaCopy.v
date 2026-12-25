@@ -14,7 +14,7 @@ Require Import LanguageInterface Smallstep.
 Require Import Conventions Conventions2 PregClass.
 Require Import HWStub RTLtoKIRproof UrsaCircuit UrsaFlat UrsaLayout UrsaDecode UrsaKAsm UrsaKAsmProof UrsaClose UrsaCloseCC UrsaCloseInit UrsaAdapterData.
 Require Import ClosedSmallstep ClosedBehaviors UrsaReadings UrsaReadStep UrsaReadCpu UrsaAnyDevice UrsaDma.
-Require Asm.
+Require Asm Asmgenproof0 UrsaWords.
 From Stdlib Require Import Classical.
 Import ListNotations.
 
@@ -56,6 +56,31 @@ Inductive copy_next (se: Genv.symtbl) : query Asm.li_asm -> trace -> reply Asm.l
       rs' Asm.PC = rs preg_ra -> rs' (result_reg copy_sig) = Vptr bd od -> rs' preg_sp = rs preg_sp ->
       (forall r, is_callee_save r = true -> rs' (Asm.preg_of r) = rs (Asm.preg_of r)) ->
       copy_next se (rs, m) E0 (rs', m').
+
+(** It is stuck for no other reason: a call that meets the conditions has an
+    outcome. *)
+Lemma copy_next_total se b rs m bs os bd od n vl:
+  Genv.find_symbol se copy_id = Some b -> rs Asm.PC = Vptr b Ptrofs.zero ->
+  asm_args copy_sig rs m = Vptr bs os :: Vptr bd od :: Vlong n :: nil ->
+  Val.load_result Mptr (rs preg_ra) = rs preg_ra ->
+  0 < Int64.unsigned n ->
+  Mem.loadbytes m bs (Ptrofs.unsigned os) (Int64.unsigned n) = Some vl ->
+  Mem.range_perm m bd (Ptrofs.unsigned od) (Ptrofs.unsigned od + Int64.unsigned n) Cur Writable ->
+  apart bs (Ptrofs.unsigned os) bd (Ptrofs.unsigned od) (Int64.unsigned n) ->
+  exists r, copy_next se (rs, m) E0 r.
+Proof.
+  intros FS P AR RA N L W AP. destruct (Mem.range_perm_storebytes m bd (Ptrofs.unsigned od) vl) as (m1 & ST).
+  { rewrite (Mem.loadbytes_length _ _ _ _ _ L), Z2Nat.id by lia. exact W. }
+  destruct (loc_result_one copy_sig) as (r0 & LR & CS).
+  assert (NC: forall r, is_callee_save r = true -> Asm.preg_of r <> Asm.preg_of r0) by (intros r C E; apply Asmgenproof0.preg_of_injective in E; congruence).
+  assert (NP: forall r, Asm.preg_of r <> Asm.PC) by (intros r; destruct r; discriminate).
+  exists (asm_ret copy_sig (Vptr bd od) rs, m1). eapply copy_next_intro; try eassumption.
+  - constructor; [intros x X; exact X | tauto | intros x o k q V Q; exact (V (Mem.perm_valid_block _ _ _ _ _ Q)) | reflexivity].
+  - unfold asm_ret. apply Asm.Pregmap.gss.
+  - unfold asm_ret, result_reg. rewrite LR. cbn [map_rpair Asm.set_pair]. rewrite Asm.Pregmap.gso by apply NP. apply Asm.Pregmap.gss.
+  - apply UrsaWords.asm_ret_sp.
+  - intros r C. unfold asm_ret. rewrite LR. cbn [map_rpair Asm.set_pair]. rewrite Asm.Pregmap.gso by apply NP. apply Asm.Pregmap.gso. exact (NC r C).
+Qed.
 
 (** The program with that call, and the library [lib]. *)
 Definition source_env (lib: ident -> option (String.string * signature)) (se: Genv.symtbl) (q: query Asm.li_asm) (t: trace) (r: reply Asm.li_asm) : Prop :=
@@ -364,7 +389,7 @@ Proof.
   destruct (Mem.loadbytes_split _ _ _ _ _ _ L) as (l1 & l2 & L1 & L2 & E); [lia | lia |].
   destruct (Mem.loadbytes_split _ _ _ _ _ _ L2) as (l3 & l4 & L3 & L4 & E2); [lia | lia |].
   pose proof (Mem.loadbytes_length _ _ _ _ _ L1) as N1. pose proof (Mem.loadbytes_length _ _ _ _ _ L3) as N3.
-  assert (F1: firstn (Z.to_nat k) vl = l1) by (rewrite E, <- N1; apply firstn_app_exact || (rewrite firstn_app, Nat.sub_diag, firstn_all, firstn_O, app_nil_r; reflexivity)).
+  assert (F1: firstn (Z.to_nat k) vl = l1) by (rewrite E, <- N1, firstn_app, Nat.sub_diag, firstn_all, firstn_O, app_nil_r; reflexivity).
   assert (F2: firstn (Z.to_nat (k + c)) vl = l1 ++ l3).
   { rewrite E, E2, app_assoc. replace (Z.to_nat (k + c)) with (length (l1 ++ l3)) by (rewrite length_app; lia).
     rewrite firstn_app, Nat.sub_diag, firstn_all, firstn_O, app_nil_r. reflexivity. }
@@ -419,7 +444,7 @@ Proof.
       * intros i RI. apply copied_at; [exact BY | lia].
       * replace (base bs + S + k') with (base bs + (S + k')) by lia. apply (image_bytes base m pm); [exact IM|]. replace (Z.of_nat (length wl)) with cnt by lia. exact LB.
   - unfold moved. cbn in J3. subst. cbn [e_queue vrun e_src e_dst e_len e_complete fst snd app j_dst]. split; [eapply busy_done; [reflexivity | exact P]|].
-    split; [constructor; cbn; auto; [constructor | inv CO; constructor; [exact J2 | constructor]]|]. split; [split; tauto || reflexivity|]. auto.
+    split; [constructor; cbn; auto; [constructor | inv CO; constructor; [exact J2 | constructor]]|]. split; [exact (shaped_refl base _) | auto].
 Qed.
 
 End CALL.

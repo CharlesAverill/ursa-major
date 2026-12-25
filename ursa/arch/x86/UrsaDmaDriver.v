@@ -23,6 +23,7 @@ Require Import LanguageInterface Smallstep.
 Require Import Conventions Conventions1 Conventions2 PregClass Machregs.
 Require Import HWStub RTLtoKIRproof UrsaCircuit UrsaFlat UrsaLayout UrsaDecode UrsaKAsm UrsaKAsmProof UrsaClose UrsaCloseCC UrsaCloseInit UrsaAdapterData.
 Require Import ClosedSmallstep ClosedBehaviors UrsaReadings UrsaReadStep UrsaReadCpu UrsaAnyDevice UrsaDma UrsaDmaCopy.
+Require UrsaWords.
 Require Import Asm.
 From Stdlib Require Import Classical.
 Import ListNotations.
@@ -699,7 +700,6 @@ Proof.
   intros I0 [(s & R & SUP & MA) ST LA IM BY SH SW] X PL.
   pose proof (step_shows _ _ _ _ _ _ _ _ _ _ X SW) as SW'.
   assert (SURJ: shadow h = (fst (shadow h), snd (shadow h))) by apply surjective_pairing.
-  assert (NEW: forall m c, shaped (cmem c) m -> shaped (cmem c) m) by auto. clear NEW.
   unfold reads_as in X. remember (gnow h) as g0 eqn:G0.
   destruct X as [c r d pm m t2 c' r' pm' [-> _] RD M SH2 IM2 BY2 AG|c r d pm x req d' pm' RQ RUN|c r d pm kk i z d' pm' v m c' GE DR' [-> ->] EV RD AF|c r d pm kk i v z d' pm' c' PU DW AF];
     cbn [UrsaAnyDevice.g_cpu UrsaAnyDevice.g_regs UrsaAnyDevice.g_dev UrsaAnyDevice.g_pm] in *.
@@ -745,4 +745,89 @@ Proof.
     split; [destruct W as [->|[->|[->| ->]]]; lia | exact AP].
 Qed.
 
+Lemma start_asm_once x y: start_asm sk x -> start_asm sk y -> x = y.
+Proof. intros X Y. inv X. inv Y. congruence. Qed.
+
+(** The source starts in the state of the CPU.  The driver can't be [main]:
+    the source could not start. *)
+Lemma inv_start h0: Closed.initial_state (B reads) h0 -> exists s0, Closed.initial_state src s0 /\ inv s0 E0 h0.
+Proof.
+  intros (g & -> & (x & SA & IS) & [Q1 Q2] & LA & IM & BY & SH). destruct g as [c r d pm]. cbn [UrsaAnyDevice.g_cpu UrsaAnyDevice.g_regs UrsaAnyDevice.g_dev UrsaAnyDevice.g_pm] in *. exists c.
+  assert (I0: Closed.initial_state src c).
+  { destruct (classic (exists s1, Closed.initial_state src s1)) as [(s1 & y & SA1 & IS1)|N]; [|exfalso; apply (SAFE (Goes_wrong E0)); apply program_goes_initially_wrong; intros s1 X; eauto].
+    pose proof (start_asm_once _ _ SA SA1). subst y. exists x. split; [exact SA|]. destruct c as [nb c], s1 as [nb1 s1]. destruct IS as [IS E]. destruct IS1 as [IS1 _]. split; [|exact E].
+    inversion IS1 as [rs m f1 F1 A1 A2]; subst x. inversion IS as [rs' m' f2 F2 A3 A4 E3]; subst. econstructor; eassumption. }
+  split with (1 := I0). constructor; cbn [UrsaDmaCopy.shadow UrsaAnyDevice.gnow UrsaAnyDevice.g_cpu UrsaAnyDevice.g_regs UrsaAnyDevice.g_dev UrsaAnyDevice.g_pm fst snd]; auto.
+  - exists c. split; [apply star_refl|]. split; [|apply ma_out; [reflexivity | reflexivity | split; reflexivity]].
+    destruct c as [nb c]. destruct IS as [IS E]. inv IS. intros b V. exact V.
+  - constructor; cbn; auto; [rewrite Q1 | rewrite Q2]; constructor.
+  - exact (shaped_refl base _).
+Qed.
+
+Lemma inv_star s0 h t2 h': Closed.initial_state src s0 -> star (Closed.step (B reads)) tt h t2 h' -> forall t, inv s0 t h -> inv s0 (t ** t2) h'.
+Proof.
+  intros I0. induction 1 as [h|h1 t1 h2 t2 h3 t3 ST _ IH E]; intros t I; [rewrite E0_right; exact I|]. subst t3. rewrite <- Eapp_assoc. apply IH. inv ST. eapply inv_step; eassumption.
+Qed.
+
+(** The strategy is good. *)
+Theorem dma_good h0 t h: Closed.initial_state (B reads) h0 -> star (Closed.step (B reads)) tt h0 t h -> good dv base q lib sk src reads t h.
+Proof.
+  intros IH ST. destruct (inv_start _ IH) as (s0 & I0 & INV0). pose proof (inv_star _ _ _ _ I0 ST _ INV0) as INV. change (E0 ** t) with t in INV.
+  destruct INV as [(s & R & SUP & MA) STA LA IM BY SH SW]. set (c := g_cpu (gnow h)) in *. set (m := snd (shadow h)) in *. set (e := fst (shadow h)) in *.
+  assert (RD: reading base (cmem c) (g_pm dv q (gnow h)) m) by (split; [exact SH | exact IM]).
+  assert (GO: forall t' s', move (with_memory q c m) t' s' -> exists m' t' s', reads h (GCpu dv) Vundef m' /\ reading base (cmem c) (g_pm dv q (gnow h)) m' /\ move (with_memory q c m') t' s').
+  { intros t' s' M. exists m, t', s'. split; [split; [reflexivity | exact I]|]. split; [exact RD | exact M]. }
+  assert (ACC: forall id, calls q sk c id -> (exists kk, id = mmio_read_ident kk \/ id = mmio_write_ident kk) -> accessing s c e m id) by (intros id CL ID; exact (at_access _ _ _ _ _ _ _ I0 R SUP MA CL ID)).
+  constructor; fold c.
+  - exact (run_events src _ _ _ I0 R).
+  - intros i F. destruct MA as [E _ _|bc rs0 m0 bs os bd od n vl nb sp rs ml E1 FC CA E2 NS IN].
+    + eapply program_runs; [exact I0|]. eapply state_terminates; [exact R|]. destruct F as (r & A & F). exists r. rewrite E in F. auto.
+    + exfalso. apply final_facts in F. destruct F as [F _]. rewrite E2 in F. discriminate F.
+  - destruct MA as [E EM Q|bc rs0 m0 bs os bd od n vl nb sp rs ml E1 FC CA E2 NS (bw & br & BW & BR & IN)].
+    + destruct (goes_on _ _ _ I0 R SUP) as [F|[(t' & s' & M)|(bc & rs0 & m0 & bs & os & bd & od & n & vl & nb & E1 & FC & CA)]]; rewrite <- E in *.
+      * left. exact F.
+      * right. left. apply (GO t' s'). rewrite EM, wm_same. exact M.
+      * right. left. destruct (enters me ge2 nb bc rs0 m0 bs os bd od n vl e CA (dr_abi DR) Q) as (sp & rs1 & m1 & EX & _).
+        destruct (executes nb bc 0 rs0 m0 _ _ _ _ FC ltac:(lia) (ca_pc _ _ _ _ _ _ _ _ _ _ CA) eq_refl EX) as [M _]. eapply GO. rewrite EM, wm_same, E1. exact M.
+    + right. destruct IN as [(k & RK & AP)|[(k & AC)|LV]].
+      * left. destruct (point_runs me ge2 nb bc bw br BW BR (dr_abi DR) rs0 m0 bs os bd od n vl CA sp k rs e m RK AP) as (i & rs1 & m1 & (k1 & RK1 & P & FI) & EX & _).
+        destruct (executes nb bc k1 rs m _ _ _ _ FC ltac:(lia) P FI EX) as [M _]. eapply GO. rewrite E2. exact M.
+      * right. exists (rs, ml). rewrite E2. exact (accesses _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ nb ml BW BR AC).
+      * left. destruct (returns me ge2 nb bc (dr_abi DR) rs0 m0 bs os bd od n vl CA copy_id se rs e m FC LV) as (lv & EX & _).
+        destruct (executes nb bc 25 rs m _ _ _ _ FC ltac:(lia) (proj1 LV) eq_refl EX) as [M _]. eapply GO. rewrite E2. exact M.
+  - intros kk CL. destruct (ACC _ CL ltac:(eauto)) as [bc rs0 m0 bs os bd od n vl nb sp rs ml bw br k _ FC CA E2 NS BW BR AC KI].
+    destruct KI as [[_ E]|[-> E]]; [destruct (dr_names DR _ _ E)|]. apply (dr_reads DR) in E. subst kk. pose proof AC as CR. apply call_regs in CR. destruct CR as (R1 & R2 & _).
+    exists (me, Int.repr (index 21)). split; [exact CL|]. rewrite E2. change (asm_args (mmio_read_sig MK_i64) rs ml = Vint me :: Vint (Int.repr (index 21)) :: nil). rewrite (args_read (dr_abi DR)), R1, R2. reflexivity.
+  - intros kk CL. destruct (ACC _ CL ltac:(eauto)) as [bc rs0 m0 bs os bd od n vl nb sp rs ml bw br k _ FC CA E2 NS BW BR AC KI].
+    destruct KI as [[W E]|[_ E]]; [|destruct (dr_names DR _ _ (eq_sym E))]. apply (dr_writes DR) in E. subst kk. pose proof AC as CR. apply call_regs in CR. destruct CR as (R1 & R2 & K & _). split.
+    + exists (me, Int.repr (index k)), (rs RDX). split; [exact CL|]. rewrite E2. change (asm_args (mmio_write_sig MK_i64) rs ml = Vint me :: Vint (Int.repr (index k)) :: rs RDX :: nil). rewrite (args_write (dr_abi DR)), R1, R2. reflexivity.
+    + rewrite E2. eexists. apply returns_live with (sp := sp); [exact NS | rewrite UrsaWords.asm_ret_sp; exact (proj1 K) | intros y Y; exact Y].
+  - intros kk i z d' pm' [CL ARG] (_ & ER & ->). destruct (ACC _ CL ltac:(eauto)) as [bc rs0 m0 bs os bd od n vl nb sp rs ml bw br k _ FC CA E2 NS BW BR AC KI].
+    destruct KI as [[_ E]|[-> E]]; [destruct (dr_names DR _ _ E)|]. apply (dr_reads DR) in E. subst kk. destruct (stands_read base _ _ _ _ _ STA ER) as (EV & _).
+    pose proof AC as CR. apply call_regs in CR. destruct CR as (_ & _ & K & _).
+    exists (fst (engine_read (Vlong Int64.zero) (Int.unsigned (snd i)) e)), m. eexists. split; [split; reflexivity|]. split; [exact EV|]. split; [exact RD|]. rewrite E2 in *.
+    apply returns_live with (sp := sp); [exact NS | rewrite UrsaWords.asm_ret_sp; exact (proj1 K) | rewrite <- (proj1 SH); intros y Y; exact Y].
+Qed.
+
 End PROGRAM.
+
+(** ** The theorem *)
+
+(** Every strategy: the program with the driver, next to the engine, does only
+    what the program with the external call does. *)
+Theorem dma_any_strategy copy_id me depth burst p lib base:
+  let q := with_driver copy_id (Internal (driver_fn me)) p in let sk := erase_program p in let se := Genv.symboltbl sk in let ge := Genv.globalenv se q in
+  let src := source copy_id lib p in
+  drives copy_id p lib ->
+  (forall beh, program_behaves src beh -> not_wrong beh) ->
+  (* as in [UrsaAnyStrategy.ursa_any_strategy] *)
+  code_apart base ge ->
+  (forall ef, used ge ef -> respects base se ef) ->
+  (forall id n sg, lib id = Some (n, sg) -> respects base se (EF_runtime n sg)) ->
+  forall pi, let B := device_board (dma me depth burst) base q lib sk pi in
+    forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B) (Closed.globalenv B) h0 t h ->
+      only_source (dma me depth burst) base q lib sk src pi t h.
+Proof.
+  intros q sk se ge src DR SAFE APART RESP RLIB pi B h0 t h I ST.
+  exact (any_strategy (dma me depth burst) base q lib sk APART RESP RLIB src (reads_as me depth burst q) (dma_good copy_id me depth burst p lib base DR SAFE) pi h0 t h I ST).
+Qed.

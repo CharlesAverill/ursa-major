@@ -164,8 +164,9 @@ reviews of that day:
 - [ ] `ursa_any_strategy` for infinite runs
 - [x] The strategy technique for any device on bits (`any_strategy`), with the units as an
   instance ([devices.md](devices.md))
-- [ ] A driver and a good strategy for a second device, the DMA engine of `UrsaDma.v`:
-  1,200 to 2,000 lines, estimated in [devices.md](devices.md)
+- [x] A driver and a good strategy for a second device, the DMA engine of `UrsaDma.v`
+  (`dma_any_strategy`, x86-64, with assembly as the source)
+- [ ] The same from C; and a driver that lets the program run while the engine copies
 - [ ] `goes_through` in `UrsaRoom.v`, which is assumed
 - [ ] `-fhw-fast` units that run while the CPU polls, and not under a held read
 - [ ] The theorem on the board for programs that are built in parts (now only

@@ -7,9 +7,11 @@ technique work for another device?
 
 Step 1 below is done. The theorem holds for any device on bits
 (`any_strategy` in [UrsaAnyDevice.v](../ursa/theories-oc/UrsaAnyDevice.v)), and
-our units are an instance. A DMA engine fits the interface
-([UrsaDma.v](../ursa/theories-oc/UrsaDma.v)), but only as a definition: it has
-no driver and no good strategy yet, so nothing is proved about it.
+our units are an instance. The second one is a DMA engine
+([UrsaDma.v](../ursa/theories-oc/UrsaDma.v)) with a driver for x86-64: for
+any assembly program that calls the driver, `dma_any_strategy`
+([UrsaDmaDriver.v](../ursa/arch/x86/UrsaDmaDriver.v)) says that every strategy does only what
+the program with an external call in the driver's place does. It is proved, without admits.
 
 ## The interface
 
@@ -62,7 +64,9 @@ the memory for the bytes, with the blocks and permissions as they were.
 | `UrsaAnyDevice.v` | | 466 |
 | `UrsaBitsBoard.v` | 242 | 211 |
 | `UrsaAnyStrategy.v` | 503 | 478 |
-| `UrsaDma.v` | | 87 |
+| `UrsaDma.v` | | 100 |
+| `UrsaDmaCopy.v`: the call, the strategy, the engine's steps; for every CPU | | 456 |
+| `UrsaDmaDriver.v` in `ursa/arch/x86`: the driver, and the theorem | | 833 |
 
 The two old files had 745 lines. They have 689 now, and the general file comes on top. The specific proof about two
 runs of the wrappers is gone.
@@ -84,7 +88,8 @@ runs of the wrappers is gone.
 
 ## The second device: what is proved about the DMA engine
 
-The plan, written before the proof. The statement:
+This statement and the points under it were written before the proof, which
+needed no change to them (`dma_any_strategy`):
 
 > Take an assembly program that calls an external function `copy_next(src, dst, n)`. Put a
 > driver for the engine in its place. If the program with the external call doesn't go wrong,
@@ -120,3 +125,25 @@ What makes this say something:
 It is for x86-64 with the ABI of Linux (`Archi.win64 = false`). The driver doesn't need the accessor
 functions to keep the caller-save registers, which the board's rule would give it: it keeps the target and the length
 in its frame.
+
+What the program has to declare is in `drives`: `copy_next` and the two accessor functions as external
+functions with different names, which are not in the library `lib`. The other hypotheses are those of
+`ursa_any_strategy`: the source doesn't go wrong, `code_apart` and `respects`.
+
+### What the proof used of the interface
+
+The strategy reads the memory anew at every step of the loop, which our units never need. The engine ignores the
+bus's request. The general theorem and the interface didn't change for the second device.
+
+### What it doesn't say
+
+- **The source is assembly, not C.** To start from C, `copy_next` needs a rule in the environment of
+  `UrsaCloseCC.env_c`, and CompCert's theorem for closed programs has to hold for it. Our estimate is 200 to 400
+  lines, and more to go from the undefined registers of CompCert's rule to the arbitrary ones here.
+- **One job at a time.** This driver waits for its copy. The engine and the strategy have a queue,
+  and the proof never has two jobs in it. A pair of functions, `submit` and `complete`, would let the
+  program run while the engine copies. The source would then need a rule for who may use
+  the buffers in between.
+- **It is a model.** The engine is ours, and neither it nor the driver has run on hardware. No concrete program was put through the theorem.
+- **x86-64 only.** `UrsaDmaCopy.v` compiles for all three CPUs. Another CPU needs a driver and its proof, which is
+  833 lines here; about 350 of them are about x86's instructions.
