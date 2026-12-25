@@ -227,7 +227,7 @@ Proof.
   - intros i. exact (proj2 (proj2_sig (ys i))).
 Qed.
 
-(** *** It looks the same *)
+(** *** Seen from outside they are the same, if the CPU goes on *)
 
 Lemma read_write_args k1 k2 rs m: asm_args (mmio_read_sig k1) rs m = firstn 2 (asm_args (mmio_write_sig k2) rs m).
 Proof. unfold asm_args, loc_arguments; loc_arguments_abi; destruct k1, k2; reflexivity. Qed.
@@ -251,10 +251,10 @@ Qed.
 
 Lemma waits_beside pi y tr lb y1 x: (forall i, grun pi (lb i) (y i) (tr i) (y (S i))) ->
   (forall i, exists t, good dv base asm lib sk src pi0 t (y1 i)) -> (forall i, exists t, grun pi0 (lb i) (y1 i) t (y1 (S i))) ->
-  (forall i, alongside (gnow (y1 i)) (gnow (y i))) -> seen y lb x -> goes_on x ->
+  (forall i, alongside (gnow (y1 i)) (gnow (y i))) -> seen y lb x ->
   forall n i kk r, (by_cpu (lb (i + n)%nat) \/ se_waits (x (i + n)%nat) <> None) -> gets (g_cpu (gnow (y1 i))) kk r -> exists kk' r', gets (g_cpu (gnow (y i))) kk' r'.
 Proof.
-  intros ST G ST1 A SE GO. induction n as [|n IH]; intros i kk r X G1.
+  intros ST G ST1 A SE. induction n as [|n IH]; intros i kk r X G1.
   - rewrite Nat.add_0_r in X. destruct (G i) as (t & G0). destruct X as [X|X]; [eapply waits_step; eauto|].
     destruct (SE i) as (o & W & E). rewrite E in X. cbn [se_waits] in X. destruct o as [r'|]; [destruct W as (kk' & W); eauto | destruct (X eq_refl)].
   - destruct (classic (by_cpu (lb i))) as [BC|NC]; [destruct (G i) as (t & G0); eapply waits_step; eauto|].
@@ -262,6 +262,23 @@ Proof.
     { intros pi' h t' h' R. destruct R as [h t' g R _]. cbn [UrsaAnyDevice.gnow]. destruct (lb i); try (destruct NC; exact I). inversion R; reflexivity. }
     rewrite <- (STAY _ _ _ _ (ST i)). replace (i + S n)%nat with (S i + n)%nat in X by lia. apply (IH _ kk r X).
     destruct (ST1 i) as (t & R). rewrite (STAY _ _ _ _ R); exact G1.
+Qed.
+
+Theorem run_waits pi (y: nat -> ghist) (tr: nat -> trace) (lb: nat -> glabel) (y1: nat -> ghist) (tr1: nat -> trace) x: (forall i, grun pi (lb i) (y i) (tr i) (y (S i))) ->
+  Closed.initial_state (B pi0) (y1 O) -> (forall i, grun pi0 (lb i) (y1 i) (tr1 i) (y1 (S i))) -> (forall i, alongside (gnow (y1 i)) (gnow (y i))) ->
+  seen y lb x -> goes_on x -> seen y1 lb x.
+Proof.
+  intros ST I1 ST1 A SE GO.
+  assert (R1: forall i, exists t, star (Closed.step (B pi0)) tt (y1 O) t (y1 i)).
+  { induction i as [|i (t & IH)]; [exists E0; apply star_refl|]. exists (t ** tr1 i). eapply star_right; [exact IH | exact (grun_step _ _ _ _ _ (ST1 i)) | reflexivity]. }
+  assert (G: forall i, exists t, good dv base asm lib sk src pi0 t (y1 i)) by (intros i; destruct (R1 i) as (t & R); exists t; exact (GOOD _ _ _ I1 R)).
+  intros i. destruct (SE i) as (o & W & E). destruct (A i) as [S0 LV]. exists o. rewrite (sy_dev _ _ _ _ _ S0), (sy_pm _ _ _ _ _ S0), (sy_bits _ _ _ _ _ S0). split; [|exact E].
+  assert (SG: forall kk r, gets (g_cpu (gnow (y i))) kk r -> gets (g_cpu (gnow (y1 i))) kk r).
+  { intros kk r C. destruct LV as [LV|O]; [|destruct (stuck_no_gets _ _ _ O C)]. destruct (G i) as (t & G0). exact (sync_gets dv base asm lib sk APART src pi0 _ _ _ _ _ G0 (conj S0 LV) C). }
+  destruct o as [r|]; [destruct W as (kk & W); exists kk; auto|]. intros kk r C. destruct (GO i) as (j & LE & X).
+  assert (Y: exists kk' r', gets (g_cpu (gnow (y i))) kk' r'); [|destruct Y as (kk' & r' & Y); exact (W _ _ Y)].
+  eapply (waits_beside pi y tr lb y1 x ST G (fun i => ex_intro _ _ (ST1 i)) A SE (j - i) i); [|exact C]. replace (i + (j - i))%nat with j by lia.
+  destruct (SE j) as (o & _ & EJ). rewrite EJ in X |- *. exact X.
 Qed.
 
 (** ** The theorem *)
@@ -275,17 +292,7 @@ Theorem any_strategy_endless (F: (nat -> outside) -> Prop):
     exists beh beh', program_behaves src beh /\ is_run tr beh' /\ same_behavior base se beh beh'.
 Proof.
   intros END pi y tr lb x I0 ST SE GO FX. destruct (run_beside pi y tr lb I0 ST) as (y1 & tr1 & I1 & ST1 & T & A).
-  assert (R1: forall i, exists t, star (Closed.step (B pi0)) tt (y1 O) t (y1 i)).
-  { induction i as [|i (t & IH)]; [exists E0; apply star_refl|]. exists (t ** tr1 i). eapply star_right; [exact IH | exact (grun_step _ _ _ _ _ (ST1 i)) | reflexivity]. }
-  assert (G: forall i, exists t, good dv base asm lib sk src pi0 t (y1 i)) by (intros i; destruct (R1 i) as (t & R); exists t; exact (GOOD _ _ _ I1 R)).
-  assert (SE1: seen y1 lb x).
-  { intros i. destruct (SE i) as (o & W & E). destruct (A i) as [S0 LV]. exists o. rewrite (sy_dev _ _ _ _ _ S0), (sy_pm _ _ _ _ _ S0), (sy_bits _ _ _ _ _ S0). split; [|exact E].
-    assert (SG: forall kk r, gets (g_cpu (gnow (y i))) kk r -> gets (g_cpu (gnow (y1 i))) kk r).
-    { intros kk r C. destruct LV as [LV|O]; [|destruct (stuck_no_gets _ _ _ O C)]. destruct (G i) as (t & G0). exact (sync_gets dv base asm lib sk APART src pi0 _ _ _ _ _ G0 (conj S0 LV) C). }
-    destruct o as [r|]; [destruct W as (kk & W); exists kk; auto|]. intros kk r C. destruct (GO i) as (j & LE & X).
-    assert (Y: exists kk' r', gets (g_cpu (gnow (y i))) kk' r'); [|destruct Y as (kk' & r' & Y); exact (W _ _ Y)].
-    eapply (waits_beside pi y tr lb y1 x ST G (fun i => ex_intro _ _ (ST1 i)) A SE GO (j - i) i); [|exact C]. replace (i + (j - i))%nat with j by lia.
-    destruct (SE j) as (o & _ & EJ). rewrite EJ in X |- *. exact X. }
+  pose proof (run_waits pi y tr lb y1 tr1 x ST I1 ST1 A SE GO) as SE1.
   destruct (END y1 tr1 lb x I1 ST1 SE1 GO FX) as (beh & BE & RU). destruct (is_run_exists se tr) as (beh' & RU'). exists beh, beh'.
   split; [exact BE|]. split; [exact RU'|]. exact (same_runs base se tr1 tr T _ _ RU RU').
 Qed.

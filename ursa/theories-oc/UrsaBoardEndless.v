@@ -928,10 +928,9 @@ End EXIST.
 
 (** ** The theorems *)
 
-(** One strategy for all: finite runs ([ursa_board]); infinite runs that are
-    fair; there are such runs, if the program does not end; and constant
-    time ([ursa_board_ct]). *)
-Theorem ursa_board_runs opts p asm designs:
+(** What [ursa_board_runs] says, and the state of [words] behind each state
+    of a finite run ([UrsaBoard.backed]). *)
+Theorem ursa_board_runs_backed opts p asm designs:
   proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
   (forall kd f, In (kd, f) designs -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
   exists p1,
@@ -940,7 +939,7 @@ Theorem ursa_board_runs opts p asm designs:
       (forall beh, program_behaves src beh -> not_wrong beh) -> 0 < hold ->
       exists pi: bstrategy asm, let B := board base designs asm lib p1 hold pi in
         (forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B) (Closed.globalenv B) h0 t h ->
-           faithful_board src base designs asm lib p1 hold pi t h) /\
+           faithful_board src base designs asm lib p1 hold pi t h /\ backed base designs asm lib p1 pi h) /\
         (forall (y: nat -> bhist asm) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state B (y O) ->
            (forall i, run_step base designs asm lib p1 hold pi (lb i) (y i) (tr i) (y (S i))) -> fair_board designs asm p1 y lb ->
            exists beh, program_behaves src beh /\ is_run tr beh) /\
@@ -967,12 +966,39 @@ Proof.
     destruct (FA _ _ _ IW RW1) as [FW FT]. change (E0 ** t) with t in *.
     assert (PI: by_words base designs asm lib p1 pw h = pw w) by (unfold by_words; rewrite SH; reflexivity).
     split; [apply (backed_faithful src base designs asm lib p1 hold _ t h pw w RW PI FW FT BR) | split; [exact RW | exists (now asm w); rewrite PI; auto]]. }
-  split; [intros h0 t h I ST; exact (proj1 (FIN h0 t h I ST))|]. split; [|split].
+  split; [exact FIN|]. split; [|split].
   - exact (board_endless base designs asm lib p1 hold BOK ROK NOF NREP RW pw PORTS FC HOLD src INF).
   - intros h0 I WIN. exact (fair_run_exists src base designs asm lib p1 hold _ BOK ROK NOF FIN h0 E0 h0 I (star_refl _ _ _) WIN).
   - assert (SO: sound hold (mksystem base designs asm lib p1 (by_words base designs asm lib p1 pw))).
     { split; [|exact OKS]. intros h (h0 & t & I & ST). exact (proj2 (FIN h0 t h I ST)). }
     exact (boards_secret_free _ _ _ SO SO).
+Qed.
+
+(** One strategy for all: finite runs ([ursa_board]); infinite runs that are
+    fair; there are such runs, if the program does not end; and constant
+    time ([ursa_board_ct]). *)
+Theorem ursa_board_runs opts p asm designs:
+  proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
+  (forall kd f, In (kd, f) designs -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
+  exists p1,
+    SimplExpr.transl_program p = OK p1 /\
+    forall base lib hold, let src := source_c lib p in
+      (forall beh, program_behaves src beh -> not_wrong beh) -> 0 < hold ->
+      exists pi: bstrategy asm, let B := board base designs asm lib p1 hold pi in
+        (forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B) (Closed.globalenv B) h0 t h ->
+           faithful_board src base designs asm lib p1 hold pi t h) /\
+        (forall (y: nat -> bhist asm) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state B (y O) ->
+           (forall i, run_step base designs asm lib p1 hold pi (lb i) (y i) (tr i) (y (S i))) -> fair_board designs asm p1 y lb ->
+           exists beh, program_behaves src beh /\ is_run tr beh) /\
+        (forall h0, Closed.initial_state B h0 -> (forall t h, star (Closed.step B) (Closed.globalenv B) h0 t h -> in_window asm p1 h) ->
+           (exists t h, star (Closed.step B) (Closed.globalenv B) h0 t h /\ stops base designs asm lib p1 h) \/
+           exists (y: nat -> bhist asm) (tr: nat -> trace) (lb: nat -> label),
+             y O = h0 /\ (forall i, run_step base designs asm lib p1 hold pi (lb i) (y i) (tr i) (y (S i))) /\ fair_board designs asm p1 y lb) /\
+        secret_free hold (mksystem base designs asm lib p1 pi) (mksystem base designs asm lib p1 pi).
+Proof.
+  intros PV T OKS. destruct (ursa_board_runs_backed opts p asm designs PV T OKS) as (p1 & P1 & X). exists p1. split; [exact P1|].
+  intros base lib hold src SAFE HOLD. destruct (X base lib hold SAFE HOLD) as (pi & FIN & Y). exists pi. split; [|exact Y].
+  intros h0 t h I ST. exact (proj1 (FIN h0 t h I ST)).
 Qed.
 
 (** What a fair infinite run of the board does, the source does: the same
