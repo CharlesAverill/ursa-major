@@ -157,6 +157,8 @@ Proof.
     intros E;
     repeat (match type of E with
             | match ?x with _ => _ end = _ => destruct x eqn:?
+            (* RISC-V: a branch on a test, [eval_branch f lbl rs m test] *)
+            | ?branch _ _ _ _ _ = _ => unfold branch, Asm.goto_label in E
             end; try discriminate E);
     apply NEXT in E; subst;
     first [ apply shrinks_refl
@@ -164,7 +166,10 @@ Proof.
           | eapply FREE; eassumption
           | match goal with AL: Mem.alloc m _ _ = (?m1, _), S1: Mem.storev _ ?m1 _ _ = Some ?m2, S2: Mem.storev _ ?m2 _ _ = Some _ |- _ =>
               eapply shrinks_trans; [eapply shrinks_alloc; exact AL|];
-              eapply shrinks_trans; eapply shrinks_storev; [exact S1 | exact S2] end ].
+              eapply shrinks_trans; eapply shrinks_storev; [exact S1 | exact S2] end
+          (* RISC-V stores one word when it allocates a frame *)
+          | match goal with AL: Mem.alloc m _ _ = (?m1, _), S1: Mem.storev _ ?m1 _ _ = Some _ |- _ =>
+              eapply shrinks_trans; [eapply shrinks_alloc; exact AL | eapply shrinks_storev; exact S1] end ].
 Qed.
 
 Definition asm_mem (s: Asm.state) : mem := match s with Asm.State _ m _ => m end.
