@@ -119,10 +119,11 @@ A reviewer will say these, so the paper should say them first.
   settings they do.
 - **A benefit from upcalls or shared memory**, other than accepting more
   programs (counted below).
-- **The strongest theorem for every program.** `ursa_board` is about programs in
-  one file, without floating point in the units, and whose library functions don't
-  call back. Of the corpus, 22% of the functions are in such a program and
-  unit. For programs of several files, 74%, there is the theorem for open programs
+- **The strongest theorem for every program.** `ursa_board` is about whole
+  programs, without floating point in the units, and whose library functions don't
+  call back. A program of several files has to be compiled at once
+  (`-fwhole-program`). That covers 76% of the corpus's functions; 13% have floating point,
+  and 11% are OpenSSL's, which is built file by file
   ([evaluation.md](evaluation.md) §8).
 - **A verified system on a board.** The CPU is CompCert's assembly
   semantics. The bus, the memory system, the FPU and the Verilog printer are
@@ -141,10 +142,10 @@ A reviewer will say these, so the paper should say them first.
 |---|---|
 | the CPU (with memory in blocks), the netlists in their wrappers and the flat image of that memory: correct, and accepted units have the same bus trace for all secrets; `-fhw-fast`, no floating point, finite runs | **`ursa_board_ct`** |
 | the same system, infinite runs if the bus answers and the clocks go on: a unit that never ends, where the source does, is ruled out | `ursa_board_endless`, `ursa_board_runs` |
-| the CPU and the netlists with ports and clock, reads decode bits, whole one-file programs | **`ursa_words`** |
+| the CPU and the netlists with ports and clock, reads decode bits, whole programs compiled at once | **`ursa_words`** |
 | the same with recorded values, finite runs | **`ursa_hardware`** |
 | the same, infinite runs with fair clocks | **`ursa_hardware_endless`** |
-| circuits clocked while the CPU waits, whole one-file programs, all behaviors | `ursa_circuits` |
+| circuits clocked while the CPU waits, whole programs compiled at once, all behaviors | `ursa_circuits` |
 | open programs, forward | `ursa_open` |
 | two linked files, forward | `ursa_linked` |
 

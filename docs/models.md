@@ -129,7 +129,8 @@ The timing does not matter: a program does the same for every one
 ## Beside the way
 
 These systems are for other theorems. None is stronger than `hardware`
-about whole programs of one file.
+about whole programs that are compiled at once: one file, or several with
+`-fwhole-program`.
 
 | system | where | for |
 |---|---|---|

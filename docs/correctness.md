@@ -1520,7 +1520,7 @@ The hypotheses:
 * A file without hardware does not mention them.
 
 This is a forward simulation. The backward and whole-program theorems are
-about programs of one file.
+about programs that are compiled at once: one file, or several with `-fwhole-program` (§6).
 
 ## 5b. What the theorem does not say
 

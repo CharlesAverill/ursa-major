@@ -252,14 +252,20 @@ and it depends on the program that the function is in:
 | the program | the unit | functions | strongest theorem |
 |---|---|---|---|
 | one file | no floating point | 344 (22%) | `ursa_board`: netlists, wrappers, memory as bytes |
-| one file | floating point | 67 (4%) | `ursa_words`: netlists with their bus ports, no wrappers |
-| several files, or a library | no floating point | 1031 (65%) | `ursa_open_backward`: each file as an open program, next to the units' specification |
-| several files, or a library | floating point | 133 (8%) | the same |
+| several files, with `-fwhole-program` | no floating point | 856 (54%) | the same |
+| one file, or several with `-fwhole-program` | floating point | 200 (13%) | `ursa_words`: netlists with their bus ports, no wrappers |
+| libcrypto (OpenSSL) | no floating point | 175 (11%) | `ursa_open_backward`: each file as an open program, next to the units' specification |
 
-Of the 750 that never need the CPU, 197 are in the first row. For two files that are
-linked there is `ursa_linked`, forward only. So for three quarters of
-the corpus, the theorem that goes down to the netlists doesn't cover the program as it is
-built, only the same program written in one file.
+So the strongest theorem covers 1200 functions (76%), each as the only hardware of its
+program, if the program's files are compiled together. `-fwhole-program` links
+them with CompCert's own linker for source programs before the proved part
+([correctness.md](correctness.md) §6). Without it, a program of several files has only
+the theorem of the last row, and for two files `ursa_linked`, forward. All 38 programs with several files link that way and
+behave the same in software. With each of their functions in hardware, one at a time, all 1354
+runs are right (with `sha256`, which has one file). OpenSSL's makefiles compile file by
+file, so it was not tried. The units were counted from files compiled alone; with
+`-fwhole-program`, inlining can cross files. Library functions that call back into the program
+(`qsort`) are not in `ursa_board`; a search found no such call in the 38.
 
 ## 9. The same functions, unchanged, given to Bambu (2026-12-24)
 
