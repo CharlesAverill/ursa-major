@@ -655,4 +655,94 @@ Proof.
       split; [intros b V; exact (SI b (ca_nb _ _ _ _ _ _ _ _ _ _ CA b V))|]. apply ma_out; auto.
 Qed.
 
+(** *** At an access *)
+
+(** The CPU is at the call [k] of the driver, to the function [id]. *)
+Inductive accessing (s c: cpu) (e: engine val) (m: mem) (id: ident) : Prop :=
+  | ac_intro bc rs0 m0 bs os bd od n vl nb sp rs ml bw br k:
+      s = (nb, State rs0 m0 true) -> Genv.find_symbol se copy_id = Some bc -> called nb bc rs0 m0 bs os bd od n vl ->
+      c = (nb, State rs ml true) -> ~ Mem.sup_In sp nb ->
+      Genv.find_symbol se (mmio_write_ident MK_i64) = Some bw -> Genv.find_symbol se (mmio_read_ident MK_i64) = Some br ->
+      at_call me bc bw br rs0 m0 bs os bd od n vl sp k rs e m ->
+      (is_write k /\ id = mmio_write_ident MK_i64) \/ (k = 21 /\ id = mmio_read_ident MK_i64) -> accessing s c e m id.
+
+Lemma at_access s0 t s c e m id: Closed.initial_state src s0 -> star (Closed.step src) tt s0 t s -> Mem.sup_include (fst s) (Mem.support (c_mem p s)) ->
+  matched s c e m -> calls q sk c id -> (exists kk, id = mmio_read_ident kk \/ id = mmio_write_ident kk) -> accessing s c e m id.
+Proof.
+  intros I0 R SUP MA (AT & b & FS & P) ID. destruct MA as [-> -> _|bc rs0 m0 bs os bd od n vl nb sp rs ml -> FC CA -> NS (bw & br & BW & BR & IN)].
+  { exfalso. apply (no_access _ _ _ I0 R SUP _ AT). destruct ID as (kk & [->| ->]); [eapply mmio_asm_read | eapply mmio_asm_write]; eassumption. }
+  change (rs PC = Vptr b Ptrofs.zero) in P.
+  assert (NC: forall k, rs PC <> Vptr bc (Ptrofs.repr k)).
+  { intros k P2. rewrite P in P2. injection P2 as -> _. pose proof (Genv.find_symbol_injective se _ _ FS FC) as E. destruct ID as (kk & [->| ->]); [exact (proj1 (dr_copy_name DR kk) (eq_sym E)) | exact (proj2 (dr_copy_name DR kk) (eq_sym E))]. }
+  destruct IN as [(k & _ & P2 & _)|[(k & AC)|(P2 & _)]]; [destruct (NC _ P2) | | destruct (NC _ P2)].
+  eapply ac_intro with (k := k); try eassumption; try reflexivity.
+  destruct AC as (C & _). destruct C as [[W P2]|[-> P2]]; [left | right]; (split; [auto|]); apply (Genv.find_symbol_injective se _ _ FS); congruence.
+Qed.
+
+Lemma returns_live nb sp rs (ml: mem) (rs': regset) (m': mem): ~ Mem.sup_In sp nb -> rs' RSP = Vptr sp Ptrofs.zero -> Mem.sup_include (Mem.support ml) (Mem.support m') ->
+  Smallstep.after_external L2 (nb, State rs ml true) (rs', m') (nb, State rs' m' true).
+Proof.
+  intros NS SP1 SI. split; [|reflexivity]. econstructor; [exact SI|]. rewrite SP1. cbn [inner_sp]. destruct (Mem.sup_dec sp nb); [contradiction | reflexivity].
+Qed.
+
+Lemma index_word k: 0 <= index k <= 4 -> Int.unsigned (Int.repr (index k)) = index k.
+Proof. intros R. apply Int.unsigned_repr. change Int.max_unsigned with 4294967295. lia. Qed.
+
+(** *** All steps *)
+
+Notation B := (device_board dv base q lib sk).
+Notation reads := (reads_as me depth burst q).
+
+Lemma inv_step s0 t h l t2 g: Closed.initial_state src s0 -> inv s0 t h -> gstep dv base q lib sk (reads h) l (gnow h) t2 g -> gplaced dv base q (gnow h) g ->
+  inv s0 (t ** t2) (GThen dv q h l t2 g).
+Proof.
+  intros I0 [(s & R & SUP & MA) ST LA IM BY SH SW] X PL.
+  pose proof (step_shows _ _ _ _ _ _ _ _ _ _ X SW) as SW'.
+  assert (SURJ: shadow h = (fst (shadow h), snd (shadow h))) by apply surjective_pairing.
+  assert (NEW: forall m c, shaped (cmem c) m -> shaped (cmem c) m) by auto. clear NEW.
+  unfold reads_as in X. remember (gnow h) as g0 eqn:G0.
+  destruct X as [c r d pm m t2 c' r' pm' [-> _] RD M SH2 IM2 BY2 AG|c r d pm x req d' pm' RQ RUN|c r d pm kk i z d' pm' v m c' GE DR' [-> ->] EV RD AF|c r d pm kk i v z d' pm' c' PU DW AF];
+    cbn [UrsaAnyDevice.g_cpu UrsaAnyDevice.g_regs UrsaAnyDevice.g_dev UrsaAnyDevice.g_pm] in *.
+  - (* the CPU *)
+    destruct (cpu_follows _ _ _ _ _ _ _ _ I0 R SUP MA M) as (s2 & R2 & SUP2 & MA2).
+    constructor; cbn [UrsaDmaCopy.shadow UrsaAnyDevice.gnow UrsaAnyDevice.g_cpu UrsaAnyDevice.g_regs UrsaAnyDevice.g_dev UrsaAnyDevice.g_pm fst snd]; auto.
+    + eauto.
+    + eapply (move_layout base q lib sk c (snd (shadow h))); [| exact SH | exact M | exact PL]. exact (shaped_layout _ _ _ (shaped_sym _ _ SH) LA).
+    + exact (shaped_refl base _).
+  - (* the engine *)
+    destruct MA as [E1 E2 Q|bc rs0 m0 bs os bd od n vl nb sp rs ml E1 FC CA E2 NS (bw & br & BW & BR & IN)]; [exfalso; exact (idle_run base _ _ _ _ _ _ (proj1 Q) ST RUN)|].
+    destruct (inside_run me nb bc bw br rs0 m0 bs os bd od n vl CA sp base _ _ _ _ _ _ _ _ IN ST LA IM BY RUN) as (IN' & ST' & SH' & IM' & BY').
+    rewrite <- SURJ in *. rewrite E0_right.
+    constructor; cbn [UrsaDmaCopy.shadow UrsaAnyDevice.gnow UrsaAnyDevice.g_cpu UrsaAnyDevice.g_regs UrsaAnyDevice.g_dev UrsaAnyDevice.g_pm]; rewrite <- ?G0; cbn [UrsaAnyDevice.g_dev]; auto.
+    + exists s. split; [exact R|]. split; [exact SUP|]. eapply ma_in; try eassumption. exists bw, br. auto.
+    + exact (shaped_layout _ _ _ SH' LA).
+    + exact (shaped_trans _ _ _ SH SH').
+  - (* an answer *)
+    destruct GE as [CL ARG]. destruct (at_access _ _ _ _ _ _ _ I0 R SUP MA CL ltac:(eauto)) as [bc rs0 m0 bs os bd od n vl nb sp rs ml bw br k -> FC CA -> NS BW BR AC KI].
+    destruct KI as [[_ E]|[-> E]]; [destruct (dr_names DR _ _ E)|]. apply (dr_reads DR) in E. subst kk.
+    pose proof AC as CR. apply call_regs in CR. destruct CR as (R1 & R2 & K & _). change (asm_args (mmio_read_sig MK_i64) rs ml = Vint (fst i) :: Vint (snd i) :: nil) in ARG.
+    rewrite (args_read (dr_abi DR)), R1, R2 in ARG. injection ARG as I1 I2. destruct DR' as (_ & ER & ->). rewrite <- I2 in *. change (Int.unsigned (Int.repr (index 21))) with COMPLETE in *.
+    destruct (stands_read base _ _ _ _ _ ST ER) as (EV' & ST'). pose proof AC as AP. eapply after_read in AP; [|exact (dr_abi DR)].
+    assert (C2: c' = (nb, State (asm_ret (mmio_read_sig MK_i64) (fst (engine_read (Vlong Int64.zero) COMPLETE (fst (shadow h)))) rs) (snd (shadow h)) true)).
+    { apply (sd_after_external_determ DT _ _ _ _ AF). apply returns_live with (sp := sp); [exact NS | exact (proj1 (proj1 (proj2 AP))) | rewrite <- (proj1 SH); intros y Y; exact Y]. }
+    subst c'. rewrite E0_right.
+    constructor; cbn [UrsaDmaCopy.shadow UrsaAnyDevice.gnow UrsaAnyDevice.g_cpu UrsaAnyDevice.g_regs UrsaAnyDevice.g_dev UrsaAnyDevice.g_pm fst snd]; rewrite <- ?I2; auto.
+    + exists (nb, State rs0 m0 true). split; [exact R|]. split; [exact SUP|]. eapply ma_in; try eassumption; try reflexivity. exists bw, br. split; [exact BW|]. split; [exact BR|]. left. exists 22. split; [lia | exact AP].
+    + exact (shaped_refl base _).
+  - (* a write *)
+    destruct PU as [CL ARG]. destruct (at_access _ _ _ _ _ _ _ I0 R SUP MA CL ltac:(eauto)) as [bc rs0 m0 bs os bd od n vl nb sp rs ml bw br k -> FC CA -> NS BW BR AC KI].
+    destruct KI as [[W E]|[_ E]]; [|destruct (dr_names DR _ _ (eq_sym E))]. apply (dr_writes DR) in E. subst kk.
+    pose proof AC as CR. apply call_regs in CR. destruct CR as (R1 & R2 & K & RI). change (asm_args (mmio_write_sig MK_i64) rs ml = Vint (fst i) :: Vint (snd i) :: v :: nil) in ARG.
+    rewrite (args_write (dr_abi DR)), R1, R2 in ARG. injection ARG as I1 I2 _. destruct DW as (_ & EW & ->). rewrite (data_is (dr_abi DR)) in *. rewrite <- I2, (index_word _ RI) in EW.
+    destruct (stands_write base _ _ _ _ _ _ _ ST (SW RDX) EW) as (e' & EW' & ST'). change (cregs (nb, State rs ml true) RDX) with (rs RDX) in EW'.
+    pose proof AC as AP. eapply after_write in AP; [| exact (dr_abi DR) | exact CA | exact W | exact EW'].
+    assert (C2: c' = (nb, State (asm_ret (mmio_write_sig MK_i64) Vundef rs) ml true)).
+    { apply (sd_after_external_determ DT _ _ _ _ AF). apply returns_live with (sp := sp); [exact NS | exact (proj1 (proj1 (proj2 AP))) | intros y Y; exact Y]. }
+    subst c'. rewrite E0_right.
+    constructor; cbn [UrsaDmaCopy.shadow UrsaAnyDevice.gnow UrsaAnyDevice.g_cpu UrsaAnyDevice.g_regs UrsaAnyDevice.g_dev UrsaAnyDevice.g_pm]; rewrite <- ?G0, <- ?I2, ?(index_word _ RI), ?(data_is (dr_abi DR)); cbn [UrsaAnyDevice.g_cpu];
+      change (c_regs q (nb, State rs ml true) RDX) with (rs RDX); rewrite ?EW'; cbn [fst snd]; auto.
+    exists (nb, State rs0 m0 true). split; [exact R|]. split; [exact SUP|]. eapply ma_in; try eassumption; try reflexivity. exists bw, br. split; [exact BW|]. split; [exact BR|]. left. exists (k + 1).
+    split; [destruct W as [->|[->|[->| ->]]]; lia | exact AP].
+Qed.
+
 End PROGRAM.
