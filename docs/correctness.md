@@ -130,12 +130,13 @@ memory a cycle is only known to do what the unit's specification says.
 
 **The CPU.** `cpu` (`UrsaCpu.v`) lists what these two theorems need of a CPU:
 a correct back end from RTL, an open and deterministic assembly semantics, and
-how a call, its arguments and its return look there. x86-64 and AArch64 are
-instances (`ursa/arch/<cpu>/UrsaCpuName.v`, [arm.md](arm.md)). The other
+how a call, its arguments and its return look there. x86-64, AArch64
+and RV64 are instances (`ursa/arch/<cpu>/UrsaCpuName.v`, [arm.md](arm.md),
+[riscv.md](riscv.md)). The other
 theorems of this section, with the bus port, the wrappers and constant time,
-are proved for both too (`dune build` for x86-64, `dune build @aarch64-proof`).
-Both compilers, the default one and the one of `dune build @aarch64`, are
-extracted from the proof.
+are proved for all three too (`dune build` for x86-64, `dune build @aarch64-proof
+@riscv64-proof`). All three compilers, the default one and those of
+`dune build @aarch64 @riscv64`, are extracted from the proof.
 
 The sections below are about how these are proved, for each of the two
 compilers first (`ursa_correct`, `ursa_fast_correct`, and so on).
@@ -229,9 +230,6 @@ What this gives, academically: **hardware units are CompCertO components
 with state shared through the interface**, linked to the CPU-side program
 by an operator through which a verified compiler for the CPU side lifts
 (`kasm_fsim`). The split is verified once, at RTL.
-
-**RV64.** Its back end in `compcertoc/riscV` has no end-to-end theorem. What
-holds for it is listed in §3.5.
 
 ## 2. The central lemma (proved, no admits)
 
@@ -761,27 +759,10 @@ holds because `tp` passes Allocation.
 * **AArch64.** `dune build @aarch64` builds `dist-aarch64` in the same way,
   from CompCertOC configured for AArch64 ([arm.md](arm.md)).
   `dune build @test-aarch64` tests it under QEMU.
-* **RISC-V.** `dune build @riscv64` builds `dist-riscv64` in the same way too,
-  but there is no end-to-end theorem for it. The part of the
-  passes that depends on the CPU is `ursa/arch/<cpu>/HWArch.v`: the
-  hardware meaning of its operations, conditions and addressing modes.
-  The build checks for RISC-V (`compcertoc-riscv64.checked`):
-  * every pass of CompCertOC but the last, from C to Mach, each by itself;
-  * that `HWArch.v` agrees with CompCert's `Op.v` (`HWArchproof.v`);
-  * the split on RTL, down to the Kôika circuits, for the default units
-    (`ursa_split_koika_correct`, §2c);
-  * the passes on hardware functions (`HW*proof.v`), and the fast units at the
-    circuit level (`HWFastproof.v`). `ursa/build/riscv64-theories.txt`
-    has the list of files.
-
-  Missing are Asmgen's proof on open assembly, so also the composition of
-  the passes, and everything about the assembly next to the circuits. The
-  evidence there is testing ([fuzzing.md](fuzzing.md)). Only 64 bits are
+* **RISC-V.** `dune build @riscv64` builds `dist-riscv64` in the same way,
+  from CompCertOC configured for RV64 ([riscv.md](riscv.md)).
+  `dune build @test-riscv64` tests it under QEMU. Only 64 bits are
   supported: `Archi.ptr64` is `true`, not a parameter as in CompCert.
-  Until 2026-12-25 `dist-riscv64` was the same passes on plain CompCert.
-  Lost with it: CompCert's own proof for RV64 (Asmgen included), the
-  pass that removes unused static globals, and the reference interpreter
-  (`ccomp -interp`).
 * **`realizes`** (§2b.2): a tick of a circuit is specified only in
   memories where `base` keeps valid pointers non-null and distinct. This
   holds in every run whose allocations are apart (`UrsaLayout.v`).
@@ -1662,7 +1643,7 @@ about programs that are compiled at once: one file, or several with `-fwhole-pro
   CompCert's x86 semantics on the payloads of NaNs.
 * The extraction of `ccomp` to OCaml, and the unverified OCaml parts of
   the driver (as for CompCert). The theorem is about the
-  compilers for x86-64 and AArch64, not the one for RV64 (§3.5).
+  compilers for x86-64, AArch64 and RV64 (§3.5).
 * Unit numbers (`HWStub.unit_id_of`, a hash) must be distinct on the
   hardware functions of a program. `ursa_split` checks this and refuses
   the program otherwise, so the central lemma assumes nothing about the

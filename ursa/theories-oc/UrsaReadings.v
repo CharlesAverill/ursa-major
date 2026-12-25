@@ -507,10 +507,10 @@ Lemma free_same sz b1 o1 b2 o2 m1' m2':
   free' m1 b1 (Ptrofs.unsigned o1) (Ptrofs.unsigned o1 + sz) = Some m1' -> free' m2 b2 (Ptrofs.unsigned o2) (Ptrofs.unsigned o2 + sz) = Some m2' ->
   alike pm m1' m2'.
 Proof.
-  unfold free'. intros SP F1 F2. destruct (zlt _ _) as [LT|] in F1; destruct (zlt _ _) in F2; try lia.
+  unfold free'. intros PTR F1 F2. destruct (zlt _ _) as [LT|] in F1; destruct (zlt _ _) in F2; try lia.
   2: { injection F1 as <-. injection F2 as <-. exact A. }
   assert (E: b1 = b2 /\ o1 = o2).
-  { eapply same_place; [exact (al_layout _ _ _ _ A) | exact (al_shape _ _ _ _ A) | exact SP | apply (Mem.free_range_perm _ _ _ _ _ F1); lia | apply (Mem.free_range_perm _ _ _ _ _ F2); lia]. }
+  { eapply same_place; [exact (al_layout _ _ _ _ A) | exact (al_shape _ _ _ _ A) | exact PTR | apply (Mem.free_range_perm _ _ _ _ _ F1); lia | apply (Mem.free_range_perm _ _ _ _ _ F2); lia]. }
   destruct E as [-> ->]. constructor.
   - eapply shaped_free; [exact (al_shape _ _ _ _ A) | exact F1 | exact F2].
   - pose proof (al_layout _ _ _ _ A) as [X Y]. constructor; intros; [eapply X | eapply Y; eauto]; eapply Mem.perm_free_3; eauto.

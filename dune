@@ -72,9 +72,8 @@
  (deps compcertoc-aarch64.proved))
 
 ; The compiler for RISC-V, 64 bits, with a cross toolchain (`dune build @riscv64`; not
-; part of the default build): extracted from CompCertOC too, but without an
-; end-to-end theorem (compcertoc/URSA.md).  `dune build @test-riscv64` runs
-; its tests, under QEMU's user emulation on another CPU.
+; part of the default build): extracted from CompCertOC too.  `dune build
+; @test-riscv64` runs its tests, under QEMU's user emulation on another CPU.
 (rule
  (targets
   (dir dist-riscv64))
@@ -83,7 +82,7 @@
   ursa/build/build-ccomp-oc.sh
   ursa/build/sync-tree.sh
   ursa/build/clean-extraction.sh
-  compcertoc-riscv64.checked
+  compcertoc-riscv64.proved
   (glob_files_rec koika/coq/*.vo)
   (source_tree compcertoc)
   (source_tree ursa/theories-oc)
@@ -91,23 +90,26 @@
   (source_tree ursa/arch)
   (source_tree ursa/include))
  (action
-  (run sh %{dep:ursa/build/build-ccomp-oc.sh} compcertoc-riscv64.checked %{exe:ursa/hwgen/hwgen.exe} dist-riscv64 riscv64)))
+  (run sh %{dep:ursa/build/build-ccomp-oc.sh} compcertoc-riscv64.proved %{exe:ursa/hwgen/hwgen.exe} dist-riscv64 riscv64)))
 
-; What is proved for RISC-V: the front end, the passes on RTL, and Ursa
-; Major's passes and circuits, but not the back end.
+; The theorems for RISC-V, 64 bits (`dune build @riscv64-proof`; not part of
+; the default build).
 (rule
- (targets compcertoc-riscv64.checked)
+ (targets compcertoc-riscv64.proved)
  (deps
   ursa/build/sync-tree.sh
   ursa/build/allowed-axioms.txt
   ursa/build/compcertoc-riscv64-Makefile.config
-  ursa/build/riscv64-theories.txt
   (glob_files_rec koika/coq/*.vo)
   (source_tree compcertoc)
   (source_tree ursa/theories-oc)
   (source_tree ursa/arch))
  (action
-  (run sh %{dep:ursa/build/build-compcertoc.sh} compcertoc-riscv64.checked riscv64)))
+  (run sh %{dep:ursa/build/build-compcertoc.sh} compcertoc-riscv64.proved riscv64)))
+
+(alias
+ (name riscv64-proof)
+ (deps compcertoc-riscv64.proved))
 
 (alias
  (name riscv64)

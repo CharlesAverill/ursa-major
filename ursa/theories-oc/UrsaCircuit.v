@@ -34,9 +34,8 @@ Definition empty_ge : RTL.genv :=
   Genv.globalenv (Genv.empty_stbl nil)
     ({| prog_defs := nil; prog_public := nil; prog_main := 1%positive |} : RTL.program).
 
-(** Pointers are 64 bits wide.  True by definition on x86-64 and AArch64,
-    where the instance is found by itself; on RISC-V, [Archi.ptr64] is a
-    parameter (set by [configure]), and the theorems below assume it. *)
+(** Pointers are 64 bits wide.  True by definition on the CPUs that are
+    supported, so the instance is found by itself. *)
 Class PTR64 : Prop := ptr64_true: Archi.ptr64 = true.
 Global Hint Extern 0 PTR64 => (exact (eq_refl true)) : typeclass_instances.
 

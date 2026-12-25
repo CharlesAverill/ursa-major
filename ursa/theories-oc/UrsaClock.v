@@ -58,6 +58,17 @@ From Stdlib Require ClassicalEpsilon.
 
 Local Open Scope Z_scope.
 
+(** Inverts a fact about an MMIO call, and keeps the list of its arguments as
+    [asm_args sg rs m].  Where the calling convention has no parameter (RV64),
+    [inv] would compute that list and lose it. *)
+Ltac inv_args X :=
+  unfold cview in X;
+  match type of X with context [asm_args ?sg ?rs ?m] =>
+    let args := fresh "args" in let E := fresh "E" in
+    remember (asm_args sg rs m) as args eqn:E in X; inv X
+  end.
+
+
 Section FREE.
 
 Variable base: Values.block -> Z.
@@ -228,7 +239,7 @@ Proof. unfold dunit_of, units_of. destruct (List.find _ designs) as [[kd' f']|];
 Lemma tick_other d k q d' k' u v: gtick_asm base designs tick2 se (d, k) q (d', k') -> names_unit q u -> v <> u -> k' v = k v.
 Proof.
   intros T N NE. inv T. unfold names_unit in N. cbn [fst snd] in N. unfold cview in *.
-  match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv X end.
+  match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv_args X end.
   destruct (read_args kk rs m) as (l & E). match goal with A: _ = asm_args _ _ _ |- _ => rewrite E in A; inv A end.
   assert (u0 = u) by congruence. subst u0. unfold kupd. destruct (Int.eq_dec v u); [contradiction | reflexivity].
 Qed.
@@ -295,7 +306,7 @@ Proof.
     + intros j J. destruct (Nat.eq_dec j n) as [->|]; [rewrite <- E; assumption | apply A; lia].
   - split; [|exact LAG].
     match goal with X: fbusy _ _ _ |- _ => inv X end. destruct g' as [d k]. cbn [fst snd] in *.
-    match goal with X: kbusy _ _ _ _ _ |- _ => inv X end.
+    match goal with X: kbusy _ _ _ _ _ |- _ => inv_args X end.
     match goal with E: _ = asm_args _ _ _ |- _ => rename E into EA end.
     assert (UU: u0 = u).
     { destruct (read_args MK_i64 rs m') as (l & E). rewrite <- EA in E. injection E as E1 _.
@@ -363,7 +374,7 @@ Lemma gtick_names d k q g': gtick_asm base designs tick2 se (d, k) q g' ->
   exists u kd f xt, names_unit q u /\ dunit_of designs u = Some (kd, f) /\ ~ kready (k u) /\ snd g' = kupd k u (ncycu xt (k u)).
 Proof.
   intros T. inv T. unfold names_unit. cbn [fst snd]. unfold cview in *.
-  match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv X end.
+  match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv_args X end.
   destruct (read_args kk rs m) as (l & E). match goal with A: _ = asm_args _ _ _ |- _ => rewrite E in A; inv A end.
   eexists _, kd, f, _. split; [first [reflexivity | eassumption | symmetry; eassumption]|]. eauto.
 Qed.
@@ -378,7 +389,7 @@ Proof.
   cbn in ST1. inv ST1; try (exfalso; eapply (sd_at_external_nostep D); eauto; fail); try apply placed_refl;
     match goal with A: Smallstep.at_external _ _ ?q0, F: Smallstep.after_external _ _ ?r0 _ |- _ =>
       destruct (ext_mem asm p1 _ _ _ _ A F) as [M1 M2]; rewrite M1, M2 end.
-  - match goal with X: gbusy_asm _ _ _ _ _ |- _ => inv X end. match goal with X: kbusy _ _ _ _ _ |- _ => inv X end. apply placed_refl.
+  - match goal with X: gbusy_asm _ _ _ _ _ |- _ => inv X end. match goal with X: kbusy _ _ _ _ _ |- _ => inv_args X end. apply placed_refl.
   - match goal with X: gans_asm _ _ _ _ _ _ _ _ |- _ => inv X end; match goal with X: vanswer _ _ _ _ _ _ |- _ => inv X end; apply placed_refl.
 Qed.
 
@@ -449,7 +460,7 @@ Proof.
           try (exfalso; eapply (sd_at_external_nostep D); eauto; fail);
           match goal with A1: Smallstep.at_external _ _ ?q0, A2: Smallstep.at_external _ _ ?q1 |- _ => tryif constr_eq q0 q1 then fail else (assert (q0 = q1) by (eapply (sd_at_external_determ D); eauto); subst q0) end.
         -- match goal with X: gbusy_asm _ _ _ _ _ |- _ => inv X end. unfold cview in *.
-           match goal with X: kbusy _ _ _ _ _ |- _ => inv X end.
+           match goal with X: kbusy _ _ _ _ _ |- _ => inv_args X end.
            eexists (Busy u), E0, (s3, (d, k), b). split; [discriminate|]. split; [|exact PL2].
            eapply f_busy; [eassumption | exact N1 | | eassumption]. econstructor; [eassumption | assumption |].
            unfold cview. match goal with E: _ :: _ = asm_args _ _ _ |- _ => rewrite <- E end.

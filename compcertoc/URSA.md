@@ -61,16 +61,13 @@ before Coq 8.17 (lib/Coqlib.v), renamed automatic hypothesis names,
 notation levels, and the fixed `size_arguments` axiom.
 
 `driver/Compiler.v` has the compiler, and `driver/Compilerproof.v` its proof
-(upstream has both in `Compiler.v`), so that the compiler for RISC-V can be
-extracted without the proof.
+(upstream has both in `Compiler.v`).
 
-**RISC-V** (`riscV/`). From CompCert, with `Op.v` and `Asm.v` on symbol tables
-and open semantics, as for AArch64. In `Asm.v`, `jr ra` is a return and a
-jump to any other register a tail call. The two halves of a symbol's address
-are opaque functions instead of parameters with an axiom, and `Archi.ptr64`
-is `true` instead of a parameter (no RV32). The Makefile leaves out what is
-not ported: `Asmgenproof.v`, `AsmgenproofC.v`, `Asmrel.v`, `AsmLinking.v`,
-`Asmselfsim.v`, and so `Composition.v` and `Compilerproof.v`.
+**RISC-V** (`riscV/`). From CompCert, ported to open simulations as AArch64
+was; see `docs/riscv.md`. In `Asm.v`, `jr ra` is a return and a jump to any
+other register a tail call. The two halves of a symbol's address are opaque
+functions instead of parameters with an axiom, and `Archi.ptr64` is `true`
+instead of a parameter (no RV32).
 
 `Print Assumptions Compilerproof.clight_semantic_preservation` lists only
 CompCert's parameters and standard classical axioms.

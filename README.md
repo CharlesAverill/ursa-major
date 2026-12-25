@@ -12,9 +12,9 @@ The CPU in it is CompCert's model, with memory in blocks. The circuits see the s
 [UrsaBoardEndless.v](ursa/theories-oc/UrsaBoardEndless.v) adds that if the bus always answers, the program only runs forever if the source does.
 They are about `-fhw-fast` circuits without floating point.
 [UrsaWords.v](ursa/theories-oc/UrsaWords.v) contains the theorem for every verified setting, without the wrappers.
-They are for sequential programs on x86-64 and AArch64, built atop CompCertOC, on CompCert 3.18.
+They are for sequential programs on x86-64, AArch64 and RV64, built atop CompCertOC, on CompCert 3.18.
 They are about one program: give `ccomp` all of its C files at once, with `-fwhole-program`.
-For both, the compiler that is installed is extracted from the proof. [arm.md](docs/arm.md) says what differs on AArch64.
+For each, the compiler that is installed is extracted from the proof. [arm.md](docs/arm.md) and [riscv.md](docs/riscv.md) say what differs on the other two.
 The bus, the memory and the FPU behind it, and the Verilog printer are trusted.
 [UrsaTheorem.v](ursa/theories-oc/UrsaTheorem.v) contains the theorems for open programs and linked files.
 [models.md](docs/models.md) describes the system that the theorems are about.
@@ -114,7 +114,7 @@ Currently-verified optimizations:
 ## Layout
 
 - [ursa/theories-oc](ursa/theories-oc/) - compiler passes and proofs
-- [ursa/arch](ursa/arch/) - what the passes need to know about each CPU: x86-64, AArch64, and RV64 (which has no end-to-end theorem)
+- [ursa/arch](ursa/arch/) - what the passes need to know about each CPU: x86-64, AArch64 and RV64
 - [ursa/hwgen](ursa/hwgen/) - simulator and Verilog generation
 - [ursa/tests](ursa/tests/) - unit tests and fuzzer
 - [comparison](comparison/) - benchmarks

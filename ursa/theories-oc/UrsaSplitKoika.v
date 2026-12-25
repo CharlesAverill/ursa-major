@@ -7,8 +7,7 @@
 (*  The end-to-end theorems put the circuits next to the assembly      *)
 (*  program (UrsaKAsmProof.v), so they need a back end that is proved. *)
 (*  This one needs none: next to its circuits, the RTL program that    *)
-(*  [ursa_split] returns does what the one it was given does.  It is   *)
-(*  what is proved of the hardware on RISC-V.                          *)
+(*  [ursa_split] returns does what the one it was given does.          *)
 (*                                                                     *)
 (* *********************************************************************)
 

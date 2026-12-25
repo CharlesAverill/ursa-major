@@ -591,7 +591,7 @@ Proof.
   - exists Cpu, t, (s', g', p). split; [discriminate|]. split; [eapply h_lib; eauto | exact PL].
   - destruct (NCL u eq_refl).
   - match goal with X: UrsaClock.fbusy _ _ _ _ _ |- _ => inv X end. unfold cview in *.
-    match goal with X: kbusy _ _ _ _ _ |- _ => inv X end.
+    match goal with X: kbusy _ _ _ _ _ |- _ => inv_args X end.
     match goal with D: dunit_of _ ?u = Some (?kd, ?f), NR: ~ kready _, E: _ = asm_args _ _ _, SI: Int.unsigned ?i = _ |- _ =>
       destruct (read_ok p b' u kd f i 0 (fun _ _ _ => 0) PR D) as (_ & _ & BU); specialize (BU NR SI) end.
     eexists (Busy _), E0, (s', g', _). split; [discriminate|]. split; [|exact PL].
@@ -734,7 +734,7 @@ Lemma gtick_unit d k q g': gtick_asm base designs tick2 se (d, k) q g' ->
     tick2 se d (cq (Vptr b Ptrofs.zero) sg (Vint u :: Vint i :: nil) (snd q)) (fst g').
 Proof.
   intros T. inv T. unfold cview in *. cbn [fst snd].
-  match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv X end.
+  match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv_args X end.
   match goal with A: _ :: _ = asm_args _ _ _ |- _ => rename A into E end.
   exists u, i, kd, f, b, (mmio_read_sig kk), xt. split; [assumption|]. split; [apply (access_read p1 kk b); auto|]. rewrite E. auto 6.
 Qed.
@@ -973,7 +973,7 @@ Proof.
       cbn in ST3. inv ST3; try discriminate; try (exfalso; eapply (sd_at_external_nostep DA); eauto; fail);
         match goal with A1: Smallstep.at_external _ _ ?q0, A2: Smallstep.at_external _ _ ?q1 |- _ => tryif constr_eq q0 q1 then fail else (assert (q0 = q1) by (eapply (sd_at_external_determ DA); eauto); subst q0) end.
       * match goal with X: gbusy_asm _ _ _ _ _ |- _ => inv X end. unfold cview in *.
-        match goal with X: kbusy _ _ _ _ _ |- _ => inv X end.
+        match goal with X: kbusy _ _ _ _ _ |- _ => inv_args X end.
         match goal with D0: dunit_of _ ?v = Some (?kd0, ?f0), SI: Int.unsigned ?i0 = _, E: Vint ?v :: Vint ?i0 :: nil = asm_args _ _ _ |- _ =>
           destruct (read_ok designs BOK p k v kd0 f0 i0 0 (fun _ _ _ => 0) PR D0) as (_ & _ & BU); specialize (BU ltac:(assumption) SI);
           eexists (Busy v), E0, (s3, (d, k), _); (split; [discriminate|]); (split; [|exact PL2]);
@@ -1015,10 +1015,10 @@ Proof.
     pose proof (names_same _ _ _ (access_arg p1 _ _ _ _ AC1) (access_arg p1 _ _ _ _ AC)). subst u1.
     assert (T2: gtick_asm base designs tick2 se (d, k) q (fst g', kupd k u (ncycu xt (k u)))).
     { inv TK. cbn [fst snd] in *. econstructor; [eassumption | assumption | | eassumption]. unfold cview in *.
-      match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv X end.
+      match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv_args X end.
       match goal with A: _ :: _ = asm_args (mmio_read_sig ?kk) ?rs ?m |- _ =>
         assert (UU: u0 = u) by (apply (names_same (rs, m)); [exact (access_arg p1 _ _ _ _ (access_read p1 kk _ _ _ _ _ ltac:(eassumption) ltac:(eassumption) (eq_sym A))) | exact (access_arg p1 _ _ _ _ AC)]) end.
-      subst u0. econstructor; eauto. }
+      subst u0. match goal with A: _ :: _ = asm_args _ _ _ |- _ => rewrite <- A end. econstructor; eauto. }
     eexists. split; [|apply (placed_refl base)].
     eexists; eapply h_clock_wait; eauto; [exact (access_arg p1 _ _ _ _ AC)|]. cbn [snd]. eapply eq_holds; eauto.
 Qed.

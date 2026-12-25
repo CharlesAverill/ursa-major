@@ -82,5 +82,4 @@ cp runtime/libcompcert.a "$dest/lib/compcert/"
 cp runtime/include/*.h "$dest/lib/compcert/include/"
 # CompCertOC's own configuration.
 sed -e "s|^stdlib_path=.*|stdlib_path=../lib/compcert|" compcert.ini >"$dest/share/compcert.ini"
-[ "$arch" = riscV ] && what="no end-to-end theorem" || what=verified
-echo "Ursa Major ccomp (CompCertOC, $what) built: $3/bin/ccomp (log: $log)"
+echo "Ursa Major ccomp (CompCertOC, verified) built: $3/bin/ccomp (log: $log)"
