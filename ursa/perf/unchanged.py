@@ -4,6 +4,8 @@
   unchanged.py accept  [-j N] [--pilot N]   does Bambu (and Ursa Major) take it?
   unchanged.py meaning [-j N]               what an accepted circuit leaves out
   unchanged.py run     [-j N] [--sample N]  co-simulation against software
+  unchanged.py glue    [-j N]               the runs again, with a script's glue
+                                            for global variables
   unchanged.py report  FILE.json            the tables, as Markdown
 
 Each command adds its part to the result file (--out), and keeps what it
@@ -23,6 +25,7 @@ import os
 import random
 import re
 import shutil
+import statistics
 import sys
 import threading
 
@@ -90,13 +93,9 @@ class Corpus:
                 out.append(f)
         return out
 
-    def data_files(self, r):
-        """The files of the program that define the variables it uses."""
-        if r["program"].startswith("openssl/"):
-            return []
-        files = [os.path.relpath(s, fb.corpus.CORPORA) for s in fb.fuzz.sources(program(r))]
-        if len(files) < 2:
-            return []
+    def modules_of(self, r, files):
+        """What the functions of these files do with variables, the variables,
+        and the file that defines each."""
         with self.lock:
             k = tuple(files)
             if k not in self.mods:
@@ -113,7 +112,16 @@ class Corpus:
                         if not v["extern"]:
                             where.setdefault(n, f)
                 self.mods[k] = fun, glob, where
-            fun, glob, where = self.mods[k]
+            return self.mods[k]
+
+    def data_files(self, r):
+        """The files of the program that define the variables it uses."""
+        if r["program"].startswith("openssl/"):
+            return []
+        files = [os.path.relpath(s, fb.corpus.CORPORA) for s in fb.fuzz.sources(program(r))]
+        if len(files) < 2:
+            return []
+        fun, glob, where = self.modules_of(r, files)
         me = next((n for n in (r["file"] + ":" + r["function"], r["function"]) if n in fun), None)
         return sorted({where[n] for n in reach(fun, glob, [me]) if n in where}) if me else []
 
@@ -727,6 +735,129 @@ def cmd_meaning(args, out):
     print(k)
 
 
+# --------------------------------------------------------------------- glue
+
+def glue_plan(c, r, files):
+    """The variables that go to the circuit as pointers: all that can change
+    and that the function reaches, and constant tables with the address of
+    one of those. Not static variables inside of a function, and not what
+    only libc defines. (Those are returned second.)"""
+    if not r["program"].startswith("openssl/"):
+        files = [os.path.relpath(s, fb.corpus.CORPORA) for s in fb.fuzz.sources(program(r))]
+    fun, glob, where = c.modules_of(r, files)
+    me = next((n for n in (r["file"] + ":" + r["function"], r["function"]) if n in fun), None)
+    if me is None:
+        raise RuntimeError("glue: not in the LLVM module")
+    mine = {n for n in reach(fun, glob, [me]) if n in glob}
+    take = {n for n in mine if not glob[n]["const"]}
+    while True:
+        more = {n for n in mine - take if glob[n]["refs"] & take}
+        if not more:
+            break
+        take |= more
+    left = {n for n in take if n not in where or "." in n.split(":")[-1]}
+    return [(n, where[n], n.split(":")[-1]) for n in sorted(take - left)], sorted(left)
+
+
+def glue_sources(srcs, files, plan, work):
+    """Rewrites the circuit's C in place: behind each declaration of a
+    variable of the plan, a pointer with its type; in the functions, `x`
+    becomes `(*pointer)`. Clang's syntax tree gives the places. Returns the
+    lines and the references."""
+    lines, refs, setter = 0, 0, set()
+    for src, file in zip(srcs, files):
+        mine = {n: i for i, (q, f, n) in enumerate(plan) if ":" not in q or f == file}
+        text = open(src, "rb").read()
+        if not any(re.search(rb"\b" + n.encode() + rb"\b", text) for n in mine):
+            continue
+        rc, o, e = fb.sh(["clang-16", "-fsyntax-only", "-w", "-Wno-implicit-function-declaration", "-Xclang",
+                          "-ast-dump=json", src], work, 120, bambu_env())
+        tree = json.loads(o)
+        edits, ids = [], {}
+        for d in tree["inner"]:
+            if d.get("kind") == "VarDecl" and d.get("name") in mine and "offset" in d.get("loc", {}):
+                ids[d["id"]] = mine[d["name"]]
+                k, depth = d["range"]["end"]["offset"], 0
+                k = max(k, d["loc"]["offset"])
+                while text[k:k + 1] != b";" or depth > 0:       # the end of the declaration
+                    depth += (text[k:k + 1] in (b"(", b"{", b"[")) - (text[k:k + 1] in (b")", b"}", b"]"))
+                    k += 1
+                i = mine[d["name"]]
+                edits.append((k + 1, 0, f" __typeof__({d['name']}) *unchanged_glue_{i};"))
+                lines += 1
+                if i not in setter:
+                    setter.add(i)
+                    edits.append((len(text), 0, f"\nvoid unchanged_set_{i}(unsigned char *p) {{ unchanged_glue_{i} = (void *)p; }}\n"))
+                    lines += 1
+
+        def walk(n, static):
+            nonlocal refs
+            if n.get("kind") == "VarDecl" and n.get("storageClass") == "static":
+                static = True
+            if n.get("kind") == "DeclRefExpr" and n["referencedDecl"]["id"] in ids:
+                if static:
+                    raise RuntimeError("glue: address in the initializer of a static variable")
+                b = n["range"]["begin"]
+                edits.append((b["offset"], b["tokLen"], f"(*unchanged_glue_{ids[n['referencedDecl']['id']]})"))
+                refs += 1
+            for x in n.get("inner", []):
+                walk(x, static)
+        for d in tree["inner"]:
+            if d.get("kind") == "FunctionDecl":
+                walk(d, False)
+        out = text
+        for k, n, new in sorted(set(edits), key=lambda x: (-x[0], x[1])):
+            out = out[:k] + new.encode() + out[k + n:]
+        open(src, "wb").write(out)
+    if len(setter) != len(plan):
+        raise RuntimeError("glue: no declaration of " + ", ".join(p[2] for i, p in enumerate(plan) if i not in setter))
+    return lines, refs
+
+
+def glue_config(c, r, b, work, low=False):
+    """config(), with the variables as parameters of the top function."""
+    os.makedirs(work, exist_ok=True)
+    plan, left = glue_plan(c, r, b["files"])
+    how = [h for h in b["how"].split("+") if h != "wrapper"]
+    srcs, _, flags = config(c, r, dict(b, how="+".join(how) or "plain"), work)
+    first = os.path.join(work, "f0.c")
+    w = wrapper(first, r["function"], work, low)
+    lines, refs = glue_sources(srcs, b["files"], plan, work)
+    ps = w["ps"] + [f"unsigned char *g{i}" for i in range(len(plan))]
+    body = w["text"][w["text"].index("{") + 1:]
+    open(srcs[0], "a").write("".join(f"void unchanged_set_{i}(unsigned char *);\n" for i in range(len(plan))) +
+                             f"{w['rt']} {TOP}({', '.join(ps) or 'void'})\n{{ " +
+                             "".join(f"unchanged_set_{i}(g{i}); " for i in range(len(plan))) + body)
+    # the circuit's side: also the top function with a call for each; the program's: an address each, and the call
+    info = {"variables": len(plan), "left": left, "references": refs, "lines": lines + 2 * len(plan) + 3 + len(plan) + 1}
+    return srcs, TOP, flags + ["-fcommon"], plan, info
+
+
+def glue_accept(c, r, b, work, timeout):
+    """Does Bambu take the function with the glue? With -O1 as the second try."""
+    shutil.rmtree(work, ignore_errors=True)
+    os.makedirs(work)
+    x, info = {}, {}
+    try:
+        for low, o1 in ((False, False), (False, True)):
+            bb = dict(b, how=b["how"] + ("+O1" if o1 and "O1" not in b["how"] else ""))
+            for lm in (bb.get("lm", False), True):
+                bb["lm"] = lm
+                srcs, top, flags, plan, info = glue_config(c, r, bb, os.path.join(work, "k"), low)
+                x = bambu_run(srcs, top, flags, os.path.join(work, "out"), timeout)
+                if x.get("cls") != "missing function" or lm:
+                    break
+            if x["verdict"] == "accepted":
+                break
+        return {**info, "verdict": x["verdict"], "cls": x.get("cls"), "why": x.get("why"), "how": bb["how"], "lm": bb["lm"],
+                "sim_ops": x.get("sim_ops", []), "functions": x.get("functions", [])}
+    except (RuntimeError, ValueError) as e:
+        return {**info, "verdict": "no glue", "why": str(e)[:300]}
+    finally:
+        if not os.environ.get("KEEP"):
+            shutil.rmtree(work, ignore_errors=True)
+
+
 # ---------------------------------------------------------------------- run
 
 SHIM = r"""
@@ -767,13 +898,14 @@ static void regions(char *sp, struct reg *r) {
 }
 static char *room(int i, W n) { S->a[i] = mmap(0, n + 1, 3, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0); return S->a[i]; }
 static W on(W n) { return n <= 8 || (n <= 65536 && (n & (n - 1)) == 0); }
+GLUE
 RET unchanged_shim(PARAMS) __asm__(SHIMNAME);      /* the names may be libc's */
 extern RET unchanged_sw(PARAMS) __asm__(SW);
 #ifdef STATICCIRC
 extern RET unchanged_static(PARAMS) __asm__(STATICCIRC);
 #endif
 RET __attribute__((noinline)) unchanged_shim(PARAMS) {
-  typedef RET F(PARAMS);
+  typedef RET F(CPARAMS);
   static F *circ;
   init();
   if (S->depth) { return unchanged_sw(ARGS); }
@@ -790,7 +922,7 @@ RET __attribute__((noinline)) unchanged_shim(PARAMS) {
 #endif
   S->depth = 1; S->checked++;
 #ifdef WHOLE
-  SET(r2) circ(ARGS);
+  SET(r2) circ(CARGS);
   S->depth = 0; fprintf(S->log, "call %lu ran\n", S->n); fflush(S->log);
   return RVAL(r2);
 #else
@@ -804,7 +936,7 @@ RET __attribute__((noinline)) unchanged_shim(PARAMS) {
   if (r1[1].n > r0[1].n) memset(r1[1].p + r0[1].n, 0, r1[1].n - r0[1].n);
   for (i = 0; i < 3; i++) memcpy(r0[i].p, S->a[i], r0[i].n);
   fprintf(S->log, "call %lu", S->n); fflush(S->log);
-  SET(r2v) circ(ARGS);
+  SET(r2v) circ(CARGS);
   int bad = 0;
 #ifndef ISVOID
   RET x1 = r1v, x2 = r2v;               /* the bits; a structure can't be here */
@@ -907,7 +1039,7 @@ def split_program(c, r, work, hw):
     return p, out, info
 
 
-def build_program(c, r, work, tool, whole, circ):
+def build_program(c, r, work, tool, whole, circ, plan=()):
     os.makedirs(work, exist_ok=True)
     p, files, (shim, sw, hwn) = split_program(c, r, work, tool == "ursa")
     src = next(f for f, own in files if own)
@@ -933,6 +1065,13 @@ def build_program(c, r, work, tool, whole, circ):
             "PARAMS": ", ".join(f"{t} p{i}" for i, t in enumerate(ts)) or "void",
             "ARGS": ", ".join(f"p{i}" for i in range(len(ts))), "CIRC": f'"{circ}"',
             "SET(x)": "" if rt == "void" else "RET x =", "RVAL(x)": "" if rt == "void" else "x"}
+    n = range(len(plan))
+    defs["GLUE"] = " ".join(f"extern unsigned char *unchanged_addr_{i}(void);" for i in n)
+    defs["CPARAMS"] = ", ".join([f"{t} p{i}" for i, t in enumerate(ts)] + [f"unsigned char *g{i}" for i in n]) or "void"
+    defs["CARGS"] = ", ".join([f"p{i}" for i in range(len(ts))] + [f"unchanged_addr_{i}()" for i in n])
+    for (f, own), rel in zip(files, [os.path.relpath(s, fb.corpus.CORPORA) for s in fb.fuzz.sources(p)]):
+        open(f, "a").write("".join(f"\nunsigned char *unchanged_addr_{i}(void) {{ return (unsigned char *)&{name}; }}\n"
+                                   for i, (_, where, name) in enumerate(plan) if where == rel))
     if rt == "void":
         defs["ISVOID"] = "1"
     if whole:
@@ -1021,13 +1160,17 @@ def config(c, r, b, work, low=False):
     return srcs, top, flags
 
 
-def run_bambu(c, r, b, work, whole, ref, timeout, low=False):
+def run_bambu(c, r, b, work, whole, ref, timeout, low=False, glue=False):
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
     x = {}
     try:
-        srcs, top, flags = config(c, r, b, os.path.join(work, "k"), low)
-        p, exe = build_program(c, r, os.path.join(work, "p"), "bambu", whole, top)
+        plan = ()
+        if glue:
+            srcs, top, flags, plan, _ = glue_config(c, r, b, os.path.join(work, "k"), low)
+        else:
+            srcs, top, flags = config(c, r, b, os.path.join(work, "k"), low)
+        p, exe = build_program(c, r, os.path.join(work, "p"), "bambu", whole, top, plan)
         out = os.path.join(work, "out")
         os.makedirs(out)
         cmd = (["bambu"] + srcs + ["--top-fname=" + top] + flags +
@@ -1035,7 +1178,7 @@ def run_bambu(c, r, b, work, whole, ref, timeout, low=False):
                 "--accept-nonzero-return", "--max-sim-cycles=20000000"] + ["--tb-arg=" + a for a in p.args])
         rc, o, e = fb.sh(cmd, out, timeout, bambu_env(), mem_gb=6)
         if rc == 19 and not b.get("lm"):
-            return run_bambu(c, r, dict(b, lm=True), work, whole, ref, timeout, low)
+            return run_bambu(c, r, dict(b, lm=True), work, whole, ref, timeout, low, glue)
         x = {"rc": rc, **calls_of(os.path.join(work, "p"))}
         t = os.path.join(out, "bambu_time_simulation.txt")
         if os.path.exists(t):
@@ -1049,7 +1192,7 @@ def run_bambu(c, r, b, work, whole, ref, timeout, low=False):
             x["log"] = ANSI.sub("", (o + e + tb)).strip()[-600:]
             if not low and any(f.endswith("launch.log") and "mdpi_wrapper.cpp.o] Error" in open(f).read() for f in logs):
                 # Bambu's testbench compiles the source as C++ to get at a parameter's type
-                return dict(run_bambu(c, r, b, work, whole, ref, timeout, True), low=True)
+                return dict(run_bambu(c, r, b, work, whole, ref, timeout, True, glue), low=True)
         return x
     except (RuntimeError, ValueError) as e:
         return dict(x, error=str(e)[:400])
@@ -1058,15 +1201,19 @@ def run_bambu(c, r, b, work, whole, ref, timeout, low=False):
             shutil.rmtree(work, ignore_errors=True)
 
 
-def run_model(c, r, b, work, whole, ref):
+def run_model(c, r, b, work, whole, ref, glue=False):
     """The same harness, with the C code that Bambu got, compiled by clang into
     a library with global variables of its own, in the place of the circuit.
     What differs here differs because the variables aren't shared."""
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
     try:
-        srcs, top, flags = config(c, r, b, os.path.join(work, "k"))
-        p, exe = build_program(c, r, os.path.join(work, "p"), "bambu", whole, "unchanged_alias")
+        plan = ()
+        if glue:
+            srcs, top, flags, plan, _ = glue_config(c, r, b, os.path.join(work, "k"))
+        else:
+            srcs, top, flags = config(c, r, b, os.path.join(work, "k"))
+        p, exe = build_program(c, r, os.path.join(work, "p"), "bambu", whole, "unchanged_alias", plan)
         lib = os.path.join(work, "k.so")
         open(srcs[0], "a").write(f'\nextern __typeof__({top}) unchanged_alias __attribute__((alias("{top}")));\n')
         cc = (["clang-16", "-w", "-O2", "-m64", "-shared", "-fPIC", "-Wl,-Bsymbolic"] +
@@ -1160,6 +1307,66 @@ def cmd_run(args, out):
     print(len(todo), "through Bambu,", sum(bool(f["bambu_run"].get("n_bad")) for f in todo), "different")
 
 
+def cmd_glue(args, out):
+    """The same with the glue: the runs of the functions that `run` gave to
+    Bambu, then acceptance of all that Bambu accepts without it."""
+    c = Corpus(args.work)
+    tag = hashlib.sha256((repr((BAMBU, BAMBU2, SHIM)) + fb.sha(fb.CCOMP)).encode()).hexdigest()[:8]
+    cu = fb.Cache(os.path.join(args.work, f"run-ursa-{tag}.jsonl"))
+    cr = fb.Cache(os.path.join(args.work, f"glue-run-{tag}.jsonl"))
+    cm = fb.Cache(os.path.join(args.work, f"glue-model-{tag}.jsonl"))
+    ca = fb.Cache(os.path.join(args.work, f"glue-accept-{tag}.jsonl"))
+    rows = {key(r): r for r in c.fs}
+    fs = [f for f in out["accept"]["functions"] if f["bambu"]["verdict"] == "accepted"]
+    n = [0]
+
+    def wd(*k):
+        return os.path.join(args.work, "tmp", "g" + hashlib.sha256(repr(k).encode()).hexdigest()[:16])
+
+    def whole(f):
+        return any(fb.lib_class(x) == "system" for x in f["libs"])
+
+    def tick():
+        n[0] += 1
+        if n[0] % 25 == 0:
+            print(f"  {n[0]}", flush=True)
+
+    def plan(f):
+        try:
+            p, left = glue_plan(c, rows[key(f)], f["bambu"]["files"])
+            f["glue"] = {"variables": len(p), "left": left}
+        except RuntimeError as e:
+            f["glue"] = {"variables": 0, "left": [], "why": str(e)[:200]}
+        return f["glue"]["variables"]
+
+    def accept(f):
+        tick()
+        f["glue"] = ca.get(key(f), lambda: glue_accept(c, rows[key(f)], f["bambu"], wd("a", key(f)), args.timeout))
+
+    def run(f):
+        tick()
+        r, g = rows[key(f)], f["glue"]
+        if g["verdict"] != "accepted":
+            f["glue_run"] = {"error": "Bambu: " + g["verdict"]}
+            return
+        ref = cu.get("ref|" + r["program"] + "|" + program(r).repo, lambda: reference(c, r, wd("ref", key(f))))
+        b = dict(f["bambu"], how=g["how"], lm=g["lm"])
+        f["glue_run"] = cr.get(key(f), lambda: run_bambu(c, r, b, wd("r", key(f)), whole(f), ref, 400, glue=True))
+        if f["glue_run"].get("n_bad"):
+            f["glue_model"] = cm.get(key(f), lambda: run_model(c, r, b, wd("m", key(f)), whole(f), ref, True))
+    todo = [f for f in fs if plan(f)]
+    first = [f for f in todo if "bambu_run" in f]
+    print(len(todo), "functions reach a variable that can change;", len(first), "of them were run", flush=True)
+    with cf.ThreadPoolExecutor(args.j) as pool:
+        list(pool.map(accept, first))
+        list(pool.map(run, first))
+        print("runs done", flush=True)
+        list(pool.map(accept, todo))
+    for f in todo:                           # of what the glue leaves, only what matters outside
+        f["glue"]["left"] = [x for x in f["glue"]["left"] if x in f["meaning"].get("globals", [])]
+    print(collections.Counter(f["glue"]["verdict"] for f in todo))
+
+
 # ------------------------------------------------------------------- report
 
 def refusal(f):
@@ -1218,6 +1425,10 @@ EXAMINED = {
     ("multimedia/epic", "epic_build_pyr"): "undefined behaviour in the C",
     ("crypto/base64", "base64_test"): "undefined behaviour in the C",
 }
+EXAMINED_GLUE = {                                        # §9.4, runs with the glue
+    ("compcert/nbody", "setup_bodies"): "wrong circuit",
+    ("space/debie", "Convert_AD"): "wrong circuit",
+}
 CAUSES = ["right", "wrong circuit", "a call does nothing", "own heap", "function pointer", "own globals",
           "own globals, not confirmed", "libm, last bit", "undefined behaviour in the C", "testbench fails",
           "no end in 400 s", "unexplained"]
@@ -1246,6 +1457,8 @@ def cause(f, k, whole):
         return "a call does nothing"
     if c == "indirect":
         return "function pointer"
+    if x.get("rc") == "timeout" and not x.get("null"):
+        return "no end in 400 s"
     if not x["calls"] and x.get("null"):
         return "testbench fails"                 # all calls have a null pointer
     if o in ("no simulation", "no harness") or "Unknown parameter address" in x.get("log", ""):
@@ -1258,6 +1471,59 @@ def cause(f, k, whole):
 CHANGED = [("dropped", "a call does nothing (`printf`, `exit`)"), ("heap", "own heap"),
            ("indirect", "calls a function pointer: waits for hardware at that address"),
            ("globals", "own copy of a global variable that other code uses")]
+
+
+def glued(f):
+    """The function as it is with the glue: its run, and what still changes."""
+    g, m = f.get("glue", {}), f.get("meaning", {})
+    if not g.get("variables"):
+        return f
+    ok = g.get("verdict") == "accepted"
+    m = dict(m, globals=[x for x in m.get("globals", []) if not ok or x in g["left"]])
+    out = dict(f, meaning=m)
+    if "glue_run" in f:
+        out.update(bambu_run=f["glue_run"], model_run=f.get("glue_model", {}))
+    return out
+
+
+def report_glue(fs, whole):
+    acc = [f for f in fs if f["bambu"]["verdict"] == "accepted"]
+    gl = [f for f in acc if f.get("glue", {}).get("variables")]
+    if not gl:
+        return
+    print(f"\nWith glue: {len(gl)} of {len(acc)} accepted functions reach a variable that can change.\n")
+    fb.table(["Bambu, with the glue", "functions"], collections.Counter(f["glue"].get("verdict") for f in gl).most_common())
+    b, a = collections.Counter(changed(f) for f in acc), collections.Counter(changed(glued(f)) for f in acc)
+    fb.table(["accepted", "without glue", "with glue"], [["meaning unchanged", b[None], a[None]]] + [[t, b[k], a[k]] for k, t in CHANGED])
+    ok = [f["glue"] for f in gl if f["glue"].get("verdict") == "accepted"]
+    med = statistics.median
+    print(f"for each function: variables median {med(g['variables'] for g in ok):.0f}, at most {max(g['variables'] for g in ok)}; "
+          f"lines median {med(g['lines'] for g in ok):.0f}, at most {max(g['lines'] for g in ok)}; "
+          f"changed references median {med(g['references'] for g in ok):.0f}, at most {max(g['references'] for g in ok)}\n")
+    run = [f for f in fs if "bambu_run" in f]
+    if not any("glue_run" in f for f in run):
+        return
+
+    def why(f):
+        x = f["bambu_run"]
+        return "refused with the glue" if str(x.get("error", "")).startswith("Bambu: ") else cause(f, "bambu_run", whole(f))
+    before = {key(f): why(f) for f in run}
+    after = {key(f): EXAMINED_GLUE.get((f["program"], f["function"]), "") or why(glued(f)) for f in run}
+    cu = collections.Counter(cause(f, "ursa_run", whole(f)) for f in run)
+    cb, ca = collections.Counter(before.values()), collections.Counter(after.values())
+    fb.table([f"the same {len(run)} functions", "Ursa Major", "Bambu", "Bambu with glue"],
+             [[k, cu[k], cb[k], ca[k]] for k in CAUSES + ["refused with the glue"]])
+    fb.table(["before", "after", "functions"], [[x, y, n] for (x, y), n in collections.Counter(
+        (before[k], after[k]) for k in before if before[k] != after[k]).most_common()])
+    fb.table(["program", "function", "before", "after", "evidence"],
+             [[f["program"], f["function"], before[key(f)], after[key(f)],
+               str(f["glue_run"].get("bad") or f["glue_run"].get("error") or f["glue_run"].get("log", ""))[-200:].replace("\n", " ")]
+              for f in run if "glue_run" in f and after[key(f)] != "right"])
+    q = [f for f in run if "glue_run" in f and before[key(f)] == after[key(f)] == "right" and f["glue_run"].get("starts")
+         and f["glue_run"]["starts"] == f["bambu_run"].get("starts")]
+    if q:
+        print(f"cycles, with / without glue, both right: {len(q)} functions, geometric mean "
+              f"{statistics.geometric_mean(max(f['glue_run']['cycles'], 1) / max(f['bambu_run']['cycles'], 1) for f in q):.2f}")
 
 
 def cmd_report(args):
@@ -1309,8 +1575,6 @@ def cmd_report(args):
     both = [f for f in run if outcome(f["bambu_run"], whole(f)) == "right" == outcome(f["ursa_run"], whole(f))
             and not f["bambu_run"].get("null") and f["bambu_run"].get("cycles") and f["ursa_run"].get("starts")]
     if both:
-        import statistics
-
         def per(f, k):
             return f[k]["cycles"] / f[k]["starts"]
         for t, g in (("no upcalls", [f for f in both if not f["ursa_run"]["upcalls"]]),
@@ -1319,6 +1583,7 @@ def cmd_report(args):
                 q = [per(f, "ursa_run") / max(per(f, "bambu_run"), 1) for f in g]
                 print(f"cycles, Ursa Major / Bambu, {t}: {len(g)} functions, geometric mean {statistics.geometric_mean(q):.2f}, "
                       f"median {statistics.median(q):.2f}, Ursa Major fewer in {sum(x < 1 for x in q)}")
+    report_glue(fs, whole)
     return 0
 
 
@@ -1333,7 +1598,7 @@ def dump(out):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["accept", "meaning", "run", "report"])
+    ap.add_argument("cmd", choices=["accept", "meaning", "run", "glue", "report"])
     ap.add_argument("file", nargs="?")
     ap.add_argument("-j", type=int, default=2)
     ap.add_argument("--work", default="/tmp/ursa-unchanged")
@@ -1349,7 +1614,7 @@ def main():
     path = args.out or os.path.join(HERE, "results", f"unchanged-{datetime.date.today().isoformat()}.json")
     out = json.load(open(path)) if os.path.exists(path) else {"format": "ursa-unchanged-1"}
     out["date"] = datetime.datetime.now().isoformat(timespec="seconds")
-    {"accept": cmd_accept, "meaning": cmd_meaning, "run": cmd_run}[args.cmd](args, out)
+    {"accept": cmd_accept, "meaning": cmd_meaning, "run": cmd_run, "glue": cmd_glue}[args.cmd](args, out)
     with open(path, "w") as f:
         f.write(dump(out))
     print("results:", path)
