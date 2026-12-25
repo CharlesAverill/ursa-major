@@ -26,7 +26,8 @@ which system each theorem is about.
    `ursa_board` ([UrsaBoard.v](../ursa/theories-oc/UrsaBoard.v)): the compiled
    program (x86-64, AArch64 or RV64), next to its units' netlists, their wrappers
    and the memory that they load from and store to as bytes, does what the
-   CompCert C source does.
+   CompCert C source does. After each step of the CPU, those bytes are the image of its
+   blocks by definition, and a strategy that is proved to exist says which words are addresses.
    `ursa_board_endless`: also in infinite runs, if the bus answers. It joins
    CompCert's compiler on open programs (CompCertOC), a verified HLS pass and
    Kôika's verified compiler to netlists. No step alone is new in kind. The
@@ -198,9 +199,17 @@ leave a seam: glue code, copies of arguments and globals, a protocol, a memory t
 two sides see. Whoever integrates the circuit writes the glue and tests it. Here the
 compiler makes both sides of the seam from one source, and one theorem covers them.
 
-- *The seam is where it goes wrong.* Bambu, a mature tool, takes 93% of our corpus. With
-  a script that passes globals as pointers, 123 of 1573 functions (8%) still change their
-  meaning next to software: `printf`, a shared heap, function pointers. Our own first protocol was wrong too (`fib.c`), and so was our bus wrapper.
+- *The seam is left to tests.* Two errors of our own were in it, and testing found both: the first
+  protocol lost a unit's state when a call came back into it (`fib.c`), and the bus
+  wrapper let the CPU read the status of the run before
+  ([correctness.md](correctness.md) §6). Two cases are not a study: we have no count
+  of how often other people's integrations fail there.
+- *Bambu's errors are not evidence for this.* Its 4 wrong circuits in 350 are errors inside an HLS
+  compiler, and speak for proving that part too, as Vericert does. The 123 functions (8%) that
+  change their meaning next to software use what it documents that it doesn't support.
+- *What of the seam is proved*: the protocol, the arguments, calls that come back, loads and stores through
+  the wrapper's state machine, and the code on both sides. *What is trusted*: coherence with the CPU's caches,
+  address translation, memory order and barriers, the bus, and the text of the wrapper's Verilog.
 - *Others prove one side, or a machine for all programs.* Vericert proves the circuit,
   without a CPU. Lightbulb, CakeML on Silver and Silver Oak prove software next to hardware
   that somebody wrote. Here the hardware is made from the program. They have a
@@ -220,7 +229,7 @@ worth the hardware can start from.
 
 | question of a reader | answer |
 |---|---|
-| Why a proof, and not tests? | Tests find what they run. Bambu, a mature tool, has 4 wrong circuits in 350 on ordinary C, and two of them showed only when the circuits shared the program's memory ([evaluation.md](evaluation.md) §9). The rewriting is where HLS code goes wrong, and tools that repair it test it, since no compiler guaranteed that the result means the same (HeteroGen, ASPLOS 2022) |
+| Why a proof, and not tests? | Tests find what they run. The error in our first protocol needed a hardware function that is called again while it waits, and one program of the corpus did that. For the circuits themselves: Bambu, a mature tool, has 4 wrong ones in 350 on ordinary C ([evaluation.md](evaluation.md) §9). Those are errors of the HLS compiler and not of the integration |
 | Isn't "accepted" easy, if the CPU does what the circuit can't? | Yes. Being accepted says that nothing breaks, not that it runs in hardware: of the 1236 functions that were run, half do at least 99% of their work in the unit, two thirds at least half, and 15% practically nothing. A compiler that asks the CPU for everything is accepted as often, and scores 0 ([evaluation.md](evaluation.md) §10) |
 | Isn't that Lightbulb, or CakeML on Silver? | They prove more of the machine: a processor, and memory as bytes. Their hardware is written by hand and fixed. Ours is made by the compiler for each program, and shares memory and calls with it |
 | Isn't that Vericert? | Vericert compiles whole programs to hardware, without a CPU, calls or I/O, and accepts 118 of the 1573 functions. Most of what it refuses is addresses and operations |
