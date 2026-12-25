@@ -715,7 +715,7 @@ Lemma tick_with g q g' u xt: gtick_asm base designs tick2 se g q g' -> names_uni
 Proof.
   intros T NU AO. inv T. cbn [fst snd] in *. econstructor; [eassumption | assumption | | eassumption].
   unfold names_unit in NU. cbn [fst snd] in NU. destruct (read_args kk rs m) as (l & E). unfold cview in *.
-  match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv X end.
+  match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv_args X end.
   match goal with A: _ :: _ = asm_args _ _ _ |- _ => rewrite E in A; injection A as A1 A2 end.
   assert (u0 = u) by congruence. subst u0. econstructor; eauto.
 Qed.
@@ -1320,7 +1320,7 @@ Proof.
   - exfalso. eapply (sd_at_external_nostep D); eauto.
   - match goal with O0: ocons 1 zeros O = O |- _ => discriminate O0 end.
   - match goal with A: Smallstep.at_external _ _ ?q0 |- _ => tryif constr_eq q0 q then fail else (assert (q0 = q) by (eapply (sd_at_external_determ D); eauto); subst q0) | _ => idtac end.
-    match goal with X: gbusy_asm _ _ _ _ _ |- _ => inv X end. match goal with X: vbusy _ _ _ _ _ |- _ => unfold cview in X; inv X end.
+    match goal with X: gbusy_asm _ _ _ _ _ |- _ => inv X end. match goal with X: vbusy _ _ _ _ _ |- _ => inv_args X end.
     match goal with E: _ :: _ = asm_args _ _ _ |- _ => rename E into EA end.
     assert (UU: u0 = u). { unfold names_unit, arg1 in NU. cbn [fst snd] in NU. rewrite <- EA in NU. cbn in NU. congruence. } subst u0.
     match goal with F: Smallstep.after_external _ s ?r s' |- _ => rename F into AFT end.
@@ -1361,7 +1361,7 @@ Proof.
     + eapply mv_prog; eauto.
     + match goal with T: gtick_asm _ _ _ _ _ _ _ |- _ => rename T into TK end.
       assert (X: exists u kd f, names_unit q u /\ dunit_of designs u = Some (kd, f)).
-      { pose proof TK as T0. inv T0. unfold cview in *. match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv X end. destruct (read_args kk rs m) as (l & E).
+      { pose proof TK as T0. inv T0. unfold cview in *. match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv_args X end. destruct (read_args kk rs m) as (l & E).
         match goal with A: _ :: _ = asm_args _ _ _ |- _ => rewrite E in A; injection A as A1 A2 end. eexists u, kd, f. split; [unfold names_unit; cbn [fst snd]; congruence | assumption]. }
       destruct X as (u & kd & f & NU & DU). eapply ACC; eauto. inv TK. eapply mmio_asm_read; eauto.
     + match goal with O0: zeros O = Datatypes.S _ |- _ => discriminate O0 end.
@@ -1560,7 +1560,7 @@ Proof.
       destruct I as [LAY REL]. cbn [fst snd] in REL.
       pose proof (layout_fits base designs tick2 ans2 asm lib p1 zeros (realizes base) (fun m X => X) _ _ _ _ _ LAY AT) as REAL.
       split; [exact (tick_runs _ _ _ _ _ _ _ _ _ _ _ xt AO T2 REL REAL DU KU)|].
-      inv T. unfold cview in *. match goal with X: ktick_x _ _ _ _ _ _ |- _ => inversion X; subst end.
+      inv T. unfold cview in *. match goal with X: ktick_x _ _ _ _ _ _ |- _ => inv_args X end.
       match goal with E: _ :: _ = asm_args _ _ _, K: tick2 _ _ _ _ |- _ => rewrite <- E in K; rename K into T3; rename E into EA end.
       match goal with N: Genv.find_symbol _ (mmio_read_ident kk) = Some _ |- _ => rename N into FS3 end.
       match goal with N: rs Asm.PC = _ |- _ => rename N into PC3 end.

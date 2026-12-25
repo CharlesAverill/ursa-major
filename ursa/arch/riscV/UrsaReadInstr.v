@@ -73,14 +73,14 @@ Hypothesis A: alike pm m1 m2.
 Lemma after_load ch d a o: after (exec_load ge ch rs1 m1 d a o) (exec_load ge ch rs2 m2 d a o).
 Proof.
   unfold exec_load. destruct (Mem.loadv ch m1 _) eqn:L1; [|apply after_stuck1]. destruct (Mem.loadv ch m2 _) eqn:L2; [|apply after_stuck2].
-  apply (after_regs _ _ _ _ A). apply rs_next. apply rs_set; [exact R|]. eapply same_load; [exact A | exact (same_offset_ptr base _ _ _ (R a)) | exact L1 | exact L2].
+  apply (after_regs _ _ _ _ A). apply rs_next. apply rs_set; [exact R|]. eapply same_load; [exact A | exact (same_offset_ptr base (eval_offset ge o) _ _ (R a)) | exact L1 | exact L2].
 Qed.
 
 Lemma after_store ch s a o: after (exec_store ge ch rs1 m1 s a o) (exec_store ge ch rs2 m2 s a o).
 Proof.
   unfold exec_store. destruct (Mem.storev ch m1 _ _) eqn:S1; [|apply after_stuck1]. destruct (Mem.storev ch m2 _ _) eqn:S2; [|apply after_stuck2].
   intros a1 b c d e f E1 E2 _. injection E1 as <- <- <-. injection E2 as <- <- <-. split; [auto with same|].
-  eapply alike_store; [exact A | exact (same_offset_ptr base _ _ _ (R a)) | exact (R s) | exact S1 | exact S2].
+  eapply alike_store; [exact A | exact (same_offset_ptr base (eval_offset ge o) _ _ (R a)) | exact (R s) | exact S1 | exact S2].
 Qed.
 
 (** The prologue stores one word, the link to the caller's frame; the return
@@ -135,8 +135,9 @@ Proof.
     try exact (after_load _ _ R _ _ _ A _ _ _ _); try exact (after_store _ _ R _ _ _ A _ _ _ _);
     try exact (after_alloc _ _ R _ _ _ A _ _ _); try exact (after_free _ _ R _ _ _ A _ _ _);
     try exact (GO _);
-    try (apply (after_branch _ _ R _ _ _ A); [intros b1 b2; first
-         [ apply cmpu_same | apply cmplu_same; [exact RE1 | exact RE2 | |] | apply cmp_bool_same | apply cmpl_bool_same ]; auto | exact E]);
+    try (apply (after_branch _ _ R _ _ _ A); [intros b1 b2 E1 E2; first
+         [ eapply cmpu_same; [| | exact E1 | exact E2] | eapply cmplu_same; [exact RE1 | exact RE2 | | | exact E1 | exact E2]
+         | eapply cmp_bool_same; [| | exact E1 | exact E2] | eapply cmpl_bool_same; [| | exact E1 | exact E2] ]; auto | exact E]);
     try (apply (after_regs _ _ _ _ A); solve
       [ auto 10 with same
       | apply rs_next; repeat (apply rs_set; [| solve [auto with same | apply same_csel; auto]]); exact R
