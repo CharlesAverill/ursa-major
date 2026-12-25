@@ -121,7 +121,7 @@ lines, 170 to 190 of them for each CPU, and changes nothing in CompCert's passes
 It should work for any device that is handed addresses by code from a
 compiler with a block memory model: a DMA engine, a driver's
 descriptor ring. We have not tried one, and a paper that
-makes this its center needs to.
+makes this its center needs to ([devices.md](devices.md) has the design). 1,353 of the lines are about the CPU only.
 
 What is not new: to pick the reading of an integer that makes the program defined is how
 the C and C++ committees want to treat casts (PNVI-ae-udi;
