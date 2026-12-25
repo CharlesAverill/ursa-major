@@ -212,11 +212,12 @@ namespace prims {
       // This constructs an int of the same bitsize as x, with the same
       // bitpattern, except that it uses the high bits of the storage type instead
       // of the low ones (e.g. 4'b1101 is represented as 8'b11010000).
-      return (*this << bits<sz>::padding_width()).to_sbits();
+      // (Ursa Major) on the storage type: bits' own << masks these bits away
+      return bits<sz>::mk(this->v << bits<sz>::padding_width()).to_sbits();
     }
 
     static bits<sz> of_shifted_sbits(sbits_t<sz> sx) {
-      return of_sbits(sx) >> bits<sz>::padding_width();
+      return bits<sz>::mk(of_sbits(sx).v >> bits<sz>::padding_width());
     }
 
     /// ### Constants
@@ -531,7 +532,7 @@ namespace prims {
 
   template<bitwidth sz>
   bits<1> msb(const bits<sz> arg) {
-    return sz == 0 ? 0 : truncate<1>(arg >> (sz - 1));
+    return sz == 0 ? bits<1>::mk(0) : truncate<1>(arg >> (sz - 1));
   }
 
   template<bitwidth sz>
@@ -568,27 +569,36 @@ namespace prims {
 
   template<bitwidth sz1, bitwidth sz2>
   bits<sz1> asr(const bits<sz1> data, const bits<sz2> shift) {
-    // Implementation-defined, assumes that the compiler does an arithmetic shift
-    return bits<sz1>::of_shifted_sbits(data.to_shifted_sbits() >> shift.v);
+    // (Ursa Major) the sign bit is copied without a signed type: right for
+    // every width, for Boost's integers, and for shifts by the width or more
+    const size_t s = shift.v >= sz1 ? sz1 : static_cast<size_t>(shift.v);
+    const bits<sz1> r = data >> s;
+    return msb(data) ? r | (bits<sz1>::ones() << (sz1 - s)) : r;
   }
 
+  // (Ursa Major) A shift by the width or more is 0 in Koika's semantics
+  // (Bits.lsl, Bits.lsr) and undefined on C++'s integers.
   template<bitwidth sz1>
   bits<sz1> operator>>(const bits<sz1> data, const size_t shift) {
+    if (shift >= sz1) return bits<sz1>::mk(0);
     return bits<sz1>::mk(data.v >> shift);
   }
 
   template<bitwidth sz1>
   bits<sz1> operator<<(const bits<sz1> data, const size_t shift) {
+    if (shift >= sz1) return bits<sz1>::mk(0);
     return mask(bits<sz1>::mk(data.v << shift));
   }
 
   template<bitwidth sz1, bitwidth sz2>
   bits<sz1> operator>>(const bits<sz1> data, const bits<sz2> shift) {
+    if (shift.v >= sz1) return bits<sz1>::mk(0);
     return bits<sz1>::mk(data.v >> shift.v);
   }
 
   template<bitwidth sz1, bitwidth sz2>
   bits<sz1> operator<<(const bits<sz1> data, const bits<sz2> shift) {
+    if (shift.v >= sz1) return bits<sz1>::mk(0);
     return mask(bits<sz1>::mk(data.v << shift.v));
   }
 
@@ -648,24 +658,31 @@ namespace prims {
     return bits<1>::mk(x.v >= y.v);
   }
 
+  // (Ursa Major) signed order is unsigned order with the sign bits flipped; no
+  // signed type, so that this is right for Boost's integers too
+  template<bitwidth sz>
+  bits<sz> flip_sign(const bits<sz> x) {
+    return x ^ (bits<sz>::ones() << (sz == 0 ? size_t{0} : size_t{sz - 1}));
+  }
+
   template<bitwidth sz>
   bits<1> slt(const bits<sz> x, const bits<sz> y) {
-    return bits<1>::mk(x.to_shifted_sbits() < y.to_shifted_sbits());
+    return bits<1>::mk(flip_sign(x).v < flip_sign(y).v);
   }
 
   template<bitwidth sz>
   bits<1> sgt(const bits<sz> x, const bits<sz> y) {
-    return bits<1>::mk(x.to_shifted_sbits() > y.to_shifted_sbits());
+    return bits<1>::mk(flip_sign(x).v > flip_sign(y).v);
   }
 
   template<bitwidth sz>
   bits<1> sle(const bits<sz> x, const bits<sz> y) {
-    return bits<1>::mk(x.to_shifted_sbits() <= y.to_shifted_sbits());
+    return bits<1>::mk(flip_sign(x).v <= flip_sign(y).v);
   }
 
   template<bitwidth sz>
   bits<1> sge(const bits<sz> x, const bits<sz> y) {
-    return bits<1>::mk(x.to_shifted_sbits() >= y.to_shifted_sbits());
+    return bits<1>::mk(flip_sign(x).v >= flip_sign(y).v);
   }
 
   template<bitwidth sz1, bitwidth sz2>
@@ -681,9 +698,9 @@ namespace prims {
   template<bitwidth width, bitwidth sz>
   bits<std::max(sz, width)> sext(const bits<sz> x) {
     constexpr bitwidth maxsz = std::max(sz, width);
-    constexpr bitwidth nbits = width >= sz ? width - sz : bitwidth{0};
-    // Implementation-defined, assumes that the compiler does an arithmetic shift
-    return bits<maxsz>::of_shifted_sbits((widen<maxsz>(x) << nbits).to_shifted_sbits() >> nbits);
+    // (Ursa Major) without a signed type, as asr
+    const bits<maxsz> wx = widen<maxsz>(x);
+    return msb(x) ? wx | (bits<maxsz>::ones() << size_t{sz}) : wx;
   }
 
   template<bitwidth width, bitwidth sz>

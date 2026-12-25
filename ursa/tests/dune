@@ -58,6 +58,26 @@
      %{workspace_root}/dist/bin/ursa-hwgen
      (run sh %{dep:run-foreign.sh}))))))
 
+; Shifts and signed operations of Koika's C++ simulator, against Koika's
+; semantics (the simulator is trusted, not proved)
+(rule
+ (alias runtest)
+ (deps
+  shifts.cpp
+  %{workspace_root}/koika/ocaml/backends/resources/cuttlesim.hpp)
+ (action
+  (progn
+   (run
+    g++
+    -std=c++17
+    -O1
+    -I
+    %{workspace_root}/koika/ocaml/backends/resources
+    -o
+    shifts.exe
+    shifts.cpp)
+   (run ./shifts.exe))))
+
 ; Constant time: verdicts of the checker, and runs with random secrets
 (rule
  (alias runtest)

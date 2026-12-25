@@ -1,6 +1,6 @@
 /* Products by constants, rotations, and operations on constants that appear
    in a cycle: what -fhw-simp rewrites (KIRsimp.v).  A product by -1 was once a
-   shift by 64, which Koika's C++ simulator computes wrongly. */
+   shift by 64, which Koika's C++ simulator computed wrongly (shifts.cpp). */
 #include <stdint.h>
 #include <stdio.h>
 

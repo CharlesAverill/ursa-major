@@ -1465,9 +1465,13 @@ Remaining obligations on this side:
   by 64 is undefined in C++, and gives `x` on x86. So the *simulated* unit was
   wrong and no theorem was false: they are about the netlist, and say nothing
   about the C++. **A run in the simulator tests an unproved translation of the
-  design**, not the proved circuit. `KIRsimp` no longer writes such shifts, but
-  the proof does not forbid them, and Cuttlesim still has the defect, so
-  another pass could meet it. The Verilog printer is a different one; it is
+  design**, not the proved circuit. `KIRsimp` no longer writes such shifts, and
+  the vendored Cuttlesim (`cuttlesim.hpp`) is fixed. `ursa/tests/shifts.cpp`,
+  in `dune test`, compares its shifts, sign extensions and signed comparisons
+  with Kôika's semantics bit by bit. It found that arithmetic shifts were also wrong
+  at widths other than 8, 16, 32 and 64 (our units have none), and
+  signed comparisons above 64 bits. Its other operations are only tested through
+  whole programs. The Verilog printer is a different one; it is
   tested by `tests/verilog.sh`, not proved.
 
 ## 5a. Linking
