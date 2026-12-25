@@ -19,7 +19,7 @@
 
 Require Import Coqlib Maps AST Integers Floats Values Memory Globalenvs Events.
 Require Import Builtins0 Builtins1 Builtins Locations Conventions Mach.
-Require Import UrsaCircuit UrsaFlat UrsaLayout UrsaDecode RTLtoKIRproof UrsaReadings UrsaReadInstr UrsaKAsm UrsaCloseCC.
+Require Import KIR RTLtoKIR UrsaAdapter UrsaLayer2 UrsaCircuit UrsaAdapterRef UrsaFlat UrsaLayout UrsaDecode RTLtoKIRproof UrsaReadings UrsaReadInstr UrsaKAsm UrsaCloseCC.
 Require Import CA PregClass.
 Require Import Asm.
 
@@ -247,6 +247,86 @@ Proof.
   { intros ef EF args1 m1 t1 r1 m1' args2 m2 t2 r2 m2' pm AS AL C1 C2 _. rewrite EF in *. unfold builtin_or_external_sem in *. rewrite L in *.
     pose proof C1 as C. inv C1. inv C2. split; [do 3 eexists; split; [exact C | constructor]|]. intros _. split; [eapply known_same; eauto | eauto]. }
   split; apply X; reflexivity.
+Qed.
+
+(** A load, wherever it is in its block. *)
+Lemma load_at pm m b o ch v: image base m pm -> Mem.load ch m b o = Some v ->
+  v = Vundef \/ enc v (load_val ch (mask 64 (flat pm (base b + o) (Z.to_nat (size_chunk ch))))).
+Proof.
+  intros IM L. destruct (Val.eq v Vundef) as [|NU]; [auto|]. right. pose proof (size_chunk_pos ch).
+  destruct (Mem.load_loadbytes _ _ _ _ _ L) as (vl & LB & E).
+  assert (LN: Z.of_nat (length vl) = size_chunk ch) by (rewrite (Mem.loadbytes_length _ _ _ _ _ LB), Z2Nat.id by lia; reflexivity).
+  rewrite <- LN in LB. pose proof (image_bytes _ _ _ _ _ IM _ LB) as M. replace (Z.to_nat (size_chunk ch)) with (length vl) by lia.
+  rewrite (flat_value base pm ch vl _ LN M) by congruence. apply load_val_bits; auto.
+Qed.
+
+Lemma respects_malloc: respects EF_malloc.
+Proof.
+  intros args1 m1 t1 r1 m1' args2 m2 t2 r2 m2' pm AS AL C1 C2 LA. pose proof C1 as C. inv C1. inv C2. inv AS. change Vptrofs with (fun o => Vlong (Ptrofs.to_int64 o)) in *. cbv beta in *. same_inj.
+  assert (sz0 = sz) by (rewrite <- (Ptrofs.of_int64_to_int64 eq_refl sz), <- (Ptrofs.of_int64_to_int64 eq_refl sz0); congruence). subst sz0.
+  split; [do 3 eexists; split; [exact C | constructor]|]. intros _.
+  match goal with A: Mem.alloc m1 _ _ = (?n1, ?b1), B: Mem.alloc m2 _ _ = (?n2, ?b2), S1: Mem.store _ ?n1 _ _ _ = _, S2: Mem.store _ ?n2 _ _ _ = _ |- _ =>
+    destruct (shaped_alloc _ _ _ _ _ _ _ _ (al_shape _ _ _ _ AL) A B) as (<- & SH);
+    pose proof (shaped_store _ _ _ _ _ _ S1) as X1; pose proof (shaped_store _ _ _ _ _ _ S2) as X2;
+    assert (LN: layout base n2) by (eapply shaped_layout; [apply shaped_sym; exact X2 | exact LA]);
+    assert (LM: layout base n1) by (eapply shaped_layout; [apply shaped_sym; exact SH | exact LN]);
+    split; [apply same_refl|]; exists (flat_write pm (base b1 + - size_chunk Mptr) (size_chunk Mptr) (Int64.unsigned (Ptrofs.to_int64 sz))); constructor;
+    [ eapply shaped_trans; [apply shaped_sym; exact X1 | eapply shaped_trans; [exact SH | exact X2]]
+    | exact (shaped_layout _ _ _ X1 LM)
+    | eapply image_store_enc; [exact (layout_realizes _ _ LM) | eapply image_alloc; [exact (al_1 _ _ _ _ AL) | exact A] | exact S1 | reflexivity | reflexivity]
+    | eapply image_store_enc; [exact (layout_realizes _ _ LN) | eapply image_alloc; [exact (al_2 _ _ _ _ AL) | exact B] | exact S2 | reflexivity | reflexivity] ] end.
+Qed.
+
+(** The header of a block, whose bytes are in use, says where it is. *)
+Lemma header m b sz m': layout base m -> Mem.free m b (- size_chunk Mptr) (Ptrofs.unsigned sz) = Some m' ->
+  live m b (- size_chunk Mptr) /\ 0 < base b < M64.
+Proof.
+  intros [RG _] F. change (size_chunk Mptr) with 8 in *. pose proof (Ptrofs.unsigned_range sz).
+  assert (LV: forall o, -8 <= o < 0 -> live m b o) by (intros o O; red; apply Mem.perm_cur_max; eapply Mem.perm_implies; [apply (Mem.free_range_perm _ _ _ _ _ F); lia | constructor]).
+  split; [apply LV; lia|]. pose proof (RG _ _ (LV (-8) ltac:(lia))). pose proof (RG _ _ (LV (-1) ltac:(lia))). lia.
+Qed.
+
+Lemma respects_free: respects EF_free.
+Proof.
+  intros args1 m1 t1 r1 m1' args2 m2 t2 r2 m2' pm AS AL C1 C2 LA. pose proof C1 as C. pose proof (al_layout _ _ _ _ AL) as L1. pose proof (al_layout2 _ _ _ _ AL) as L2.
+  split; [inv C1; inv C2; do 3 eexists; (split; [exact C | constructor])|]. intros _.
+  assert (NN: forall m b sz m', layout base m -> Mem.free m b (- size_chunk Mptr) (Ptrofs.unsigned sz) = Some m' -> ~ same (Vptr b Ptrofs.zero) Vnullptr).
+  { intros m b sz m' L F (z & E1 & E2). destruct (header _ _ _ _ L F) as (_ & R). cbn in E1, E2. unfold penc in E1.
+    change (Int64.unsigned Int64.zero) with 0 in E2. rewrite Ptrofs.unsigned_zero, Z.add_0_r, Z.mod_small in E1 by lia. lia. }
+  inv C1; inv C2; inv AS; (split; [apply same_refl|]).
+  - match goal with F1: Mem.free m1 ?b1 _ (Ptrofs.unsigned ?z1) = _, F2: Mem.free m2 ?b2 _ (Ptrofs.unsigned ?z2) = _, D1: Mem.load _ m1 _ _ = _, D2: Mem.load _ m2 _ _ = _, S: same (Vptr _ _) (Vptr _ _) |- _ =>
+      destruct (header _ _ _ _ L1 F1) as (V1 & R1); destruct (header _ _ _ _ L2 F2) as (V2 & R2);
+      assert (b1 = b2) by (destruct (eq_block b1 b2) as [|NE]; [assumption|]; exfalso; destruct S as (z & E1 & E2); cbn in E1, E2; unfold penc in *;
+        rewrite Ptrofs.unsigned_zero, Z.add_0_r, Z.mod_small in E1, E2 by lia; apply (lay_apart _ _ L1 _ _ _ _ NE V1 (proj2 (proj2 (al_shape _ _ _ _ AL) _ _ _ _) V2)); lia); subst b2;
+      destruct (load_at _ _ _ _ _ _ (al_1 _ _ _ _ AL) D1) as [U|E1]; [discriminate U|]; destruct (load_at _ _ _ _ _ _ (al_2 _ _ _ _ AL) D2) as [U|E2]; [discriminate U|];
+      pose proof (ex_intro _ _ (conj E1 E2): same (Vptrofs z1) (Vptrofs z2)) as SZ; change (same (Vlong (Ptrofs.to_int64 z1)) (Vlong (Ptrofs.to_int64 z2))) in SZ; apply same_long in SZ;
+      assert (z1 = z2) by (rewrite <- (Ptrofs.of_int64_to_int64 eq_refl z1), <- (Ptrofs.of_int64_to_int64 eq_refl z2); congruence); subst z2;
+      exists pm; constructor;
+      [ eapply shaped_free; [exact (al_shape _ _ _ _ AL) | exact F1 | exact F2]
+      | destruct L1 as [X Y]; constructor; intros; [eapply X | eapply Y; eauto]; eapply Mem.perm_free_3; eauto
+      | eapply image_free; [exact (al_1 _ _ _ _ AL) | exact F1]
+      | eapply image_free; [exact (al_2 _ _ _ _ AL) | exact F2] ] end.
+  - exfalso. match goal with F: Mem.free m1 _ _ _ = _, S: same _ _ |- _ => exact (NN _ _ _ _ L1 F S) end.
+  - exfalso. match goal with F: Mem.free m2 _ _ _ = _, S: same _ _ |- _ => exact (NN _ _ _ _ L2 F (same_sym _ _ _ S)) end.
+  - exists pm. exact AL.
+Qed.
+
+(** The functions that CompCert defines.  What is left out: inline assembly
+    and library functions, and volatile accesses.  Those are not checked
+    against the size of the variable, so an address past the end of a
+    volatile variable is one of it, with an event, and may be an address of
+    another one, without. *)
+Definition defined_ef (ef: external_function) : bool :=
+  match ef with
+  | EF_external _ _ | EF_malloc | EF_free | EF_memcpy _ _ | EF_annot _ _ _ | EF_annot_val _ _ _ | EF_debug _ _ _ => true
+  | EF_builtin n sg | EF_runtime n sg => match lookup_builtin_function n sg with Some _ => true | None => false end
+  | _ => false
+  end.
+
+Theorem defined_respects ef: defined_ef ef = true -> respects ef.
+Proof.
+  destruct ef; cbn; intros D; try discriminate; auto using respects_external, respects_malloc, respects_free, respects_memcpy, respects_annot, respects_annot_val, respects_debug;
+    destruct (lookup_builtin_function _ _) eqn:LK; try discriminate; destruct (respects_known _ _ _ LK); assumption.
 Qed.
 
 End EVENTS.
