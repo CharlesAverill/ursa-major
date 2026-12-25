@@ -17,7 +17,7 @@ each theorem is about.
 
 1. **A theorem about the whole program next to its generated circuits.**
    `ursa_board` ([UrsaBoard.v](../ursa/theories-oc/UrsaBoard.v)): the compiled
-   program (x86-64 or AArch64), next to its units' netlists, their wrappers
+   program (x86-64, AArch64 or RV64), next to its units' netlists, their wrappers
    and the memory that they load from and store to as bytes, does what the
    CompCert C source does.
    `ursa_board_endless`: also in infinite runs, if the bus answers. It joins
@@ -162,8 +162,8 @@ A reviewer will say these, so the paper should say them first.
   ([evaluation.md](evaluation.md) §8).
 - **A verified system on a board.** The CPU is CompCert's assembly
   semantics. The bus, the memory system, the FPU and the Verilog printer are
-  trusted. The boards have ARM or RISC-V cores. The theorems cover AArch64,
-  without its memory order ([arm.md](arm.md)), and not RISC-V.
+  trusted. The boards have ARM or RISC-V cores. The theorems cover
+  both, without their memory orders ([arm.md](arm.md), [riscv.md](riscv.md)).
 - **Concurrency.** While a `-fhw-fast` unit runs, the CPU waits: for a held
   read of the unit's status, up to 70 µs at 60 MHz, without interrupts. So a unit is a synchronous
   coprocessor, and the CPU is its server for calls and I/O. A CPU and an
@@ -204,7 +204,7 @@ Here there is no glue, the program means the same, and that is proved.
 | Isn't "accepted" easy, if the CPU does what the circuit can't? | Yes. Being accepted says that nothing breaks, not that it runs in hardware: of the 1236 functions that were run, half do at least 99% of their work in the unit, two thirds at least half, and 15% practically nothing. A compiler that asks the CPU for everything is accepted as often, and scores 0 ([evaluation.md](evaluation.md) §10) |
 | Isn't that Vericert? | Vericert compiles whole programs to hardware, without a CPU, calls or I/O, and accepts 118 of the 1573 functions. Most of what it refuses is addresses and operations |
 | Aren't upcalls known? | Yes, from Comrade and Nymble. New are the proof, and that a call can come back into the same unit |
-| Which CPUs? | x86-64 and AArch64. We ported CompCert's AArch64 back end to CompCertOC's open simulations, and all the theorems hold for both ([arm.md](arm.md)). Both compilers are extracted from the proof. RV64 is supported without an end-to-end theorem |
+| Which CPUs? | x86-64, AArch64 and RV64. We ported CompCert's AArch64 and RISC-V back ends to CompCertOC's open simulations, and all the theorems hold for all three ([arm.md](arm.md), [riscv.md](riscv.md)). Each compiler is extracted from the proof |
 | Is it fast? | No, not for unchanged code: 0 of 1236 functions win, by estimate ([evaluation.md](evaluation.md) §10). Moving is not gaining: the gain needs code written for the unit. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 1.6×, also when it calls the CPU between long computations, and by 1.2× when it loads its data. Units that stream a buffer lose. Bambu's circuit for the chain is about 1.1× faster than our best one ([performance.md](performance.md)) |
 | Then why hardware? | Speed is for the functions that repay work on them. The claim is that the first version, of any function, is right without work. Energy is not measured |
 
