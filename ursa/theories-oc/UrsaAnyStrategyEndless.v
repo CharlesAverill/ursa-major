@@ -35,6 +35,9 @@ Import ListNotations.
 
 Local Open Scope Z_scope.
 
+Section ORDER.
+Context {ORD: load_order}.
+
 Section ANY.
 
 Variable base: Values.block -> Z.
@@ -468,3 +471,5 @@ Proof.
       (fun kd f IN => proj1 (OKS kd f IN)) (fun kd f IN => proj1 (proj2 (OKS kd f IN))) (fun kd f IN => proj2 (proj2 (OKS kd f IN))) pi x0 I).
   - exact (good_halts base designs asm lib p1 hold RW1 APART RESP RLIB src pi0 FIN x0 t x).
 Qed.
+
+End ORDER.

@@ -43,6 +43,9 @@ Import ListNotations.
 
 Local Open Scope Z_scope.
 
+Section ORDER.
+Context {ORD: load_order}.
+
 (** ** The board *)
 
 Section BITS.
@@ -209,3 +212,5 @@ Proof.
 Qed.
 
 End BITS.
+
+End ORDER.

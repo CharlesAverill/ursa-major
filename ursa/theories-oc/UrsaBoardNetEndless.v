@@ -192,7 +192,7 @@ Lemma clock_cpu a u b t b': net_step a (Clock u) b t b' -> n_cpu _ _ _ b' = n_cp
 Proof. intros ST. inversion ST; subst; try reflexivity. match goal with E: read_label _ _ _ = Clock _ |- _ => destruct (label_moves _ _ _ _ E) end. Qed.
 
 Lemma cpu_goes_on (y: nat -> nhist asm hold single) tr lb (w: nat -> bhist asm): (designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2) ->
-  (forall i, net_run_step (lb i) (y i) (tr i) (y (S i))) -> (forall i, nrel (nnow (y i)) (bnow (w i))) -> fair_net designs asm p1 hold single y lb ->
+  (forall i u, lb i = Clock u -> exists a, net_step a (lb i) (nnow (y i)) (tr i) (nnow (y (S i)))) -> (forall i, nrel (nnow (y i)) (bnow (w i))) -> fair_net designs asm p1 hold single y lb ->
   often (fun i => cpu_moves (lb i) \/ exists u, cpu_asks designs asm p1 (bnow (w i)) u).
 Proof.
   intros RW ST R [F1 F2 _ _ _] i0. apply NNPP. intros NO.
@@ -203,10 +203,10 @@ Proof.
   destruct (F1 i0) as (i1 & L1 & X). destruct (NO1 i1 L1) as [M1 A1]. destruct X as [X|[(u & X)|(u & WR & _)]]; [destruct (M1 X) | destruct (A1 u X)|]. pose proof (proj1 WR) as IU.
   assert (STAY: forall v, is_unit designs v -> forall d, (dev_bvalid (nnow (y i1)) v = false -> dev_bvalid (nnow (y (d + i1)%nat)) v = false) /\ n_cpu _ _ _ (nnow (y (d + i1)%nat)) = n_cpu _ _ _ (nnow (y i1))).
   { intros v IV d. assert (G: n_cpu _ _ _ (nnow (y (d + i1)%nat)) = n_cpu _ _ _ (nnow (y i1))).
-    { induction d as [|d IH]; [reflexivity|]. rewrite <- IH. destruct (CL (d + i1)%nat ltac:(lia)) as (u' & LB). destruct (run_inv _ _ _ _ (ST (d + i1)%nat)) as (b' & E3 & S2 & PL). rewrite LB in S2. cbn [Nat.add]. rewrite E3. cbn [UrsaBoardNet.nnow]. exact (clock_cpu _ _ _ _ _ S2). }
+    { induction d as [|d IH]; [reflexivity|]. rewrite <- IH. destruct (CL (d + i1)%nat ltac:(lia)) as (u' & LB). destruct (ST (d + i1)%nat _ LB) as (a & S2). rewrite LB in S2. cbn [Nat.add]. exact (clock_cpu _ _ _ _ _ S2). }
     split; [|exact G]. induction d as [|d IH]; [auto|]. intros BV. specialize (IH). assert (BV': dev_bvalid (nnow (y (d + i1)%nat)) v = false).
-    { apply IH; [|exact BV]. clear - CL ST L1. induction d as [|d IH2]; [reflexivity|]. rewrite <- IH2. destruct (CL (d + i1)%nat ltac:(lia)) as (u' & LB). destruct (run_inv _ _ _ _ (ST (d + i1)%nat)) as (b' & E3 & S2 & PL). rewrite LB in S2. cbn [Nat.add]. rewrite E3. cbn [UrsaBoardNet.nnow]. exact (clock_cpu _ _ _ _ _ S2). }
-    destruct (CL (d + i1)%nat ltac:(lia)) as (u' & LB). destruct (run_inv _ _ _ _ (ST (d + i1)%nat)) as (b' & E3 & S2 & PL). rewrite LB in S2. cbn [Nat.add]. rewrite E3. cbn [UrsaBoardNet.nnow].
+    { apply IH; [|exact BV]. clear - CL ST L1. induction d as [|d IH2]; [reflexivity|]. rewrite <- IH2. destruct (CL (d + i1)%nat ltac:(lia)) as (u' & LB). destruct (ST (d + i1)%nat _ LB) as (a & S2). rewrite LB in S2. cbn [Nat.add]. exact (clock_cpu _ _ _ _ _ S2). }
+    destruct (CL (d + i1)%nat ltac:(lia)) as (u' & LB). destruct (ST (d + i1)%nat _ LB) as (a & S2). rewrite LB in S2. cbn [Nat.add].
     exact (proj2 (bvalid_stays _ _ _ _ _ _ v (R (d + i1)%nat) S2 IV BV')). }
   assert (WS: forall j v, (i1 <= j)%nat -> net_writes (nnow (y j)) v -> v = u).
   { intros j v LE (_ & q & r & x & AT & AC). destruct WR as (_ & q' & r' & x' & AT' & AC'). replace j with ((j - i1) + i1)%nat in AT by lia. rewrite (proj2 (STAY u IU (j - i1)%nat)) in AT.
@@ -216,7 +216,7 @@ Proof.
   (* the response is taken at [i2], and stays so *)
   destruct (F2 u i1) as (i2 & L2 & X2). pose proof (X2 (WAT i2 L2)) as BV2.
   assert (DOWN: forall d, dev_bvalid (nnow (y (d + i2)%nat)) u = false).
-  { induction d as [|d IH]; [exact BV2|]. destruct (CL (d + i2)%nat ltac:(lia)) as (u' & LB). destruct (run_inv _ _ _ _ (ST (d + i2)%nat)) as (b' & E3 & S2 & PL). rewrite LB in S2. cbn [Nat.add]. rewrite E3. cbn [UrsaBoardNet.nnow].
+  { induction d as [|d IH]; [exact BV2|]. destruct (CL (d + i2)%nat ltac:(lia)) as (u' & LB). destruct (ST (d + i2)%nat _ LB) as (a & S2). rewrite LB in S2. cbn [Nat.add].
     exact (proj2 (bvalid_stays _ _ _ _ _ _ u (R (d + i2)%nat) S2 IU IH)). }
   destruct (F1 i2) as (i3 & L3 & X3). destruct (NO1 i3 ltac:(lia)) as [M3 A3]. destruct X3 as [X|[(v & X)|(v & WR3 & BV3)]]; [exact (M3 X) | exact (A3 v X)|].
   rewrite (WS i3 v ltac:(lia) WR3) in BV3. replace i3 with ((i3 - i2) + i2)%nat in BV3 by lia. rewrite DOWN in BV3. discriminate.
@@ -224,7 +224,7 @@ Qed.
 
 (** A fair run is one of [board] that is fair. *)
 Theorem fair_same (y: nat -> nhist asm hold single) tr lb (w: nat -> bhist asm): (designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2) ->
-  (forall i, net_run_step (lb i) (y i) (tr i) (y (S i))) -> (forall i, nrel (nnow (y i)) (bnow (w i))) -> fair_net designs asm p1 hold single y lb -> fair_board designs asm p1 w lb.
+  (forall i u, lb i = Clock u -> exists a, net_step a (lb i) (nnow (y i)) (tr i) (nnow (y (S i)))) -> (forall i, nrel (nnow (y i)) (bnow (w i))) -> fair_net designs asm p1 hold single y lb -> fair_board designs asm p1 w lb.
 Proof.
   intros RW ST R F. pose proof F as [_ _ F3 F4 F5]. constructor.
   - exact (cpu_goes_on y tr lb w RW ST R F).
@@ -418,7 +418,8 @@ Proof.
   split; [exact (net_faithful src base designs asm lib p1 hold single pi CK FIN)|]. split.
   - intros y tr lb I ST FAIR. destruct (behind_run base designs asm lib p1 hold single CK pi y tr lb I ST) as (w & I0 & S0 & R).
     assert (RW: designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2) by exact (proj1 (proj2 (FIN _ _ _ I0 (star_refl _ _ _)))).
-    exact (INF w tr lb I0 S0 (fair_same base designs asm lib p1 hold single CK pi y tr lb w RW ST R FAIR)).
+    refine (INF w tr lb I0 S0 (fair_same base designs asm lib p1 hold single CK y tr lb w RW _ R FAIR)).
+    intros i u _. destruct (run_inv _ _ _ _ _ _ _ _ _ _ _ _ (ST i)) as (b & -> & S1 & _). eauto.
   - intros h0 I WIN. exact (net_run_exists base designs asm lib p1 hold single CK pi (fun h1 t h I1 S1 => proj2 (FIN h1 t h I1 S1)) h0 E0 h0 I (star_refl _ _ _) WIN).
 Qed.
 

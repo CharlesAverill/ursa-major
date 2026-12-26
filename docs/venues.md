@@ -23,12 +23,11 @@ which system each theorem is about.
 ### Contributions
 
 1. **A theorem about the whole program next to its generated circuits.**
-   `ursa_board` ([UrsaBoard.v](../ursa/theories-oc/UrsaBoard.v)): the compiled
-   program (x86-64, AArch64 or RV64), next to its units' netlists, their wrappers
+   `ursa_main` ([UrsaBoardNetAny.v](../ursa/theories-oc/UrsaBoardNetAny.v)): the compiled
+   program (x86-64, AArch64 or RV64), next to the netlists of its units and of their wrappers
    and the memory that they load from and store to as bytes, does what the
-   CompCert C source does. After each step of the CPU, those bytes are the image of its
-   blocks by definition, and a strategy that is proved to exist says which words are addresses.
-   `ursa_board_endless`: also in infinite runs, if the bus answers. It joins
+   CompCert C source does, in finite runs, and in infinite ones if the bus answers. After each step of the CPU, those bytes are the image of its
+   blocks by definition. It joins
    CompCert's compiler on open programs (CompCertOC), a verified HLS pass and
    Kôika's verified compiler to netlists. No step alone is new in kind. The
    CPU is CompCert's model of it, with memory in blocks: it doesn't run on the
@@ -36,9 +35,10 @@ which system each theorem is about.
    blocks to addresses, by the definition of the system, after each step of
    the CPU. The circuits compute on its bytes and addresses. Which words are addresses is said by
    a strategy. The theorem says that one exists with which nothing gets stuck, and
-   `ursa_any_strategy` that a run under any other does only what the
-   source does (`ursa_any_strategy_endless`: also in infinite runs that are fair). It has bits in the CPU's registers, and
-   assumes that library functions go by the bits of their arguments.
+   that a run under any other does only what the source does. It has bits in the CPU's registers, and
+   assumes that library functions go by the bits of their arguments. What it leaves out: floating point in a unit,
+   the default setting, programs built in parts, libraries that call back, and a CPU that polls. For each there is a
+   theorem that says less (the table under "What it does not claim").
 2. **A proof of upcalls, with re-entry.** The idea is not new: Comrade (2007)
    and Nymble (2013) call it software services
    ([related-work.md](related-work.md)). A hardware function can stop
@@ -216,6 +216,7 @@ What each of the main theorems asks for, beyond a source that doesn't go wrong:
 
 | theorem | runs | setting and program | assumes |
 |---|---|---|---|
+| **`ursa_main`** | finite; infinite, if the CPU, the clocks and the bus go on | `-fhw-fast` without floating point; whole programs | library functions return without calling back; the checks that `ursa-hwgen` makes (`bus_ok`, `reqs_ok`, `no_fpu`, `wrap_ok`, `single_ok`); `code_apart` and `respects` |
 | `ursa_hardware` | finite | every proved setting; whole programs | library functions return without calling back |
 | `ursa_board` | finite | `-fhw-fast` without floating point; whole programs | the same, and three checks of the design that `ursa-hwgen` makes (`bus_ok`, `reqs_ok`, `no_fpu`) |
 | `ursa_board_endless` | infinite | the same | the same, and that the CPU, the clocks and the bus go on |
@@ -227,11 +228,10 @@ What each of the main theorems asks for, beyond a source that doesn't go wrong:
 `respects` (what a function does depends on the bits of its arguments) is proved for `memcpy`, `malloc`, `free` and
 the compiler's built-in functions (`defined_respects`). For other library functions, inline assembly and volatile
 accesses the integrator has to believe it.
-"The hardware" in all of them is a model: CompCert's assembly, Kôika's netlists, and the wrapper as a state machine.
-`ursa_board_net` is `ursa_board` with the wrapper's netlist in its place, and `ursa_board_polling_net` is `ursa_board_polling`
-with those of the wrapper and the poller (finite runs). They are for every order of the loads that the Verilog can have;
-that the text is connected as in the theorem is trusted ([correctness.md](correctness.md) §6a). The other theorems of the
-table are still about the state machine.
+"The hardware" in all of them is a model: CompCert's assembly and Kôika's netlists. In `ursa_main` the wrapper is a netlist, too, and in the
+other theorems of the table a state machine or not there. `ursa_board_polling_net` is `ursa_board_polling`
+with the netlists of the wrapper and the poller (finite runs). `ursa_main` is for every order of the loads that the Verilog can have;
+that the text is connected as in the theorem is trusted ([correctness.md](correctness.md) §6a).
 
 **The memory is synced by definition.** In `bstep` (`UrsaBoard.v`), a step of the CPU puts its memory into the flat one. So
 coherence and address translation are assumptions about the board, written as a rule of the model. What is proved is the
@@ -244,11 +244,12 @@ came from a device, the processor ends with bits that fit the result.* This is w
 for "under any reading". `exec_same` proves that if two readings both define a step, there are bits that fit both results (an
 undefined value fits any bits), so two readings never ask for different ones. If a reading defines no step, `ursa_any_strategy` says nothing about what comes after, and the run
 counts as finished. That a run gets to the end is proved for the strategy that the proof constructs
-(`ursa_board`), and for every one with a fair infinite run (`ursa_any_strategy_endless`). So for a processor both are needed: the
+(the second half of `ursa_main`), and for every one with a fair infinite run (the first). So for a processor both are needed: the
 constructed strategy says that there is a next step, and the others that its choice doesn't matter.
 
 | what holds | theorem |
 |---|---|
+| the CPU (with memory in blocks and bits in its registers), the netlists of the units and of their wrappers, and the flat image of that memory: correct, for every reading of the words, finite and infinite runs; `-fhw-fast`, no floating point | **`ursa_main`** |
 | the CPU (with memory in blocks), the netlists in their wrappers and the flat image of that memory: correct, and accepted units have the same bus trace for all secrets; `-fhw-fast`, no floating point, finite runs | **`ursa_board_ct`** |
 | the same system, infinite runs if the bus answers and the clocks go on: a unit that never ends, where the source does, is ruled out | `ursa_board_endless`, `ursa_board_runs` |
 | the CPU and the netlists with ports and clock, reads decode bits, whole programs compiled at once | **`ursa_words`** |

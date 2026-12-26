@@ -14,11 +14,11 @@ There is one theorem of each kind, for every setting that is `proved`: all
 but `-fhw-memport` and its FPU ports, which are off unless asked for
 (`UrsaTheorem.v`, `UrsaMain.v`).
 
-**The one to read is `ursa_board`**: the compiled program next to its circuits,
-their wrappers and one memory, for `-fhw-fast` without floating point;
-`ursa_board_endless` has its infinite runs. The others are steps to it, or say
-more about a simpler system: any setting, all behaviors, open programs, other
-CPUs. `ursa_board_ct` adds timing.
+**The one to read is `ursa_main`** (`UrsaBoardNetAny.v`): the compiled program next to the netlists of its units
+and of their wrappers and one memory, for `-fhw-fast` without floating point, for every strategy, and for
+finite and infinite runs. The others are steps to it (`ursa_board`, `ursa_board_endless`, `ursa_any_strategy`,
+`ursa_board_net_runs`), or say something that it doesn't: any setting, floating point, all behaviors, open programs,
+a CPU that polls, or timing (`ursa_board_ct`).
 
 | theorem | what it relates | about |
 |---|---|---|
@@ -28,7 +28,9 @@ CPUs. `ursa_board_ct` adds timing.
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
 | **`ursa_board`** | CompCert C, and the assembly next to the netlists in their wrappers, with the CPU's memory laid out flat behind a bus that takes any time (`-fhw-fast`, no floating point) | whole programs, finite runs |
-| **`ursa_board_net`** | the same as `ursa_board`, with the netlists of the wrappers in place of their state machines (§6a) | whole programs, finite runs |
+| **`ursa_main`** | the same as `ursa_board_net_runs`, for every strategy, on the board with bits in the CPU's registers: `ursa_any_strategy` and `ursa_any_strategy_endless` for the netlists of the wrappers (§3b, §6a) | whole programs, finite runs, and infinite ones with fair clocks and buses |
+| `ursa_board_net` | the same as `ursa_board`, with the netlists of the wrappers in place of their state machines (§6a) | whole programs, finite runs |
+| `ursa_board_net_runs`, `ursa_board_net_ends` | the same as `ursa_board_runs` (without timing) and `ursa_board_ends`, on that board | whole programs, finite and infinite runs |
 | `ursa_board_polling` | the same as `ursa_board`, on a board that answers each read of the status at once, where the units run between the reads ([polling.md](polling.md)) | whole programs, finite runs |
 | `ursa_board_polling_net` | the same as `ursa_board_polling`, with the netlists of the wrappers and of the poller (§6a) | whole programs, finite runs |
 | `ursa_polling_endless`, `ursa_polling_runs`, `ursa_polling_ends`, `cpu_or_silent` | the same as `ursa_board_endless`, `ursa_board_runs` and `ursa_board_ends`, on that board; and the CPU gets its answers, or the source runs for ever without an event | whole programs, infinite runs with fair clocks and buses, and a CPU that reads the status again and again |
@@ -1775,8 +1777,21 @@ can't tell from the text which is which, and would have to make merged loads twi
 - The model of the other side of the memory's bus (`bus_next`, `bus_mem`), and the rules for the CPU's side of the wires
   (`net_step`). They are the outside of the chip.
 
-**Not carried over** to the netlists: infinite runs, constant time, erasure, and every strategy. These are about `step`,
-`step1` and the poller of `UrsaBoardPoll.v`.
+**Infinite runs** (`ursa_board_net_runs`, `UrsaBoardNetEndless.v`). An infinite run of this board is one of `board` with the same
+labels (`behind_run`), and if it is fair (`fair_net`), so is that one (`fair_same`). `fair_net` is `fair_board` with the registers
+of the wrapper's netlist in place of the state machine's, and one more condition: a write of the CPU does not wait for ever for
+the response to the last one (`s_bvalid`), which the CPU's side of the bus has to take. `net_run_exists`: if the program doesn't end,
+there are such runs. For this, `ursa_board_endless` and the theorems about timing were made to hold for every `load_order`.
+
+**Every strategy** (`ursa_main`, `UrsaBoardNetAny.v`). `net_xstep` is a step of this board with bits in the CPU's registers, as `xstep`
+is one of `board`, and each is one of those (`net_xfollows`). A strategy here can look at the netlists' registers, and one for `board`
+can't, so one strategy here is not one there. But it is for a single run: two states of a run have histories of different length, so
+there is a strategy for `board` that says the same in this run (`behind_finite`, `behind_endless`). `ursa_any_strategy`
+and `ursa_any_strategy_endless` are for every strategy, so for that one. `ursa_main` says it of every strategy, and that there is one with which
+the CPU doesn't get stuck. That there are fair runs is proved for that one, not for every one, as `ursa_any_strategy_fair` does for `board`.
+
+**Not carried over** to the netlists: constant time and erasure, and for the board with the poller also infinite runs. These are
+about `step`, `step1` and the poller of `UrsaBoardPoll.v`.
 
 ## 7. Files
 
@@ -1833,6 +1848,7 @@ In `ursa/theories-oc/`, checked by `dune build`:
 | `UrsaOneReq.v`, `UrsaOneAnswer.v`, `UrsaBoardOne.v`, `UrsaBoardOneEndless.v` | the wrapper that keeps one answer: `single_sound`, `one_same`, **`ursa_board_one`**, `ursa_board_one_endless` | ✅ no admits, axioms checked by the build |
 | `UrsaWrapper.v`, `UrsaWrapperCircuit.v`, `UrsaWrapperProof.v`, `UrsaWrapperNet.v` | the wrapper as a design, extracted for `ursa-hwgen`, and its netlist: **`wrapper_run`**, `wrapper_run1` (§6a) | ✅ no admits, no axioms, checked by the build |
 | `UrsaWrapperWires.v`, `UrsaBoardNet.v` | the netlists of a unit and its wrapper, connected, and the board with them: `net_cycle_ok`, **`ursa_board_net`** (§6a) | ✅ no admits, axioms checked by the build |
+| `UrsaBoardNetEndless.v`, `UrsaBoardNetAny.v` | infinite runs of that board, and every strategy: **`ursa_board_net_runs`**, **`ursa_main`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaPoller.v`, `UrsaBoardPollNet.v` | the poller as a design, extracted for `ursa-hwgen`, and the board with three netlists per unit: `poller_ok`, **`ursa_board_polling_net`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaReadings.v`, `UrsaReadInstr.v` (for each CPU), `UrsaReadStep.v`, `UrsaReadCpu.v`, `UrsaAnyDevice.v`, `UrsaBitsBoard.v`, `UrsaAnyStrategy.v` | two readings of the same bits, and every strategy: `exec_same`, `step_same`, `move_same`, `bits_after`, `any_strategy` for any device on bits, `ursa_any_strategy` for the units. `UrsaAnyDeviceEndless.v`, `UrsaAnyStrategyEndless.v`: infinite runs, `any_strategy_endless`, `ursa_any_strategy_endless`, `ursa_any_strategy_fair`. `UrsaDma.v`, `UrsaDmaCopy.v` and `UrsaDmaDriver.v` (`ursa/arch/x86`): a DMA engine and its driver, `dma_any_strategy`; `UrsaDmaExample.v`: one program that meets its hypotheses | ✅ no admits, axioms checked by the build |
 | `UrsaPublic.v`, `UrsaStubArgs.v`, `UrsaBoardArgs.v` | the public registers, from the arguments of a call: `public_same`, `split_stubs`, `ursa_board_words` | ✅ no admits, axioms checked by the build |

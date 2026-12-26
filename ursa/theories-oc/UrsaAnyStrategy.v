@@ -34,6 +34,9 @@ Import ListNotations.
 
 Local Open Scope Z_scope.
 
+Section ORDER.
+Context {ORD: load_order}.
+
 Section ANY.
 
 Variable base: Values.block -> Z.
@@ -408,7 +411,7 @@ Record as_source (pi: bstrategy asm) (t: trace) (x: bhist asm * bits) : Prop := 
   as_end: forall i, bfinal asm p1 (bnow asm (fst x)) i -> exists t1, program_behaves src (Terminates t1 i) /\ same_trace t1 t;
   (** and each step that the board has under this strategy, it has here *)
   as_steps: forall l t' b, bstep (pi (fst x)) l (bnow asm (fst x)) t' b -> bplaced (bnow asm (fst x)) b ->
-    exists b' x', Closed.step (bits_board pi) tt x t' x' /\ bnow asm (fst x') = b' /\ b_cpu b' = b_cpu b
+    exists b' r', xstep (pi (fst x)) l (bnow asm (fst x)) (snd x) t' b' r' /\ bplaced (bnow asm (fst x)) b' /\ b_cpu b' = b_cpu b
 }.
 
 Theorem every_strategy pi x0 t x: Closed.initial_state (bits_board pi) x0 -> star (Closed.step (bits_board pi)) tt x0 t x -> as_source pi t x.
@@ -423,14 +426,12 @@ Proof.
   - exact EV.
   - rewrite <- E1, oh_now. exact EN.
   - rewrite <- E1, oh_now. intros l t' b B PL.
-    assert (CPU: forall s', move (g_cpu (gnow h)) t' s' -> b_cpu b = s' -> l = Cpu -> exists b' x', Closed.step (bits_board pi) tt x t' x' /\ bnow asm (fst x') = b' /\ b_cpu b' = b_cpu b).
+    assert (CPU: forall s', move (g_cpu (gnow h)) t' s' -> b_cpu b = s' -> l = Cpu -> exists b' r', xstep (pi (oh h)) l (ob (gnow h)) (snd x) t' b' r' /\ bplaced (ob (gnow h)) b' /\ b_cpu b' = b_cpu b).
     { intros s' M EC ->. destruct (MV (cmem (g_cpu (gnow h))) t' s') as (r' & pm' & X); [reflexivity | split; [exact (shaped_refl base _) | exact (proj2 (MR _ _ M))] | rewrite wm_same; exact M | rewrite <- EC; exact PL|].
-      apply step_old in X. rewrite E2 in X. eexists _, (BThen asm (fst x) Cpu t' (ob (mkg s' r' (g_dev (gnow h)) pm')), r'). split; [|split; [reflexivity | symmetry; exact EC]].
-      exists Cpu. eexists. rewrite <- E1, oh_now. split; [exact X|]. split; [unfold UrsaBoard.bplaced in PL; rewrite <- EC in *; exact PL | reflexivity]. }
-    assert (REST: forall b' r', xstep (pi (oh h)) l (ob (gnow h)) (snd x) t' b' r' -> b_cpu b' = b_cpu b -> exists b1 x', Closed.step (bits_board pi) tt x t' x' /\ bnow asm (fst x') = b1 /\ b_cpu b1 = b_cpu b).
-    { intros b' r' X EC. eexists _, (BThen asm (fst x) l t' b', r'). split; [|split; [reflexivity | exact EC]].
-      exists l, b'. rewrite <- E1, oh_now. split; [exact X|]. split; [unfold UrsaBoard.bplaced, b_mem in *; rewrite EC; exact PL | reflexivity]. }
-    clear MV MR. revert CPU REST. generalize (snd x). intros r. revert B. unfold ob. intros B. inversion B; subst; intros CPU REST; cbn [UrsaBoard.b_cpu] in *.
+      apply step_old in X. rewrite E2 in X. exists (ob (mkg s' r' (g_dev (gnow h)) pm')), r'. split; [exact X|]. split; [unfold UrsaBoard.bplaced in PL; rewrite <- EC in *; exact PL | symmetry; exact EC]. }
+    assert (REST: forall b' r', xstep (pi (oh h)) l (ob (gnow h)) (snd x) t' b' r' -> b_cpu b' = b_cpu b -> exists b1 r1, xstep (pi (oh h)) l (ob (gnow h)) (snd x) t' b1 r1 /\ bplaced (ob (gnow h)) b1 /\ b_cpu b1 = b_cpu b).
+    { intros b' r' X EC. exists b', r'. split; [exact X|]. split; [unfold UrsaBoard.bplaced, b_mem in *; rewrite EC; exact PL | exact EC]. }
+    clear MV MR. revert CPU REST. revert B. generalize (snd x), (pi (oh h)). intros r a. unfold ob. intros B. inversion B; subst; intros CPU REST; cbn [UrsaBoard.b_cpu] in *.
     + eapply CPU; [apply move_prog; eassumption | reflexivity | reflexivity].
     + eapply CPU; [eapply move_lib; eassumption | reflexivity | reflexivity].
     + eapply REST; [apply x_cycle; eapply b_cycle; eassumption | reflexivity].
@@ -476,3 +477,5 @@ Qed.
     same. *)
 Corollary same_events base se t1 t: Forall no_addr t1 -> Forall no_addr t -> same_trace base se t1 t -> t1 = t.
 Proof. apply same_trace_eq. Qed.
+
+End ORDER.

@@ -175,8 +175,9 @@ reviews of that day:
 - [x] The wrapper's netlist in the theorem about the board (`ursa_board_net`, `UrsaBoardNet.v`), for wrappers with an
   answer per load and with one, and for every order of the loads
 - [x] The poller as a netlist, and the theorem about the board with it (`ursa_board_polling_net`)
-- [ ] The infinite runs, constant time and every strategy for the board of netlists: each of its steps is a step of
-  the board of state machines (`net_follows`), but the other theorems are not carried over
+- [x] Infinite runs and every strategy for the board of netlists, in one theorem (`ursa_main`, `UrsaBoardNetAny.v`)
+- [ ] Constant time for the board of netlists, and infinite runs for the one with the poller: each step is a step of
+  the board of state machines, but these theorems are not carried over
 - [x] A count of how often generated interfaces between a CPU and a circuit go wrong, in other projects:
   they do, but mostly in parts that we don't have or trust ([seam-bugs.md](seam-bugs.md))
 - [ ] From that count: what a board needs of coherence and address translation as a hypothesis of the theorem, and
