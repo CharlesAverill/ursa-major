@@ -357,6 +357,39 @@ Herklotz' PhD thesis (Imperial 2024), code at <https://github.com/ymherklotz/ver
 
 ---
 
+## 2a. What hardware engineers use today: checking each design
+
+Read from abstracts, vendors' pages and blogs; none of these tools was run on our circuits.
+
+* **C-to-RTL equivalence checking.** Commercial: Siemens' [SLEC HLS](https://resources.sw.siemens.com/en-GB/white-paper-formally-ensuring-equivalence-between-c-and-rtl-designs/)
+  for Catapult, Synopsys VC Formal DPV, Cadence Jasper C2RTL. For one design, the tool proves that the RTL computes what the C function does. *What it has that
+  we don't*: it works on the output of any HLS tool, with pipelines and memories on the chip, whose circuits are better than
+  ours. *What we have*: a proof once for all programs, and a statement that includes the driver, the bus wrapper, calls from the
+  circuit to the CPU, and infinite runs. Pipelined loops are known to be hard for it, since the C has no clock
+  ([arXiv 1712.09818](https://arxiv.org/pdf/1712.09818), on pipelined nested loops).
+* **Model checking of accelerators.** A-QED ([DAC 2020](https://vast.cs.ucla.edu/sites/default/files/publications/AQED.DAC_.2020.pdf),
+  [FMCAD 2021](https://trippel-lab.stanford.edu/pubs/Chattopadhyay-2021-fmcad.pdf)): bounded model checking of an accelerator, from HLS or not, for properties that
+  need no specification, like that the same input gives the same output. It finds errors. Ours says that there is none, for the
+  circuits of one compiler.
+* **Protocol checking.** Properties of AXI for a model checker: commercial assertion IP, or
+  [Gisselquist's for SymbiYosys](https://zipcpu.com/formal/2019/09/06/axi-story.html), which found errors in the AXI4-Lite slave that Vivado generates. They say that
+  the handshake is right, and not that the right data goes through. `ursa_board_net` says the second. They could be run on our
+  wrapper as a check of the trusted Verilog printer; that has not been done.
+* **Cosimulation** of C and RTL, the default in HLS flows. It is testing: we do it, too (`verilog.sh`).
+
+### Proof-carrying hardware: Love, Jin, Makris (TIFS 2012); Jin, Makris (ICCAD 2013); Bidmeshki, Makris (VeriCoq)
+
+*(unread, from abstracts)* The vendor of a hardware block delivers a Coq proof of agreed security
+properties with it, and the buyer's checker verifies it ([TIFS 2012](https://unpaywall.org/10.1109%2FTIFS.2011.2160627)). The later paper is about
+microprocessor blocks. VeriCoq ([poster, 2016](https://www.ieee-security.org/TC/SP2016/poster-abstracts/61-poster_abstract.pdf)) converts synthesizable Verilog to Coq for this.
+
+* *The same*: machine-checked proofs in Coq about hardware that goes down to a description of the circuit, to need less trust.
+* *Different*: they prove chosen properties of a given design, by hand, for each one. We prove a compiler once, and what it says is the full behavior of a C program with
+  its software. Their hardware can be anything, and ours is what the compiler makes.
+* *What we could use*: a converter from Verilog to Coq is what is missing between our netlists and the Verilog text, whose printer we trust.
+
+---
+
 ## 3. End-to-end HW/SW verification and MMIO
 
 ### Lightbulb — Erbsen, Gruetter, Choi, Wood, Chlipala (PLDI 2021)

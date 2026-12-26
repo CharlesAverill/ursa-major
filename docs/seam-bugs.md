@@ -187,6 +187,9 @@ silent ones would be excluded by the theorems: 4 are trusted, 8 out.
 - *Most of the 50 come with mechanisms that a unit of ours doesn't have.* It has no DMA, buffers, interrupts or kernel
   driver. That is a property of the design and not of the proof, and it has a price: these flows have those
   mechanisms for speed.
+- *Trackers may not show all of it.* An engineer who ran formal properties on the AXI4-Lite slave that Xilinx's Vivado generates found
+  [several errors](https://zipcpu.com/formal/2019/09/06/axi-story.html) in it. That is the part that is proved here. It was found by looking and not
+  by a user's report, so a study of reports would miss it. It is one blog, not counted above, and not repeated by us.
 - *What it suggests:* caches and coherence (6) and address translation (3) are the parts of our trusted base that fail elsewhere. A proof there
   would be worth more than another one about the protocol.
 

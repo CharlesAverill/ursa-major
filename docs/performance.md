@@ -123,8 +123,12 @@ The unit is compiled with verified options only: `-fhw-fast
 
 So the unit is 1.63× faster than one core of the CPU that sits next to the
 FPGA on the KV260, and about 3× slower than a desktop CPU. With two more options, also
-proved, it takes 0.36 µs per hash (best of three seeds): 3.7× faster than that core
+proved, it takes 0.37 µs per hash (median of three seeds): 3.6× faster than that core
 ("Taking the circuits apart", below).
+
+**The two sides of this comparison are not one chip.** The clock is that of a Lattice ECP5 with open tools, and the CPU is that of a Xilinx
+Zynq UltraScale+. The A53's time is computed from published cycle counts, not measured. A fair number needs
+synthesis for the Zynq's own FPGA, which has not been done.
 
 Where the numbers come from:
 
@@ -205,18 +209,26 @@ With `-fhw-simp -fhw-cut-loops`, which are proved too, the same C gets a better 
 | sha3log | cycles per hash | clock, seeds that route | LUTs |
 |---|---|---|---|
 | before | 48 | 44.3 MHz (seed 1) | 12,205 |
-| now | 25 | 55.0, 56.0, 54.1 MHz (seeds 1, 9, 7) | 8,754 |
+| now | 25 | 55.0, 56.0, 54.1 MHz (seeds 1, 9, 7 of six) | 8,754 |
 
-Speedup against one Cortex-A53 core with OpenSSL's assembly, at 56.0 MHz, stalls and bus included, 40 records per call. An estimate, as below:
+Speedup against one Cortex-A53 core with OpenSSL's assembly, at 55.0 MHz, the median of the seeds that route, stalls and bus
+included, 40 records per call. An estimate, as below:
 
 | hashes per record | L=2 | L=10 | L=20 | L=40 |
 |---|---|---|---|---|
-| 1 | 1.29 | 0.82 | 0.57 | 0.35 |
-| 4 | 2.24 | 1.80 | 1.44 | 1.03 |
-| 16 | 2.75 | 2.55 | 2.35 | 2.02 |
-| 64 | 2.91 | 2.86 | 2.79 | 2.66 |
+| 1 | 1.27 | 0.81 | 0.56 | 0.34 |
+| 4 | 2.20 | 1.76 | 1.41 | 1.01 |
+| 16 | 2.70 | 2.51 | 2.31 | 1.98 |
+| 64 | 2.86 | 2.81 | 2.74 | 2.61 |
 
-With a call to the CPU after each record (16 hashes, L = 20): 1.75×. Seeds 5, 3 and 11 did not route in 12 minutes, on a machine
+`sha3events`, the unit that calls the CPU for each event, gets 25 cycles per hash, 7,194 LUTs, and 61.5, 52.7 and 67.3 MHz (seeds 1, 9 and 5: all that were
+tried). At the median, 61.5 MHz:
+
+| hashes per event | 1 | 4 | 6 | 10 | 16 | 64 | 256 |
+|---|---|---|---|---|---|---|---|
+| speedup | 0.42 | 1.22 | 1.54 | 1.96 | 2.31 | 2.96 | 3.19 |
+
+So a call to the CPU pays off from 4 hashes, about 100 cycles of the unit (5 to 6 hashes before). For `sha3log`, seeds 5, 3 and 11 did not route in 12 minutes, on a machine
 with other jobs. All of this holds only for a chain, where each hash needs the one before: software can compute separate
 chains on four cores. Output checked against Python's `hashlib`, on the Verilog with random timing. The hash chains of SLH-DSA
 (`ursa/tests/unit/slhdsa.c`, 27.7 cycles per hash with loads and stores) are correct too, but have not routed.

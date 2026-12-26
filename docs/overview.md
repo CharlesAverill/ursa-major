@@ -3,7 +3,8 @@
 For readers who design hardware and don't read Rocq. The details are in [correctness.md](correctness.md).
 
 **In one sentence:** for any C program with well-defined behavior, the system of software and generated
-hardware behaves as the source program specifies, if the processor and the memory behave as described below.
+hardware behaves as the source program specifies, if the processor and the memory behave as described
+below ("What is assumed").
 
 ## What the tool does
 
@@ -53,22 +54,33 @@ proved is the compiler.
 | **Files compiled apart** | give all C files at once; weaker theorems cover the rest |
 | **Running out of memory** | the guarantee holds up to there |
 
-## What is trusted
+## What is assumed, and what stands behind it
 
-The guarantee is about netlists and a described CPU. A real system needs these to be right, too:
+The guarantee is a theorem about netlists, a processor and a memory. Each line is something that has to be true of the real system.
 
-- *The processor* does what CompCert says its instructions do. Every user of CompCert assumes this.
-- *The memory*: when the CPU reads or writes a register of a circuit, the circuit sees all that the CPU has stored, and the
-  other way round. In practice: a coherent port, and memory barriers, which the driver has.
-- *Printing.* A netlist is written out as Verilog by Kôika's printer, and about 120 lines of ours connect the
-  modules. Neither is proved.
-- *What comes after*: synthesis, place and route, the board's bus.
-- *CompCert's own trusted parts*: its C parser, the assembler and the linker.
-- *Rocq*, which checks the proof.
+| assumption | what stands behind it | if it is false |
+|---|---|---|
+| The compiler's passes, the driver, the circuit's netlist, the netlist of the bus wrapper and the protocol between them are right | **proved**, once for all programs | |
+| A given circuit meets the conditions of the proof (ports, widths, no floating point) | **checked** by the tool for each circuit, which it refuses otherwise | |
+| The program is well-defined C, compiled as one program | the programmer | the program can do anything, as with any C compiler |
+| The processor does what CompCert says its instructions do | **assumed**, as by every user of CompCert. No real core is proved to do so | the software part can be wrong |
+| When the CPU reads or writes a register of a circuit, both see the same memory | **assumed**. The driver has the barriers, tested against the ARM and RISC-V memory models; the port has to be coherent | a circuit can work on old data, or the CPU can. The theorem says nothing about such a run |
+| Circuit and CPU use the same addresses | **assumed**: no virtual memory, or an IOMMU with the process's page tables | loads and stores go to wrong places |
+| The Verilog text is the netlist, and the modules are connected as in the theorem | **tested**: Kôika's printer, and about 120 lines of ours. One error was found in the printer, and worked around | the circuit can be wrong |
+| Synthesis, place and route, the bus between the chip's parts | **trusted** | anything |
+| CompCert's parser, the assembler, the linker, and Rocq | **trusted** | anything |
 
-These parts are tested: on generated Verilog with random bus timing, and by comparing programs with their software versions
-([fuzzing.md](fuzzing.md)). That testing found an error in Kôika's Verilog printer, one in its simulator, and one in our own bus wrapper before
-that was proved.
+The tests run the generated Verilog with random bus timing and compare programs with their software versions
+([fuzzing.md](fuzzing.md)).
+
+## Where it can run
+
+- *Bare metal, or an operating system that gives the circuit the program's addresses.* Nothing has run on a board yet.
+- *A cache-coherent port* for the circuits, such as the HPC or ACP ports of a Zynq UltraScale+.
+- *One thread* uses a circuit at a time. A lock is the programmer's job.
+- *The CPU waits.* In the setting of the theorem it waits in a single bus read, for up to 4096 clock cycles of the circuit (70 µs at 60 MHz), and most cores take
+  no interrupt in that time. Where that is too long, `-poll` answers within 32 cycles. It has a theorem of its own
+  (`ursa_board_polling`), which trusts the polling loop in the driver ([polling.md](polling.md)).
 
 ## Why not only test?
 
@@ -76,6 +88,16 @@ Because of when the errors show. The first version of this project's own protoco
 into it, and one program in the test corpus did that. In the issue trackers of nine projects that generate such interfaces, we counted 67 errors
 at the boundary, 12 of them silent. Most of those are in parts that this project doesn't have or
 trusts, like caches and DMA: the theorem would have excluded 2 ([seam-bugs.md](seam-bugs.md)).
+
+The part of an interface that is proved here does fail elsewhere. An engineer who wrote formal properties for AXI4-Lite found
+[several errors](https://zipcpu.com/formal/2019/09/06/axi-story.html) in the slave that Xilinx's Vivado generates (a blog, not a paper; we have not repeated it).
+
+## Why not check each design?
+
+C-to-RTL equivalence checkers and property checkers are what industry uses, and they handle what this compiler can't make, like
+pipelines from vendor tools. They work on one design at a time, and can run out of time on a large one. They compare a circuit with
+its C function. The driver, a circuit that calls back into software, and runs that never end are not part of that question. Here nothing is checked per design but simple
+conditions, and the theorem includes the software. [related-work.md](related-work.md) §2a has the comparison.
 
 ## What it costs
 

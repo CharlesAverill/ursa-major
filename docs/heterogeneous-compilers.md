@@ -124,6 +124,10 @@ The KV260 column is an estimate (`ursa/perf/platforms.json`
 an AXI4-Lite access costs 150 ns and a memory-port load 40 fabric
 cycles. It is not a measurement.
 
+**This table is out of date, and too kind.** No unit of ours has got near 200 MHz: they route at 36 to 71 MHz, on another FPGA. The estimates since then use the
+clock that each unit has ([performance.md](performance.md), [evaluation.md](evaluation.md) §10), and are the ones to quote. The
+options have improved, too.
+
 **Where we stand.** Ursa Major's verified units are where Vericert's
 2021 units were: one instruction per cycle. They are slower still,
 because they own no memory and every access crosses MMIO. `-fhw-fast` is
@@ -181,7 +185,7 @@ loops and use local memories, so they come close to the textbook
 column.
 
 End to end, the gap is larger still: a hand-built accelerator beats
-the A53, and ours does not (best KV260 estimate: 0.72× of software).
+the A53, and ours does not on these programs (best KV260 estimate: 0.72× of software, at a clock that it doesn't have).
 The per-call interface costs it: MMIO arguments, calls that upcall, and
 DDR latency. Twill's 22× and C2H's 6–10× were measured against slow
 soft cores. Against a GHz-class A53 and a 200 MHz fabric, the hardware

@@ -171,13 +171,13 @@ A reviewer will say these, so the paper should say them first.
   | setting | proved | useful |
   |---|---|---|
   | default | yes, on its own clock | no: by estimate it loses to software on every workload of the suite |
-  | `-fhw-fast` with its verified options | yes, clocked while the CPU waits | estimates: SHA-3 chains 3.7× faster than a Cortex-A53 core, and 2.0 to 2.9× with 16 or more hashes per record loaded from memory |
+  | `-fhw-fast` with its verified options | yes, clocked while the CPU waits | estimates: SHA-3 chains 3.6× faster than a Cortex-A53 core (median seed; the clock is that of another FPGA than the A53's), and 2.0 to 2.9× with 16 or more hashes per record loaded from memory |
   | the same, with calls to the CPU | yes | one estimate: pays off from about 7 hashes per call. A unit that returns at each checkpoint was not compared |
   | `-fhw-memport` | no | faster than the others, and still behind software |
 
   The theorems hold for AArch64, the A53's instruction set, but its caches
   and memory order are not in them ([arm.md](arm.md)). Against an
-  i7-9700K the SHA-3 unit is still slower (0.36 µs against 0.28).
+  i7-9700K the SHA-3 unit is still slower (0.37 µs against 0.28).
 - **Speed close to other HLS.** On 136 functions without calls to the CPU,
   Bambu needs half the cycles, with a slower memory. For the same SHA-3 source
   its circuit was 2.3× faster, with 40% of the LUTs. With `-fhw-simp
@@ -306,7 +306,7 @@ worth the hardware can start from.
 | Isn't that Vericert? | Vericert compiles whole programs to hardware, without a CPU, calls or I/O, and accepts 118 of the 1573 functions. Most of what it refuses is addresses and operations |
 | Aren't upcalls known? | Yes, from Comrade and Nymble. New are the proof, and that a call can come back into the same unit |
 | Which CPUs? | x86-64, AArch64 and RV64. We ported CompCert's AArch64 and RISC-V back ends to CompCertOC's open simulations, and all the theorems hold for all three ([arm.md](arm.md), [riscv.md](riscv.md)). Each compiler is extracted from the proof |
-| Is it fast? | No, not for unchanged code: 0 of 1236 functions win, by estimate ([evaluation.md](evaluation.md) §10). Moving is not gaining: the gain needs code written for the unit. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 3.7×, and by 2.0 to 2.9× when it loads its data and computes 16 or more hashes for each record. Units that stream a buffer lose. Bambu's circuit for the chain is about 1.1× faster than our best one ([performance.md](performance.md)) |
+| Is it fast? | No, not for unchanged code: 0 of 1236 functions win, by estimate ([evaluation.md](evaluation.md) §10). Moving is not gaining: the gain needs code written for the unit. By estimate, a chain of SHA-3 hashes beats a Cortex-A53 core by 3.6×, and by 2.0 to 2.9× when it loads its data and computes 16 or more hashes for each record. Units that stream a buffer lose. Bambu's circuit for the chain is about 1.1× faster than our best one ([performance.md](performance.md)) |
 | Then why hardware? | People put functions into hardware anyway, and test the integration. The theorem is about that step. Whether a function is worth it is decided before: by estimate one of ours is, and it was written for the unit. Energy is not measured |
 
 What speaks against it:
