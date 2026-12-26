@@ -8,8 +8,9 @@ What the circuit can't do, like a call to `printf`, it asks the CPU to do.
 So nearly any C function can be marked as it is, recursive ones and ones that call `malloc` included: [evaluation.md](docs/evaluation.md) counts 1573.
 
 The proof goes down to the circuits' netlists.
-[UrsaBoard.v](ursa/theories-oc/UrsaBoard.v) contains the main theorem: next to its circuits, the wrappers that connect them to memory, and that memory, the compiled program does what a well-defined source does, unless it runs out of addresses.
-The CPU in it is CompCert's model, with memory in blocks. The circuits see the same memory as bytes, and always up to date: a board needs a port that is coherent with the CPU's caches.
+[UrsaBoard.v](ursa/theories-oc/UrsaBoard.v) contains the main theorem: next to its circuits, the state machines that connect them to memory, and that memory, the compiled program does what a well-defined source does, unless it runs out of addresses.
+[UrsaWrapperNet.v](ursa/theories-oc/UrsaWrapperNet.v) proves that the circuit of such a wrapper is that state machine. It is a theorem of its own, not yet joined to the main one.
+The CPU is CompCert's model, with memory in blocks. The circuits see the same memory as bytes. That it is always up to date is part of the model and not proved: a board needs a port that is coherent with the CPU's caches, and that takes the CPU's addresses.
 [UrsaBoardEndless.v](ursa/theories-oc/UrsaBoardEndless.v) adds that if the bus always answers, the program only runs forever if the source does.
 They are about `-fhw-fast` circuits without floating point.
 [UrsaWords.v](ursa/theories-oc/UrsaWords.v) contains the theorem for every verified setting, without the wrappers.

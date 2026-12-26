@@ -226,6 +226,23 @@ What each of the main theorems asks for, beyond a source that doesn't go wrong:
 the compiler's built-in functions (`defined_respects`). For other library functions, inline assembly and volatile
 accesses the integrator has to believe it.
 "The hardware" in all of them is a model: CompCert's assembly, Kôika's netlists, and the wrapper as a state machine.
+That the wrapper's netlist is this state machine is a separate theorem (`wrapper_run`). The two aren't joined: `wrapper_run`
+is about the loads in the order of the Verilog, and `ursa_board` about those of the design
+([correctness.md](correctness.md) §6a).
+
+**The memory is synced by definition.** In `bstep` (`UrsaBoard.v`), a step of the CPU puts its memory into the flat one. So
+coherence and address translation are assumptions about the board, written as a rule of the model. What is proved is the
+other direction, and what goes on in between: that a unit's stores through its wrapper leave the flat memory equal to
+what the CPU's memory is after them, and that its loads get the right bytes.
+
+**What a real CPU has to do.** CompCert's assembly has values, and a processor has bits. The theorems say something about
+a processor if this holds of it: *in each step that CompCert's assembly defines, under any reading of the words that
+came from a device, the processor ends with bits that fit the result.* This is what CompCert's users assume already, except
+for "under any reading". `exec_same` proves that if two readings both define a step, there are bits that fit both results (an
+undefined value fits any bits), so two readings never ask for different ones. If a reading defines no step, `ursa_any_strategy` says nothing about what comes after, and the run
+counts as finished. That a run gets to the end is proved for the strategy that the proof constructs
+(`ursa_board`), and for every one with a fair infinite run (`ursa_any_strategy_endless`). So for a processor both are needed: the
+constructed strategy says that there is a next step, and the others that its choice doesn't matter.
 
 | what holds | theorem |
 |---|---|
@@ -248,8 +265,11 @@ compiler makes both sides of the seam from one source, and one theorem covers th
 - *The seam is left to tests.* Two errors of our own were in it, and testing found both: the first
   protocol lost a unit's state when a call came back into it (`fib.c`), and the bus
   wrapper let the CPU read the status of the run before
-  ([correctness.md](correctness.md) §6). Two cases are not a study: we have no count
-  of how often other people's integrations fail there.
+  ([correctness.md](correctness.md) §6).
+  For other people's integrations we counted ([seam-bugs.md](seam-bugs.md)): nine projects' trackers, with 3029 issues, have 67 defects
+  at the seam, 12 of them silent. So generated interfaces do fail. But our theorems would exclude 2 of the 67. 15 are in parts that we
+  trust (caches, address translation, the bus, register addresses), and 50 in DMA, runtimes, drivers and streams, which we don't have. The paper
+  can say that the seam fails in practice. It can't say that the proof is about the failures that people report.
 - *Bambu's errors are not evidence for this.* Its 4 wrong circuits in 350 are errors inside an HLS
   compiler, and speak for proving that part too, as Vericert does. The 123 functions (8%) that
   change their meaning next to software use what it documents that it doesn't support.
@@ -296,6 +316,9 @@ What speaks against it:
 - **The seam is proved on models.** The bus, the memory system and the CPU's
   memory order are trusted, and those are parts of an integration too. The port has to be
   coherent with the CPU's caches.
+- **The failures that others report are elsewhere.** Of 67 defects at generated interfaces, the theorems would
+  exclude 2 ([seam-bugs.md](seam-bugs.md)). The largest groups that have a counterpart here are caches and address translation, which
+  we assume.
 - **The strongest theorem needs the whole program at once.** Integration is often about
   parts that are built apart; for those there are `ursa_open` and `ursa_linked`, which are weaker.
 - The corpus is partly made of tests for C compilers, CompCert's among them.
