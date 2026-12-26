@@ -10,9 +10,8 @@
     [polling_step]: with these gates a cycle of the wrapper's netlist, and of
     [p_on], is a cycle of [UrsaBoardPoll.c_cycle].
 
-    The gates, [p_on] and the CPU's response register are printed by
-    ursa/hwgen/board.ml, in Verilog: that they are [to_wrapper], [cpu_reads]
-    and [p_next] is trusted. *)
+    The poller that ursa-hwgen prints is a design with a netlist of its own
+    (UrsaPoller), and UrsaBoardPollNet has the theorem about the board with it. *)
 
 From Koika Require Import Environments.
 Require Import Coqlib AST.
@@ -28,7 +27,7 @@ Local Open Scope Z_scope.
     wrapper is not at a read for it.  A read of the status counts only if
     [go]: any signal will do.  With BUSY the CPU goes on as if it had not
     read ([c_cycle]), so the hardware may as well keep the read for some
-    cycles, and answer when it has more to say.  board.ml does so, for a
+    cycles, and answer when it has more to say.  UrsaPoller does so, for a
     number of cycles that is fixed ([grace]): a unit that stops soon needs one
     read and not two. *)
 Definition cpu_reads (go: bool) (q: pins) (idx: Z) (av: bool) (c: cregs) (f: front) (p: poller) : bool :=

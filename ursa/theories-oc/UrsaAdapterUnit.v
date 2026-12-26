@@ -11,7 +11,7 @@
       it: the bus's memory holds the CPU's memory after the store, and the
       unit has the next node in [pc] and RESUME in [cmd]. *)
 
-From Stdlib Require Import ZArith Lia List Bool FunctionalExtensionality.
+From Stdlib Require Import ZArith Lia List Bool FunctionalExtensionality Permutation.
 From Koika Require Import Vect Environments TypedSemantics.
 From compcert Require Import Coqlib AST Integers Values Memory.
 From compcert.ursa Require Import KIR KIRwf KIRopt RTLtoKIRproof UrsaCircuit UrsaUnit UrsaBits KIRtoKoika KoikaUnit UrsaNetlist UrsaBusPort UrsaBusNet UrsaReqs.
@@ -214,13 +214,9 @@ Hypothesis NOFPU: no_fpu d = true.
 
 Definition is_load (q: Z * kexpr * kexpr) : bool := free_code (fst (fst q)).
 
-(** qN_arg *)
-Definition args (e': kenv B) : list (Z * Z) :=
-  map (fun q => (fst (fst q), snd (eval_kexpr W (stB e') (snd (fst q))))) (filter is_load gates).
-
-Definition uview_of (e': kenv B) : uview :=
-  mkview (stB e' KRcmd) (stB e' KRstatus) (stB e' KRpc) (stB e' KRret)
-    (fun p => if kd_mapped d (KRpseudo p) then stB e' (KRpseudo p) else 0) (args e').
+(** The code and the address of each request in [l]. *)
+Definition asks_of (l: list (Z * kexpr * kexpr)) (e': kenv B) : list (Z * Z) :=
+  map (fun q => (fst (fst q), snd (eval_kexpr W (stB e') (snd (fst q))))) l.
 
 Definition ucyc_of (c z: Z) (xt: Z -> Z -> Z -> Z) (e': kenv B) : kenv B := ncyc B (words c z xt) e'.
 
@@ -234,67 +230,10 @@ Proof.
   cbn [existsb] in C. rewrite !orb_true_iff, !Z.eqb_eq in C. unfold size_ok. intuition (try discriminate); lia.
 Qed.
 
-Lemma args_ok e': loads_ok (uview_of e').
-Proof.
-  intros k c a N. cbn [v_reqs uview_of] in N. apply nth_error_In in N. apply in_map_iff in N. destruct N as ([[f e1] e2] & E & IN).
-  apply filter_In in IN. destruct IN as [IN F]. inv E. cbn [fst snd]. unfold is_load in F. cbn [fst] in F.
-  destruct (gate_ok _ _ _ IN F) as (S & WF & H & K). split; [exact S|].
-  pose proof (eval_fit W (kd_mapped d) (stB e') e1 (fun r M => stB_range e' r (mapped_mono d r M)) WF) as X.
-  unfold fitw in X. rewrite (kwidth_eval W (kd_mapped d) (stB e') e1 WF), K in X. exact X.
-Qed.
-
-(** *** Its cycles *)
-
-(** A cycle in which it is neither clocked nor written. *)
-Lemma idle_uview c z xt e': c_ce c = 0 -> c_we c = 0 -> uview_of (ucyc_of c z xt e') = uview_of e'.
-Proof.
-  intros C WE. destruct (cycle_state d OK c z xt (stB e') e' (krel_stB e')) as (st' & R' & S1 & _); [congruence | congruence |].
-  rewrite C, WE in S1. cbn [Z.eqb] in S1.
-  assert (E: forall r, kd_mapped d r = true -> stB (ucyc_of c z xt e') r = stB e' r).
-  { intros r M. unfold ucyc_of. rewrite (stB_eq _ _ r R' (mapped_mono d r M)). exact (S1 r M). }
-  unfold uview_of. rewrite !E by reflexivity. f_equal.
-  - apply functional_extensionality. intros p. destruct (kd_mapped d (KRpseudo p)) eqn:M; [apply E; exact M | reflexivity].
-  - unfold args. apply map_ext_in. intros [[f e1] e2] IN. apply filter_In in IN. destruct IN as [IN F].
-    destruct (gate_ok _ _ _ IN F) as (_ & WF & H & _). cbn [fst snd]. do 2 f_equal. exact (noext_eval W _ _ _ e1 E WF H).
-Qed.
-
-Lemma port_idle_any c z xt e' e: c_ce c = 0 -> c_we c = 0 -> port_rel d e' e -> port_rel d (ucyc_of c z xt e') e.
-Proof.
-  intros C WE (st & RD & RB). destruct (cycle_state d OK c z xt st e' RB) as (st' & R' & S1 & _); [congruence | congruence |].
-  rewrite C, WE in S1. cbn [Z.eqb] in S1. exists st'. split; [|exact R'].
-  intros r0 i M. rewrite (RD r0 i M). symmetry. apply S1. eapply kmap_is_mapped; eauto.
-Qed.
-
-Lemma idles_port u u' e: idles (kenv B) ucyc_of u u' -> port_rel d u e -> port_rel d u' e.
-Proof. intros I P. induction I; [exact P|]. apply port_idle_any; auto. Qed.
-
-(** A clock cycle of the unit.  [UrsaBusNet.port_tick] has 0 on the wires
-    of the write index; the wrapper leaves what the bus has there. *)
-Lemma port_tick_any c z xt st e' e: c_ce c = 1 -> c_we c = 0 ->
-  krel d st e -> kcycle W (kd_rule d) (with_ext xt st) <> None -> port_rel d e' e ->
-  port_rel d (ucyc_of c z xt e') (ncyc d xt e).
-Proof.
-  intros F1 F2 RD0 K0 (st1 & RD & RB).
-  assert (K: kcycle W (kd_rule d) (with_ext xt st1) <> None).
-  { assert (AG: forall r, vis d r = true -> with_ext xt st r = with_ext xt st1 r).
-    { intros r1 V. destruct r1; auto; unfold with_ext; match goal with |- st ?r0 = st1 ?r0 =>
-        destruct (kmap d r0) as [i|] eqn:M; [rewrite <- (RD0 _ _ M), <- (RD _ _ M); reflexivity | destruct (kmap_mapped d r0 V M)] end. }
-    pose proof (vis_kcycle d _ _ AG (ok_wf d OK) (ok_free d OK)) as KK. intros N. rewrite N in KK.
-    destruct (kcycle W (kd_rule d) (with_ext xt st)); [contradiction | auto]. }
-  destruct (cycle_state d OK c z xt st1 e' RB) as (st' & R' & S1 & _); [congruence | intros _ _; exact K |].
-  rewrite F1, F2 in S1. cbn [Z.eqb] in S1. exists st'. split; [|exact R'].
-  destruct (kcycle W (kd_rule d) (with_ext xt st1)) as [s2|] eqn:C; [|congruence].
-  rewrite <- kcyc_ncyc. intros r0 i M.
-  assert (X: krel d s2 (kcyc d xt e)).
-  { eapply krel_cycle; [apply (ok_wf d OK) | exact C | reflexivity |]. intros r1 i0 M0. rewrite (RD r1 i0 M0).
-    unfold with_ext. destruct r1; auto. rewrite kmap_ext in M0. discriminate. }
-  rewrite (X r0 i M). symmetry. apply S1. eapply kmap_is_mapped; eauto.
-Qed.
-
 (** Only the answers to its requests matter. *)
-Lemma answers_matter c z xt1 xt2 e' : c_we c = 0 ->
+Lemma gates_matter c z xt1 xt2 e' : c_we c = 0 ->
   (forall st, krel B st e' -> kcycle W (kd_rule d) (with_ext xt2 st) <> None) ->
-  (forall f a b, In (f, a) (args e') -> xt1 f a b = xt2 f a b) ->
+  (forall f a b, In (f, a) (asks_of (filter is_load gates) e') -> xt1 f a b = xt2 f a b) ->
   ucyc_of c z xt1 e' = ucyc_of c z xt2 e'.
 Proof.
   intros WE NA AG. unfold ucyc_of. set (st := stB e'). pose proof (krel_stB e') as R. fold st in R.
@@ -328,6 +267,126 @@ Proof.
     rewrite <- (orule_kcycle W (kd_mapped B) _ _ WFB). unfold kcycle. rewrite X1. reflexivity.
   - apply (krel_cycle B w2 (with_ext w2 st) s2 e' WFB); [|reflexivity | apply RX]. change (kreg_width B) with W.
     rewrite <- (orule_kcycle W (kd_mapped B) _ _ WFB). unfold kcycle. rewrite X2. reflexivity.
+Qed.
+
+End UNIT.
+
+(** ** The order of the loads *)
+
+(** The loads of the printed netlist are those of [gates] in another order, and
+    Kôika's compiler may merge two that are equal, or remove one that does
+    nothing.  A [load_order] has a list for each design, that can be the list of
+    its loads: each is a load of [gates], and is there at most as often as in
+    [gates]; and in a clock cycle of the unit, the netlist needs only the
+    answers to them.  The ports of the wrapper have the order of the list.
+    The theorems about boards are for every [load_order]. *)
+Definition enough (d: kdesign) (l: list (Z * kexpr * kexpr)) : Prop :=
+  forall c z xt1 xt2 e', c_we c = 0 ->
+    (forall st, krel (bus_design d) st e' -> kcycle (kreg_width d) (kd_rule d) (with_ext xt2 st) <> None) ->
+    (forall f a b, In (f, a) (asks_of d l e') -> xt1 f a b = xt2 f a b) ->
+    ucyc_of d c z xt1 e' = ucyc_of d c z xt2 e'.
+
+Class load_order : Type := mkorder {
+  loads_of: kdesign -> list (Z * kexpr * kexpr);
+  loads_some: forall d, exists rest, Permutation (loads_of d ++ rest) (filter is_load (gates d));
+  loads_enough: forall d, bus_ok d = true -> list_norepet (kd_regs d) -> reqs_ok d = true -> no_fpu d = true -> enough d (loads_of d)
+}.
+
+(** That of [gates], which is meant where nothing is said. *)
+Definition loads_all (d: kdesign) := filter is_load (gates d).
+Lemma loads_all_some d: exists rest, Permutation (loads_all d ++ rest) (filter is_load (gates d)).
+Proof. exists nil. rewrite app_nil_r. reflexivity. Qed.
+#[global] Instance gates_order : load_order := {| loads_of := loads_all; loads_some := loads_all_some; loads_enough := gates_matter |}.
+
+Section UNIT.
+
+Context {ORD: load_order}.
+Variable d: kdesign.
+Hypothesis OK: bus_ok d = true.
+Hypothesis NR: list_norepet (kd_regs d).
+(** The requests are loads, and the address of one does not depend on the
+    answer to another ([UrsaReqs]). *)
+Hypothesis ROK: reqs_ok d = true.
+Hypothesis NOFPU: no_fpu d = true.
+Notation W := (kreg_width d).
+Notation B := (bus_design d).
+Notation stB := (stB d).
+Notation ucyc_of := (ucyc_of d).
+Notation stB_eq := (stB_eq d).
+
+(** qN_arg *)
+Definition args (e': kenv B) : list (Z * Z) := asks_of d (loads_of d) e'.
+
+Definition uview_of (e': kenv B) : uview :=
+  mkview (stB e' KRcmd) (stB e' KRstatus) (stB e' KRpc) (stB e' KRret)
+    (fun p => if kd_mapped d (KRpseudo p) then stB e' (KRpseudo p) else 0) (args e').
+
+Lemma load_ok f e1 e2: In (f, e1, e2) (loads_of d) ->
+  size_ok (f - 256) /\ wf_kexpr W (kd_mapped d) e1 = true /\ hasext e1 = false /\ kwidth W e1 = 64%nat.
+Proof.
+  intros IN. destruct (loads_some d) as (rest & P).
+  assert (IN2: In (f, e1, e2) (filter is_load (gates d))) by (eapply Permutation_in; [exact P | apply in_or_app; auto]).
+  apply filter_In in IN2. destruct IN2 as [IN2 F]. exact (gate_ok d ROK NOFPU _ _ _ IN2 F).
+Qed.
+
+(** Only the answers to its requests matter. *)
+Lemma answers_matter c z xt1 xt2 e' : c_we c = 0 ->
+  (forall st, krel B st e' -> kcycle W (kd_rule d) (with_ext xt2 st) <> None) ->
+  (forall f a b, In (f, a) (args e') -> xt1 f a b = xt2 f a b) ->
+  ucyc_of c z xt1 e' = ucyc_of c z xt2 e'.
+Proof. exact (loads_enough d OK NR ROK NOFPU c z xt1 xt2 e'). Qed.
+
+Lemma args_ok e': loads_ok (uview_of e').
+Proof.
+  intros k c a N. cbn [v_reqs uview_of] in N. apply nth_error_In in N. apply in_map_iff in N. destruct N as ([[f e1] e2] & E & IN).
+  inv E. cbn [fst snd]. destruct (load_ok _ _ _ IN) as (S & WF & H & K). split; [exact S|].
+  pose proof (eval_fit W (kd_mapped d) (stB e') e1 (fun r M => stB_range d e' r (mapped_mono d r M)) WF) as X.
+  unfold fitw in X. rewrite (kwidth_eval W (kd_mapped d) (stB e') e1 WF), K in X. exact X.
+Qed.
+
+(** A cycle in which it is neither clocked nor written. *)
+Lemma idle_uview c z xt e': c_ce c = 0 -> c_we c = 0 -> uview_of (ucyc_of c z xt e') = uview_of e'.
+Proof.
+  intros C WE. destruct (cycle_state d OK c z xt (stB e') e' (krel_stB d e')) as (st' & R' & S1 & _); [congruence | congruence |].
+  rewrite C, WE in S1. cbn [Z.eqb] in S1.
+  assert (E: forall r, kd_mapped d r = true -> stB (ucyc_of c z xt e') r = stB e' r).
+  { intros r M. unfold ucyc_of. rewrite (stB_eq _ _ r R' (mapped_mono d r M)). exact (S1 r M). }
+  unfold uview_of. rewrite !E by reflexivity. f_equal.
+  - apply functional_extensionality. intros p. destruct (kd_mapped d (KRpseudo p)) eqn:M; [apply E; exact M | reflexivity].
+  - unfold args, asks_of. apply map_ext_in. intros [[f e1] e2] IN. destruct (load_ok _ _ _ IN) as (_ & WF & H & _). cbn [fst snd]. do 2 f_equal. exact (noext_eval W _ _ _ e1 E WF H).
+Qed.
+
+Lemma port_idle_any c z xt e' e: c_ce c = 0 -> c_we c = 0 -> port_rel d e' e -> port_rel d (ucyc_of c z xt e') e.
+Proof.
+  intros C WE (st & RD & RB). destruct (cycle_state d OK c z xt st e' RB) as (st' & R' & S1 & _); [congruence | congruence |].
+  rewrite C, WE in S1. cbn [Z.eqb] in S1. exists st'. split; [|exact R'].
+  intros r0 i M. rewrite (RD r0 i M). symmetry. apply S1. eapply kmap_is_mapped; eauto.
+Qed.
+
+Lemma idles_port u u' e: idles (kenv B) ucyc_of u u' -> port_rel d u e -> port_rel d u' e.
+Proof. intros I P. induction I; [exact P|]. apply port_idle_any; auto. Qed.
+
+(** A clock cycle of the unit.  [UrsaBusNet.port_tick] has 0 on the wires
+    of the write index; the wrapper leaves what the bus has there. *)
+Lemma port_tick_any c z xt st e' e: c_ce c = 1 -> c_we c = 0 ->
+  krel d st e -> kcycle W (kd_rule d) (with_ext xt st) <> None -> port_rel d e' e ->
+  port_rel d (ucyc_of c z xt e') (ncyc d xt e).
+Proof.
+  intros F1 F2 RD0 K0 (st1 & RD & RB).
+  assert (K: kcycle W (kd_rule d) (with_ext xt st1) <> None).
+  { assert (AG: forall r, vis d r = true -> with_ext xt st r = with_ext xt st1 r).
+    { intros r1 V. destruct r1; auto; unfold with_ext; match goal with |- st ?r0 = st1 ?r0 =>
+        destruct (kmap d r0) as [i|] eqn:M; [rewrite <- (RD0 _ _ M), <- (RD _ _ M); reflexivity | destruct (kmap_mapped d r0 V M)] end. }
+    pose proof (vis_kcycle d _ _ AG (ok_wf d OK) (ok_free d OK)) as KK. intros N. rewrite N in KK.
+    destruct (kcycle W (kd_rule d) (with_ext xt st)); [contradiction | auto]. }
+  destruct (cycle_state d OK c z xt st1 e' RB) as (st' & R' & S1 & _); [congruence | intros _ _; exact K |].
+  rewrite F1, F2 in S1. cbn [Z.eqb] in S1. exists st'. split; [|exact R'].
+  destruct (kcycle W (kd_rule d) (with_ext xt st1)) as [s2|] eqn:C; [|congruence].
+  rewrite <- kcyc_ncyc. intros r0 i M.
+  assert (X: krel d s2 (kcyc d xt e)).
+  { eapply krel_cycle; [apply (ok_wf d OK) | exact C | reflexivity |]. intros r1 i0 M0. rewrite (RD r1 i0 M0).
+    unfold with_ext. destruct r1; auto. rewrite kmap_ext in M0. discriminate. }
+  rewrite (X r0 i M). symmetry. apply S1. eapply kmap_is_mapped; eauto.
 Qed.
 
 (** The unit's rule runs, whichever names the registers have. *)

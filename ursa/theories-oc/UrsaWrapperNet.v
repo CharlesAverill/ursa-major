@@ -187,10 +187,10 @@ End NET.
 
 (** ** The units of the theorems *)
 
-(** The codes of a design's loads. *)
-Definition load_codes (d: kdesign) : list Z := map (fun q => fst (fst q)) (filter is_load (gates d)).
+(** The codes of a design's loads, in the order of the ports. *)
+Definition load_codes {ORD: load_order} (d: kdesign) : list Z := map (fun q => fst (fst q)) (loads_of d).
 
-Theorem unit_view_ok d e: bus_ok d = true -> reqs_ok d = true -> no_fpu d = true ->
+Theorem unit_view_ok {ORD: load_order} d e: bus_ok d = true -> reqs_ok d = true -> no_fpu d = true ->
   UrsaWrapperProof.view_ok (load_codes d) (kd_stores d) (uview_of d e).
 Proof.
   intros OK ROK NF. assert (P: (kd_pc_width d <= 64)%nat) by (unfold bus_ok in OK; rewrite !andb_true_iff in OK; apply Nat.leb_le, OK).
@@ -201,6 +201,6 @@ Proof.
   - pose proof (RNG KRpc eq_refl) as R. cbn [kreg_width] in R. assert (2 ^ Z.of_nat (kd_pc_width d) <= 2 ^ 64) by (apply Z.pow_le_mono_r; lia). lia.
   - exact (RNG KRret eq_refl).
   - intros n ch src nx _. destruct (kd_mapped d (KRpseudo src)) eqn:M; [exact (RNG _ M) | lia].
-  - unfold args, load_codes. rewrite map_map. reflexivity.
+  - unfold args, asks_of, load_codes. rewrite map_map. reflexivity.
   - intros k c a N. exact (proj2 (args_ok d ROK NF e k c a N)).
 Qed.

@@ -875,6 +875,17 @@ Proof.
   lia.
 Qed.
 
+(** They fit their wires. *)
+Lemma outs_u64 j: u64 (nth j out_wires 0).
+Proof.
+  assert (B: forall b, u64 (b2z b)) by (intros b; unfold u64; destruct b; cbn; lia).
+  assert (Z0: u64 0) by (unfold u64; lia).
+  destruct j as [|j]; [exact (proj2 e_ctl)|]. destruct j as [|j]; [exact (proj2 e_dat)|]. destruct j as [|j]; [exact (proj2 e_word)|].
+  destruct j as [|j]; [exact (proj2 e_wdata)|]. destruct j as [|j]; [exact (proj2 e_wstrb)|].
+  do 9 (destruct j as [|j]; [apply B|]). destruct j as [|j]; [exact Z0|].
+  destruct j as [|j]; [cbn [nth out_wires]; rewrite <- (cr_rdata _ _ _ CR); apply RG | destruct j; exact Z0].
+Qed.
+
 (** An output is what the design asks with. *)
 Lemma outs_ok s0 j: (j < 16)%nat -> after s0 (outsA codes stores reread true single) (rg (R_out j)) = mask 64 (st (KRext (O_ j) (nth j out_wires 0) 0)).
 Proof.
@@ -1188,6 +1199,19 @@ Proof.
   - apply (bytes_next i (full U view s)). exact B.
   - intros j J. rewrite rule_outs. eapply outs_ok; eassumption.
   - intros k K. rewrite rule_outs. apply (olat_ok st _ k _ K). eapply lat_one; try eassumption. reflexivity.
+Qed.
+
+(** The outputs, and the answers to the loads, fit their wires. *)
+Theorem design_range i p s f st: view_ok (view (s_u U s)) -> inputs_ok i p -> wired i p s f (fun c => st (KRext c 0 0)) -> rel s f st ->
+  (forall j, u64 (nth j (out_wires i s f) 0)) /\ (forall k, (k < nq)%nat -> u64 (r_lat (s_r U s) k)).
+Proof.
+  intros VO IO WI [MR LR CR RG B]. split; [intros j; eapply outs_u64; eassumption|]. intros k K. rewrite <- (LR k K). apply RG.
+Qed.
+
+Theorem design_range1 i p s f st: single = true -> view_ok (view (s1_u U s)) -> inputs_ok i p -> wired i p (full U view s) f (fun c => st (KRext c 0 0)) -> rel1 s f st ->
+  (forall j, u64 (nth j (out_wires i (full U view s) f) 0)) /\ (forall k, (k < nq)%nat -> u64 (r_lat (s_r U (full U view s)) k)).
+Proof.
+  intros SG VO IO WI [MR AR CR RG B]. split; [intros j; eapply outs_u64; eassumption|]. intros k K. eapply lat_one; try eassumption. reflexivity.
 Qed.
 
 (** After a reset: no answers, and nothing under way. *)

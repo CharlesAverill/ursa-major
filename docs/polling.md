@@ -25,7 +25,7 @@ This is the idea that makes the proof short. The compiled loop never runs while 
 unit does, so nothing has to be known about it.
 
 **The poller.** It stands between the CPU's bus and the wrapper, which is unchanged,
-netlist and proof included. It is one register, `on`, and some gates; the answer that it keeps is in
+netlist and proof included. For the model it is one register, `on`, and some gates; the answer that it keeps is in
 the wrapper's own response registers.
 
 | | |
@@ -38,7 +38,7 @@ the wrapper's own response registers.
 | any other read | goes through (`on` is 0 then) |
 
 With BUSY the function's loop goes on as if it had not read. So the hardware may
-keep the read for some cycles first. `board.ml` does so for up to `grace` = 32
+keep the read for some cycles first. The poller does so for up to `grace` = 32
 cycles: a unit that stops or stores sooner needs one read, not two. This is also
 the longest that a read of the status is held; it does not depend on the memory.
 
@@ -72,6 +72,18 @@ Its axioms are those of `ursa_board`.
 `polling_step` ([UrsaPollNet.v](../ursa/theories-oc/UrsaPollNet.v)): a cycle of the wrapper's *netlist*, with
 the poller's gates (`to_wrapper`, `cpu_reads`) on its CPU side, is the cycle of the wrapper in
 that system, and `on` with the wrapper's response registers is the poller (`p_next`).
+
+## As netlists
+
+The poller is a KIR design ([UrsaPoller.v](../ursa/theories-oc/UrsaPoller.v)), and its Verilog comes out of Kôika's compiler and printer, as
+the unit's and the wrapper's do. It has four registers: `on`; that the CPU has not taken its last answer (`av`); that this was BUSY;
+and how many cycles a read has waited. `poller_ok`: its netlist is the machine `g_next`, with the outputs `g_out`.
+
+`ursa_board_polling_net` ([UrsaBoardPollNet.v](../ursa/theories-oc/UrsaBoardPollNet.v)) is `ursa_board_polling` for a board where each unit
+has three netlists, connected as in `board.ml` (`poll_net_cycle`). Its premises are those of `ursa_board_polling` and `wrap_ok`. The CPU's read is
+over with the cycle that raises `s_rvalid`, and gets `s_rdata`. If it was a read of the status and that is
+BUSY, the CPU reads again: this is the loop, and a rule of the system. So the up to 32 cycles that a read waits are in this model as they are. Each
+of its steps is a step of `polling` (`poll_net_follows`). It is for finite runs. What is trusted is in [correctness.md](correctness.md) §6a.
 
 ## Infinite runs
 
@@ -147,17 +159,15 @@ about 1,100 more, 992 of them in their own file. The estimate was 500 to 800.
 | | estimate, lines |
 |---|---|
 | every strategy (`UrsaAnyStrategy.v`), finite and infinite runs: instances of `any_strategy` and `any_strategy_endless` | 700 to 1,000 |
-| the wrapper with one answer (`UrsaOneAnswer.v`). `-poll` prints the wrapper with one answer per load, for which the theorem is | 150 |
-| `polling_step` for runs from the reset, as `wrapper_run` | 60 |
-| the poller as a KIR design with a netlist, in place of the text in `board.ml` | 250 |
+| infinite runs with the wrapper that keeps one answer (`UrsaOneAnswer.v`). `-poll` prints the wrapper with one answer per load | 150 |
+| infinite runs of the board of netlists (`ursa_board_polling_net` is for finite ones) | 300 |
 | the loop of the MMIO function in assembly, for each CPU | 200 for one |
 
 These are guesses. Trusted, in addition to what `ursa_board` trusts:
 
 - the loop in `ursa_mmio.c`: it reads until the answer is not BUSY, and touches no memory of the program
   ("the CPU reads again" is a rule of the system, and a premise for infinite runs, not derived from code);
-- about 25 lines of Verilog in `board.ml` (`poller`): that `on` and the gates are `p_next`,
-  `to_wrapper` and `cpu_reads`, and the CPU's response register.
+- the connections of the poller in `board.ml` (`poller_conn`, 5 lines), and Kôika's printer.
 
 Units with floating point keep the present wrapper. Default units have run on their own clock before
 (`ursa_free_clock`); with `-poll` they get the poller too, and that combination is only tested.
@@ -188,10 +198,10 @@ before each access, also before each write.
 - Bus traffic: one read per turn of the loop, each up to 32 cycles long, instead of one per 4096 cycles.
 - Without `grace` each store needs two turns of the loop: `fill` with a gap of 100 took 204,614 cycles.
 - Logic (yosys, ECP5, not placed): 11 flip-flops and 117 to 130 LUTs more for `steps` and `fill`. `dot`: 77 and 177, as it also gets two
-  answer registers in place of one.
+  answer registers in place of one. That was with the poller as text; as a netlist, `steps` and `fill` take 2 flip-flops less, and 37 and 1 LUTs less.
 
 Tests: `URSA_POLL=1 ursa/tests/verilog.sh` runs programs with the poller in Verilator. `ursa/tests/poller.sh` runs the poller's Verilog with
-random inputs, and Rocq compares every cycle with `cpu_reads`, `to_wrapper`, `p_next` and `p_answer`.
+random inputs, and Rocq compares its registers and outputs in every cycle with `g_next` and `g_out`.
 
 ## Rejected
 

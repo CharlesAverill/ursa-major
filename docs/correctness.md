@@ -28,7 +28,9 @@ CPUs. `ursa_board_ct` adds timing.
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
 | **`ursa_board`** | CompCert C, and the assembly next to the netlists in their wrappers, with the CPU's memory laid out flat behind a bus that takes any time (`-fhw-fast`, no floating point) | whole programs, finite runs |
+| **`ursa_board_net`** | the same as `ursa_board`, with the netlists of the wrappers in place of their state machines (§6a) | whole programs, finite runs |
 | `ursa_board_polling` | the same as `ursa_board`, on a board that answers each read of the status at once, where the units run between the reads ([polling.md](polling.md)) | whole programs, finite runs |
+| `ursa_board_polling_net` | the same as `ursa_board_polling`, with the netlists of the wrappers and of the poller (§6a) | whole programs, finite runs |
 | `ursa_polling_endless`, `ursa_polling_runs`, `ursa_polling_ends`, `cpu_or_silent` | the same as `ursa_board_endless`, `ursa_board_runs` and `ursa_board_ends`, on that board; and the CPU gets its answers, or the source runs for ever without an event | whole programs, infinite runs with fair clocks and buses, and a CPU that reads the status again and again |
 | `ursa_any_strategy` | the same as `ursa_board`, for every strategy, on the board with bits in the CPU's registers (§3b) | whole programs, finite runs |
 | `ursa_any_strategy_endless`, `ursa_any_strategy_fair` | the same as `ursa_board_endless`, for every strategy; and which strategies have fair runs (§3b) | whole programs, infinite runs with fair clocks and buses |
@@ -1599,8 +1601,8 @@ about programs that are compiled at once: one file, or several with `-fwhole-pro
   `board` does not have). It is the one which answers the CPU's read after each store of a
   unit. With `-no-reread` the unit goes on under the same read, which saves a
   read per store: for that, the theorems end at the single store
-  (`unit_stores`). The wrapper's netlist is proved to be that machine
-  (`wrapper_run`, §6a), and `board.ml` only connects the two circuits; §6a has the list
+  (`unit_stores`). The wrapper's netlist is proved to be that machine,
+  and `ursa_board_net` is the theorem with the netlist in its place (§6a). `board.ml` only connects the two circuits; §6a has the list
   of what is trusted there. It is also tested: `ursa/tests/board.sh` compares the registers
   and outputs in the Verilog with the machine of the proofs, computed by Rocq, in every
   clock cycle of a unit with loads and stores of all sizes. If no cycle of a
@@ -1715,13 +1717,41 @@ every run from the reset. `wrapper_step1` and `wrapper_run1` say the same of
 the theorems do (`unit_view_ok`). Inputs as `wired` asks exist
 (`wired_exists`). `ursa-hwgen` runs the check `wrap_ok` that the theorems need.
 
+**The board with it.** These theorems have premises about what is on the wires.
+`ursa_board_net` (`UrsaBoardNet.v`) has not. It is `ursa_board` on a system (`net_board`) whose state for a unit is
+the registers of two netlists, the unit's and the wrapper's, and what the memory's bus has accepted. A clock cycle is
+one of both netlists (`net_cycle`, `UrsaWrapperWires.v`): the wrapper's inputs are the unit's registers, the addresses
+of its loads, the CPU's signals and the answers of the bus, and the unit's are the wrapper's outputs, as `top` in
+`board.ml` connects them. What an output is, is read off the netlist too: what it asks with. Its premises are
+those of `ursa_board`, and `wrap_ok`, and `single_ok` for a wrapper that keeps one answer. `ursa-hwgen` runs all of these. So it
+covers `step1` as well. Its conclusion (`faithful_net`) is that of `ursa_board`, with these differences:
+
+- the CPU gets the answer to a read from `s_rdata`, with the cycle that raises `s_rvalid`; it may take it later;
+- a write is over when `s_awready` is on. If the CPU has not taken back the response to its last write (`s_bready`),
+  its next one waits, and this is one more case of `fn_cpu`; `fn_response` says that the response goes when it is taken.
+
+`net_follows`: each step of this board is one of `board`, with the same events. So nothing of `ursa_board` was proved again.
+`net_starts`: it has the starts that `board` has, and with `fn_clock` and `fn_cpu` it has runs from there.
+
+With `ursa-hwgen -poll`, `ursa_board_polling_net` (`UrsaBoardPollNet.v`) says this of `ursa_board_polling`, with a third
+netlist, the poller's (`UrsaPoller.v`, `poller_ok`; [polling.md](polling.md)). It was 25 lines of Verilog in `board.ml`.
+
+**The order of the loads.** The unit's circuit has its loads as ports, in the order in which Kôika's
+printer comes to them. `gates` has them in the order of the design, and Kôika's compiler may merge two, or remove one. We counted
+in 377 units from the tests: the text never has more loads than `gates`, and in 20 it has fewer. The order decides in which cycle a
+load is made, so a proof that it doesn't matter cycle by cycle can't be had. Instead `ursa_board` and what it is made of
+are now for every `load_order` (`UrsaAdapterUnit.v`): a list of loads for each design, each a load of `gates` and at most as often
+as there, such that the netlist needs only their answers in a clock cycle of the unit. The order of `gates` is one (`gates_order`), and
+is meant where a theorem has none. The alternative was to have the generator connect the loads in the order of `gates`: it
+can't tell from the text which is which, and would have to make merged loads twice.
+
 **What is proved, and what is not:**
 
 | part of the wrapper | |
 |---|---|
 | loads, stores, the clock enable, the unit's port, the wait for the status, `-no-reread` | proved: `step`, `step1` |
 | the slave side's `bvalid`, `rvalid`, `rdata`, `awready`, `arready` | proved to be `front_next` and `out_wires`; `step` leaves them out |
-| the reset | proved (`wrapper_run` starts there) as Kôika's reset state; that `RST_N` gives this state is the printer's |
+| the reset | proved (`wrapper_run` and `ursa_board_net` start there) as Kôika's reset state; that `RST_N` gives this state is the printer's |
 | an error of the memory (SLVERR) | in the design, not in the theorems: `wired` has none. Without one, `fault` is proved to stay 0 |
 | units that run all the time (default compiler, no loads or stores; `waits = false`) | in the design, not in the theorems |
 | `slave_next`, `mem_next` in `step` | the model of the other side of the memory's bus. Not hardware of ours |
@@ -1733,13 +1763,20 @@ the theorems do (`unit_view_ok`). Inputs as `wired` asks exist
   counter without a separator, so that two instances can get one name; the
   wrapper's codes all have six digits for this reason.
 - `board.ml`: `circuit` replaces the instances of `ext_N` by ports; `core` does so for
-  the unit; `top` has the header of the module and one list of
-  connections: which signal is on which code. An output's answer is 0.
-- The loads of the unit's text (`q0`, `q1`..) are those of the theorems (`gates`),
-  in another order, and Kôika's compiler merges equal ones. `wrapper_run` is for the
-  list of the text. `ursa_board` has the list of `gates`. The order decides in which
-  order the loads of one cycle are made, not what they answer. This was so
-  before, and is not proved.
+  the unit, `ported` for the wrapper and the poller; `top` has the header of the module and the lists of
+  connections: which signal is on which code. They are meant to be `inputs_of`, `net_cycle`, `poll_pins` and `wrapper_gets`. An output's answer is 0.
+- That the loads of the unit's text (`q0`, `q1`..) are the list of a `load_order`: port `k` has the size and the address of the `k`-th load
+  of the list, and the list is as said above. That the netlist needs no other answers is plain from the text, which has no other inputs;
+  that each port is a load of `gates` is the printer's and the compiler's doing. `ursa-hwgen` checks only the
+  sizes: no size is there more often than in `gates`.
+- In the netlists' semantics, two loads of one cycle with the same size and address get the same answer. In the
+  hardware each gets that of its own port. When the unit has its clock cycle both have been answered from the same memory, or have address 0 and get 0
+  (`unit_tick`); in other cycles the unit does not use them.
+- The model of the other side of the memory's bus (`bus_next`, `bus_mem`), and the rules for the CPU's side of the wires
+  (`net_step`). They are the outside of the chip.
+
+**Not carried over** to the netlists: infinite runs, constant time, erasure, and every strategy. These are about `step`,
+`step1` and the poller of `UrsaBoardPoll.v`.
 
 ## 7. Files
 
@@ -1795,6 +1832,8 @@ In `ursa/theories-oc/`, checked by `dune build`:
 | `UrsaBoardCT.v` | correctness and constant time of the same system: **`ursa_board_ct`**, `ursa_boards_ct` | ✅ no admits, axioms checked by the build |
 | `UrsaOneReq.v`, `UrsaOneAnswer.v`, `UrsaBoardOne.v`, `UrsaBoardOneEndless.v` | the wrapper that keeps one answer: `single_sound`, `one_same`, **`ursa_board_one`**, `ursa_board_one_endless` | ✅ no admits, axioms checked by the build |
 | `UrsaWrapper.v`, `UrsaWrapperCircuit.v`, `UrsaWrapperProof.v`, `UrsaWrapperNet.v` | the wrapper as a design, extracted for `ursa-hwgen`, and its netlist: **`wrapper_run`**, `wrapper_run1` (§6a) | ✅ no admits, no axioms, checked by the build |
+| `UrsaWrapperWires.v`, `UrsaBoardNet.v` | the netlists of a unit and its wrapper, connected, and the board with them: `net_cycle_ok`, **`ursa_board_net`** (§6a) | ✅ no admits, axioms checked by the build |
+| `UrsaPoller.v`, `UrsaBoardPollNet.v` | the poller as a design, extracted for `ursa-hwgen`, and the board with three netlists per unit: `poller_ok`, **`ursa_board_polling_net`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaReadings.v`, `UrsaReadInstr.v` (for each CPU), `UrsaReadStep.v`, `UrsaReadCpu.v`, `UrsaAnyDevice.v`, `UrsaBitsBoard.v`, `UrsaAnyStrategy.v` | two readings of the same bits, and every strategy: `exec_same`, `step_same`, `move_same`, `bits_after`, `any_strategy` for any device on bits, `ursa_any_strategy` for the units. `UrsaAnyDeviceEndless.v`, `UrsaAnyStrategyEndless.v`: infinite runs, `any_strategy_endless`, `ursa_any_strategy_endless`, `ursa_any_strategy_fair`. `UrsaDma.v`, `UrsaDmaCopy.v` and `UrsaDmaDriver.v` (`ursa/arch/x86`): a DMA engine and its driver, `dma_any_strategy`; `UrsaDmaExample.v`: one program that meets its hypotheses | ✅ no admits, axioms checked by the build |
 | `UrsaPublic.v`, `UrsaStubArgs.v`, `UrsaBoardArgs.v` | the public registers, from the arguments of a call: `public_same`, `split_stubs`, `ursa_board_words` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapterLive.v`, `UrsaBoardEndless.v` | infinite runs of the board, with fair clocks and buses: **`ursa_board_endless`**, `ursa_board_runs`, `ursa_board_ends`, `fair_signals` | ✅ no admits, axioms checked by the build |

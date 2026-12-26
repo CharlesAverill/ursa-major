@@ -37,6 +37,10 @@ Local Open Scope Z_scope.
 
 (** ** The system *)
 
+Section ORDER.
+(** The order of a unit's loads on the ports of its wrapper. *)
+Context {ORD: load_order}.
+
 (** The wrapper of a unit [kd]: the registers of the circuit, of the state
     machine and of the CPU's side, and what its bus has accepted. *)
 Definition parts (kd: kdesign) : Type := (kenv (bus_design kd) * regs * cregs * slave)%type.
@@ -886,17 +890,14 @@ Proof.
   econstructor; [assumption|]. rewrite asm_ret_sp in *. eassumption.
 Qed.
 
-(** Each wrapper can have its next clock cycle, whatever comes from the
-    memory's bus; if it is that of an answer, the CPU can take it. *)
-Theorem board_clocks a n b u kd w i:
-  facts a n -> brel n b -> is_unit designs u -> b_dev b u = existT _ kd w -> calm i ->
-  (i_ar i = true -> c_reading (snd (fst w)) = false -> exists rs m kk bb j, asks (b_cpu b) rs m kk bb u j /\ window (Int.unsigned j) /\ i_aridx i = Int.unsigned j) ->
-  exists l b', bstep a l b E0 b' /\ (l = Clock u \/ exists j bits, l = read_label u j bits) /\
-    b_dev b' u = existT _ kd (parts_of kd (wcycle kd i (with_mem kd w (b_pm b)))) /\ b_pm b' = s_m _ (wcycle kd i (with_mem kd w (b_pm b))).
+(** In the cycle in which a wrapper has the answer, the CPU is at its read, and
+    can take it. *)
+Theorem board_answers a n b u kd w:
+  facts a n -> brel n b -> is_unit designs u -> b_dev b u = existT _ kd w -> c_reading (snd (fst w)) = true ->
+  exists rs m kk bb j bits m' s', asks (b_cpu b) rs m kk bb u j /\ plat (existT _ kd (fst (fst (fst w)))) = Some bits /\ cpu_sees a (b_own b) m m' /\
+    Smallstep.after_external L (b_cpu b) (asm_ret (mmio_read_sig kk) (decode base kk (prov_at j a) bits) rs, m') s'.
 Proof.
-  intros FA BR IU WU CA AR. destruct b as [s W pm o]. cbn [b_cpu b_dev b_pm b_own] in *.
-  destruct (c_reading (snd (fst w))) eqn:RD.
-  2: { eexists (Clock u), _. split; [eapply b_cycle; eauto|]. split; [left; reflexivity|]. cbn [b_dev b_pm]. rewrite bupd_same. auto. }
+  intros FA BR IU WU RD. destruct b as [s W pm o]. cbn [b_cpu b_dev b_pm b_own] in *.
   destruct BR as [EC MODE]. pose proof IU as [[kd0 f] DU]. cbn [b_cpu b_dev b_pm b_own] in *.
   assert (NQ: forall e, ~ quiet kd e (with_mem kd w pm)) by (intros e QQ; pose proof (qu_read _ _ _ QQ) as X; change (c_reading (snd (fst w)) = false) in X; congruence).
   destruct MODE as [(O & IM & BY & Q)|(u0 & kd1 & f1 & w1 & e2 & e & rs & m & j & D0 & W0 & P0 & PR & AT & AC & WIN & OT & PH)].
@@ -910,10 +911,9 @@ Proof.
   assert (ATN: Smallstep.at_external L (fst n) (rs, m)) by (rewrite EC; exact AT).
   assert (GO: forall kk bb bits v m' s1, asks s rs m kk bb u0 j -> plat (existT _ kd (fst (fst (fst w)))) = Some bits -> cpu_sees a o m m' ->
              Smallstep.after_external L s (asm_ret (mmio_read_sig kk) v rs, m') s1 ->
-             exists l b', bstep a l (mkb s W pm o) E0 b' /\ (l = Clock u0 \/ exists j bits, l = read_label u0 j bits) /\
-               b_dev b' u0 = existT _ kd (parts_of kd (wcycle kd i (with_mem kd w pm))) /\ b_pm b' = s_m _ (wcycle kd i (with_mem kd w pm))).
-  { intros kk bb bits v m' s1 ASK PL SE AF. destruct (after_any _ _ _ (decode base kk (prov_at j a) bits) _ _ _ AF) as (s2 & AF2).
-    eexists (read_label u0 j bits), _. split; [eapply b_answer; eauto|]. split; [right; eauto|]. cbn [b_dev b_pm]. rewrite bupd_same. auto. }
+             exists rs m kk bb j bits m' s', asks s rs m kk bb u0 j /\ plat (existT _ kd (fst (fst (fst w)))) = Some bits /\ cpu_sees a o m m' /\
+               Smallstep.after_external L s (asm_ret (mmio_read_sig kk) (decode base kk (prov_at j a) bits) rs, m') s').
+  { intros kk bb bits v m' s1 ASK PL SE AF. destruct (after_any _ _ _ (decode base kk (prov_at j a) bits) _ _ _ AF) as (s2 & AF2). exists rs, m, kk, bb, j, bits, m', s2. auto. }
   set (S := with_mem kd w pm) in *. assert (RD2: c_reading (s_c _ S) = true) by exact RD.
   inversion PH as [s1 O IM BY R0 P1 M0 LI PS WA RE|O IM BY R P1 WA RE|s1 ch src nx za zd O IM BY P1 ST SI RE|O IM BY R PO WA _ X PS JW SH|ch src nx za zd pm0 O IM BY MS ST R PO WA _ X J BF PS LT]; try congruence.
   - assert (BT: exists bits, plat (existT _ kd (fst (fst (fst w)))) = Some bits) by (exact (port_shows kd (s_u _ S) e PS)). destruct BT as (bits & BT).
@@ -926,19 +926,34 @@ Proof.
     + destruct (NC u eq_refl).
     + match goal with A: Smallstep.at_external _ _ ?q |- _ => pose proof (sd_at_external_determ DT _ _ _ A AT) as EQ; injection EQ as -> -> end.
       match goal with F: Genv.find_symbol _ (mmio_read_ident ?k) = _, P: rs Asm.PC = _, A: asm_args (mmio_read_sig ?k) rs m = _ |- _ => pose proof (access_read p1 _ _ _ _ _ _ F P A) as AC2 end.
-      pose proof (names_same _ _ _ (access_arg p1 _ _ _ _ AC2) (access_arg p1 _ _ _ _ AC)). subst u. pose proof (access_idx p1 _ _ _ _ _ _ AC2 AC). subst i0.
+      pose proof (names_same _ _ _ (access_arg p1 _ _ _ _ AC2) (access_arg p1 _ _ _ _ AC)). subst u. pose proof (access_idx p1 _ _ _ _ _ _ AC2 AC). subst i.
       eapply GO with (m' := m); eauto; [repeat split; eassumption | reflexivity].
     + exfalso. match goal with A: Smallstep.at_external _ _ ?q |- _ => pose proof (sd_at_external_determ DT _ _ _ A AT) as EQ; injection EQ as -> -> end.
       match goal with F: Genv.find_symbol _ (mmio_write_ident ?k) = _, P: rs Asm.PC = _, A: asm_args (mmio_write_sig ?k) rs m = _ |- _ => pose proof (access_write p1 _ _ _ _ _ _ _ F P A) as AC2 end.
       exact (read_or_write _ _ _ _ _ _ (some_design _ _ DU) AC2 AC).
     + exfalso. match goal with A: Smallstep.at_external _ _ ?q |- _ => pose proof (sd_at_external_determ DT _ _ _ A AT) as EQ; injection EQ as -> -> end.
       match goal with F: Genv.find_symbol _ (mmio_read_ident ?k) = _, P: rs Asm.PC = _, A: asm_args (mmio_read_sig ?k) rs m = _ |- _ => pose proof (access_read p1 _ _ _ _ _ _ F P A) as AC2 end.
-      pose proof (names_same _ _ _ (access_arg p1 _ _ _ _ AC2) (access_arg p1 _ _ _ _ AC)). subst u. pose proof (access_idx p1 _ _ _ _ _ _ AC2 AC). subst i0.
+      pose proof (names_same _ _ _ (access_arg p1 _ _ _ _ AC2) (access_arg p1 _ _ _ _ AC)). subst u. pose proof (access_idx p1 _ _ _ _ _ _ AC2 AC). subst i.
       apply NS. split; [assumption|]. split; [assumption | congruence].
   - pose proof ST as (RDY & KPO & RT & SR & _).
     destruct (words_store a n rs m u0 j kd f1 e2 e ch src nx FA ATN AC J DU P0 PR RDY KPO) as (kk & bb & za1 & zd1 & bl & ofs & m' & s1 & F & PC & AR1 & (_ & _ & RT1 & SR1 & _) & PE & V0 & MST & AF).
     assert (za1 = za) by congruence. assert (zd1 = zd) by congruence. subst za1 zd1. rewrite EC in AF.
     eapply GO; [exact (conj AT (conj F (conj PC AR1))) | exact LT | subst o; exists bl, ofs; split; [exact PE | split; [exact V0 | exact MST]] | exact AF].
+Qed.
+
+(** Each wrapper can have its next clock cycle, whatever comes from the
+    memory's bus; if it is that of an answer, the CPU can take it. *)
+Theorem board_clocks a n b u kd w i:
+  facts a n -> brel n b -> is_unit designs u -> b_dev b u = existT _ kd w -> calm i ->
+  (i_ar i = true -> c_reading (snd (fst w)) = false -> exists rs m kk bb j, asks (b_cpu b) rs m kk bb u j /\ window (Int.unsigned j) /\ i_aridx i = Int.unsigned j) ->
+  exists l b', bstep a l b E0 b' /\ (l = Clock u \/ exists j bits, l = read_label u j bits) /\
+    b_dev b' u = existT _ kd (parts_of kd (wcycle kd i (with_mem kd w (b_pm b)))) /\ b_pm b' = s_m _ (wcycle kd i (with_mem kd w (b_pm b))).
+Proof.
+  intros FA BR IU WU CA AR. destruct b as [s W pm o]. cbn [b_cpu b_dev b_pm b_own] in *.
+  destruct (c_reading (snd (fst w))) eqn:RD.
+  2: { eexists (Clock u), _. split; [eapply b_cycle; eauto|]. split; [left; reflexivity|]. cbn [b_dev b_pm]. rewrite bupd_same. auto. }
+  destruct (board_answers a n _ u kd w FA BR IU WU RD) as (rs & m & kk & bb & j & bits & m' & s' & ASK & PL & SE & AF). cbn [b_cpu b_own] in *.
+  eexists (read_label u j bits), _. split; [eapply b_answer; eauto|]. split; [right; eauto|]. cbn [b_dev b_pm]. rewrite bupd_same. auto.
 Qed.
 
 (** The CPU is at the end, or can go on, or waits for a wrapper. *)
@@ -1214,3 +1229,6 @@ Proof.
   intros PV T OKS. destruct (ursa_board_backed opts p asm designs PV T OKS) as (p1 & P1 & X). exists p1. split; [exact P1|].
   intros base lib hold src SAFE. destruct (X base lib hold SAFE) as (pi & Y). exists pi. intros B h0 t h I ST. exact (proj1 (Y h0 t h I ST)).
 Qed.
+
+End ORDER.
+Notation wsys kd := (sys (kenv (bus_design kd))).

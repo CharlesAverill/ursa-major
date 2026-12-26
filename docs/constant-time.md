@@ -592,6 +592,7 @@ nothing that matters:
 - **Below the netlist**: the Verilog printer, synthesis, and place and route
   are trusted, as they are for correctness. The board's wrapper is proved as
   a state machine (`UrsaAdapterFsm.v`, `UrsaOneAnswer.v`), and its netlist is that machine (`UrsaWrapperNet.v`).
+  The timing theorems are about the machine, not carried over to the board of netlists (`UrsaBoardNet.v`).
 - **Values.** It is no statement that the result, or the data of loads and
   stores, does not reveal the secret.
 - **The public inputs.** The time may depend on them in any way.
