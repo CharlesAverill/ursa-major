@@ -122,7 +122,9 @@ The unit is compiled with verified options only: `-fhw-fast
 | i7-9700K, `gcc -O3 -march=native` | 1303 | 4.7 GHz | 0.28 µs |
 
 So the unit is 1.63× faster than one core of the CPU that sits next to the
-FPGA on the KV260, and about 3× slower than a desktop CPU.
+FPGA on the KV260, and about 3× slower than a desktop CPU. With two more options, also
+proved, it takes 0.36 µs per hash (best of three seeds): 3.7× faster than that core
+("Taking the circuits apart", below).
 
 Where the numbers come from:
 
@@ -194,6 +196,30 @@ A call takes 19 bus accesses (8 reads, 11 writes) and four stores, about
 The time that the CPU takes to print is left out on both sides. So on this
 estimate the calls pay off from about 7 hashes (300 cycles of the unit)
 per call. The programs below stop for the CPU much more often than that.
+
+### The same with two more options: 2.0 to 2.9 times with loads (2026-12-26)
+
+The next section has the first measurements of `sha3log`, a unit that loads its records from the CPU's memory: at best 1.2×.
+With `-fhw-simp -fhw-cut-loops`, which are proved too, the same C gets a better circuit:
+
+| sha3log | cycles per hash | clock, seeds that route | LUTs |
+|---|---|---|---|
+| before | 48 | 44.3 MHz (seed 1) | 12,205 |
+| now | 25 | 55.0, 56.0, 54.1 MHz (seeds 1, 9, 7) | 8,754 |
+
+Speedup against one Cortex-A53 core with OpenSSL's assembly, at 56.0 MHz, stalls and bus included, 40 records per call. An estimate, as below:
+
+| hashes per record | L=2 | L=10 | L=20 | L=40 |
+|---|---|---|---|---|
+| 1 | 1.29 | 0.82 | 0.57 | 0.35 |
+| 4 | 2.24 | 1.80 | 1.44 | 1.03 |
+| 16 | 2.75 | 2.55 | 2.35 | 2.02 |
+| 64 | 2.91 | 2.86 | 2.79 | 2.66 |
+
+With a call to the CPU after each record (16 hashes, L = 20): 1.75×. Seeds 5, 3 and 11 did not route in 12 minutes, on a machine
+with other jobs. All of this holds only for a chain, where each hash needs the one before: software can compute separate
+chains on four cores. Output checked against Python's `hashlib`, on the Verilog with random timing. The hash chains of SLH-DSA
+(`ursa/tests/unit/slhdsa.c`, 27.7 cycles per hash with loads and stores) are correct too, but have not routed.
 
 ### With data: a log that is hashed from memory or through the CPU (2026-12-23)
 
