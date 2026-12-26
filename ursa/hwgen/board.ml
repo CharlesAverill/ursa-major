@@ -26,7 +26,7 @@
 let fail fmt = Printf.ksprintf (fun s -> prerr_endline ("ursa-hwgen: board: " ^ s); exit 1) fmt
 
 (* The longest that a read of the status waits, in clock cycles. *)
-let hold = 4096
+let hold = match Sys.getenv_opt "URSA_HOLD" with Some s -> int_of_string s | None -> 4096   (* another one only for tests *)
 
 let re_ext = Str.regexp "^\text_\\([0-9]+\\) [A-Za-z0-9_]+(\\.CLK(CLK), \\.RST_N(RST_N), \\.arg(\\(.*\\)), \\.out(\\([A-Za-z0-9_]+\\)));$"
 

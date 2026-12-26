@@ -5,7 +5,7 @@ usage: mutants.py DIR RESULTS.json [-j N] [--only ID,...] [--jitter N]
   DIR is what build.sh made.  Each fault of DIR/faults.json is put into the wrapper
   of every unit, and the tests of ursa/tests/verilog.sh run on the generated
   Verilog, in the same order, until one fails: the unit tests in its four
-  settings, then its programs of the fuzzing corpus.  An interrupted run goes on
+  settings (six with URSA_HOLD), then its programs of the fuzzing corpus.  An interrupted run goes on
   where it was.  Fault "none" is the wrapper as it is, and has to pass.
 
   killed     a test fails: wrong output, wrong exit status, or it does not end
@@ -25,12 +25,12 @@ CORPUS = "crypto/sha256,crypto/aes,dsp/fir2dim,compcert/chomp"
 
 def suite():
     # the setting that finds most comes first: the order changes only the time
-    for flags in ("-fhw-fast", FAST, SMALL, ""):
+    for flags, hold in (("-fhw-fast", ""), ("-fhw-fast", "8"), (FAST, ""), (SMALL, ""), (SMALL, "8"), ("", "")):
         for t in UNITS:
-            yield "%s [%s]" % (os.path.basename(t), flags), ["sh", TESTS + "/difftest.sh", t, *flags.split()]
+            yield "%s [%s]%s" % (os.path.basename(t), flags, " hold " + hold if hold else ""), ["sh", TESTS + "/difftest.sh", t, *flags.split()], hold
     for flags in (FAST, SMALL):
         for p in CORPUS.split(","):
-            yield "%s [%s]" % (p, flags), ["python3", TESTS + "/fuzz/fuzz.py", "--mode", "each", "-j", "1", "--hw-flags=" + flags, "--only", p]
+            yield "%s [%s]" % (p, flags), ["python3", TESTS + "/fuzz/fuzz.py", "--mode", "each", "-j", "1", "--hw-flags=" + flags, "--only", p], ""
 
 def one(fault, hwgen, jitter):
     env = {**os.environ, "URSA_HWGEN": hwgen, "URSA_JITTER": str(jitter), "TIMEOUT": os.environ.get("TIMEOUT", "20")}
@@ -38,8 +38,11 @@ def one(fault, hwgen, jitter):
     if fault != "none":
         env["URSA_MUTANT"] = fault
     t0, n = time.time(), 0
-    for name, cmd in suite():
+    for name, cmd, hold in suite():
         n += 1
+        env.pop("URSA_HOLD", None)
+        if hold:
+            env["URSA_HOLD"] = hold
         try:
             p = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=1500)
             out, bad = p.stdout + p.stderr, p.returncode != 0

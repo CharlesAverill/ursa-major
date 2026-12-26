@@ -31,6 +31,13 @@ for flags in "" "-fhw-fast" "$fast" "$small"; do
   # shellcheck disable=SC2086
   for t in "$here"/unit/*.c; do sh "$here/difftest.sh" "$t" $flags || st=1; done
 done
+# A read of the status waits for 8 cycles instead of 4096, so that it often
+# ends before the unit does and the CPU has to ask again.
+for flags in "-fhw-fast" "$small"; do
+  echo "== unit tests, a read waits 8 cycles [$flags]"
+  # shellcheck disable=SC2086
+  for t in "$here"/unit/*.c; do URSA_HOLD=8 sh "$here/difftest.sh" "$t" $flags || st=1; done
+done
 [ $# -gt 0 ] || set -- --only crypto/sha256,crypto/aes,dsp/fir2dim,compcert/chomp
 echo "== corpus [$fast]"
 python3 "$here/fuzz/fuzz.py" --mode each -j "${JOBS:-4}" "--hw-flags=$fast" "$@" || st=1

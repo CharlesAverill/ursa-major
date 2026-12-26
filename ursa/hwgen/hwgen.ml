@@ -342,7 +342,7 @@ let rec ext_codes (s: S.t) : int list =
    Verilator (URSA_VERILATOR=1, for tests): the same read and write
    functions as the C++ model, as AXI transactions; the memory answers from
    the process's own memory. *)
-let bus_unit_verilated ~poll buf dir d =
+let bus_unit_verilated buf dir d =
   let p fmt = Printf.bprintf buf fmt in
   let m = modname d in
   let v = "V" ^ m in
@@ -353,40 +353,64 @@ let bus_unit_verilated ~poll buf dir d =
     (let a = Sys.readdir (Filename.concat dir v) in Array.sort compare a; a);
   p "namespace %s_ns {\nstruct unit_t {\n  VerilatedContext cx; %s* t; std::uint64_t cycles = 0; unsigned rwait = 0, wwait = 0; bool aw = false, w = false;\n" m v;
   p {|  std::uint64_t raddr = 0, waddr = 0, wdata = 0; unsigned wstrb = 0; bool rd = false;
+  // What AXI forbids: a valid signal that goes down, or whose data change, before it is taken; an answer that nobody asked for
+  struct wire_t { bool on = false; std::uint64_t a = 0, b = 0; } har, haw, hw, hsr; bool hsb = false; int owed = 0, asked = 0;
+  static void bad(const char* s) { std::fprintf(stderr, "AXI: %%s\n", s); std::abort(); }
+  static void keep(wire_t& h, bool valid, bool taken, std::uint64_t a, std::uint64_t b, const char* s) {
+    if (h.on && !(valid && a == h.a && b == h.b)) bad(s);
+    h.on = valid && !taken; h.a = a; h.b = b;
+  }
+  static constexpr std::uint64_t junk = 0xdeadbeefdeadbeefull;   // on data and errors while the valid signal is low
+  static bool now() { return ursa_jitter() < 5; }                // always without URSA_JITTER
   void tick() {
-    // the memory: accepts at once, answers after URSA_MEM_LATENCY
-    t->m_arready = !rd && !t->m_rvalid; t->m_awready = !aw; t->m_wready = !w; t->eval();
+    // the memory: accepts at once (URSA_JITTER: or later, address and data each on its own), answers after URSA_MEM_LATENCY
+    t->m_arready = !rd && !t->m_rvalid && now(); t->m_awready = !aw && now(); t->m_wready = !w && now(); t->s_bready = now(); t->eval();
     bool ar = t->m_arvalid && t->m_arready, awh = t->m_awvalid && t->m_awready, wh = t->m_wvalid && t->m_wready;
     bool rdone = t->m_rvalid && t->m_rready, bdone = t->m_bvalid && t->m_bready;
     std::uint64_t ra = t->m_araddr, wa = t->m_awaddr, wd = t->m_wdata; unsigned ws = t->m_wstrb;
+    keep(har, t->m_arvalid, ar, ra, 0, "m_ar changed"); keep(haw, t->m_awvalid, awh, wa, 0, "m_aw changed"); keep(hw, t->m_wvalid, wh, wd, ws, "m_w changed");
+    keep(hsr, t->s_rvalid, t->s_rready, t->s_rdata, t->s_rresp, "s_r changed");
+    if (hsb && !t->s_bvalid) bad("s_bvalid went down"); hsb = t->s_bvalid && !t->s_bready;
+    if (t->s_bvalid && !owed) bad("s_bvalid without a write"); if (t->s_rvalid && !asked) bad("s_rvalid without a read");
+    if (t->s_bvalid && t->s_bready) owed--; if (t->s_rvalid && t->s_rready) asked--;
+    if (t->s_awvalid && t->s_awready) owed++; if (t->s_arvalid && t->s_arready) asked++;
     t->CLK = 1; t->eval(); cx.timeInc(1);
-    if (rdone) t->m_rvalid = 0;
-    if (bdone) { t->m_bvalid = 0; aw = w = false; }
+    if (rdone) { t->m_rvalid = 0; t->m_rdata = junk; t->m_rresp = 3; }
+    if (bdone) { t->m_bvalid = 0; t->m_bresp = 3; aw = w = false; }
     if (ar) { rd = true; raddr = ra; rwait = ursa_mem_latency() + ursa_jitter(); }
-    else if (rd) { if (rwait) rwait--; else { std::uint64_t x; std::memcpy(&x, (const void*)(std::uintptr_t) raddr, 8); t->m_rdata = x; t->m_rvalid = 1; rd = false; } }
+    else if (rd) { if (rwait) rwait--; else { std::uint64_t x; std::memcpy(&x, (const void*)(std::uintptr_t) raddr, 8); t->m_rdata = x; t->m_rresp = 0; t->m_rvalid = 1; rd = false; } }
     if (awh) { aw = true; waddr = wa; wwait = ursa_mem_latency() + ursa_jitter(); }
     if (wh) { w = true; wdata = wd; wstrb = ws; }
     if (aw && w && !t->m_bvalid && !bdone && !awh && !wh) { if (wwait) wwait--; else {
       for (int i = 0; i < 8; i++) if (wstrb >> i & 1) ((unsigned char*)(std::uintptr_t) waddr)[i] = (unsigned char)(wdata >> (8 * i));
-      t->m_bvalid = 1; } }
+      t->m_bresp = 0; t->m_bvalid = 1; } }
     t->CLK = 0; t->eval(); cx.timeInc(1); cycles++;
   }
 |};
-  p "  unit_t() { t = new %s(&cx); t->CLK = 0; t->RST_N = 0; t->s_awvalid = t->s_wvalid = t->s_arvalid = 0; t->s_bready = t->s_rready = 1; t->s_wstrb = 255; t->m_rvalid = t->m_bvalid = 0; t->eval(); tick(); tick(); t->RST_N = 1; }\n" v;
+  p "  unit_t() { t = new %s(&cx); t->CLK = 0; t->RST_N = 0; t->s_awvalid = t->s_wvalid = t->s_arvalid = 0; t->s_bready = 1; t->s_rready = 0; t->s_wstrb = 255; t->m_rvalid = t->m_bvalid = 0; t->m_rresp = t->m_bresp = 3; t->eval(); tick(); tick(); t->RST_N = 1; }\n" v;
   p {|  // URSA_JITTER: the unit runs on while the CPU does something else
   void pause() { for (unsigned n = ursa_jitter(); n; n--) tick(); }
   std::uint64_t read(int idx) {
+    while (owed) tick();
     pause(); t->s_araddr = idx * 8; t->s_arvalid = 1; t->eval();
     while (!t->s_arready) tick();
-    tick(); t->s_arvalid = 0; t->eval();
-    while (!t->s_rvalid) tick();
-    std::uint64_t v = t->s_rdata; tick(); return v;
+    tick(); t->s_arvalid = 0; t->s_araddr = junk; t->eval();
+    for (;;) {
+      t->s_rready = now(); t->eval(); bool got = t->s_rvalid && t->s_rready; std::uint64_t v = t->s_rdata;
+      if (got && t->s_rresp) bad("s_rresp: an error, and the memory had none");
+      tick(); if (got) { t->s_rready = 0; return v; }
+    }
   }
+  // address and data come together, or either first; the next write need not wait for the answer
   void write(int idx, std::uint64_t v) {
-    pause(); t->s_awaddr = idx * 8; t->s_wdata = v; t->s_awvalid = t->s_wvalid = 1; t->eval();
-    while (!t->s_awready) tick();
-    tick(); t->s_awvalid = t->s_wvalid = 0; t->eval();
-    while (t->s_bvalid) tick();
+    pause(); unsigned da = now() ? 0 : ursa_jitter(), dw = now() ? 0 : ursa_jitter(); bool a = false, d = false;
+    while (!a || !d) {
+      t->s_awvalid = !a && !da; t->s_wvalid = !d && !dw; t->s_awaddr = t->s_awvalid ? idx * 8 : junk; t->s_wdata = t->s_wvalid ? v : junk; t->eval();
+      bool ah = t->s_awvalid && t->s_awready, dh = t->s_wvalid && t->s_wready;
+      tick(); a |= ah; d |= dh; if (da) da--; if (dw) dw--;
+    }
+    t->s_awvalid = t->s_wvalid = 0; t->s_awaddr = t->s_wdata = junk; t->eval();
+    if (now()) while (owed) tick();
   }
 };
 }
@@ -394,7 +418,8 @@ let bus_unit_verilated ~poll buf dir d =
   p "static ursa_unit_stats %s_stats;\n" m;
   p "static %s_ns::unit_t& %s_get() { static %s_ns::unit_t u; return u; }\n" m m m;
   p "static std::uint64_t %s_read(int idx) { %s_stats.reads++; auto& u = %s_get(); std::uint64_t c0 = u.cycles, v = u.read(idx);\n" m m m;
-  if poll then p "  while (idx == %d && v == 1) { %s_stats.reads++; v = u.read(idx); }   // -poll\n" idx_status m;
+  (* as ursa/board/ursa_mmio.c: BUSY after -poll or [Board.hold] cycles *)
+  p "  while (idx == %d && v == 1) { %s_stats.reads++; v = u.read(idx); }\n" idx_status m;
   p "  if (idx == %d) { %s_stats.cycles += u.cycles - c0; if (v == 2) %s_stats.upcalls++; }\n" idx_status m m;
   p "  if (ursa_trace()) std::fprintf(stderr, \"[ursa-v] %s read %%d = 0x%%llx (cycle %%llu)\\n\", idx, (unsigned long long) v, (unsigned long long) u.cycles);\n  return v; }\n" d.name;
   p "static void %s_write(int idx, std::uint64_t v) { %s_stats.writes++; if (idx == %d && v == 1) %s_stats.starts++;\n" m m idx_cmd m;
@@ -606,7 +631,7 @@ let bus_unit buf d =
   p "static const int %s_registered = (%s_base = ursa_register(%d, \"%s\", %s_read, %s_write, &%s_stats), 1);\n"
     m m d.unit_id d.name m m m
 
-let bus ?verilated ~poll buf (ds: design list) =
+let bus ?verilated buf (ds: design list) =
   let p fmt = Printf.bprintf buf fmt in
   p "// Generated by ursa-hwgen. Do not edit.\n";
   p "// MMIO bus connecting CompCert-compiled software to Cuttlesim models\n";
@@ -829,7 +854,7 @@ static const char* ursa_status_name(std::uint64_t s) {
   | Some dir ->
       p "#include \"verilated.cpp\"\n#include \"verilated_threads.cpp\"\n#include \"verilated_dpi.cpp\"\n";
       p "extern \"C\" unsigned long long ursa_fpu_dpi(int op, unsigned long long a, unsigned long long b) { return ursa_fpu(\"fpu\", op, a, b); }\n";
-      List.iter (fun d -> bus_unit_verilated ~poll buf dir d) ds
+      List.iter (fun d -> bus_unit_verilated buf dir d) ds
 
 (* ---------- constant time (ct.ml) ---------- *)
 
@@ -944,6 +969,6 @@ let () =
         Some !outdir
     | _ -> None in
   let buf = Buffer.create 4096 in
-  bus ?verilated ~poll:!poll buf designs;
+  bus ?verilated buf designs;
   Out_channel.with_open_text (Filename.concat !outdir "ursa_sim.cpp")
     (fun oc -> Buffer.output_buffer oc buf)
