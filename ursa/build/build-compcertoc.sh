@@ -108,6 +108,7 @@ if [ "$arch" != x86 ]; then
   check_axioms ursa_words UrsaWords "$work/choice.txt"
   check_axioms ursa_board UrsaBoard "$work/choice.txt"
   check_axioms ursa_board_polling UrsaBoardPoll "$work/choice.txt"
+  for t in ursa_polling_runs ursa_polling_endless ursa_polling_ends cpu_or_silent; do check_axioms "$t" UrsaBoardPollEndless "$work/choice.txt"; done
   check_axioms polling_step UrsaPollNet "$work/allowed.txt"
   check_axioms ursa_any_strategy UrsaAnyStrategy "$work/choice.txt"
   check_axioms any_strategy UrsaAnyDevice "$work/choice.txt"
@@ -245,6 +246,9 @@ fi
 # The units run while the CPU polls.
 if [ -f UrsaBoardPoll.v ]; then
   check_axioms ursa_board_polling UrsaBoardPoll "$work/choice-allowed-fast.txt"
+  for t in ursa_polling_runs ursa_polling_endless ursa_polling_ends cpu_or_silent; do
+    check_axioms "$t" UrsaBoardPollEndless "$work/choice-allowed-fast.txt"
+  done
   check_axioms polling_step UrsaPollNet "$src/ursa/build/allowed-axioms.txt"
   fast="$fast; polling checked"
 fi

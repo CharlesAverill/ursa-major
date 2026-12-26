@@ -8,7 +8,7 @@ So the CPU is stopped in one bus read, and most cores take no interrupt in it.
 within 32 cycles, the unit runs between the reads, and the CPU can take interrupts
 there. `ursa_board_polling` ([UrsaBoardPoll.v](../ursa/theories-oc/UrsaBoardPoll.v))
 says of that system what `ursa_board` says of the present one, for finite runs, on
-the three CPUs. The present wrapper stays the default, and no older theorem changed.
+the three CPUs, and `ursa_polling_endless` what `ursa_board_endless` says for infinite ones. The present wrapper stays the default, and no older theorem changed.
 
 ## The system
 
@@ -73,7 +73,40 @@ Its axioms are those of `ursa_board`.
 the poller's gates (`to_wrapper`, `cpu_reads`) on its CPU side, is the cycle of the wrapper in
 that system, and `on` with the wrapper's response registers is the poller (`p_next`).
 
-## The proof
+## Infinite runs
+
+[UrsaBoardPollEndless.v](../ursa/theories-oc/UrsaBoardPollEndless.v), with the premises above and `0 < hold`. A run is fair
+(`fair_polling`) if again and again
+
+- `fp_moves`: the CPU has a step, if it is not at a read of a unit;
+- `fp_polls`: if the CPU wants the status of a unit, it reads it, in *some* cycle. A loop does so, also with interrupts
+  between its reads. Nothing is said about how often, or in which cycle;
+- `fp_reads`: a read of another register is accepted;
+- `fp_clocks`: a wrapper or poller that has something to do has a clock cycle;
+- `fp_bus`: the memory's bus has done what the wrapper wants.
+
+| theorem | |
+|---|---|
+| `ursa_polling_endless` | what a fair infinite run does is a behavior of the source: the same events for ever, or the same last event and then none, for ever |
+| `ursa_polling_ends` | if the source always ends, no infinite run is fair, and from the start there is a run to the end of the program, or to a block without room |
+| `cpu_or_silent` | in a fair infinite run the CPU makes steps for ever, so it gets each answer; or the source goes on for ever without an event |
+| `ursa_polling_runs` | one strategy for all of this and for the finite runs; there are fair runs, so the premise is not empty; and `fp_bus` follows if the ready and valid signals of the bus come often enough |
+
+The second case of `cpu_or_silent` has to be there. If the function of a unit never returns, the CPU stays at its one call and reads BUSY for ever. The
+present board gives BUSY to the compiled loop, so there the CPU makes steps for ever. `ursa_polling_runs` and `ursa_polling_ends`
+need, for the runs to exist, that the registers which the program uses are in the wrappers' 16-bit window, as `ursa_board_runs` does.
+
+The proof: `words` never reads BUSY here (`poll_follows_step`). It has steps for ever (`words_often`): if it had none from some point on, then
+no unit has a cycle, and a wrapper that does not answer would be a run of the present board that waits for ever, which `UrsaBoardEndless`
+excludes (`cpu_often_held`). So it answers. The first answer may be BUSY, but the second can't be without a cycle of the unit
+(`not_busy_cycle`), and any other answer the CPU takes. For runs of `words` in which the CPU makes no step for ever we needed the older theorem with a
+weaker premise (`ursa_hardware_endless_busy`): its proof had never used that the CPU goes on, for `-fhw-fast`.
+
+**A read that is held for up to `grace` cycles** is in the model a read in one cycle: the last one, in which it is taken from the bus. If it finds
+`on` off, it also counts in the first one, as a read that gets BUSY, after which the CPU reads again. The cycles between are cycles without a
+read. So `fp_polls` holds of a CPU whose loop reads again and again: each read counts within `grace` cycles of the wrapper's clock.
+
+## The proof for finite runs
 
 The relation (`crel`) is between a state of `words` and one of the new board:
 
@@ -87,7 +120,8 @@ taken for the CPU's. When the wrapper answers: BUSY changes nothing in `words`, 
 other answers lead to 3 (`heard`). When the CPU takes the answer, `words` makes its
 `n_read` or `n_store` (`take_poll`).
 
-The proof has 823 lines, and `UrsaPollNet.v` 89. (This page was written after it. The estimate before was 800.)
+The proof has 823 lines, and `UrsaPollNet.v` 89. (This page was written after it. The estimate before was 800.) The infinite runs took
+about 1,100 more, 992 of them in their own file. The estimate was 500 to 800.
 
 ## The questions, and what we found
 
@@ -112,8 +146,7 @@ The proof has 823 lines, and `UrsaPollNet.v` 89. (This page was written after it
 
 | | estimate, lines |
 |---|---|
-| infinite runs (`UrsaBoardEndless.v`). In particular it is not proved that the CPU ever gets its answer | 500 to 800 |
-| every strategy (`UrsaAnyStrategy.v`): an instance of `any_strategy` | 400 to 600 |
+| every strategy (`UrsaAnyStrategy.v`), finite and infinite runs: instances of `any_strategy` and `any_strategy_endless` | 700 to 1,000 |
 | the wrapper with one answer (`UrsaOneAnswer.v`). `-poll` prints the wrapper with one answer per load, for which the theorem is | 150 |
 | `polling_step` for runs from the reset, as `wrapper_run` | 60 |
 | the poller as a KIR design with a netlist, in place of the text in `board.ml` | 250 |
@@ -122,7 +155,7 @@ The proof has 823 lines, and `UrsaPollNet.v` 89. (This page was written after it
 These are guesses. Trusted, in addition to what `ursa_board` trusts:
 
 - the loop in `ursa_mmio.c`: it reads until the answer is not BUSY, and touches no memory of the program
-  ("the CPU reads again" is a rule of the system, not derived from code);
+  ("the CPU reads again" is a rule of the system, and a premise for infinite runs, not derived from code);
 - about 25 lines of Verilog in `board.ml` (`poller`): that `on` and the gates are `p_next`,
   `to_wrapper` and `cpu_reads`, and the CPU's response register.
 
