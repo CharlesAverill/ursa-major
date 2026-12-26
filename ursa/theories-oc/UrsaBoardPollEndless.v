@@ -148,8 +148,8 @@ Proof.
   - right. intros ?; discriminate.
 Qed.
 
-Lemma clock_step a u c t c': cstep a (Clock u) c t c' -> is_unit designs u.
-Proof. intros ST. inv ST. assumption. Qed.
+Lemma clock_trace a u c t c': cstep a (Clock u) c t c' -> t = E0.
+Proof. intros ST. inversion ST. reflexivity. Qed.
 
 (** A poller is at work only if the CPU wants the status of its unit. *)
 Lemma on_asks n c u: crel n c -> is_unit designs u -> p_on (c_poll c u) = true -> exists j, Int.unsigned j = 1 /\ at_reg c u j.
@@ -286,4 +286,421 @@ Proof.
     apply (GEN Cpu); [discriminate | eapply b_write; eassumption | exact BR | apply off_same; assumption | intros ?; discriminate].
 Qed.
 
+(** ** The infinite runs *)
+
+Section ENDLESS.
+
+Hypothesis HOLD: 0 < hold.
+Variable c: nat -> cstate.
+Variable tr: nat -> trace.
+Variable lb: nat -> label.
+Variable pr: nat -> prov.
+Variable n: nat -> nstate asm.
+Hypothesis STEP: forall i, cstep (pr i) (lb i) (c i) (tr i) (c (S i)).
+Hypothesis REL: forall i, crel (n i) (c i).
+Hypothesis START: forall u kd f, dunit_of designs u = Some (kd, f) -> exists w, c_dev (c O) u = existT _ kd w /\ c_waiting (snd (fst w)) = false.
+Hypothesis MOVES: often (fun i => cpu_moves (lb i) \/ exists u j, at_reg (c i) u j).
+Hypothesis POLLS: forall u j, Int.unsigned j = kreg_index KRstatus -> often (fun i => at_reg (c i) u j -> polls u (c i) (c (S i))).
+Hypothesis READS: forall u j, Int.unsigned j <> kreg_index KRstatus -> often (fun i => at_reg (c i) u j -> pending (c i) u).
+Hypothesis CLOCKS: forall u, is_unit designs u -> often (fun i => at_work (c i) u -> lb i = Clock u \/ cpu_moves (lb i)).
+Hypothesis BUS: forall u w, is_unit designs u -> often (fun i => wants (fsm_of asm (under (c i)) u) <> Some w).
+
+Lemma held_poll u kd f: dunit_of designs u = Some (kd, f) -> forall i, exists w, c_dev (c i) u = existT _ kd w /\ (c_waiting (snd (fst w)) = true -> 0 <= c_held (snd (fst w))).
+Proof.
+  intros DU. induction i as [|i (w & WU & H)].
+  - destruct (START _ _ _ DU) as (w & WU & W0). exists w. split; [exact WU | congruence].
+  - destruct (cunit_step _ _ _ _ _ u kd w (STEP i) WU) as [(E & _)|(x & E & _)]; [exists w; auto|]. eexists. split; [exact E|].
+    exact (held_next _ (ucyc_of kd) (uview_of kd) (kd_stores kd) hold _ (with_mem kd w (c_pm (c i))) HOLD H).
+Qed.
+
+(** From [i0] on, [words] would have no step. *)
+Section TAIL.
+
+Variable i0: nat.
+Hypothesis SIL: forall j, (i0 <= j)%nat -> no_tick (c j) (lb j).
+
+Lemma t_clock j: (i0 <= j)%nat -> exists v, lb j = Clock v.
+Proof. intros LE. destruct (SIL j LE) as (v & _ & _ & E & _). eauto. Qed.
+Lemma t_still j: (i0 <= j)%nat -> ~ cpu_moves (lb j).
+Proof. intros LE M. destruct (t_clock j LE) as (v & E). exact (M v E). Qed.
+
+Lemma t_unit j u kd w: (i0 <= j)%nat -> c_dev (c j) u = existT _ kd w ->
+  (c_dev (c (S j)) u = existT _ kd w /\ c_poll (c (S j)) u = c_poll (c j) u /\ lb j <> Clock u) \/
+  exists i, c_dev (c (S j)) u = existT _ kd (parts_of kd (wcycle kd (inner (c_poll (c j) u) i) (with_mem kd w (c_pm (c j))))) /\
+    c_poll (c (S j)) u = p_next (c_reading (snd (fst w))) (shown kd w) i (c_poll (c j) u) /\ lb j = Clock u /\ calm i /\
+    (c_reading (snd (fst w)) = true -> p_on (c_poll (c j) u) = true) /\ (polled i = true -> p_ready (c_poll (c j) u) = false) /\
+    (c_own (c j) <> None -> c_own (c (S j)) <> None).
+Proof.
+  intros LE WU. destruct (cunit_step _ _ _ _ _ u kd w (STEP j) WU) as [X|(i & A & B & [(C1 & C2 & C3 & C4 & _ & C5 & _)|M])]; [left; exact X | right | destruct (t_still j LE M)].
+  exists i. repeat (split; [assumption|]). rewrite C5. destruct (posting _ _); [discriminate | auto].
+Qed.
+
+Lemma t_cpu j: (i0 <= j)%nat -> c_cpu (c j) = c_cpu (c i0).
+Proof.
+  induction 1 as [|j LE IH]; [reflexivity|]. rewrite <- IH. destruct (t_clock j LE) as (v & E). pose proof (STEP j) as ST. rewrite E in ST. inversion ST; reflexivity.
+Qed.
+
+Lemma t_reg j k u r: (i0 <= j)%nat -> (i0 <= k)%nat -> at_reg (c j) u r -> at_reg (c k) u r.
+Proof. intros LJ LK [IU A]. split; [exact IU|]. rewrite (t_cpu k LK), <- (t_cpu j LJ). exact A. Qed.
+
+Lemma reg_same s u r u' r': at_reg s u r -> at_reg s u' r' -> u' = u /\ r' = r.
+Proof. intros [_ (rs & m & kk & b & A)] [_ (rs' & m' & kk' & b' & B)]. destruct (asks_same _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ A B) as (_ & _ & X). exact X. Qed.
+
+(** What has something to do has a clock cycle, and is until then as it was. *)
+Lemma t_next u k: is_unit designs u -> (i0 <= k)%nat -> at_work (c k) u ->
+  exists m, (k <= m)%nat /\ lb m = Clock u /\ c_dev (c m) u = c_dev (c k) u /\ c_poll (c m) u = c_poll (c k) u.
+Proof.
+  intros IU LK WK. destruct (CLOCKS u IU k) as (k0 & L0 & P). remember (k0 - k)%nat as d eqn:D. revert k LK WK L0 D.
+  induction d as [|d IH]; intros k LK WK L0 D.
+  - assert (k0 = k) by lia. subst k0. destruct (P WK) as [E|M]; [exists k; auto | destruct (t_still k LK M)].
+  - pose proof IU as [[kd f] DU]. destruct (dev_unit _ _ u kd f (REL k) DU) as (w & WU).
+    destruct (t_unit k u kd w LK WU) as [(A & B & _)|(_ & _ & _ & E & _)]; [|exists k; auto].
+    assert (WK': at_work (c (S k)) u).
+    { unfold UrsaBoardPollEndless.at_work, UrsaBoardEndless.pending, side_of in *. unfold UrsaBoardPoll.under in *. cbn [b_dev] in *. rewrite A, B, <- WU. exact WK. }
+    destruct (IH (S k) ltac:(lia) WK' ltac:(lia) ltac:(lia)) as (m & LM & E & X & Y). exists m. split; [lia|]. split; [exact E|]. split; congruence.
+Qed.
+
+(** The poller has no answer: the CPU would have taken it. *)
+Lemma t_not_ready u k: is_unit designs u -> (i0 <= k)%nat -> p_ready (c_poll (c k) u) = false.
+Proof.
+  intros IU LK. destruct (p_ready (c_poll (c k) u)) eqn:RY; [exfalso | reflexivity]. pose proof IU as [[kd f] DU].
+  assert (STAY: forall j, (k <= j)%nat -> p_ready (c_poll (c j) u) = true).
+  { induction 1 as [|j LE IH]; [exact RY|]. destruct (dev_unit _ _ u kd f (REL j) DU) as (w & WU).
+    destruct (t_unit j u kd w ltac:(lia) WU) as [(_ & B & _)|(i & _ & B & _ & _ & _ & PI & _)]; [rewrite B; exact IH|].
+    rewrite B, (proj2 (ready_quiet _ _ _ _ _ (REL j) IU IH WU)), next_keeps; auto. destruct (polled i); [rewrite (PI eq_refl) in IH; discriminate | reflexivity]. }
+  destruct (on_asks _ _ _ (REL k) IU (proj1 (ready_on _ RY))) as (r & R1 & AR).
+  destruct (POLLS u r R1 k) as (j & LJ & P). destruct (P (t_reg k j u r LK ltac:(lia) AR)) as (i & PI & kd1 & w & _ & _ & E).
+  pose proof (STAY (S j) ltac:(lia)) as X. apply ready_on in X as [X _]. rewrite E in X. unfold p_next in X. pose proof (STAY j LJ) as Y. rewrite (proj1 (ready_on _ Y)), Y, PI in X. discriminate.
+Qed.
+
+Lemma t_brel k: (i0 <= k)%nat -> brel (n k) (under (c k)).
+Proof.
+  intros LK. destruct (REL k) as [OFF BR | u0 rs m kk b j IU0 ASK J ON NF OFF BR | u0 rs m kk b j kd0 f w0 e2 e DU ASK J RY OFF]; [exact BR | exact BR |].
+  rewrite (t_not_ready u0 k) in RY by (first [exact LK | exists (kd0, f); exact DU]). discriminate.
+Qed.
+
+(** Such a step is one of the board without the pollers, if no wrapper has
+    an answer in it. *)
+Lemma t_old k: (i0 <= k)%nat -> (forall v kd w, lb k = Clock v -> c_dev (c k) v = existT _ kd w -> c_reading (snd (fst w)) = false) ->
+  bstep (pr k) (lb k) (under (c k)) (tr k) (under (c (S k))).
+Proof.
+  intros LK NR. destruct (SIL k LK) as (v & kd & w & E & IU & WU & _). specialize (NR v kd w E WU). pose proof (REL k) as CR. pose proof (STEP k) as ST. rewrite E in *.
+  pose proof (on_asks _ _ v CR IU) as OA. rewrite (clock_trace _ _ _ _ _ ST).
+  destruct (cunit_step _ _ _ _ _ v kd w ST WU) as [(_ & _ & X)|(i & A & _ & [(_ & CA & _ & _ & BC & OW & CEQ & PM)|M])]; [destruct (X eq_refl) | | destruct (M v eq_refl)].
+  assert (U: under (c (S k)) = mkb asm (c_cpu (c k)) (bupd (c_dev (c k)) v (existT _ kd (parts_of kd (wcycle kd (inner (c_poll (c k) v) i) (with_mem kd w (c_pm (c k)))))))
+               (s_m _ (wcycle kd (inner (c_poll (c k) v) i) (with_mem kd w (c_pm (c k))))) (match posting kd (with_mem kd w (c_pm (c k))) with Some x => Some x | None => c_own (c k) end)).
+  { rewrite CEQ. unfold UrsaBoardPoll.under. cbn [UrsaBoardPoll.c_cpu UrsaBoardPoll.c_dev UrsaBoardPoll.c_poll UrsaBoardPoll.c_pm UrsaBoardPoll.c_own]. rewrite A, PM, OW. reflexivity. }
+  rewrite U. apply b_cycle; [exact IU | exact WU | apply inner_calm; exact CA | exact NR |].
+  unfold inner. destruct (p_on (c_poll (c k) v)) eqn:ON; cbn [i_ar i_aridx].
+  - intros _. destruct (OA eq_refl) as (r & R1 & _ & rs & m & kk & b & A2). exists rs, m, kk, b, r. split; [exact A2|]. change (kreg_index KRstatus) with 1. rewrite R1. split; [unfold window; lia | reflexivity].
+  - intros X. apply andb_prop in X as [X _]. exact (BC X).
+Qed.
+
+(** An answer that comes is BUSY, and the poller drops it. *)
+Lemma t_hears u kd f k w: dunit_of designs u = Some (kd, f) -> (i0 <= k)%nat -> c_dev (c k) u = existT _ kd w -> c_reading (snd (fst w)) = true ->
+  latched kd (fst (fst (fst w))) = Some st_busy /\
+  exists m w', (k <= m)%nat /\ p_on (c_poll (c m) u) = true /\ c_dev (c (S m)) u = existT _ kd w' /\ c_waiting (snd (fst w')) = false /\ c_reading (snd (fst w')) = false.
+Proof.
+  intros DU LK WU RD. assert (IU: is_unit designs u) by (exists (kd, f); exact DU).
+  destruct (t_next u k IU LK) as (m & LM & E & DE & PE).
+  { right. right. unfold side_of, UrsaBoardPoll.under. cbn [b_dev]. rewrite WU. exact RD. }
+  rewrite WU in DE. destruct (t_unit m u kd w ltac:(lia) DE) as [(_ & _ & X)|(i & A & B & _ & CA & ON & _)]; [destruct (X E)|]. specialize (ON RD).
+  assert (SH: shown kd w = st_busy).
+  { pose proof (t_not_ready u (S m) IU ltac:(lia)) as NR. rewrite B, RD, next_hears in NR by (first [exact ON | apply t_not_ready; [exact IU | lia]]). unfold p_ready in NR. cbn [p_on p_full p_val andb] in NR.
+    apply negb_false_iff, Z.eqb_eq in NR. exact NR. }
+  split; [unfold shown, plat in SH; cbn [projT1 projT2] in SH; destruct (latched kd _); [congruence | discriminate]|].
+  exists m. eexists. split; [exact LM|]. split; [exact ON|]. split; [exact A|].
+  destruct (unit_state base designs asm p1 BOK ROK NOF _ (under (c m)) u kd f w (t_brel m ltac:(lia)) DU DE) as (_ & _ & _ & RW0 & _). destruct (RW0 RD) as [W0 _].
+  change (snd (fst (parts_of kd (wcycle kd (inner (c_poll (c m) u) i) (with_mem kd w (c_pm (c m))))))) with (cregs_next _ (uview_of kd) hold true (inner (c_poll (c m) u) i) (with_mem kd w (c_pm (c m)))).
+  cbn [cregs_next c_waiting c_reading]. unfold accept, latch. change (c_waiting (s_c _ (with_mem kd w (c_pm (c m))))) with (c_waiting (snd (fst w))) in *. change (c_reading (s_c _ (with_mem kd w (c_pm (c m))))) with (c_reading (snd (fst w))).
+  change (c_waiting (snd (fst w)) = false) in W0. rewrite W0, RD, andb_false_r. split; reflexivity.
+Qed.
+
+(** The CPU is at register [r] of [u], for ever. *)
+Section AT.
+Variables (u r: int) (kd: kdesign) (f: RTL.function).
+Hypothesis AR: forall k, (i0 <= k)%nat -> at_reg (c k) u r.
+Hypothesis DU: dunit_of designs u = Some (kd, f).
+
+Definition answers (k: nat) : Prop := exists w, c_dev (c k) u = existT _ kd w /\ c_reading (snd (fst w)) = true.
+
+(** The poller's read is accepted. *)
+Lemma t_accept k: (i0 <= k)%nat -> p_on (c_poll (c k) u) = true -> p_full (c_poll (c k) u) = false -> exists m, (k <= m)%nat /\ pending (c m) u.
+Proof.
+  intros LK ON FU. destruct (classic (pending (c k) u)) as [X|NP]; [eauto|]. assert (IU: is_unit designs u) by (exists (kd, f); exact DU).
+  destruct (t_next u k IU LK (or_introl ON)) as (m & LM & E & DE & PE). destruct (dev_unit _ _ u kd f (REL m) DU) as (w & WU).
+  destruct (t_unit m u kd w ltac:(lia) WU) as [(_ & _ & X)|(i & A & _)]; [destruct (X E)|]. exists (S m). split; [lia|].
+  unfold UrsaBoardEndless.pending, side_of, UrsaBoardPoll.under in NP. cbn [b_dev] in NP. rewrite <- DE, WU in NP. cbn [projT2] in NP. apply not_or_and in NP as [W0 R0]. apply not_true_iff_false in W0, R0.
+  left. unfold side_of, UrsaBoardPoll.under. cbn [b_dev]. rewrite A, PE. cbn [projT2].
+  apply (taken _ (ucyc_of kd) (uview_of kd) (kd_stores kd) hold (inner (c_poll (c k) u) i) (with_mem kd w (c_pm (c m)))); [|exact W0 | exact R0].
+  unfold inner. rewrite ON, FU. reflexivity.
+Qed.
+
+Lemma t_pending k1 k: (i0 <= k1)%nat -> (forall j, (k1 <= j)%nat -> ~ answers j) -> (k1 <= k)%nat -> exists m, (k <= m)%nat /\ pending (c m) u.
+Proof.
+  intros L1 NA LK. assert (IU: is_unit designs u) by (exists (kd, f); exact DU).
+  assert (NR: forall j w, (k1 <= j)%nat -> c_dev (c j) u = existT _ kd w -> c_reading (snd (fst w)) = false).
+  { intros j w LE WU. destruct (c_reading (snd (fst w))) eqn:RD; [destruct (NA j LE); exists w; auto | reflexivity]. }
+  destruct (Z.eq_dec (Int.unsigned r) (kreg_index KRstatus)) as [R1|R1].
+  2: { destruct (READS u r R1 k) as (m & LM & P). exists m. split; [exact LM | exact (P (AR m ltac:(lia)))]. }
+  destruct (POLLS u r R1 k) as (j & LJ & P). destruct (P (AR j ltac:(lia))) as (i & PI & kd1 & w & WU & _ & E). destruct (dev_unit _ _ u kd f (REL j) DU) as (w1 & WU1).
+  same_unit WU1. pose proof (NR j _ ltac:(lia) WU1) as RD. rewrite RD in E.
+  assert (ON: p_on (c_poll (c (S j)) u) = true).
+  { rewrite E. destruct (p_on (c_poll (c j) u)) eqn:ON; [apply next_on; [exact ON | apply t_not_ready; [exact IU | lia]] | unfold p_next; rewrite ON, PI; reflexivity]. }
+  destruct (p_full (c_poll (c (S j)) u)) eqn:FU.
+  2: { destruct (t_accept (S j) ltac:(lia) ON FU) as (m & LM & X). exists m. split; [lia | exact X]. }
+  (* the poller drops BUSY first *)
+  destruct (t_next u (S j) IU ltac:(lia) (or_introl ON)) as (m & LM & E2 & DE & PE). destruct (dev_unit _ _ u kd f (REL m) DU) as (w2 & WU2).
+  destruct (t_unit m u kd w2 ltac:(lia) WU2) as [(_ & _ & X)|(i2 & _ & B & _)]; [destruct (X E2)|]. rewrite (NR m _ ltac:(lia) WU2), PE in B.
+  pose proof (t_not_ready u (S j) IU ltac:(lia)) as NRY. pose proof NRY as VB. unfold p_ready in VB. rewrite ON, FU in VB. cbn [andb] in VB. apply negb_false_iff in VB.
+  destruct (next_on (shown kd w2) i2 _ ON NRY) as [ON2 _]. rewrite <- B in ON2.
+  assert (FU2: p_full (c_poll (c (S m)) u) = false) by (rewrite B; unfold p_next; rewrite ON; cbn [p_full]; rewrite VB, FU; reflexivity).
+  destruct (t_accept (S m) ltac:(lia) ON2 FU2) as (m2 & LM2 & X). exists m2. split; [lia | exact X].
+Qed.
+
+(** An answer comes, again and again: if not, the wrapper would be one of
+    [UrsaBoardEndless] that does not answer for ever. *)
+Lemma t_answers k1: (i0 <= k1)%nat -> exists k, (k1 <= k)%nat /\ answers k.
+Proof.
+  intros L1. apply NNPP. intros N. assert (NA: forall j, (k1 <= j)%nat -> ~ answers j) by (intros j LE X; apply N; eauto). clear N.
+  assert (ONE: forall j v, (i0 <= j)%nat -> cpu_asks designs asm p1 (under (c j)) v -> v = u).
+  { intros j v LE [IV (rs & m & kk & bb & jj & A)]. destruct (reg_same _ _ _ v jj (AR j LE)) as [X _]; [split; [exact IV | eauto] | exact X]. }
+  destruct (cpu_often_held base designs asm lib p1 hold BOK ROK NOF HOLD (fun i => under (c (k1 + i)%nat)) (fun i => tr (k1 + i)%nat) (fun i => lb (k1 + i)%nat) (fun i => pr (k1 + i)%nat) (fun i => n (k1 + i)%nat))
+    with (i0 := O) as (j & _ & M).
+  - intros i. replace (k1 + S i)%nat with (S (k1 + i)) by lia. apply t_old; [lia|]. intros v kd1 w LV WU. destruct (c_reading (snd (fst w))) eqn:RD; [exfalso | reflexivity].
+    assert (IV: is_unit designs v).
+    { destruct (SIL (k1 + i)%nat ltac:(lia)) as (v' & kd' & w' & E' & IU' & _). congruence. }
+    pose proof IV as [[kd2 f2] DV]. destruct (dev_unit _ _ v kd2 f2 (REL (k1 + i)%nat) DV) as (w2 & WV). same_unit WV.
+    destruct (unit_state base designs asm p1 BOK ROK NOF _ (under (c (k1 + i)%nat)) v kd2 f2 _ (t_brel (k1 + i)%nat ltac:(lia)) DV WV) as (_ & _ & _ & _ & [(_ & A)|(_ & R0 & _)]).
+    + pose proof (ONE (k1 + i)%nat v ltac:(lia) A). subst v. rewrite DU in DV. injection DV as <- <-. apply (NA (k1 + i)%nat ltac:(lia)). exists w2. auto.
+    + change (c_reading (snd (fst w2)) = false) in R0. congruence.
+  - intros i. apply t_brel. lia.
+  - intros v kd1 f1 DV. exact (held_poll v kd1 f1 DV (k1 + 0)%nat).
+  - intros i. exists i. split; [lia|]. right. exists u. destruct (AR (k1 + i)%nat ltac:(lia)) as [IU (rs & m & kk & b & A)]. split; [exact IU | exists rs, m, kk, b, r; exact A].
+  - intros v i. destruct (t_pending k1 (k1 + i)%nat L1 NA ltac:(lia)) as (m & LM & X). exists (m - k1)%nat. split; [lia|]. intros A. rewrite (ONE (k1 + (m - k1))%nat v ltac:(lia) A). replace (k1 + (m - k1))%nat with m by lia. exact X.
+  - intros v IV i. destruct (CLOCKS v IV (k1 + i)%nat) as (m & LM & P). exists (m - k1)%nat. split; [lia|]. replace (k1 + (m - k1))%nat with m by lia. intros X. exact (P (or_intror X)).
+  - intros v w IV i. destruct (BUS v w IV (k1 + i)%nat) as (m & LM & P). exists (m - k1)%nat. split; [lia|]. replace (k1 + (m - k1))%nat with m by lia. exact P.
+  - exact (t_still (k1 + j)%nat ltac:(lia) M).
+Qed.
+
+Lemma t_at_false: False.
+Proof.
+  destruct (t_answers i0 (le_n _)) as (k & LK & w & WU & RD). destruct (t_hears u kd f k w DU LK WU RD) as (_ & m & w' & LM & ON & WU' & W0 & R0).
+  assert (IU: is_unit designs u) by (exists (kd, f); exact DU).
+  destruct (on_asks _ _ _ (REL m) IU ON) as (r' & R1 & AR'). destruct (reg_same _ _ _ _ _ (AR m ltac:(lia)) AR') as [_ ->].
+  destruct (first_from (fun j => (i0 <= j)%nat /\ answers j)) with (i := S m) as (k3 & L3 & (_ & w3 & WU3 & RD3) & NO).
+  { intros i. destruct (t_answers (max i i0) ltac:(lia)) as (j & LJ & X). exists j. split; [lia|]. split; [lia | exact X]. }
+  assert (NB: forall d, (S m + d <= k3)%nat -> forall w0, c_dev (c (S m + d)%nat) u = existT _ kd w0 -> not_busy kd (with_mem kd w0 (c_pm (c (S m + d)%nat)))).
+  { induction d as [|d IH]; intros LD w0 WU0.
+    - rewrite Nat.add_0_r in *. rewrite WU' in WU0. apply Eqdep.EqdepTheory.inj_pair2 in WU0. subst w0. apply quiet_not_busy; assumption.
+    - replace (S m + S d)%nat with (S (S m + d)) in * by lia. set (j := (S m + d)%nat) in *. destruct (dev_unit _ _ u kd f (REL j) DU) as (w1 & WU1). specialize (IH ltac:(lia) w1 WU1).
+      assert (RD1: c_reading (snd (fst w1)) = false).
+      { destruct (c_reading (snd (fst w1))) eqn:X; [exfalso; apply (NO j ltac:(lia)); split; [lia | exists w1; auto] | reflexivity]. }
+      destruct (t_unit j u kd w1 ltac:(lia) WU1) as [(A & _)|(i & A & _ & LB & CA & _ & _ & OW)]; rewrite A in WU0; apply Eqdep.EqdepTheory.inj_pair2 in WU0; subst w0; [exact IH|].
+      pose proof (inner_calm (c_poll (c j) u) i CA) as CA'.
+      apply (not_busy_cycle base designs asm p1 hold BOK ROK NOF HOLD (n j) (n (S j)) (under (c j)) (under (c (S j))) u kd f w1 (inner (c_poll (c j) u) i) (t_brel j ltac:(lia)) (t_brel (S j) ltac:(lia)) DU WU1 A OW (calm_ok _ CA') (proj2 (proj2 CA')) RD1); [|exact IH].
+      destruct (SIL j ltac:(lia)) as (v & kd2 & w2 & E & _ & WV & NT). rewrite LB in E. injection E as <-. rewrite WU1 in WV. pose proof (f_equal (@projT1 _ _) WV) as EK. cbn [projT1] in EK. subst kd2. apply Eqdep.EqdepTheory.inj_pair2 in WV. subst w2.
+      destruct NT as [X|[X|X]]; [congruence | rewrite (t_not_ready u j IU ltac:(lia)) in X; discriminate | exact X]. }
+  replace k3 with (S m + (k3 - S m))%nat in WU3, NB by lia. pose proof (NB (k3 - S m)%nat ltac:(lia) w3 WU3) as [_ LA].
+  replace (S m + (k3 - S m))%nat with k3 in WU3, LA by lia. destruct (t_hears u kd f k3 w3 DU ltac:(lia) WU3 RD3) as (LB & _).
+  apply (LA RD3); [|exact LB].
+  destruct (brel_unit base designs asm p1 _ (under (c k3)) u kd f w3 (t_brel k3 ltac:(lia)) DU WU3) as (e2 & e & _ & _ & [Q|(rs1 & m1 & j1 & AT & AC & WIN & PH)]).
+  { pose proof (qu_read _ _ _ Q) as X. change (c_reading (snd (fst w3)) = false) in X. congruence. }
+  destruct (AR k3 ltac:(lia)) as [_ (rs & m2 & kk & b & A)]. pose proof (asks_access _ _ _ _ _ _ _ _ _ A) as AC1. destruct A as (AT1 & _).
+  pose proof (sd_at_external_determ DT _ _ _ AT AT1) as Q. injection Q as -> ->. pose proof (access_idx p1 _ _ _ _ _ _ AC1 AC). subst j1.
+  inversion PH as [| | |O IM BY R P1 WA RE X PR JW SH IX|ch src nx za zd pm0 O IM BY MS ST0 R P1 WA RE X J0 BF PR LT];
+    try (match goal with Y: c_reading (s_c _ (with_mem _ _ _)) = false |- _ => change (c_reading (snd (fst w3)) = false) in Y end; congruence).
+  - exact (eq_trans IX R1).
+  - change (latched kd (fst (fst (fst w3))) = Some st_idle) in LT. rewrite LT in LB. discriminate.
+Qed.
+
+End AT.
+
+Lemma t_false: False.
+Proof.
+  destruct (MOVES i0) as (j & LJ & [M|(u & r & A)]); [exact (t_still j LJ M)|]. pose proof A as [[[kd f] DU] _].
+  apply (t_at_false u r kd f); [|exact DU]. intros k LK. exact (t_reg j k u r LJ LK A).
+Qed.
+
+End TAIL.
+
+(** [words] has steps for ever. *)
+Theorem words_often i: exists j, (i <= j)%nat /\ ~ no_tick (c j) (lb j).
+Proof. apply NNPP. intros N. apply (t_false i). intros j LE. apply NNPP. intros X. apply N. eauto. Qed.
+
+End ENDLESS.
+
+(** *** What waits, waits for the CPU *)
+
+Lemma work_asks n c v: crel n c -> is_unit designs v -> at_work c v \/ (exists w, wants (fsm_of asm (under c) v) = Some w) -> exists r, at_reg c v r.
+Proof.
+  intros CR IV H. pose proof IV as [[kd f] DV]. destruct (dev_unit _ _ v kd f CR DV) as (w & WV).
+  destruct (classic (p_on (c_poll c v) = true)) as [ON|OFF]; [destruct (on_asks _ _ _ CR IV ON) as (r & _ & A); eauto|].
+  assert (H': pending c v \/ exists w, wants (fsm_of asm (under c) v) = Some w) by (destruct H as [[H|H]|H]; [contradiction | auto | auto]). clear H.
+  assert (BR: brel n (under c) \/ exists r, at_reg c v r \/ exists e, quiet kd e (with_mem kd w (c_pm c))).
+  { destruct CR as [_ BR | u0 rs m kk b j _ _ _ _ _ _ BR | u0 rs m kk b j kd0 f0 w0 e2 e DU ASK J RY OF EC WU PU PR OT K]; [auto | auto | right].
+    destruct (Int.eq_dec v u0) as [->|N]; [exists j; left; split; [exact IV | eauto]|]. exists Int.zero. right.
+    destruct (OT v kd f N DV) as (w1 & e3 & e4 & A & _ & _ & QQ). rewrite WV in A. apply Eqdep.EqdepTheory.inj_pair2 in A. subst w1. exists e4. apply QQ. }
+  assert (QF: c_waiting (snd (fst w)) = false /\ c_reading (snd (fst w)) = false /\ r_fsm (snd (fst (fst w))) = IDLE -> False).
+  { intros (W0 & R0 & F0). unfold UrsaBoardEndless.pending, side_of, fsm_of, UrsaBoardPoll.under in H'. cbn [b_dev] in H'. rewrite WV in H'. cbn [projT2] in H'.
+    destruct H' as [[X|X]|(x & X)]; [exact (diff_true_false (eq_trans (eq_sym X) W0)) | exact (diff_true_false (eq_trans (eq_sym X) R0)) | exact (wants_busy _ _ X F0)]. }
+  destruct BR as [BR|(r & [A|(e & Q)])]; [|eauto|].
+  - destruct (unit_state base designs asm p1 BOK ROK NOF _ (under c) v kd f w BR DV WV) as (_ & _ & _ & _ & [(_ & (_ & rs & m & kk & bb & j & A))|X]); [exists j; split; [exact IV | eauto] | destruct (QF X)].
+  - exfalso. apply QF. split; [exact (qu_wait _ _ _ Q)|]. split; [exact (qu_read _ _ _ Q) | exact (re_fsm _ _ (qu_rest _ _ _ Q))].
+Qed.
+
+(** The wrapper's channels are as its registers say, and an answer is there
+    for one cycle. *)
+Lemma unit_wired n c v kd f w: crel n c -> dunit_of designs v = Some (kd, f) -> c_dev c v = existT _ kd w ->
+  wired _ (with_mem kd w (c_pm c)) /\ (c_reading (snd (fst w)) = true -> c_waiting (snd (fst w)) = false).
+Proof.
+  intros CR DV WV.
+  assert (BR: brel n (under c) \/ exists e, quiet kd e (with_mem kd w (c_pm c))).
+  { destruct CR as [_ BR | u0 rs m kk b j _ _ _ _ _ _ BR | u0 rs m kk b j kd0 f0 w0 e2 e DU ASK J RY OF EC WU PU PR OT K]; [auto | auto | right].
+    destruct (Int.eq_dec v u0) as [->|N].
+    - same_unit WV. destruct K as [IM BY Q SH|ch src nx za zd pm0 IM BY MS ST Q V]; eauto.
+    - destruct (OT v kd f N DV) as (w1 & e3 & e4 & A & _ & _ & QQ). rewrite WV in A. apply Eqdep.EqdepTheory.inj_pair2 in A. subst w1. exists e4. apply QQ. }
+  destruct BR as [BR|(e & Q)].
+  - destruct (unit_state base designs asm p1 BOK ROK NOF _ (under c) v kd f w BR DV WV) as (A & _ & _ & B & _). split; [exact A | intros R; exact (proj1 (B R))].
+  - split; [unfold wired; rewrite (re_fsm _ _ (qu_rest _ _ _ Q)); exact I | intros _; exact (qu_wait _ _ _ Q)].
+Qed.
+
+(** If the bus gives what the wrapper wants, in a clock cycle of it, then it
+    wants something else. *)
+Lemma served_poll n c c' v i w: crel n c -> is_unit designs v -> cycled asm hold v i c c' -> gives w i = true ->
+  wants (fsm_of asm (under c) v) = Some w -> wants (fsm_of asm (under c') v) <> Some w.
+Proof.
+  intros CR [[kd f] DV] (kd1 & w1 & WV & WV' & _) G WA. destruct (dev_unit _ _ v kd f CR DV) as (w0 & WV0). same_unit WV0.
+  destruct (unit_wired _ _ _ _ _ _ CR DV WV0) as [WI _]. unfold fsm_of, UrsaBoardPoll.under in *. cbn [b_dev] in *. rewrite WV0 in WA. rewrite WV'.
+  apply (served _ (ucyc_of kd) (uview_of kd) (kd_stores kd) hold (inner (c_poll c v) i) (with_mem kd w0 (c_pm c)) w WI WA). destruct w; exact G.
+Qed.
+
 End BOARD.
+
+(** ** The words behind a run *)
+
+Section RUNS.
+
+Variable base: Values.block -> Z.
+Variable designs: list (kdesign * RTL.function).
+Variable asm: Asm.program.
+Variable lib: ident -> option (String.string * signature).
+Variable p1: Clight.program.
+Variable hold: Z.
+Hypothesis BOK: forall kd f, In (kd, f) designs -> bus_ok kd = true.
+Hypothesis ROK: forall kd f, In (kd, f) designs -> reqs_ok kd = true.
+Hypothesis NOF: forall kd f, In (kd, f) designs -> no_fpu kd = true.
+Hypothesis NREP: forall kd f, In (kd, f) designs -> list_norepet (kd_regs kd).
+Hypothesis RW: designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2.
+
+Variable pw: strategy asm.
+Notation WS := (words base designs false asm lib p1 pw).
+Notation wstep := (wstep base designs false asm lib p1 pw).
+Notation crel := (crel base designs asm p1).
+Notation facts := (facts base designs asm lib p1).
+Notation direct := (direct designs asm).
+Hypothesis PORTS: forall h0, Closed.initial_state WS h0 -> forall u kd f e', dunit_of designs u = Some (kd, f) -> snd (now asm h0) u = existT _ kd e' -> exists e, port_rel kd e' e.
+Hypothesis FACTS: forall h0 t h, Closed.initial_state WS h0 -> star (Closed.step WS) tt h0 t h -> facts (pw h) (now asm h).
+
+(** As [UrsaBoardPoll.beside]; but [words] has no step only where [no_tick]
+    says why.  It never reads BUSY. *)
+Definition moves_words (w: hist asm) (t: trace) (w': hist asm) : Prop := exists l, (forall u, l <> Busy u) /\ wstep l w t w'.
+Definition behind_poll (l: label) (c: cstate asm) (t: trace) (w w': hist asm) : Prop := (w' = w /\ t = E0 /\ no_tick designs asm c l) \/ moves_words w t w'.
+
+Fixpoint words_by (h: chist asm) : option (hist asm) :=
+  match h with
+  | CStart _ c => beside base designs asm lib p1 pw (CStart asm c)
+  | CThen _ h l t c =>
+      match words_by h with
+      | Some w => choose (fun w' => behind_poll l (cnow asm h) t w w' /\ crel (now asm w') c)
+      | None => None
+      end
+  end.
+
+Definition by_polls : cstrategy asm := fun h => match words_by h with Some w => pw w | None => None end.
+Notation B := (polling base designs asm lib p1 hold by_polls).
+Notation poll_run_step := (poll_run_step base designs asm lib p1 hold by_polls).
+
+Lemma polls_init h: Closed.initial_state B h -> exists w, words_by h = Some w /\ Closed.initial_state WS w /\ crel (now asm w) (cnow asm h) /\ direct (cnow asm h).
+Proof.
+  intros I. destruct (beside_init base designs asm lib p1 hold pw PORTS h I) as (w & A & B0 & C). exists w. destruct I as (c & -> & (_ & _ & DEV & _) & _). split; [exact A|]. split; [exact B0|]. split; [exact C|].
+  intros u kd w0 [[kd1 f] DU] WU _ PE. exfalso. destruct (DEV u kd1 f DU) as (w1 & E & (_ & _ & _ & WA & RD & _)). change (c_dev asm c u = existT _ kd1 w1) in E. cbn [cnow] in WU. rewrite WU in E.
+  pose proof (f_equal (@projT1 _ _) E) as EK. cbn [projT1] in EK. subst kd1. apply Eqdep.EqdepTheory.inj_pair2 in E. subst w1. destruct PE; congruence.
+Qed.
+
+Lemma polls_step l h t h' w: words_by h = Some w -> crel (now asm w) (cnow asm h) -> direct (cnow asm h) -> facts (pw w) (now asm w) -> poll_run_step l h t h' ->
+  exists w', words_by h' = Some w' /\ behind_poll l (cnow asm h) t w w' /\ crel (now asm w') (cnow asm h') /\ direct (cnow asm h').
+Proof.
+  intros SH CR DIR FA ST. inv ST. cbn [cnow words_by]. rewrite SH.
+  match goal with X: cstep _ _ _ _ _ _ _ _ _ _ _, PL: cplaced _ _ _ _ |- _ => unfold by_polls in X; rewrite SH in X;
+    pose proof (direct_step base designs asm lib p1 hold _ _ _ _ _ _ CR X DIR) as DIR'; pose proof (poll_follows_step base designs asm lib p1 hold BOK ROK NOF NREP RW _ _ _ _ _ _ FA CR DIR X PL) as F end.
+  destruct (choose_some (fun w' => behind_poll l (cnow asm h) t w w' /\ crel (now asm w') c)) as (w' & A & X & Y); [|exists w'; auto].
+  destruct F as [(-> & ID & CR')|(l' & n' & NB & X & PL & CR')].
+  - exists w. split; [left; auto | exact CR'].
+  - exists (Then asm w l' t n'). split; [right; exists l'; split; [exact NB | constructor; assumption] | exact CR'].
+Qed.
+
+Lemma behind_poll_star l c t w w' wi t0: behind_poll l c t w w' -> star (Closed.step WS) tt wi t0 w -> star (Closed.step WS) tt wi (t0 ** t) w'.
+Proof.
+  intros [(-> & -> & _)|(l' & _ & S1)] R; [rewrite E0_right; exact R|]. eapply star_right; [exact R | exists l'; exact S1 | reflexivity].
+Qed.
+
+Theorem polls_run h0 t h: star (Closed.step B) tt h0 t h -> forall w0 wi t0, words_by h0 = Some w0 -> crel (now asm w0) (cnow asm h0) -> direct (cnow asm h0) ->
+  Closed.initial_state WS wi -> star (Closed.step WS) tt wi t0 w0 ->
+  exists w, words_by h = Some w /\ star (Closed.step WS) tt wi (t0 ** t) w /\ crel (now asm w) (cnow asm h) /\ direct (cnow asm h).
+Proof.
+  induction 1 as [h|h1 t1 h2 t2 h3 t ST _ IH E]; intros w0 wi t0 SH CR DIR IW RW0; [exists w0; rewrite E0_right; auto|].
+  cbn in ST. inv ST. match goal with X: cstep _ _ _ _ _ _ _ _ _ _ _, PL: cplaced _ _ _ _ |- _ => pose proof (poll_run_step_intro _ _ _ _ _ _ _ _ _ _ _ X PL) as ST end.
+  destruct (polls_step _ _ _ _ _ SH CR DIR (FACTS _ _ _ IW RW0) ST) as (w1 & S1 & X & B1 & D1).
+  destruct (IH w1 wi (t0 ** t1) S1 B1 D1 IW (behind_poll_star _ _ _ _ _ _ _ X RW0)) as (w & A & R & C). exists w. rewrite <- Eapp_assoc. auto.
+Qed.
+
+(** *** Infinite runs *)
+
+Hypothesis HOLD: 0 < hold.
+Variable src: Closed.semantics.
+Hypothesis ENDLESS: forall (y: nat -> hist asm) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state WS (y O) ->
+  (forall i, wstep (lb i) (y i) (tr i) (y (S i))) -> fair_busy lb -> exists beh, program_behaves src beh /\ is_run tr beh.
+
+Theorem polling_endless (y: nat -> chist asm) (tr: nat -> trace) (lb: nat -> label):
+  Closed.initial_state B (y O) -> (forall i, poll_run_step (lb i) (y i) (tr i) (y (S i))) -> fair_polling designs asm p1 hold y lb ->
+  exists beh, program_behaves src beh /\ is_run tr beh.
+Proof.
+  intros IB ST FAIR. destruct (polls_init _ IB) as (w0 & W0 & IW & B0 & D0).
+  assert (ALL: forall i, exists w t, words_by (y i) = Some w /\ star (Closed.step WS) tt w0 t w /\ crel (now asm w) (cnow asm (y i)) /\ direct (cnow asm (y i))).
+  { induction i as [|i (w & t & A & R & BR & DI)]; [exists w0, E0; split; [exact W0 | split; [apply star_refl | auto]]|].
+    destruct (polls_step _ _ _ _ _ A BR DI (FACTS _ _ _ IW R) (ST i)) as (w' & A' & BH & BR' & DI'). exists w', (t ** tr i).
+    split; [exact A'|]. split; [exact (behind_poll_star _ _ _ _ _ _ _ BH R) | auto]. }
+  set (w := fun i => match words_by (y i) with Some w => w | None => w0 end).
+  assert (AT: forall i, words_by (y i) = Some (w i)) by (intros i; destruct (ALL i) as (x & _ & A & _); unfold w; rewrite A; reflexivity).
+  assert (REL: forall i, crel (now asm (w i)) (cnow asm (y i)) /\ direct (cnow asm (y i))) by (intros i; destruct (ALL i) as (x & _ & A & _ & BR); rewrite AT in A; injection A as ->; exact BR).
+  assert (REACH: forall i, exists t, star (Closed.step WS) tt w0 t (w i)) by (intros i; destruct (ALL i) as (x & t & A & R & _); rewrite AT in A; injection A as ->; eauto).
+  assert (BH: forall i, behind_poll (lb i) (cnow asm (y i)) (tr i) (w i) (w (S i))).
+  { intros i. destruct (REACH i) as (t & R). destruct (polls_step _ _ _ _ _ (AT i) (proj1 (REL i)) (proj2 (REL i)) (FACTS _ _ _ IW R) (ST i)) as (w' & A & X & _). rewrite AT in A. injection A as ->. exact X. }
+  assert (STB: forall i, cstep base designs asm lib p1 hold (by_polls (y i)) (lb i) (cnow asm (y i)) (tr i) (cnow asm (y (S i)))).
+  { intros i. pose proof (ST i) as X. inversion X as [h t b S1 PL E1 E2 E3]. cbn [cnow]. exact S1. }
+  assert (ST0: forall u kd f, dunit_of designs u = Some (kd, f) -> exists w, c_dev asm (cnow asm (y O)) u = existT _ kd w /\ c_waiting (snd (fst w)) = false).
+  { intros u kd f DU. destruct IB as (c & E & (_ & _ & DEV & _) & _). rewrite E. cbn [cnow]. destruct (DEV u kd f DU) as (x & E1 & (_ & _ & _ & WA & _)). exists x. split; [exact E1 | exact WA]. }
+  destruct FAIR as [F1 F2 F3 F4 F5].
+  pose proof (words_often base designs asm lib p1 hold BOK ROK NOF HOLD (fun i => cnow asm (y i)) tr lb _ (fun i => now asm (w i)) STB (fun i => proj1 (REL i)) ST0 F1 F2 F3 F4 F5) as OFTEN.
+  set (P := fun i => moves_words (w i) (tr i) (w (S i))).
+  assert (INF: forall i, exists j, (i <= j)%nat /\ P j).
+  { intros i. destruct (OFTEN i) as (j & LE & N). exists j. split; [exact LE|]. destruct (BH j) as [(_ & _ & X)|X]; [destruct (N X) | exact X]. }
+  assert (IDLE: forall i, ~ P i -> w (S i) = w i /\ tr i = E0) by (intros i N; destruct (BH i) as [(A & A2 & _)|X]; [auto | destruct (N X)]).
+  assert (STAY: forall m i, (forall j, (i <= j < i + m)%nat -> ~ P j) -> w (i + m)%nat = w i).
+  { induction m as [|m IH]; intros i G; [f_equal; lia|]. replace (i + S m)%nat with (S (i + m)) by lia. rewrite (proj1 (IDLE (i + m)%nat (G (i + m)%nat ltac:(lia)))). apply IH. intros j J. apply G. lia. }
+  set (g := pick P INF).
+  assert (NXT: forall k, w (g (S k)) = w (S (g k))).
+  { intros k. pose proof (pick_lt P INF k) as LT. fold g in LT. replace (g (S k)) with (S (g k) + (g (S k) - S (g k)))%nat by lia. apply STAY. intros j J. apply (pick_gap P INF k). fold g. lia. }
+  set (lw := fun k => proj1_sig (constructive_indefinite_description _ (pick_in P INF k))).
+  assert (LW: forall k, (forall u, lw k <> Busy u) /\ wstep (lw k) (w (g k)) (tr (g k)) (w (S (g k)))) by (intros k; exact (proj2_sig (constructive_indefinite_description _ (pick_in P INF k)))).
+  destruct (ENDLESS (fun k => w (g k)) (fun k => tr (g k)) lw) as (beh & BE & RU).
+  - assert (E: w (g O) = w O).
+    { change (g O) with (O + g O)%nat. apply STAY. intros j J. apply (next_ok P INF O). exact J. }
+    rewrite E. pose proof (AT O) as A. rewrite W0 in A. injection A as <-. exact IW.
+  - intros k. rewrite NXT. exact (proj2 (LW k)).
+  - intros u k. right. exists O. intros j _. exact (proj1 (LW j) u).
+  - exists beh. split; [exact BE|]. apply (pick_run P INF tr beh); [intros j N; exact (proj2 (IDLE j N)) | exact RU].
+Qed.
+
+End RUNS.
