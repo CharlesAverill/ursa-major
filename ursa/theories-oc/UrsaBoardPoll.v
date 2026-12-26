@@ -595,12 +595,12 @@ Qed.
 (** Every wrapper can have its next cycle, with any inputs that the CPU and
     the memory's bus can give.  So a read of the status can come in any cycle,
     and is answered in it. *)
-Theorem poll_clocks a n c u kd w i:
+Theorem poll_clocks_label a n c u kd w i:
   facts a n -> crel n c -> is_unit designs u -> c_dev c u = existT _ kd w -> calm i -> by_cpu (c_cpu c) u i ->
   (* the CPU makes one read at a time *)
   (p_on (c_poll c u) = false -> c_reading (snd (fst w)) = true -> i_ar i = false) ->
   let S' := wcycle kd (inner (c_poll c u) i) (with_mem kd w (c_pm c)) in
-  exists l c', cstep a l c E0 c' /\ cplaced c c' /\
+  exists l c', (l = Clock u \/ l = Cpu) /\ cstep a l c E0 c' /\ cplaced c c' /\
     c_dev c' u = existT _ kd (parts_of kd S') /\ c_poll c' u = p_next (c_reading (snd (fst w))) (shown kd w) i (c_poll c u) /\ c_pm c' = s_m _ S'.
 Proof.
   intros FA CR IU WU CA BC ONE S'. destruct c as [s W P pm o]. cbn [c_cpu c_dev c_poll c_pm c_own] in *.
@@ -615,7 +615,7 @@ Proof.
     rewrite WU in WU0. pose proof (f_equal (@projT1 _ _) WU0) as EK. cbn [projT1] in EK. subst kd0. apply Eqdep.EqdepTheory.inj_pair2 in WU0. subst w0.
     destruct (can_take a n u rs m kk b j kd f w e2 e s W P pm o FA DU ASK J EC PU PR K WU) as (rs1 & m1 & kk1 & b1 & j1 & m' & s' & ASK1 & J1 & SE & PL & AF).
     destruct (asks_same _ _ _ _ _ _ _ _ _ _ _ _ _ ASK ASK1) as (-> & -> & _ & ->).
-    exists Cpu. eexists. split; [eapply c_take; try eassumption|]. cbn [c_dev c_poll c_pm]. split; [exact PL|]. rewrite bupd_same, qupd_same. auto.
+    exists Cpu. eexists. split; [right; reflexivity|]. split; [eapply c_take; try eassumption|]. cbn [c_dev c_poll c_pm]. split; [exact PL|]. rewrite bupd_same, qupd_same. auto.
   - destruct (c_reading (snd (fst w)) && negb (p_on (P u))) eqn:DIR.
     + (* another register *)
       apply andb_prop in DIR as [RD PO]. apply negb_true_iff in PO. pose proof (ONE PO RD) as AR.
@@ -649,12 +649,23 @@ Proof.
             pose proof (access_write p1 _ _ _ _ _ _ _ F Q G) as AC2; pose proof (sd_at_external_determ DT _ _ _ A AT) as EQ end. injection EQ as -> ->.
           destruct IU as [x D]. exact (read_or_write designs p1 RW _ _ _ _ _ _ (some_design _ _ _ D) AC2 AC). }
       clear AT AC. destruct X as (rs & m & kk & b & j & bits & m' & s' & ASK & BT & SE & AF).
-      exists Cpu. eexists. split; [eapply c_answer; try eassumption|]. cbn [c_dev c_poll c_pm]. rewrite bupd_same, qupd_same, RD. split; [|auto].
+      exists Cpu. eexists. split; [right; reflexivity|]. split; [eapply c_answer; try eassumption|]. cbn [c_dev c_poll c_pm]. rewrite bupd_same, qupd_same, RD. split; [|auto].
       destruct ASK as (AT & _). destruct (ext_mem asm p1 _ _ _ _ AT AF) as [E1 E2]. unfold cplaced, c_mem. cbn [c_cpu asm_mem snd] in *. rewrite E1, E2. exact (sees_placed _ _ _ _ SE).
-    + exists (Clock u). eexists. split; [eapply c_cycle; try eassumption|].
+    + exists (Clock u). eexists. split; [left; reflexivity|]. split; [eapply c_cycle; try eassumption|].
       * intros RD. rewrite RD in DIR. cbn [andb] in DIR. apply negb_false_iff in DIR. exact DIR.
       * intros PI. rewrite PI, andb_true_r in TAKE. exact TAKE.
       * cbn [c_dev c_poll c_pm]. rewrite bupd_same, qupd_same. split; [apply placed_refl | auto].
+Qed.
+
+Theorem poll_clocks a n c u kd w i:
+  facts a n -> crel n c -> is_unit designs u -> c_dev c u = existT _ kd w -> calm i -> by_cpu (c_cpu c) u i ->
+  (* the CPU makes one read at a time *)
+  (p_on (c_poll c u) = false -> c_reading (snd (fst w)) = true -> i_ar i = false) ->
+  let S' := wcycle kd (inner (c_poll c u) i) (with_mem kd w (c_pm c)) in
+  exists l c', cstep a l c E0 c' /\ cplaced c c' /\
+    c_dev c' u = existT _ kd (parts_of kd S') /\ c_poll c' u = p_next (c_reading (snd (fst w))) (shown kd w) i (c_poll c u) /\ c_pm c' = s_m _ S'.
+Proof.
+  intros FA CR IU WU CA BC ONE S'. destruct (poll_clocks_label a n c u kd w i FA CR IU WU CA BC ONE) as (l & c' & _ & X). exists l, c'. exact X.
 Qed.
 
 (** The CPU is at the end, or can go on, or reads a register of a unit. *)
