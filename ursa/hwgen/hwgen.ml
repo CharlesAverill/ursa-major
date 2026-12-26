@@ -192,6 +192,14 @@ let rec sexp_of_kaction = function
   | K.KAseq (a, b) -> S.List [S.Atom "seq"; sexp_of_kaction a; sexp_of_kaction b]
   | K.KAif (c, a, b) -> S.List [S.Atom "if"; sexp_of_kexpr c; sexp_of_kaction a; sexp_of_kaction b]
 
+(* A design as text, for check_verilog.py: what the theorems call its netlist is
+   Kôika's, of this rule.  [codes]: those of the loads q0, q1.. *)
+let design_text (d: K.kdesign) codes : string =
+  let regs = List.map (fun p -> atomi (Z.to_int (z_of_pos p))) d.K.kd_regs in
+  S.to_string_hum (S.List [S.Atom "design"; S.List [S.Atom "pcwidth"; atomi d.K.kd_pc_width];
+    S.List (S.Atom "regs" :: regs);
+    S.List (S.Atom "loads" :: List.map atomi codes); S.List [S.Atom "rule"; sexp_of_kaction d.K.kd_rule]]) ^ "\n"
+
 (* The lookups in constant tables (HWLocal, a prototype: not proved).  In
    the circuit, a lookup is a tree of multiplexers over the table's 64-bit
    words, by the bits of the offset, and a shift by what is left of it. *)
@@ -290,13 +298,13 @@ let kd_stores d =
 
 (* The wrapper of the unit (UrsaWrapper.wrap): [reqs], the codes of its loads,
    in the order of the ports of the unit's circuit. *)
-let wrapper d ~reread ~single name reqs : (unit, char list, unit, unit, int, K.z) Cuttlebone.Extr.koika_package_t =
+let wrapper d ~reread ~single name reqs : (unit, char list, unit, unit, int, K.z) Cuttlebone.Extr.koika_package_t * K.kdesign =
   let codes = List.map (fun c -> kz_of_z (Z.of_int c)) reqs and stores = kd_stores d in
   let waits = d.fast || reqs <> [] || stores <> [] in
   let hold = kz_of_z (Z.of_int (if waits then Board.hold else 0)) and single = single && reqs <> [] in
   if not (K.wrap_ok codes stores hold reread waits single) then fail "%s: no wrapper for this unit (UrsaWrapper.wrap_ok)" d.name;
   match K.wrapper_package (coq_string name) codes stores hold reread waits single with
-  | Some kp -> Obj.magic kp
+  | Some kp -> Obj.magic kp, K.wrap codes stores hold reread waits single
   | None -> fail "%s: the wrapper does not convert to Kôika" d.name
 
 (* The poller (UrsaPoller.poller_design), the same for every unit. *)
@@ -858,10 +866,11 @@ let constant_time specs (ds: design list) =
 
 let () =
   let input = ref "" and outdir = ref "" and verilog = ref true
-  and ct = ref [] and reread = ref (Sys.getenv_opt "URSA_REREAD" <> Some "0") and poll = ref (Sys.getenv_opt "URSA_POLL" = Some "1") in
+  and ct = ref [] and reread = ref (Sys.getenv_opt "URSA_REREAD" <> Some "0") and poll = ref (Sys.getenv_opt "URSA_POLL" = Some "1") and designs_too = ref false in
   Arg.parse
     [ "-o", Arg.Set_string outdir, "DIR output directory";
       "-no-verilog", Arg.Clear verilog, " do not generate Verilog";
+      "-designs", Arg.Set designs_too, " also write the designs that the theorems are about, NAME_core.design etc., for check_verilog.py";
       "-constant-time", Arg.String (fun s -> ct := s :: !ct), "FUNC[:public=x,y,...][:mem=x+k,...][:result=g,...][:release=g,...][:keep][:with-calls] check that the cycles and the addresses of a unit, and what it gives to the CPU, depend on these parameters only (docs/constant-time.md)";
       "-no-reread", Arg.Clear reread, " the board wrapper goes on under the same read of the CPU after a store of a unit: fewer reads, not covered by ursa_board (UrsaWrapper; also URSA_REREAD=0)";
       "-poll", Arg.Set poll, " the board wrapper answers each read of the status within 32 cycles, and the unit runs between the reads; the MMIO functions have to loop (ursa/board/ursa_mmio.c, -DURSA_POLL; docs/polling.md; also URSA_POLL=1). Not for units with floating point" ]
@@ -905,7 +914,13 @@ let () =
             let text s kp =
               Backends.Rtl.main !outdir (m ^ s) (Cuttlebone.Graphs.graph_of_verilog_package kp verilog_package);
               let t = read s in Sys.remove (file s); t in
-            let ctl = text "_ctl" (wrapper d ~reread:!reread ~single:(K.single_ok kd && not !poll) (m ^ "_ctl") reqs) in
+            let kp, kw = wrapper d ~reread:!reread ~single:(K.single_ok kd && not !poll) (m ^ "_ctl") reqs in
+            let ctl = text "_ctl" kp in
+            if !designs_too then begin
+              let write s k codes = Out_channel.with_open_text (Filename.concat !outdir (m ^ s ^ ".design")) (fun oc -> output_string oc (design_text k codes)) in
+              write "_core" (K.bus_design kd) reqs; write "_ctl" kw [];
+              if !poll then write "_poll" K.poller_design []
+            end;
             let poll = if !poll then Some (text "_poll" (poller (m ^ "_poll"))) else None in
             Board.top ~poll ~name:m ~pcw:d.pcw ~srcs ~reqs ~core ~ctl
           end in
