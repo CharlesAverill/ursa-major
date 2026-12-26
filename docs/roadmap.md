@@ -176,11 +176,14 @@ reviews of that day:
   answer per load and with one, and for every order of the loads
 - [x] The poller as a netlist, and the theorem about the board with it (`ursa_board_polling_net`)
 - [x] Infinite runs and every strategy for the board of netlists, in one theorem (`ursa_main`, `UrsaBoardNetAny.v`)
+- [x] The CPU as any processor that implements CompCert's assembly, with words in its registers (`ursa_processor`)
+- [ ] The same for a CPU that polls: the units run while it computes, so the rule for the memory is another one
+- [ ] A model of a CPU's caches and order of accesses, in which the runtime's barriers give the rule for the memory
 - [ ] Constant time for the board of netlists, and infinite runs for the one with the poller: each step is a step of
   the board of state machines, but these theorems are not carried over
 - [x] A count of how often generated interfaces between a CPU and a circuit go wrong, in other projects:
   they do, but mostly in parts that we don't have or trust ([seam-bugs.md](seam-bugs.md))
-- [ ] From that count: what a board needs of coherence and address translation as a hypothesis of the theorem, and
+- [x] (`ursa_processor`, `UrsaProcessor.v`) From that count: what a board needs of coherence and address translation as a hypothesis of the theorem, and
   not as a rule of the model
 - [x] `-fhw-fast` units that run while the CPU polls, and not under a held read (`ursa-hwgen -poll`,
   `ursa_board_polling`, `ursa_polling_endless`; [polling.md](polling.md))

@@ -381,6 +381,17 @@ Proof.
   split; [reflexivity|]. split; [intros i; exact (proj1 (ALL i))|]. exact (net_eager_fair _ _ (fun i => proj2 (ALL i))).
 Qed.
 
+(** What the fair infinite runs of [board] do, those of the netlists do. *)
+Theorem net_endless src: (designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2) ->
+  (forall (y: nat -> bhist asm) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state B (y O) ->
+     (forall i, run_step (lb i) (y i) (tr i) (y (S i))) -> fair_board designs asm p1 y lb -> exists beh, program_behaves src beh /\ is_run tr beh) ->
+  forall (y: nat -> nhist asm hold single) tr lb, Closed.initial_state N (y O) -> (forall i, net_run_step (lb i) (y i) (tr i) (y (S i))) ->
+    fair_net designs asm p1 hold single y lb -> exists beh, program_behaves src beh /\ is_run tr beh.
+Proof.
+  intros RW INF y tr lb I ST FAIR. destruct (behind_run y tr lb I ST) as (w & I0 & S0 & R).
+  refine (INF w tr lb I0 S0 (fair_same y tr lb w RW _ R FAIR)). intros i u _. destruct (run_inv _ _ _ _ (ST i)) as (b & -> & S1 & _). eauto.
+Qed.
+
 End RUNS.
 
 End BOARD.
@@ -416,10 +427,8 @@ Proof.
   intros base lib hold single src WOK SAFE HOLD. destruct (X base lib hold SAFE HOLD) as (pi & FIN & INF & _). exists (on_nets base designs asm lib p1 hold single pi). intros B.
   assert (CK: checked designs hold single) by (intros kd f IN; split; [exact (OKS _ _ IN) | exact (WOK _ _ IN)]).
   split; [exact (net_faithful src base designs asm lib p1 hold single pi CK FIN)|]. split.
-  - intros y tr lb I ST FAIR. destruct (behind_run base designs asm lib p1 hold single CK pi y tr lb I ST) as (w & I0 & S0 & R).
-    assert (RW: designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2) by exact (proj1 (proj2 (FIN _ _ _ I0 (star_refl _ _ _)))).
-    refine (INF w tr lb I0 S0 (fair_same base designs asm lib p1 hold single CK y tr lb w RW _ R FAIR)).
-    intros i u _. destruct (run_inv _ _ _ _ _ _ _ _ _ _ _ _ (ST i)) as (b & -> & S1 & _). eauto.
+  - intros y tr lb I ST FAIR. destruct (behind_run base designs asm lib p1 hold single CK pi y tr lb I ST) as (w & I0 & _).
+    exact (net_endless base designs asm lib p1 hold single CK pi src (proj1 (proj2 (FIN _ _ _ I0 (star_refl _ _ _)))) INF y tr lb I ST FAIR).
   - intros h0 I WIN. exact (net_run_exists base designs asm lib p1 hold single CK pi (fun h1 t h I1 S1 => proj2 (FIN h1 t h I1 S1)) h0 E0 h0 I (star_refl _ _ _) WIN).
 Qed.
 

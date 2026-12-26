@@ -8,12 +8,14 @@ What the circuit can't do, like a call to `printf`, it asks the CPU to do.
 So nearly any C function can be marked as it is, recursive ones and ones that call `malloc` included: [evaluation.md](docs/evaluation.md) counts 1573.
 
 The proof goes down to the circuits' netlists.
-[UrsaBoardNetAny.v](ursa/theories-oc/UrsaBoardNetAny.v) contains the main theorem, `ursa_main`: next to its circuits, the circuits that connect them to memory, and that memory, the compiled program does what a well-defined source does, unless it runs out of addresses.
+[UrsaProcessor.v](ursa/theories-oc/UrsaProcessor.v) contains the main theorem, `ursa_processor`: on a CPU next to its circuits, the circuits that connect them to memory, and that memory, the compiled program does what a well-defined source does, unless it runs out of addresses.
 It covers runs that end and runs that don't. If the bus always answers, the program only runs forever if the source does.
-The CPU is CompCert's model, with memory in blocks. The circuits see the same memory as bytes. That it is always up to date is part of the model and not proved: a board needs a port that is coherent with the CPU's caches, and that takes the CPU's addresses.
+The CPU can be any machine that does what CompCert's assembly says, with words in its registers and its own view of memory. That a real CPU is one is not proved.
+Its view and the circuits' memory have to be the same whenever the CPU is at a register of a circuit. A board needs [barriers](ursa/board/ursa_barriers.h) for that, and a port that is coherent with the CPU's caches and takes the CPU's addresses.
+[UrsaBoardNetAny.v](ursa/theories-oc/UrsaBoardNetAny.v) contains the same for CompCert's own model of the CPU.
 It is about `-fhw-fast` circuits without floating point.
 [UrsaWords.v](ursa/theories-oc/UrsaWords.v) contains the theorem for every verified setting, without the wrappers.
-Both are for sequential programs on x86-64, AArch64 and RV64, built atop CompCertOC, on CompCert 3.18.
+They are for sequential programs on x86-64, AArch64 and RV64, built atop CompCertOC, on CompCert 3.18.
 They are about one program: give `ccomp` all of its C files at once, with `-fwhole-program`.
 For each, the compiler that is installed is extracted from the proof. [arm.md](docs/arm.md) and [riscv.md](docs/riscv.md) say what differs on the other two.
 The bus, the memory and the FPU behind it, and the Verilog printer are trusted.

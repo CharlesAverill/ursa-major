@@ -36,6 +36,7 @@ static volatile uint64_t *reg(int unit, int idx)
 static uint64_t get(int unit, int idx)
 {
   volatile uint64_t *r = reg(unit, idx);
+  __asm__ volatile(URSA_BEFORE_READ ::: "memory");
   uint64_t v = *r;
 #ifdef URSA_POLL
   if (idx == STATUS) while (v == BUSY) v = *r;
@@ -47,7 +48,7 @@ static uint64_t get(int unit, int idx)
 static void put(int unit, int idx, uint64_t v)
 {
   volatile uint64_t *r = reg(unit, idx);
-  if (idx == CMD) __asm__ volatile(URSA_BEFORE_COMMAND ::: "memory");
+  __asm__ volatile(URSA_BEFORE_COMMAND ::: "memory");
   *r = v;
 }
 

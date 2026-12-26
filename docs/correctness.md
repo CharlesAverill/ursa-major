@@ -14,9 +14,10 @@ There is one theorem of each kind, for every setting that is `proved`: all
 but `-fhw-memport` and its FPU ports, which are off unless asked for
 (`UrsaTheorem.v`, `UrsaMain.v`).
 
-**The one to read is `ursa_main`** (`UrsaBoardNetAny.v`): the compiled program next to the netlists of its units
-and of their wrappers and one memory, for `-fhw-fast` without floating point, for every strategy, and for
-finite and infinite runs. The others are steps to it (`ursa_board`, `ursa_board_endless`, `ursa_any_strategy`,
+**The one to read is `ursa_processor`** (`UrsaProcessor.v`, §6b): the compiled program on any processor that implements CompCert's
+assembly, next to the netlists of its units and of their wrappers and the memory behind their port, for `-fhw-fast` without
+floating point, for finite and infinite runs. `ursa_main` (`UrsaBoardNetAny.v`) is the same with CompCert's
+assembly semantics as the processor, for every strategy. The others are steps to them (`ursa_board`, `ursa_board_endless`, `ursa_any_strategy`,
 `ursa_board_net_runs`), or say something that it doesn't: any setting, floating point, all behaviors, open programs,
 a CPU that polls, or timing (`ursa_board_ct`).
 
@@ -28,6 +29,7 @@ a CPU that polls, or timing (`ursa_board_ct`).
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
 | **`ursa_board`** | CompCert C, and the assembly next to the netlists in their wrappers, with the CPU's memory laid out flat behind a bus that takes any time (`-fhw-fast`, no floating point) | whole programs, finite runs |
+| **`ursa_processor`** | CompCert C, and any processor that implements the assembly semantics (`implements`), with words in its registers and its own view of the memory, next to the netlists of the units and of their wrappers and the memory behind their port (§6b) | whole programs, finite runs, and infinite ones with fair clocks and buses |
 | **`ursa_main`** | the same as `ursa_board_net_runs`, for every strategy, on the board with bits in the CPU's registers: `ursa_any_strategy` and `ursa_any_strategy_endless` for the netlists of the wrappers (§3b, §6a) | whole programs, finite runs, and infinite ones with fair clocks and buses |
 | `ursa_board_net` | the same as `ursa_board`, with the netlists of the wrappers in place of their state machines (§6a) | whole programs, finite runs |
 | `ursa_board_net_runs`, `ursa_board_net_ends` | the same as `ursa_board_runs` (without timing) and `ursa_board_ends`, on that board | whole programs, finite and infinite runs |
@@ -1793,6 +1795,54 @@ the CPU doesn't get stuck. That there are fair runs is proved for that one, not 
 **Not carried over** to the netlists: constant time and erasure, and for the board with the poller also infinite runs. These are
 about `step`, `step1` and the poller of `UrsaBoardPoll.v`.
 
+## 6b. Any processor
+
+In the theorems up to here the CPU is CompCert's assembly semantics. Its state has values, a strategy says which of the units'
+words are addresses, and the units' memory is the image of the CPU's after each of its steps, by a rule of the system. What this says of
+a real CPU was said in prose. `ursa_processor` (`UrsaProcessor.v`) says it in Rocq.
+
+**A processor** (`processor`) is a type of states and six things: the bytes that its loads would get (`p_view`), the
+access to a unit that it is at, if any (`p_bus`: which register, and the word that it writes), whether the program has ended, its steps, and what happens when a read
+gets a word and when a write is done. Nothing else is known of it. There is no CompCert value in it.
+
+**It implements the assembly semantics** (`implements P R`), if for `R p s`, "the state `p` can be read as the state `s`":
+
+- its view is the image of the memory of `s`;
+- if `s` has a step and there is room for what that allocates, `P` has one, and after each one that it has, it can be read as a state after a step of `s`, with the
+  same events;
+- if `s` is at an access to a unit, `P` is at the same one, and writes a word that stands for the value;
+- when it has read the word `z` and its view is `pm`, it can be read as each state that the semantics has after the read, whatever `z` is taken for: a number, or
+  any address that has these bits.
+
+`P` can have many readings at once. Where the semantics has no step it can do anything. This is the assumption that CompCert's users make about their CPU, but for
+the last point. `exec_same` (§3b) is why that one is fair: two readings of the same bits never ask for different results.
+`bits_cpu_implements`: there is such a processor, built from `bits_after`, so the assumption is not empty. It
+needs `code_apart` and `respects`, as `ursa_main` does; `ursa_processor` itself has neither. `bits_cpu_holds`: it can start.
+
+**The memory** behind the units' port (`pr_pm`) is another array of bytes at the same addresses. The rules of `pr_step`:
+
+- When the CPU is at a register of a unit, the two are the same (`synced`). At other times
+  the port's memory can hold anything: stores that are still in a buffer or a cache.
+- When the CPU has read a register, its view is the port's memory (`pr_answer`).
+- The units load from and store to the port's memory only.
+
+`URSA_BEFORE_COMMAND`, `URSA_BEFORE_READ` and `URSA_AFTER_STATUS` ([ursa_barriers.h](../ursa/board/ursa_barriers.h)) are for the
+first two, with a port that is coherent and takes the CPU's addresses. That they do it is not proved: there is no model of a cache or of a
+CPU's order of accesses here. [arm.md](arm.md) says what is tested.
+
+**What it says** (`pr_faithful`), after each finite run: the events are the source's; if the program has ended, the source ends so;
+if not, the CPU has a step, or is at a read or write; each unit can always have its next clock cycle; a write is
+taken once the response to the last one is. Or there was no room for a block somewhere on the way, and it says this up to there.
+An infinite run that is fair (`fair_pr`), and in which there is always room, has the events of a behavior of the source.
+
+**The proof.** Each step is one of the board of netlists under the strategy of `ursa_board_net_runs`
+(`pr_follows`). When the CPU is not at a read, no unit is at work and the memory's bus is empty (`at_rest`), so a clock cycle doesn't depend on
+the port's memory (`cycle_apart`). When it is, the two memories are the same. The strategy is in the proof only.
+
+**What it doesn't say.** It has no fair-run existence theorem of its own (`net_run_exists` is for the assembly semantics). It
+is about the wrapper that holds the CPU's read. With the poller the units run while the CPU computes, and the rule for the memory would
+have to be another one. Interrupts, a second core and self-modifying code are outside, as they are in CompCert.
+
 ## 7. Files
 
 In `ursa/theories-oc/`, checked by `dune build`:
@@ -1849,6 +1899,7 @@ In `ursa/theories-oc/`, checked by `dune build`:
 | `UrsaWrapper.v`, `UrsaWrapperCircuit.v`, `UrsaWrapperProof.v`, `UrsaWrapperNet.v` | the wrapper as a design, extracted for `ursa-hwgen`, and its netlist: **`wrapper_run`**, `wrapper_run1` (§6a) | ✅ no admits, no axioms, checked by the build |
 | `UrsaWrapperWires.v`, `UrsaBoardNet.v` | the netlists of a unit and its wrapper, connected, and the board with them: `net_cycle_ok`, **`ursa_board_net`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaBoardNetEndless.v`, `UrsaBoardNetAny.v` | infinite runs of that board, and every strategy: **`ursa_board_net_runs`**, **`ursa_main`** (§6a) | ✅ no admits, axioms checked by the build |
+| `UrsaProcessor.v` | any processor that implements the assembly semantics, with a memory of its own: **`ursa_processor`**, `bits_cpu_implements` (§6b) | ✅ no admits, axioms checked by the build |
 | `UrsaPoller.v`, `UrsaBoardPollNet.v` | the poller as a design, extracted for `ursa-hwgen`, and the board with three netlists per unit: `poller_ok`, **`ursa_board_polling_net`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaReadings.v`, `UrsaReadInstr.v` (for each CPU), `UrsaReadStep.v`, `UrsaReadCpu.v`, `UrsaAnyDevice.v`, `UrsaBitsBoard.v`, `UrsaAnyStrategy.v` | two readings of the same bits, and every strategy: `exec_same`, `step_same`, `move_same`, `bits_after`, `any_strategy` for any device on bits, `ursa_any_strategy` for the units. `UrsaAnyDeviceEndless.v`, `UrsaAnyStrategyEndless.v`: infinite runs, `any_strategy_endless`, `ursa_any_strategy_endless`, `ursa_any_strategy_fair`. `UrsaDma.v`, `UrsaDmaCopy.v` and `UrsaDmaDriver.v` (`ursa/arch/x86`): a DMA engine and its driver, `dma_any_strategy`; `UrsaDmaExample.v`: one program that meets its hypotheses | ✅ no admits, axioms checked by the build |
 | `UrsaPublic.v`, `UrsaStubArgs.v`, `UrsaBoardArgs.v` | the public registers, from the arguments of a call: `public_same`, `split_stubs`, `ursa_board_words` | ✅ no admits, axioms checked by the build |

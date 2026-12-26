@@ -23,20 +23,16 @@ which system each theorem is about.
 ### Contributions
 
 1. **A theorem about the whole program next to its generated circuits.**
-   `ursa_main` ([UrsaBoardNetAny.v](../ursa/theories-oc/UrsaBoardNetAny.v)): the compiled
-   program (x86-64, AArch64 or RV64), next to the netlists of its units and of their wrappers
-   and the memory that they load from and store to as bytes, does what the
-   CompCert C source does, in finite runs, and in infinite ones if the bus answers. After each step of the CPU, those bytes are the image of its
-   blocks by definition. It joins
+   `ursa_processor` ([UrsaProcessor.v](../ursa/theories-oc/UrsaProcessor.v)): on any processor that implements
+   CompCert's assembly (x86-64, AArch64 or RV64), next to the netlists of the program's units and of their wrappers
+   and the memory that they load from and store to as bytes, the compiled program does what the
+   CompCert C source does, in finite runs, and in infinite ones if the bus answers. It joins
    CompCert's compiler on open programs (CompCertOC), a verified HLS pass and
-   Kôika's verified compiler to netlists. No step alone is new in kind. The
-   CPU is CompCert's model of it, with memory in blocks: it doesn't run on the
-   flat memory. The flat memory is the image of the blocks under a map from
-   blocks to addresses, by the definition of the system, after each step of
-   the CPU. The circuits compute on its bytes and addresses. Which words are addresses is said by
-   a strategy. The theorem says that one exists with which nothing gets stuck, and
-   that a run under any other does only what the source does. It has bits in the CPU's registers, and
-   assumes that library functions go by the bits of their arguments. What it leaves out: floating point in a unit,
+   Kôika's verified compiler to netlists. No step alone is new in kind. The processor has
+   words in its registers and its own view of the memory, and what is asked of both is a definition in Rocq
+   (below, "What a real CPU has to do"). `ursa_main` is the same with CompCert's assembly semantics as the CPU: there a
+   strategy says which words are addresses, one exists with which nothing gets stuck, and a run under any
+   other does only what the source does. What it leaves out: floating point in a unit,
    the default setting, programs built in parts, libraries that call back, and a CPU that polls. For each there is a
    theorem that says less (the table under "What it does not claim").
 2. **A proof of upcalls, with re-entry.** The idea is not new: Comrade (2007)
@@ -49,6 +45,8 @@ which system each theorem is about.
      environment that calls back.
    - That it is needed: the first version was wrong. The fuzzer found it on
      CompCert's `fib.c` ([fuzzing.md](fuzzing.md)).
+   - How often it is needed: 20 of the 1230 functions that ran entered their own unit again, all by recursion
+     ([evaluation.md](evaluation.md) §10.2). 670 needed the CPU to do a call.
    - `ursa_hardware` covers recursion, but not a library function that calls
      back: there, library functions return without doing so.
 3. **How the CPU may read a device's words, without a change to the compiler.** `any_strategy`: for any
@@ -216,6 +214,7 @@ What each of the main theorems asks for, beyond a source that doesn't go wrong:
 
 | theorem | runs | setting and program | assumes |
 |---|---|---|---|
+| **`ursa_processor`** | finite; infinite, if the CPU, the clocks and the bus go on and there is room | `-fhw-fast` without floating point; whole programs | library functions return without calling back; the checks that `ursa-hwgen` makes; `implements`, and that the memories are the same at the CPU's accesses to a unit |
 | **`ursa_main`** | finite; infinite, if the CPU, the clocks and the bus go on | `-fhw-fast` without floating point; whole programs | library functions return without calling back; the checks that `ursa-hwgen` makes (`bus_ok`, `reqs_ok`, `no_fpu`, `wrap_ok`, `single_ok`); `code_apart` and `respects` |
 | `ursa_hardware` | finite | every proved setting; whole programs | library functions return without calling back |
 | `ursa_board` | finite | `-fhw-fast` without floating point; whole programs | the same, and three checks of the design that `ursa-hwgen` makes (`bus_ok`, `reqs_ok`, `no_fpu`) |
@@ -228,27 +227,28 @@ What each of the main theorems asks for, beyond a source that doesn't go wrong:
 `respects` (what a function does depends on the bits of its arguments) is proved for `memcpy`, `malloc`, `free` and
 the compiler's built-in functions (`defined_respects`). For other library functions, inline assembly and volatile
 accesses the integrator has to believe it.
-"The hardware" in all of them is a model: CompCert's assembly and Kôika's netlists. In `ursa_main` the wrapper is a netlist, too, and in the
+"The hardware" in all of them is a model: CompCert's assembly and Kôika's netlists. In `ursa_processor` and `ursa_main` the wrapper is a netlist, too, and in the
 other theorems of the table a state machine or not there. `ursa_board_polling_net` is `ursa_board_polling`
 with the netlists of the wrapper and the poller (finite runs). `ursa_main` is for every order of the loads that the Verilog can have;
 that the text is connected as in the theorem is trusted ([correctness.md](correctness.md) §6a).
 
-**The memory is synced by definition.** In `bstep` (`UrsaBoard.v`), a step of the CPU puts its memory into the flat one. So
-coherence and address translation are assumptions about the board, written as a rule of the model. What is proved is the
-other direction, and what goes on in between: that a unit's stores through its wrapper leave the flat memory equal to
+**The memory.** In `bstep` (`UrsaBoard.v`) and in `ursa_main`, a step of the CPU puts its memory into the flat one: a rule of the model, and an
+assumption about the board. `ursa_processor` has two memories, the CPU's view and the one behind the units' port, and assumes that they are the same when the CPU is
+at a register of a unit, and that the CPU sees the port's memory after a read. At other times the port's memory can be anything. The
+runtime's barriers and a coherent port are for that. It is still an assumption: there is no model of a cache, and address translation is that both have the same addresses.
+What is proved is what goes on in between: that a unit's stores through its wrapper leave the port's memory equal to
 what the CPU's memory is after them, and that its loads get the right bytes.
 
-**What a real CPU has to do.** CompCert's assembly has values, and a processor has bits. The theorems say something about
-a processor if this holds of it: *in each step that CompCert's assembly defines, under any reading of the words that
-came from a device, the processor ends with bits that fit the result.* This is what CompCert's users assume already, except
-for "under any reading". `exec_same` proves that if two readings both define a step, there are bits that fit both results (an
-undefined value fits any bits), so two readings never ask for different ones. If a reading defines no step, `ursa_any_strategy` says nothing about what comes after, and the run
-counts as finished. That a run gets to the end is proved for the strategy that the proof constructs
-(the second half of `ursa_main`), and for every one with a fair infinite run (the first). So for a processor both are needed: the
-constructed strategy says that there is a next step, and the others that its choice doesn't matter.
+**What a real CPU has to do.** CompCert's assembly has values, and a processor has bits. `ursa_processor` is about any
+processor that `implements` the assembly semantics, a condition in Rocq ([correctness.md](correctness.md) §6b): *in each step that
+the assembly defines, under any reading of the words that came from a device, the processor ends with bits that fit the
+result.* This is what CompCert's users assume already, except for "under any reading". `exec_same` proves that if two readings both
+define a step, there are bits that fit both results, and `bits_cpu_implements` that a processor like that exists. That a given
+core is one is not proved, and nobody has proved it of CompCert's assembly for a core.
 
 | what holds | theorem |
 |---|---|
+| any processor that implements the assembly semantics, the netlists of the units and of their wrappers, and the memory behind their port, which is the CPU's only at its accesses to a unit: correct, finite and infinite runs; `-fhw-fast`, no floating point | **`ursa_processor`** |
 | the CPU (with memory in blocks and bits in its registers), the netlists of the units and of their wrappers, and the flat image of that memory: correct, for every reading of the words, finite and infinite runs; `-fhw-fast`, no floating point | **`ursa_main`** |
 | the CPU (with memory in blocks), the netlists in their wrappers and the flat image of that memory: correct, and accepted units have the same bus trace for all secrets; `-fhw-fast`, no floating point, finite runs | **`ursa_board_ct`** |
 | the same system, infinite runs if the bus answers and the clocks go on: a unit that never ends, where the source does, is ruled out | `ursa_board_endless`, `ursa_board_runs` |

@@ -111,13 +111,15 @@ extension, which they need, `Asmselfsim.v` has it.
 
 ## Barriers
 
-The theorems have a sequential memory. An ARM CPU can reorder, so the MMIO
-functions of a board ([ursa_mmio.c](../ursa/board/ursa_mmio.c)) need two barriers
+`ursa_processor` assumes that the memory behind the units' port is what the CPU sees when the CPU is at a register of a unit, and that
+the CPU sees that memory after a read ([correctness.md](correctness.md) §6b). An ARM CPU can reorder, so the MMIO
+functions of a board ([ursa_mmio.c](../ursa/board/ursa_mmio.c)) need barriers
 ([ursa_barriers.h](../ursa/board/ursa_barriers.h)):
 
 | where | AArch64 | RV64 | why |
 |---|---|---|---|
-| before the write of START or RESUME | `dmb osh` | `fence rw,o` | the unit sees what the CPU stored, and what the CPU loaded before doesn't come from the unit |
+| before a write; needed for START and RESUME | `dmb osh` | `fence rw,o` | the unit sees what the CPU stored, and what the CPU loaded before doesn't come from the unit |
+| before a read | `dmb osh` | `fence rw,i` | what the CPU stored since the last write is there, too. No unit uses it (it is the frame of the function that reads), but the theorem's rule is about the whole memory |
 | after the read of the status | `dmb oshld` | `fence i,rw` | the CPU sees what the unit stored, and doesn't store over what the unit still reads |
 
 The first is stronger than Linux' `writel()`, which orders only the CPU's stores
@@ -127,6 +129,6 @@ The first is stronger than Linux' `writel()`, which orders only the CPU's stores
 ways in which an access of the CPU and one of the unit can cross are impossible with these
 barriers, and each weaker barrier lets one through. In it the unit is a second
 observer that does its accesses in order, and the registers are ordinary memory, which has less
-order than device memory. It says nothing about caches: the unit's port has to be
+order than device memory. The barrier before a read is not in it. It says nothing about caches: the unit's port has to be
 coherent. No theorem is about this: that these six shapes are all that can go wrong is an argument, and not
 proved. The functions have not run on a board.

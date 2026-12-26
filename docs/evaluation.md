@@ -666,6 +666,12 @@ Functions by the share of their work that the unit does:
 Large functions mostly call others, and calls that are not inlined go to the CPU. So the count
 of functions flatters the compiler: what moves completely is mostly small.
 
+**How many units are entered again?** With `fast`, the unit of 20 of the 1230 functions was started again while the CPU did a call for it
+(more starts than calls of the function in [the results](../ursa/perf/results/share-2026-12-24.json)). All 20 call themselves: tree walks, quicksorts,
+`fib`. 670 functions had the CPU do some call for them. One function at a time is in hardware here, so two units that call each other are not in this
+count. So re-entry is what recursion needs, and recursion is rare in these programs. A compiler
+that refused it would lose 1.6% of the functions.
+
 By domain (`inline`):
 
 | domain | functions | ≥ 99% | 90 to 99% | 50 to 90% | 1 to 50% | < 1% | mean |
