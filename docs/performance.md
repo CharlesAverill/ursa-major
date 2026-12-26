@@ -230,8 +230,18 @@ tried). At the median, 61.5 MHz:
 
 So a call to the CPU pays off from 4 hashes, about 100 cycles of the unit (5 to 6 hashes before). For `sha3log`, seeds 5, 3 and 11 did not route in 12 minutes, on a machine
 with other jobs. All of this holds only for a chain, where each hash needs the one before: software can compute separate
-chains on four cores. Output checked against Python's `hashlib`, on the Verilog with random timing. The hash chains of SLH-DSA
-(`ursa/tests/unit/slhdsa.c`, 27.7 cycles per hash with loads and stores) are correct too, but have not routed.
+chains on four cores. Output checked against Python's `hashlib`, on the Verilog with random timing.
+
+**The hash chains of SLH-DSA** (FIPS 205, `ursa/tests/unit/slhdsa.c`: the 35 chains of 15 hashes of one one-time key, loaded from memory and
+stored there) are correct too, but there the unit **loses against four cores**. 46.7 MHz, 7,916 LUTs, from one seed that took 98 minutes to route; five other
+settings did not route in 12 minutes each. Speedups are estimates as above; the last row assumes that software divides
+the chains evenly over the four cores of the A53's chip, which nothing prevents:
+
+| memory latency | L=2 | L=10 | L=20 | L=40 |
+|---|---|---|---|---|
+| cycles per hash | 25.8 | 27.0 | 28.4 | 31.3 |
+| against one core | 2.39 | 2.29 | 2.18 | 1.98 |
+| against four cores | 0.60 | 0.57 | 0.55 | 0.50 |
 
 ### With data: a log that is hashed from memory or through the CPU (2026-12-23)
 
