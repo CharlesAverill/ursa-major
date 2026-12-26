@@ -22,6 +22,9 @@ From compcert.ursa Require Import UrsaAdapterData UrsaAdapterFsm UrsaAdapterUnit
 Import ListNotations.
 Local Open Scope Z_scope.
 
+Section ORDER.
+Context {ORD: load_order}.
+
 (** ** The loads of the circuit with the port are those of the unit *)
 
 Section CODES.
@@ -232,7 +235,7 @@ Proof.
   intros B P R1 R2. pose proof (P KRcmd) as Pk. pose proof (P KRstatus) as Ps. pose proof (P KRpc) as Pn. unfold rrel in *. cbn [at_point] in *.
   cbn [uview_of v_cmd v_status v_pc v_reqs]. rewrite !(stB_regs u1 e1), !(stB_regs u2 e2) by auto.
   split; [destruct Pk; congruence|]. split; [destruct Ps; congruence|]. split; [destruct (p_pc p); [destruct Pn; congruence | exact Pn]|].
-  unfold args. apply map_ext_in. intros [[f a] b] IN. apply filter_In in IN. destruct IN as [IN L]. cbn [fst snd].
+  unfold args. apply map_ext_in. intros [[f a] b] IN. apply load_in, filter_In in IN. destruct IN as [IN L]. cbn [fst snd].
   destruct (gate_ok d RO NF _ _ _ IN L) as (_ & WF & H & _).
   rewrite (noext_eval (kreg_width d) _ (stB d u1) (V e1) a (fun r M => stB_regs u1 e1 r R1 M) WF H).
   rewrite (noext_eval (kreg_width d) _ (stB d u2) (V e2) a (fun r M => stB_regs u2 e2 r R2 M) WF H).
@@ -580,3 +583,5 @@ Proof.
 Qed.
 
 End DESIGN.
+
+End ORDER.

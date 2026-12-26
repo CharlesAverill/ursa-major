@@ -21,6 +21,9 @@ From compcert.ursa Require Import UrsaAdapterData UrsaAdapterFsm UrsaAdapterUnit
 Import ListNotations.
 Local Open Scope Z_scope.
 
+Section ORDER.
+Context {ORD: load_order}.
+
 (** ** A rule, if some registers are known *)
 
 Section SPEC.
@@ -245,7 +248,7 @@ Lemma begin_needs: needed _ vw s = None.
 Proof.
   destruct begin_view as [K S]. destruct AB as [_ PR F _ _ _ _]. unfold needed.
   assert (Z0: forall q, In q (v_reqs (vw (s_u _ s))) -> snd q = 0).
-  { cbn [uview_of v_reqs]. unfold args. intros q IN. apply in_map_iff in IN. destruct IN as (q0 & <- & IN). cbn [snd].
+  { cbn [uview_of v_reqs]. unfold args. intros q IN. apply in_map_iff in IN. destruct IN as (q0 & <- & IN). apply load_in in IN. cbn [snd].
     unfold start_ok in SO. rewrite forallb_forall in SO. specialize (SO _ (fresh_in _ F)). apply andb_prop in SO. destruct SO as [_ X].
     rewrite forallb_forall in X. specialize (X _ IN). destruct (cev _ _ _) as [v|] eqn:E; [|discriminate]. apply Z.eqb_eq in X.
     erewrite cev_ok; [exact X | | exact E]. intros r z A. destruct r; try discriminate; cbn in A; injection A as <-; [exact K | exact S]. }
@@ -321,7 +324,7 @@ Proof.
       left. unfold latch in L. apply andb_prop in L. exact (proj1 L).
     + intros RE. assert (L: latch _ vw reread s = true) by exact RE.
       assert (J: c_idx (s_c _ s) = kreg_index KRstatus) by (apply WA; left; unfold latch in L; apply andb_prop in L; exact (proj1 L)).
-      etransitivity; [exact (one_latches d BO hold reread i s e NW IO X PR J ltac:(congruence))|]. unfold UrsaBusPort.rval. rewrite (proj1 F). reflexivity.
+      etransitivity; [exact (one_latches d BO hold reread i s e NW IO X PR J (fun H => False_ind _ (diff_false_true (eq_trans (eq_sym C) H))))|]. unfold UrsaBusPort.rval. rewrite (proj1 F). reflexivity.
 Qed.
 
 (** ** Two runs *)
@@ -418,3 +421,5 @@ Proof.
 Qed.
 
 End DESIGN.
+
+End ORDER.

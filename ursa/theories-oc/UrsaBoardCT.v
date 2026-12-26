@@ -37,6 +37,9 @@ Import ListNotations.
 
 Local Open Scope Z_scope.
 
+Section ORDER.
+Context {ORD: load_order}.
+
 Notation wsys kd := (sys (kenv (bus_design kd))).
 
 (** ** The unit of a wrapper *)
@@ -632,3 +635,5 @@ Proof.
   destruct (X base lib hold SAFE) as (pi & F & S). destruct (X' base' lib' hold SAFE') as (pi' & F' & S').
   exists pi, pi'. split; [exact F|]. split; [exact F' | exact (boards_secret_free _ _ _ S S')].
 Qed.
+
+End ORDER.

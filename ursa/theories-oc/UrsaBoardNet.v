@@ -285,29 +285,43 @@ Section SHADOW.
 Variable pi: bstrategy asm.
 Notation B := (board base designs asm lib p1 hold pi).
 
+(** The same step, with its label. *)
+Definition next_board (l: label) (t: trace) (w w': bhist asm) : Prop :=
+  exists c, bstep base designs asm lib p1 hold (pi w) l (bnow asm w) t c /\ bplaced base asm (bnow asm w) c /\ w' = BThen asm w l t c.
+
 Fixpoint behind (h: nhist) : option (bhist asm) :=
   match h with
   | NStart b => choose (fun w => Closed.initial_state B w /\ nrel b (bnow asm w))
   | NThen h l t b => match behind h with
-      | Some w => choose (fun w' => Closed.step B tt w t w' /\ nrel b (bnow asm w'))
+      | Some w => choose (fun w' => next_board l t w w' /\ nrel b (bnow asm w'))
       | None => None
       end
   end.
 Definition on_nets : nhist -> prov := fun h => match behind h with Some w => pi w | None => None end.
 
+Lemma behind_start b: net_init b -> exists w, behind (NStart b) = Some w /\ Closed.initial_state B w /\ nrel b (bnow asm w).
+Proof. intros I. destruct (init_rel b I) as (c & IC & RC). apply choose_some. exists (BStart asm c). split; [exists c; auto | exact RC]. Qed.
+
+Lemma behind_next h w l t b: behind h = Some w -> nrel (nnow h) (bnow asm w) -> net_step (on_nets h) l (nnow h) t b -> net_placed (nnow h) b ->
+  exists w', behind (NThen h l t b) = Some w' /\ next_board l t w w' /\ nrel b (bnow asm w').
+Proof.
+  intros BH R S PL. unfold on_nets in S. rewrite BH in S. destruct (net_follows _ _ _ _ _ _ R S) as (c & BS & R').
+  cbn [behind]. rewrite BH. apply choose_some. exists (BThen asm w l t c). split; [|exact R']. exists c. split; [exact BS|]. split; [|reflexivity].
+  unfold bplaced, b_mem. rewrite (nr_cpu _ _ R), (nr_cpu _ _ R'). exact PL.
+Qed.
+
+Lemma next_step l t w w': next_board l t w w' -> Closed.step B tt w t w'.
+Proof. intros (c & A & P & ->). constructor; assumption. Qed.
+
 Theorem net_run h0 t h: Closed.initial_state (net_board on_nets) h0 -> star (Closed.step (net_board on_nets)) tt h0 t h ->
   exists w0 w, Closed.initial_state B w0 /\ star (Closed.step B) tt w0 t w /\ behind h = Some w /\ nrel (nnow h) (bnow asm w).
 Proof.
-  intros (b & -> & I) ST. destruct (init_rel b I) as (c & IC & RC).
-  destruct (choose_some (fun w => Closed.initial_state B w /\ nrel b (bnow asm w))) as (w0 & C & I0 & R0); [exists (BStart asm c); split; [exists c; auto | exact RC]|].
-  exists w0. cut (exists w, star (Closed.step B) tt w0 t w /\ behind h = Some w /\ nrel (nnow h) (bnow asm w)); [intros (w & X); exists w; auto|].
-  assert (C0: behind (NStart b) = Some w0) by exact C. assert (R: nrel (nnow (NStart b)) (bnow asm w0)) by exact R0. clear C R0 I0 I IC RC. revert ST C0 R. generalize (NStart b). intros h1 ST. revert w0.
+  intros (b & -> & I) ST. destruct (behind_start b I) as (w0 & C0 & I0 & R). exists w0.
+  cut (exists w, star (Closed.step B) tt w0 t w /\ behind h = Some w /\ nrel (nnow h) (bnow asm w)); [intros (w & X); exists w; auto|].
+  change b with (nnow (NStart b)) in R. clear I0 I. revert ST C0 R. generalize (NStart b). intros h1 ST. revert w0.
   induction ST as [h2|h2 t1 h3 t2 h4 t3 S1 _ IH ->]; intros w0 C0 R; [exists w0; split; [apply star_refl | auto]|].
-  cbn in S1. inversion S1 as [h' l t' b' S2 PL]; subst. unfold on_nets in S2. rewrite C0 in S2. destruct (net_follows _ _ _ _ _ _ R S2) as (c' & BS & R').
-  assert (X: exists w1, Closed.step B tt w0 t1 w1 /\ nrel b' (bnow asm w1)).
-  { exists (BThen asm w0 l t1 c'). split; [|exact R']. constructor; [exact BS|]. unfold bplaced, b_mem. rewrite (nr_cpu _ _ R), (nr_cpu _ _ R'). exact PL. }
-  destruct (choose_some _ X) as (w1 & C1 & S3 & R1). destruct (IH w1) as (w & S4 & X4); [cbn [behind]; rewrite C0; exact C1 | exact R1|].
-  exists w. split; [eapply star_step; [exact S3 | exact S4 | reflexivity] | exact X4].
+  cbn in S1. inversion S1 as [h' l t' b' S2 PL]; subst. destruct (behind_next _ _ _ _ _ C0 R S2 PL) as (w1 & C1 & S3 & R1).
+  destruct (IH w1 C1 R1) as (w & S4 & X4). exists w. split; [eapply star_step; [exact (next_step _ _ _ _ S3) | exact S4 | reflexivity] | exact X4].
 Qed.
 End SHADOW.
 
@@ -318,7 +332,8 @@ End SHADOW.
 Lemma net_clocks a n b c u kd w x: facts base designs asm lib p1 a n -> brel base designs asm p1 n c -> nrel b c ->
   (designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2) ->
   is_unit designs u -> n_dev b u = existT _ kd w -> fits_bus x -> reads_if_asked (n_cpu b) u x -> awready kd x w (n_pm b) = false ->
-  exists l b', net_step a l b E0 b' /\ n_dev b' u = existT _ kd (fst (net_cycle kd x w (n_pm b))) /\ n_pm b' = snd (net_cycle kd x w (n_pm b)).
+  exists l b', net_step a l b E0 b' /\ n_dev b' u = existT _ kd (fst (net_cycle kd x w (n_pm b))) /\ n_pm b' = snd (net_cycle kd x w (n_pm b)) /\
+    (l = Clock u \/ exists j bits, l = read_label u j bits).
 Proof.
   intros FA BR [EC EP EO BY D] RW IU WU FB RA AW. destruct b as [s W pm o]. cbn [n_cpu n_dev n_pm n_own] in *. destruct (net_cycle kd x w pm) as [w' pm'] eqn:NC. cbn [fst snd].
   destruct (net_one _ _ _ _ _ _ _ _ _ D IU WU FB NC) as (wb & f & EB & M & BY' & D' & PG & W0 & R0 & _ & R1 & _ & RR & SU & _). cbv zeta in *.
@@ -327,7 +342,7 @@ Proof.
   - destruct (RR eq_refl) as (F0 & _ & DT). rewrite F0 in *. rewrite orb_true_l in R1.
     destruct (board_answers base designs asm lib p1 RW a n c u kd wb FA BR IU EB RD) as (rs & m & kk & bb & j & bits & m' & s' & ASK & PL & SE & AF).
     rewrite EC, EO in *. change (fst (fst (fst wb))) with (s_u _ (with_mem kd wb pm)) in PL. rewrite SU, rd_plat in PL. injection PL as <-. rewrite <- DT in AF.
-    eexists _, _. split; [eapply n_answer; eauto|]. cbn [n_dev n_pm]. rewrite UP. auto.
+    eexists _, _. split; [eapply n_answer; eauto|]. cbn [n_dev n_pm]. rewrite UP. eauto 8.
   - eexists _, _. split; [eapply n_cycle; eauto; rewrite R1, R0; cbn [orb]; intros H; exact (proj1 (andb_prop _ _ H))|]. cbn [n_dev n_pm]. rewrite UP. auto.
 Qed.
 
@@ -395,6 +410,30 @@ Record faithful_net (src: Closed.semantics) base designs asm lib p1 hold (single
   fn_memory: n_own _ _ _ (nnow _ _ _ h) = None -> image base (asm_mem (snd (n_cpu _ _ _ (nnow _ _ _ h)))) (n_pm _ _ _ (nnow _ _ _ h))
 }.
 
+(** If each finite run of [board] is so, each run of the netlists is. *)
+Lemma net_faithful src base designs asm lib p1 hold (single: kdesign -> bool) (pi: bstrategy asm): checked designs hold single ->
+  (forall h0 t h, Closed.initial_state (board base designs asm lib p1 hold pi) h0 -> star (Closed.step (board base designs asm lib p1 hold pi)) tt h0 t h ->
+     faithful_board src base designs asm lib p1 hold pi t h /\ backed base designs asm lib p1 pi h) ->
+  let pn := on_nets base designs asm lib p1 hold single pi in
+  forall h0 t h, Closed.initial_state (net_board base designs asm lib p1 hold single pn) h0 -> star (Closed.step (net_board base designs asm lib p1 hold single pn)) tt h0 t h ->
+    faithful_net src base designs asm lib p1 hold single pn t h.
+Proof.
+  intros CK Y pn h0 t h I ST.
+  destruct (net_run base designs asm lib p1 hold single CK pi h0 t h I ST) as (w0 & w & I0 & S0 & BH & NR).
+  destruct (Y w0 t w I0 S0) as [[E F _ _ M] (RW & n & FA & BR)].
+  assert (PI: pn h = pi w) by (unfold pn, on_nets; rewrite BH; reflexivity).
+  pose proof NR as [EC EP EO BY D]. constructor.
+  - exact E.
+  - intros r (rr & F1 & F2). apply F. exists rr. rewrite EC. auto.
+  - intros WIN. rewrite PI. destruct (net_cpu base designs asm lib p1 hold single CK (pi w) n _ _ FA BR NR RW WIN) as [C|[C|[C|[C|C]]]]; auto 6.
+    right. right. right. right. exists (pi w), n. split; [|exact C]. rewrite <- EC. exact (proj1 BR).
+  - intros u kd ww x IU WU FB RA AW r. rewrite PI. destruct (net_clocks base designs asm lib p1 hold single CK (pi w) n _ _ u kd ww x FA BR NR RW IU WU FB RA AW) as (l & b' & A1 & A2 & A3 & _). exists l, b'. auto.
+  - intros u kd ww x IU WU FB AW BRD. destruct (net_cycle hold kd (single kd) x ww _) as [w' pm'] eqn:NC.
+    destruct (net_one designs hold single CK _ _ _ _ _ _ _ _ _ D IU WU FB NC) as (wb & f & _ & _ & _ & _ & _ & A1 & _ & _ & _ & A2 & _). cbv zeta in *. cbn [fst].
+    rewrite A2, <- A1, AW, BRD. apply andb_false_r.
+  - intros O. rewrite <- EP. unfold b_mem in M. rewrite <- EC. apply M. rewrite EO. exact O.
+Qed.
+
 (** The program next to the netlists of its units and their wrappers. *)
 Theorem ursa_board_net opts p asm designs:
   proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
@@ -411,21 +450,8 @@ Theorem ursa_board_net opts p asm designs:
           faithful_net src base designs asm lib p1 hold single pi t h.
 Proof.
   intros PV T OKS. destruct (ursa_board_backed opts p asm designs PV T OKS) as (p1 & P1 & X). exists p1. split; [exact P1|].
-  intros base lib hold single src WOK SAFE. destruct (X base lib hold SAFE) as (pi & Y). exists (on_nets base designs asm lib p1 hold single pi). intros B h0 t h I ST.
-  assert (CK: checked designs hold single) by (intros kd f IN; split; [exact (OKS _ _ IN) | exact (WOK _ _ IN)]).
-  destruct (net_run base designs asm lib p1 hold single CK pi h0 t h I ST) as (w0 & w & I0 & S0 & BH & NR).
-  destruct (Y w0 t w I0 S0) as [[E F _ _ M] (RW & n & FA & BR)].
-  assert (PI: on_nets base designs asm lib p1 hold single pi h = pi w) by (unfold on_nets; rewrite BH; reflexivity).
-  pose proof NR as [EC EP EO BY D]. constructor.
-  - exact E.
-  - intros r (rr & F1 & F2). apply F. exists rr. rewrite EC. auto.
-  - intros WIN. rewrite PI. destruct (net_cpu base designs asm lib p1 hold single CK (pi w) n _ _ FA BR NR RW WIN) as [C|[C|[C|[C|C]]]]; auto 6.
-    right. right. right. right. exists (pi w), n. split; [|exact C]. rewrite <- EC. exact (proj1 BR).
-  - intros u kd ww x IU WU FB RA AW r. rewrite PI. exact (net_clocks base designs asm lib p1 hold single CK (pi w) n _ _ u kd ww x FA BR NR RW IU WU FB RA AW).
-  - intros u kd ww x IU WU FB AW BRD. destruct (net_cycle hold kd (single kd) x ww _) as [w' pm'] eqn:NC.
-    destruct (net_one designs hold single CK _ _ _ _ _ _ _ _ _ D IU WU FB NC) as (wb & f & _ & _ & _ & _ & _ & A1 & _ & _ & _ & A2 & _). cbv zeta in *. cbn [fst].
-    rewrite A2, <- A1, AW, BRD. apply andb_false_r.
-  - intros O. rewrite <- EP. unfold b_mem in M. rewrite <- EC. apply M. rewrite EO. exact O.
+  intros base lib hold single src WOK SAFE. destruct (X base lib hold SAFE) as (pi & Y). exists (on_nets base designs asm lib p1 hold single pi).
+  apply net_faithful; [|exact Y]. intros kd f IN. split; [exact (OKS _ _ IN) | exact (WOK _ _ IN)].
 Qed.
 
 End ORDER.

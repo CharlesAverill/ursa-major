@@ -321,12 +321,13 @@ Definition uview_of (e': kenv B) : uview :=
   mkview (stB e' KRcmd) (stB e' KRstatus) (stB e' KRpc) (stB e' KRret)
     (fun p => if kd_mapped d (KRpseudo p) then stB e' (KRpseudo p) else 0) (args e').
 
+Lemma load_in q: In q (loads_of d) -> In q (filter is_load (gates d)).
+Proof. intros IN. destruct (loads_some d) as (rest & P). eapply Permutation_in; [exact P | apply in_or_app; auto]. Qed.
+
 Lemma load_ok f e1 e2: In (f, e1, e2) (loads_of d) ->
   size_ok (f - 256) /\ wf_kexpr W (kd_mapped d) e1 = true /\ hasext e1 = false /\ kwidth W e1 = 64%nat.
 Proof.
-  intros IN. destruct (loads_some d) as (rest & P).
-  assert (IN2: In (f, e1, e2) (filter is_load (gates d))) by (eapply Permutation_in; [exact P | apply in_or_app; auto]).
-  apply filter_In in IN2. destruct IN2 as [IN2 F]. exact (gate_ok d ROK NOFPU _ _ _ IN2 F).
+  intros IN. pose proof (load_in _ IN) as IN2. apply filter_In in IN2. destruct IN2 as [IN2 F]. exact (gate_ok d ROK NOFPU _ _ _ IN2 F).
 Qed.
 
 (** Only the answers to its requests matter. *)

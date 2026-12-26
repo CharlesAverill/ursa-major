@@ -33,7 +33,7 @@ Local Open Scope Z_scope.
 (** ** Fair runs *)
 
 (** A step of a run ([UrsaBoard.bhstep]), with its label. *)
-Inductive run_step base designs asm lib p1 hold (pi: bstrategy asm) (l: label) : bhist asm -> trace -> bhist asm -> Prop :=
+Inductive run_step {ORD: load_order} base designs asm lib p1 hold (pi: bstrategy asm) (l: label) : bhist asm -> trace -> bhist asm -> Prop :=
   | run_step_intro h t b: bstep base designs asm lib p1 hold (pi h) l (bnow asm h) t b -> bplaced base asm (bnow asm h) b ->
       run_step base designs asm lib p1 hold pi l h t (BThen asm h l t b).
 
@@ -73,6 +73,9 @@ Record fair_board (y: nat -> bhist asm) (lb: nat -> label) : Prop := {
 }.
 
 End FAIR.
+
+Section ORDER.
+Context {ORD: load_order}.
 
 Section BOARD.
 
@@ -1100,3 +1103,5 @@ Proof.
   { intros y tr lb IY ST FAIR. destruct (Y y tr lb IY ST FAIR) as (beh & BE & RU). destruct (ENDS beh BE) as (t & r & ->). exact RU. }
   split; [exact NO|]. intros h0 IH WIN. destruct (Z h0 IH WIN) as [E|(y & tr & lb & Y0 & ST & FAIR)]; [exact E | exfalso]. subst h0. exact (NO y tr lb IH ST FAIR).
 Qed.
+
+End ORDER.
