@@ -16,7 +16,7 @@ Require Import Coqlib Axioms AST Memdata.
 From Stdlib Require Import List.
 Require Import KIR KIRwf KoikaUnit UrsaNetlist UrsaBusPort UrsaBusNet UrsaReqs UrsaCircuit UrsaAdapterFsm UrsaAdapterUnit UrsaOneAnswer.
 Require UrsaUnit UrsaBits.
-Require Import UrsaWrapper UrsaWrapperProof.
+Require Import UrsaWrapper UrsaWrapperCircuit UrsaWrapperProof.
 Import ListNotations.
 Local Open Scope Z_scope.
 
@@ -58,12 +58,12 @@ Proof. intros I. apply existsb_exists. exists (Pos.of_succ_nat n). split; [apply
 
 (** A cycle of the netlist is the rule's. *)
 Lemma net_cycle (single: bool) st e xt: ok single -> krel (D single) st e ->
-  krel (D single) (after ww (with_ext xt st) (with_ext xt st) (kd_rule (D single))) (ncyc (D single) xt e).
+  krel (D single) (after ww (with_ext xt st) (with_ext xt st) (kd_rule (D single))) (wcyc (D single) xt e).
 Proof.
   intros OK R. unfold wrap_ok in OK. rewrite !andb_true_iff in OK. destruct OK as [[WF O] _].
   destruct (once (kd_rule (D single))) as [l|] eqn:OE; [|discriminate].
   destruct (once_after ww (with_ext xt st) _ l nil (with_ext xt st) OE (fun _ _ => @in_nil _ _)) as (w & E & _).
-  rewrite <- kcyc_ncyc. apply krel_cycle with (st := with_ext xt st); [exact WF | | reflexivity |].
+  apply wcyc_krel with (st := with_ext xt st); [exact WF | | reflexivity |].
   - unfold kcycle. change (kreg_width (D single)) with ww. rewrite E. reflexivity.
   - intros r i M. rewrite (R r i M). destruct r; try reflexivity. rewrite kmap_ext in M. discriminate.
 Qed.
@@ -89,7 +89,7 @@ Proof. intros [[] L [] R B]. constructor; [constructor | | constructor | |]; ass
 
 Theorem wrapper_step i p s f xt e: ok false ->
   view_ok (view (s_u U s)) -> inputs_ok i p -> wired i p s f (fun c => xt c 0 0) -> holds s f e ->
-  let e' := ncyc (D false) xt e in
+  let e' := wcyc (D false) xt e in
   holds (step i s) (front_next (wr U i s) (c_reading (s_c U s)) p f) e' /\ gave false i s f xt e'.
 Proof.
   intros OK VO IO WI (st & K & R) e'. pose proof (net_cycle false st e xt OK K) as K'.
@@ -99,7 +99,7 @@ Qed.
 
 Theorem wrapper_step1 i p s f xt e: ok true ->
   view_ok (view (s1_u U s)) -> inputs_ok i p -> wired i p (full s) f (fun c => xt c 0 0) -> holds1 s f e ->
-  let e' := ncyc (D true) xt e in
+  let e' := wcyc (D true) xt e in
   holds1 (step1 i s) (front_next (wr U i (full s)) (c_reading (s1_c U s)) p f) e' /\ gave true i (full s) f xt e'.
 Proof.
   intros OK VO IO WI (st & K & R) e'. pose proof (net_cycle true st e xt OK K) as K'.
@@ -110,23 +110,23 @@ Qed.
 (** What [wired] asks for exists, for any inputs. *)
 Definition wire (i: inputs) (p: pins) (s: sys U) (c: Z) : Z :=
   let v := view (s_u U s) in
-  if Z.ltb c 1000064 then
-    nth (Z.to_nat (c - 1000000))
+  if Z.ltb c 100064 then
+    nth (Z.to_nat (c - 100000))
       [v_cmd v; v_status v; v_pc v; v_ret v; b2z (i_arready i); b2z (rvalid U i s); rdata U s; 0;
        b2z (i_awready i); b2z (i_wready i); b2z (bvalid U i s); 0; b2z (p_awvalid p); b2z (p_wvalid p); i_widx i; i_wdata i;
        b2z (p_bready p); b2z (p_arvalid p); i_aridx i; b2z (p_rready p); p_bus p] 0
-  else if Z.eqb ((c - 1000064) mod 3) 0 then snd (nth (Z.to_nat ((c - 1000064) / 3)) (v_reqs v) (0, 0))
-  else v_x v (Z.to_pos ((c - 1000065) / 3)).
+  else if Z.eqb ((c - 100064) mod 3) 0 then snd (nth (Z.to_nat ((c - 100064) / 3)) (v_reqs v) (0, 0))
+  else v_x v (Z.to_pos ((c - 100065) / 3)).
 
 Lemma wired_exists i p s f: i_wr i = p_awvalid p && p_wvalid p && negb (f_bvalid f) -> i_ar i = p_arvalid p && negb (f_rvalid f) ->
   wired i p s f (wire i p s).
 Proof.
   intros IW IA. constructor; try reflexivity; try assumption; try (split; reflexivity).
-  - intros n ch src nx _. unfold wire, I_x. destruct (Z.ltb_spec (1000065 + 3 * Zpos src) 1000064); [lia|].
-    replace (1000065 + 3 * Zpos src - 1000064) with (1 + Zpos src * 3) by lia. rewrite Z.mod_add by lia. cbn [Z.eqb Z.modulo Z.div_eucl].
-    replace (1000065 + 3 * Zpos src - 1000065) with (Zpos src * 3) by lia. rewrite Z.div_mul by lia. reflexivity.
-  - intros k c a N. unfold wire, I_req. destruct (Z.ltb_spec (1000064 + 3 * Z.of_nat k) 1000064); [lia|].
-    replace (1000064 + 3 * Z.of_nat k - 1000064) with (Z.of_nat k * 3) by lia. rewrite Z.mod_mul, Z.div_mul, Nat2Z.id by lia. rewrite (nth_error_nth _ _ (0, 0) N). reflexivity.
+  - intros n ch src nx _. unfold wire, I_x. destruct (Z.ltb_spec (100065 + 3 * Zpos src) 100064); [lia|].
+    replace (100065 + 3 * Zpos src - 100064) with (1 + Zpos src * 3) by lia. rewrite Z.mod_add by lia. cbn [Z.eqb Z.modulo Z.div_eucl].
+    replace (100065 + 3 * Zpos src - 100065) with (Zpos src * 3) by lia. rewrite Z.div_mul by lia. reflexivity.
+  - intros k c a N. unfold wire, I_req. destruct (Z.ltb_spec (100064 + 3 * Z.of_nat k) 100064); [lia|].
+    replace (100064 + 3 * Z.of_nat k - 100064) with (Z.of_nat k * 3) by lia. rewrite Z.mod_mul, Z.div_mul, Nat2Z.id by lia. rewrite (nth_error_nth _ _ (0, 0) N). reflexivity.
 Qed.
 
 (** ** Every run *)
@@ -138,7 +138,7 @@ Variable pin: nat -> pins.
 Variable xt: nat -> Z -> Z -> Z -> Z.
 
 Fixpoint nets (single: bool) (n: nat) : kenv (D single) :=
-  match n with O => kreset (D single) | S n => ncyc (D single) (xt n) (nets single n) end.
+  match n with O => kreset (D single) | S n => wcyc (D single) (xt n) (nets single n) end.
 
 Section FROM.
 Variables (u: U) (b: slave) (pm: Z -> Z).

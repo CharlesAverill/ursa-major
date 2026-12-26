@@ -608,9 +608,10 @@ Proof.
     2: { cbn [eval_kexpr]. change (eval_kexpr W st shE) with (ev shE). rewrite e_sh.
       match goal with |- eval_binop _ ?e _ = _ => change e with (ev (KEmux (rdb R_second) (cat (inp I_rdata) (rd R_low)) (cat (cst 64 0) (inp I_rdata)))) end. rewrite B. reflexivity. }
     change (Z.of_nat 0) with 0. rewrite Z.shiftr_0_r. f_equal. rewrite !mask_pow. apply KIRtoKoika.pow_le_mod. lia. }
-  assert (E8: evb (isE 4 sizeE 8) (Z.eqb (r_size r) 8)) by (apply evb_is; [exact e_size | cbn; lia]).
-  unfold loadedE. rewrite (ev_mux _ _ _ _ _ _ E8), S. subst z. unfold w_loaded. cbv zeta. destruct (Z.eqb (r_size r) 8); [split; [reflexivity | apply mask_u64]|].
-  split; [|rewrite <- mask_land; apply mask_u64].
+  assert (Z8: z = Z.land (mask 64 (Z.shiftr (w_both (rdata U s) (r_low r) (r_second r)) (8 * w_off (r_addr r)))) (mask 64 (mask 64 (Z.shiftl 1 (8 * r_size r)) - 1))).
+  { subst z. unfold w_loaded. cbv zeta. destruct (Z.eqb_spec (r_size r) 8) as [->|]; [|reflexivity].
+    change (mask 64 (mask 64 (Z.shiftl 1 (8 * 8)) - 1)) with (Z.ones 64). rewrite Z.land_ones by lia. symmetry. apply Z.mod_small. apply mask_u64. }
+  rewrite Z8. split; [|rewrite <- mask_land; apply mask_u64]. unfold loadedE.
   unfold andE. cbn [eval_kexpr]. change (eval_kexpr W st shiftedE) with (ev shiftedE). rewrite S.
   change (eval_kexpr W st (cat sizeE (cst 3 0))) with (ev (cat sizeE (cst 3 0))). destruct (mr_size _ _ MR) as [_ R].
   rewrite (ev_cat _ _ _ _ 4 3 _ 0 e_size z3) by (cbn -[w_off Z.pow Z.shiftr]; lia). cbn [eval_binop cst eval_kexpr].
@@ -961,21 +962,26 @@ Proof.
   intros N E. unfold pick. rewrite EACH; cbv iota. eapply (e_first g z codes 0) with (ql := v_reqs v); [reflexivity | reflexivity | exact nq_reqs | reflexivity | exact N | exact E].
 Qed.
 
-Lemma answered_done s0 k: (k < nq)%nat -> s0 (rg (R_done k)) = b2z (r_done r k) -> after s0 answered (rg (R_done k)) = b2z (upd (r_done r) (r_cur r) true k).
+Lemma answered_done s0 k: (k < nq)%nat -> after s0 answered (rg (R_done k)) = b2z (upd (r_done r) (r_cur r) true k).
 Proof.
-  intros L S0. unfold UrsaWrapper.answered. rewrite EACH; cbv iota.
-  match goal with |- after _ (loads ?h _) ?q = _ => destruct (after_loads W st q h nq k s0 L) as (s' & E0 & E); [intros; nwt|] end.
-  rewrite E, (after_if _ _ _ _ _ _ _ (e_cur k L)). unfold upd. destruct (Nat.eqb k (r_cur r)); [|change (s' (rg (R_done k)) = b2z (r_done r k)); congruence].
-  change (after s' (KAseq ?a ?b)) with (after (after s' a) b). rewrite nw_after by nwt. rewrite (after_set _ _ _ _ _ true) by (exact w64 || reflexivity). rewrite rg_if, Nat.eqb_refl. reflexivity.
+  intros L. unfold UrsaWrapper.answered. rewrite EACH; cbv iota.
+  match goal with |- after _ (loads ?h _) ?q = _ => destruct (after_loads W st q h nq k s0 L) as (s' & _ & E); [intros; nwt|] end.
+  rewrite E. cbv beta zeta. change (after s' (KAseq ?a ?b)) with (after (after s' a) b). rewrite nw_after by nwt.
+  erewrite after_set; [|exact w64 | apply evb_or; [exact (e_cur k L) | exact (e_done k L)]]. rewrite rg_if, Nat.eqb_refl.
+  unfold upd. destruct (Nat.eqb k (r_cur r)); reflexivity.
 Qed.
 
-Lemma answered_lat s0 k: rvalid U i s = true -> (k < nq)%nat -> s0 (rg (R_lat k)) = r_lat r k ->
+Lemma answered_lat s0 k: rvalid U i s = true -> (k < nq)%nat ->
   after s0 answered (rg (R_lat k)) = upd (r_lat r) (r_cur r) (w_loaded (r_addr r) (r_size r) (rdata U s) (r_low r) (r_second r)) k.
 Proof.
-  intros V L S0. unfold UrsaWrapper.answered. rewrite EACH; cbv iota.
-  match goal with |- after _ (loads ?h _) ?q = _ => destruct (after_loads W st q h nq k s0 L) as (s' & E0 & E); [intros; nwt|] end.
-  rewrite E, (after_if _ _ _ _ _ _ _ (e_cur k L)). unfold upd. destruct (Nat.eqb k (r_cur r)); [|change (s' (rg (R_lat k)) = r_lat r k); congruence].
-  change (after s' (KAseq ?a ?b)) with (after (after s' a) b). destruct (e_loaded V) as [LE LU]. rewrite (after_wr1 _ _ _ _ _ _ _ w64 LE LU), rg_if, Nat.eqb_refl. reflexivity.
+  intros V L. unfold UrsaWrapper.answered. rewrite EACH; cbv iota.
+  match goal with |- after _ (loads ?h _) ?q = _ => destruct (after_loads W st q h nq k s0 L) as (s' & _ & E); [intros; nwt|] end.
+  rewrite E. cbv beta zeta. change (after s' (KAseq ?a ?b)) with (after (after s' a) b). destruct (e_loaded V) as [LE LU].
+  set (z := w_loaded _ _ _ _ _) in *.
+  assert (X: ev (KEmux (isE 64 (rd R_cur) (Z.of_nat k)) loadedE (rd (R_lat k))) = (64%nat, upd (r_lat r) (r_cur r) z k) /\ u64 (upd (r_lat r) (r_cur r) z k)).
+  { rewrite (ev_mux _ _ _ _ _ _ (e_cur k L)), LE, (ev_reg _ _ (LR k L)). unfold upd. destruct (Nat.eqb k (r_cur r)); [auto|].
+    split; [reflexivity|]. rewrite <- (LR k L). apply RG. }
+  rewrite (after_wr1 _ _ _ _ _ _ _ w64 (proj1 X) (proj2 X)), rg_if, Nat.eqb_refl. reflexivity.
 Qed.
 
 Lemma clear_lat s0 k: (k < nq)%nat -> after s0 clear (rg (R_lat k)) = 0.
@@ -991,7 +997,7 @@ Proof.
   - set (cu := match needed s with Some (k, _, _) => k | None => O end). set (sz := match needed s with Some (_, n, _) => n | None => 0 end).
     set (ad := match needed s with Some (_, _, a) => a | None => 0 end).
     apply (mrel_nolat (next_with cu ad sz (upd (r_done r) (r_cur r) true))).
-    + apply main_ok; [|intros _ s0 k S0 L; apply answered_done; auto]. intros N. destruct (needed s) as [[[k n] a]|] eqn:ND; [|congruence]. subst cu ad sz.
+    + apply main_ok; [|intros _ s0 k _ L; apply answered_done; exact L]. intros N. destruct (needed s) as [[[k n] a]|] eqn:ND; [|congruence]. subst cu ad sz.
       destruct (UrsaOneAnswer.needed_some _ _ _ _ _ ND) as (NE & NZ & _).
       assert (L: (k < nq)%nat) by (rewrite <- nq_reqs; apply nth_error_Some; congruence).
       destruct (req_at k L) as (a' & N' & AR & AX). rewrite NE in N'. injection N' as CN <-. pose proof (codes_size k L) as CS. rewrite <- CN in CS. replace (n + 256 - 256) with n in CS by lia.
@@ -1009,7 +1015,7 @@ Proof.
       destruct (wr U i s); [apply clear_lat; exact L|]. destruct (posted s); [rewrite nw_after by nwt; exact LK|]. destruct (run s); [|exact LK].
       destruct (needed s) as [[[k' n] a]|]; [rewrite nw_after by nwt; exact LK|]. apply clear_lat. exact L.
     + unfold readA. rewrite (after_if _ _ _ _ _ _ _ i_rva), (after_if _ _ _ _ _ _ _ e_again). destruct (rvalid U i s) eqn:V; [destruct (again U s)|]; [rewrite nw_after by nwt; exact LK | | rewrite nw_after by nwt; exact LK].
-      cbn [acts fold_right]. repeat change (after ?s0 (KAseq ?a ?b)) with (after (after s0 a) b). change (after ?s0 KAskip) with s0. apply answered_lat; [exact V | exact L|]. rewrite !nw_after by nwt. exact LK.
+      cbn [acts fold_right]. repeat change (after ?s0 (KAseq ?a ?b)) with (after (after s0 a) b). change (after ?s0 KAskip) with s0. apply answered_lat; [exact V | exact L].
     + unfold writeA. rewrite nw_after by nwt. destruct (bvalid U i s); [destruct (again U s)|]; exact LK.
     + rewrite nw_after by nwt. exact LK.
     + unfold resumeA. repeat change (after ?s0 (KAseq ?a ?b)) with (after (after s0 a) b). apply clear_lat. exact L.

@@ -70,7 +70,7 @@ let core ~name ~pcw ~rd ~srcs text : string * int list =
 
 (* The codes of the wrapper's inputs and outputs (UrsaWrapper: I_req, I_x, O_,
    O_lat) *)
-let base = 1_000_000
+let base = 100_000
 let i_req k = base + 64 + 3 * k and i_x r = base + 65 + 3 * r and o_ j = base + 32 + j and o_lat k = base + 66 + 3 * k
 
 (* [ctl]: the text of the wrapper's circuit *)

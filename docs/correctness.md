@@ -1694,6 +1694,11 @@ does the same with its bus and its loads. The answer to an output is
 kept in a register that nobody reads, because a request that is not used would
 be dropped. `board.ml` answers 0 there, and synthesis removes the register.
 
+The package is `UrsaWrapperCircuit.wrapper_package`. It leaves out KIRopt, which
+gates every request: that would put a multiplexer before each input, and the
+time that `ursa-hwgen` takes grows with their number. Even so it needs 5 seconds
+instead of half a second for a unit with 88 loads.
+
 **The theorems** (`UrsaWrapperNet.v`; they use no axioms). `wrapper_step`: if the
 netlist's registers hold a state of `step` (`holds`), and its inputs carry
 what the unit shows, the CPU's signals and the answers of the modelled
@@ -1721,7 +1726,7 @@ the theorems do (`unit_view_ok`). Inputs as `wired` asks exist
 
 - Kôika's Verilog printer, as for the units. It names an instance by its code and a
   counter without a separator, so that two instances can get one name; the
-  wrapper's codes all have seven digits for this reason.
+  wrapper's codes all have six digits for this reason.
 - `board.ml`: `circuit` replaces the instances of `ext_N` by ports; `core` does so for
   the unit; `top` has the header of the module and one list of
   connections: which signal is on which code. An output's answer is 0.
@@ -1783,7 +1788,7 @@ In `ursa/theories-oc/`, checked by `dune build`:
 | `UrsaCT.v`, `UrsaCTNet.v`, `UrsaCTPort.v`, `UrsaCTStart.v` | timing that does not depend on secrets: **`ct_run`**, **`ct_calls`**, `ct_wrapper`, `ct_start` | ✅ no admits, axioms checked by the build |
 | `UrsaBoardCT.v` | correctness and constant time of the same system: **`ursa_board_ct`**, `ursa_boards_ct` | ✅ no admits, axioms checked by the build |
 | `UrsaOneReq.v`, `UrsaOneAnswer.v`, `UrsaBoardOne.v`, `UrsaBoardOneEndless.v` | the wrapper that keeps one answer: `single_sound`, `one_same`, **`ursa_board_one`**, `ursa_board_one_endless` | ✅ no admits, axioms checked by the build |
-| `UrsaWrapper.v`, `UrsaWrapperProof.v`, `UrsaWrapperNet.v` | the wrapper as a design, extracted for `ursa-hwgen`, and its netlist: **`wrapper_run`**, `wrapper_run1` (§6a) | ✅ no admits, no axioms, checked by the build |
+| `UrsaWrapper.v`, `UrsaWrapperCircuit.v`, `UrsaWrapperProof.v`, `UrsaWrapperNet.v` | the wrapper as a design, extracted for `ursa-hwgen`, and its netlist: **`wrapper_run`**, `wrapper_run1` (§6a) | ✅ no admits, no axioms, checked by the build |
 | `UrsaReadings.v`, `UrsaReadInstr.v` (for each CPU), `UrsaReadStep.v`, `UrsaReadCpu.v`, `UrsaAnyDevice.v`, `UrsaBitsBoard.v`, `UrsaAnyStrategy.v` | two readings of the same bits, and every strategy: `exec_same`, `step_same`, `move_same`, `bits_after`, `any_strategy` for any device on bits, `ursa_any_strategy` for the units. `UrsaAnyDeviceEndless.v`, `UrsaAnyStrategyEndless.v`: infinite runs, `any_strategy_endless`, `ursa_any_strategy_endless`, `ursa_any_strategy_fair`. `UrsaDma.v`, `UrsaDmaCopy.v` and `UrsaDmaDriver.v` (`ursa/arch/x86`): a DMA engine and its driver, `dma_any_strategy`; `UrsaDmaExample.v`: one program that meets its hypotheses | ✅ no admits, axioms checked by the build |
 | `UrsaPublic.v`, `UrsaStubArgs.v`, `UrsaBoardArgs.v` | the public registers, from the arguments of a call: `public_same`, `split_stubs`, `ursa_board_words` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapterLive.v`, `UrsaBoardEndless.v` | infinite runs of the board, with fair clocks and buses: **`ursa_board_endless`**, `ursa_board_runs`, `ursa_board_ends`, `fair_signals` | ✅ no admits, axioms checked by the build |

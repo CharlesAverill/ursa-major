@@ -295,7 +295,7 @@ let wrapper d ~reread ~single name reqs : (unit, char list, unit, unit, int, K.z
   let waits = d.fast || reqs <> [] || stores <> [] in
   let hold = kz_of_z (Z.of_int (if waits then Board.hold else 0)) and single = single && reqs <> [] in
   if not (K.wrap_ok codes stores hold reread waits single) then fail "%s: no wrapper for this unit (UrsaWrapper.wrap_ok)" d.name;
-  match K.kpackage (coq_string name) (K.wrap codes stores hold reread waits single) with
+  match K.wrapper_package (coq_string name) codes stores hold reread waits single with
   | Some kp -> Obj.magic kp
   | None -> fail "%s: the wrapper does not convert to Kôika" d.name
 

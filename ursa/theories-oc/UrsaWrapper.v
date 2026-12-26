@@ -47,21 +47,21 @@ Definition R_done (k: nat) : nat := (64 + 3 * k)%nat.
 Definition R_lat (k: nat) : nat := (65 + 3 * k)%nat.
 Definition R_olat (k: nat) : nat := (66 + 3 * k)%nat.
 
-(** The inputs.  All the codes have seven digits: Kôika's printer names an
+(** The inputs.  All the codes have six digits: Kôika's printer names an
     instance by the code and a counter, "1" "11" and "11" "1" alike. *)
-Notation I_cmd := 1000000.      Notation I_status := 1000001.   Notation I_pc := 1000002.
-Notation I_ret := 1000003.      Notation I_arready := 1000004.  Notation I_rvalid := 1000005.
-Notation I_rdata := 1000006.    Notation I_rerr := 1000007.     Notation I_awready := 1000008.
-Notation I_wready := 1000009.   Notation I_bvalid := 1000010.   Notation I_berr := 1000011.
-Notation I_awvalid := 1000012.  Notation I_wvalid := 1000013.   Notation I_awidx := 1000014.
-Notation I_wdata := 1000015.    Notation I_bready := 1000016.   Notation I_arvalid := 1000017.
-Notation I_aridx := 1000018.    Notation I_rready := 1000019.   Notation I_bus := 1000020.
-Definition I_req (k: nat) : Z := 1000064 + 3 * Z.of_nat k.     (**r the address of load [k] *)
-Definition I_x (p: positive) : Z := 1000065 + 3 * Zpos p.      (**r register [p] of the unit *)
+Notation I_cmd := 100000.      Notation I_status := 100001.   Notation I_pc := 100002.
+Notation I_ret := 100003.      Notation I_arready := 100004.  Notation I_rvalid := 100005.
+Notation I_rdata := 100006.    Notation I_rerr := 100007.     Notation I_awready := 100008.
+Notation I_wready := 100009.   Notation I_bvalid := 100010.   Notation I_berr := 100011.
+Notation I_awvalid := 100012.  Notation I_wvalid := 100013.   Notation I_awidx := 100014.
+Notation I_wdata := 100015.    Notation I_bready := 100016.   Notation I_arvalid := 100017.
+Notation I_aridx := 100018.    Notation I_rready := 100019.   Notation I_bus := 100020.
+Definition I_req (k: nat) : Z := 100064 + 3 * Z.of_nat k.     (**r the address of load [k] *)
+Definition I_x (p: positive) : Z := 100065 + 3 * Zpos p.      (**r register [p] of the unit *)
 
 (** The outputs. *)
-Definition O_ (j: nat) : Z := 1000032 + Z.of_nat j.
-Definition O_lat (k: nat) : Z := 1000066 + 3 * Z.of_nat k.     (**r the answer to load [k] *)
+Definition O_ (j: nat) : Z := 100032 + Z.of_nat j.
+Definition O_lat (k: nat) : Z := 100066 + 3 * Z.of_nat k.     (**r the answer to load [k] *)
 
 (** ** Expressions *)
 
@@ -139,8 +139,8 @@ Definition wdataE : kexpr := halfE 64 (KEbinop KLsl (cat (cst 64 0) (rd R_wdat))
 Definition wstrbE : kexpr := halfE 8 (KEbinop KLsl (KEbinop KMinus (KEbinop KLsl (cst 16 1) sizeE) (cst 16 1)) offE).
 Definition shiftedE : kexpr :=
   cut 0 64 (KEbinop KLsr (KEmux (rdb R_second) (cat (inp I_rdata) (rd R_low)) (cat (cst 64 0) (inp I_rdata))) shE).
-Definition loadedE : kexpr :=
-  KEmux (isE 4 sizeE 8) shiftedE (andE shiftedE (KEbinop KMinus (KEbinop KLsl (cst 64 1) (cat sizeE (cst 3 0))) (cst 64 1))).
+(** For 8 bytes, 1 << 64 is 0, and the mask is all ones. *)
+Definition loadedE : kexpr := andE shiftedE (KEbinop KMinus (KEbinop KLsl (cst 64 1) (cat sizeE (cst 3 0))) (cst 64 1)).
 
 (** ** The request to serve *)
 
@@ -172,7 +172,8 @@ Definition clear : kaction :=
 (** The answer of the bus is that of the load. *)
 Definition answered : kaction :=
   if single then KAseq (wr1 R_answer loadedE) (loads (fun k => set (R_done k) (orE (rdb (R_done k)) (needE k))) nq)
-  else loads (fun k => KAif (isE 64 (rd R_cur) (Z.of_nat k)) (KAseq (set (R_done k) on) (wr1 (R_lat k) loadedE)) KAskip) nq.
+  else loads (fun k => let c := isE 64 (rd R_cur) (Z.of_nat k) in
+    KAseq (set (R_done k) (orE c (rdb (R_done k)))) (wr1 (R_lat k) (KEmux c loadedE (rd (R_lat k))))) nq.
 (** A valid signal goes down when it is taken. *)
 Definition taken (n: nat) (i: Z) : kaction := set n (andE (rdb n) (notE (inb i))).
 
@@ -264,7 +265,7 @@ Definition fits : bool :=
   Z.ltb (Z.of_nat nq) (2 ^ 16) && Z.leb 0 hold && Z.ltb hold (2 ^ 16)
   && forallb (fun c => existsb (Z.eqb c) [257; 258; 260; 264]) codes
   && forallb (fun s => Z.ltb (Zpos (fst s)) (2 ^ 64) && Z.ltb (Zpos (snd (snd s))) (2 ^ 64)
-                         && Z.ltb (Zpos (snd (fst (snd s)))) (2 ^ 21)) stores.
+                         && Z.ltb (Zpos (snd (fst (snd s)))) (2 ^ 16)) stores.
 
 Definition wrap_ok : bool :=
   kd_wf wrap && match once (kd_rule wrap) with Some _ => true | None => false end && fits.
