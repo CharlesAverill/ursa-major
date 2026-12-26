@@ -177,7 +177,9 @@ reviews of that day:
   they do, but mostly in parts that we don't have or trust ([seam-bugs.md](seam-bugs.md))
 - [ ] From that count: what a board needs of coherence and address translation as a hypothesis of the theorem, and
   not as a rule of the model
-- [ ] `-fhw-fast` units that run while the CPU polls, and not under a held read
+- [x] `-fhw-fast` units that run while the CPU polls, and not under a held read (`ursa-hwgen -poll`,
+  `ursa_board_polling`, finite runs; [polling.md](polling.md))
+- [ ] The same for infinite runs, for every strategy, and with the poller as a netlist
 - [ ] The theorem on the board for programs that are built in parts (now only
   `ursa_open` and `ursa_linked`)
 

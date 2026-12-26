@@ -7,7 +7,8 @@
 #
 # usage: verilog.sh [fuzz.py arguments, e.g. --only crypto/aes]
 #   needs verilator in PATH; skipped without it.
-#   env: CCOMP, STDLIB, URSA_HWGEN (default: _build/default/dist)
+#   env: CCOMP, STDLIB, URSA_HWGEN (default: _build/default/dist);
+#        URSA_POLL=1: the units run while the CPU polls (ursa-hwgen -poll)
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)

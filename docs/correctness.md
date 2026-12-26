@@ -28,6 +28,7 @@ CPUs. `ursa_board_ct` adds timing.
 | **`ursa_hardware`** | CompCert C, and the assembly next to the netlists as they are printed, with their bus port and clock | whole programs, finite runs |
 | **`ursa_hardware_endless`** | the same | whole programs, infinite runs with fair clocks |
 | **`ursa_board`** | CompCert C, and the assembly next to the netlists in their wrappers, with the CPU's memory laid out flat behind a bus that takes any time (`-fhw-fast`, no floating point) | whole programs, finite runs |
+| `ursa_board_polling` | the same as `ursa_board`, on a board that answers each read of the status at once, where the units run between the reads ([polling.md](polling.md)) | whole programs, finite runs |
 | `ursa_any_strategy` | the same as `ursa_board`, for every strategy, on the board with bits in the CPU's registers (§3b) | whole programs, finite runs |
 | `ursa_any_strategy_endless`, `ursa_any_strategy_fair` | the same as `ursa_board_endless`, for every strategy; and which strategies have fair runs (§3b) | whole programs, infinite runs with fair clocks and buses |
 | **`ursa_board_endless`** | the same as `ursa_board`: what a fair infinite run does is a behavior of the source | whole programs, infinite runs with fair clocks and buses |
@@ -1646,6 +1647,8 @@ about programs that are compiled at once: one file, or several with `-fwhole-pro
   unit go on under the same read.
   What a CPU does with a read that takes this long (at 60 MHz, up to 70
   microseconds, in which it takes no interrupt) is for a board to show.
+  `ursa-hwgen -poll` is the option without such reads: `ursa_board_polling`, with
+  a loop in the MMIO function that is trusted ([polling.md](polling.md)).
 * **One thread.** A unit is shared by all the calls of its function, and a
   call is a sequence of bus accesses. The theorems are about sequential
   programs, as CompCert's are: calls of a hardware function from two
@@ -1783,6 +1786,7 @@ In `ursa/theories-oc/`, checked by `dune build`:
 | `UrsaFlat.v` | the hardware's memory as a flat array of bytes: `flat_adapter_ok`, `image_store` | ✅ no admits |
 | `UrsaTheorem.v` | one theorem of each kind for every setting: **`ursa_open`**, `ursa_linked`, `ursa_backward`, `ursa_program`, **`ursa_circuits`**; `flat_memory_answers` | ✅ no admits, axioms checked by the build |
 | `UrsaReqs.v`, `UrsaBoardFacts.v`, `UrsaBoard.v` | the CPU next to the wrappers around the netlists, and one flat memory: **`ursa_board`** | ✅ no admits, axioms checked by the build |
+| `UrsaBoardPoll.v`, `UrsaPollNet.v` | units that run between the CPU's reads of the status: **`ursa_board_polling`**, `polling_step` | ✅ no admits, axioms checked by the build |
 | `UrsaDecode.v`, `UrsaWords.v` | the CPU and the netlists, without recorded values: **`ursa_words`** | ✅ no admits, axioms checked by the build |
 | `UrsaOpen.v` | open programs next to the circuits, every behavior: **`ursa_open_backward`** | ✅ no admits, axioms checked by the build |
 | `UrsaCpuFront.v`, `UrsaCpu.v`, `UrsaCpuWhole.v` | what the proof needs of a CPU; x86-64 and AArch64 are instances (`UrsaCpuName.v`): **`ursa_open_cpu`**, **`ursa_circuits_cpu`** | ✅ no admits, axioms checked by the build |

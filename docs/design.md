@@ -525,7 +525,8 @@ adpcm-enc 257 → 245; iir 208 → 193. matrix1 gets about 4% slower
   adapter. (Vericert keeps the stack frame in a RAM of the circuit.)
 * Integer division is an upcall (except by a constant power of two), and by default so is floating point.
 * The CPU only polls while a unit runs. Default units run on their own clock,
-  and those of `-fhw-fast` only while the CPU waits for their status.
+  and those of `-fhw-fast` only while the CPU waits for their status: under one long read, or with
+  `ursa-hwgen -poll` between short ones ([polling.md](polling.md)).
 * What the theorems leave to trust is in correctness.md §6.
 
 ## 6b. CPUs

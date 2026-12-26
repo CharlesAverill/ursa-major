@@ -14,7 +14,11 @@
    This file only connects them.  Trusted (correctness.md section 6):
    [circuit], which puts ports in place of the instances of ext_N, and the
    list of the connections in [top].  Tested by tests/board.sh and
-   tests/verilog.sh.
+   tests/verilog.sh, and the poller by tests/poller.sh.
+
+   With [~poll] (ursa-hwgen -poll) there is a poller between the CPU's bus and
+   the wrapper: a read of the status is answered soon, and the unit runs between
+   the reads (UrsaBoardPoll.v, UrsaPollNet.v; docs/polling.md).
 
    A unit with floating point has another wrapper, boardfp.ml. *)
 
@@ -73,8 +77,45 @@ let core ~name ~pcw ~rd ~srcs text : string * int list =
 let base = 100_000
 let i_req k = base + 64 + 3 * k and i_x r = base + 65 + 3 * r and o_ j = base + 32 + j and o_lat k = base + 66 + 3 * k
 
+(* The longest that a read of the status waits with a poller, in cycles; less
+   than 256.  A unit that stops or stores sooner needs one read, not two. *)
+let grace = 32
+
+(* The poller: UrsaPollNet.cpu_reads ([reads]), to_wrapper ([c_arvalid],
+   [c_rready]), UrsaBoardPoll.p_next ([on]; [p_full] and [p_val] are the
+   wrapper's w_rvalid and w_rdata), and the register of the CPU's response
+   ([av], [abusy]).  w_arready: the wrapper has no read and no answer.
+   A read of the status that finds [on] off turns it on, and is taken from
+   the bus later: when there is an answer ([ready]), or after [grace] cycles
+   ([left]) with BUSY. *)
+let poller () = Printf.sprintf {|
+	reg on, av, abusy;
+	reg[7:0] left;
+	wire is_status = s_araddr[18:3] == 16'd1;
+	wire busy = w_rdata == 64'd1;
+	wire ready = on && w_rvalid[0] && !busy;
+	wire go = !on || ready || left == 8'd0;
+	wire reads = s_arvalid && !av && (!is_status || go) && (on || !w_rvalid[0] && (!is_status || w_arready[0]));
+	wire polled = reads && is_status;
+	wire taken = polled && on;
+	wire c_arvalid = on || s_arvalid && !av && !is_status;
+	wire c_rready = on ? busy || polled : s_rready;
+	wire[15:0] c_aridx = on ? 16'd1 : s_araddr[18:3];
+	always @(posedge CLK)
+		if (!RST_N) begin on <= 1'b0; av <= 1'b0; abusy <= 1'b0; left <= 8'd%d; end
+		else begin
+			on <= on ? !(ready && polled) : polled;
+			av <= taken || av && !s_rready;
+			if (taken) abusy <= !ready;
+			if (taken) left <= 8'd%d;
+			else if (on && s_arvalid && !av && left != 8'd0) left <= left - 8'd1;
+		end
+	assign s_arready = is_status ? taken : !on && !av && w_arready[0];
+	assign s_rvalid = av || !on && w_rvalid[0], s_rdata = av && abusy ? 64'd1 : w_rdata;
+|} grace grace
+
 (* [ctl]: the text of the wrapper's circuit *)
-let top ~name ~pcw ~srcs ~(reqs: int list) ~core ~ctl : string =
+let top ~poll ~name ~pcw ~srcs ~(reqs: int list) ~core ~ctl : string =
   let b = Buffer.create 65536 in
   let p fmt = Printf.bprintf b fmt in
   let is_out c = let c = c - base in c >= 32 && c < 64 || c >= 64 && c mod 3 = 0 in
@@ -102,6 +143,7 @@ let top ~name ~pcw ~srcs ~(reqs: int list) ~core ~ctl : string =
   (* the outputs that are used below *)
   let outs = ["ctl"; "dat"; "word"; "wdata"; "strb"; "rready"; "bready"; "arvalid"; "awvalid"; "wvalid"; "wr"; "arready"; "bvalid"; "rvalid"; "fault"; "rdata"] in
   p "\twire[63:0] %s;\n\n" (String.concat ", " (List.map (( ^ ) "w_") outs));
+  if poll then p "%s\n" (poller ());
   p "\t%s_core core(.CLK(CLK), .RST_N(RST_N), .bus_ctl(w_ctl), .bus_dat(w_dat), .bus_rd(bus_rd),\n\t\t.o_cmd(cmd), .o_status(status), .o_pc(pc), .o_ret(ret)" name;
   List.iter (fun r -> p ", .o_x%d(x%d)" r r) srcs;
   List.iteri (fun k _ -> p ",\n\t\t.q%d_arg(q%d), .q%d_out(lat%d)" k k k k) reqs;
@@ -111,7 +153,8 @@ let top ~name ~pcw ~srcs ~(reqs: int list) ~core ~ctl : string =
        bit "m_arready"; bit "m_rvalid"; "m_rdata"; bit "m_rresp[1]";
        bit "m_awready"; bit "m_wready"; bit "m_bvalid"; bit "m_bresp[1]";
        bit "s_awvalid"; bit "s_wvalid"; "{48'b0, s_awaddr[18:3]}"; "s_wdata"; bit "s_bready";
-       bit "s_arvalid"; "{48'b0, s_araddr[18:3]}"; bit "s_rready"; "bus_rd"]
+       bit (if poll then "c_arvalid" else "s_arvalid"); (if poll then "{48'b0, c_aridx}" else "{48'b0, s_araddr[18:3]}");
+       bit (if poll then "c_rready" else "s_rready"); "bus_rd"]
     @ List.mapi (fun k _ -> (i_req k, Printf.sprintf "q%d[127:64]" k)) reqs
     @ List.map (fun r -> (i_x r, Printf.sprintf "x%d" r)) srcs
     @ List.mapi (fun j s -> (o_ j, "w_" ^ s)) outs
@@ -121,7 +164,7 @@ let top ~name ~pcw ~srcs ~(reqs: int list) ~core ~ctl : string =
       | Some s -> p ",\n\t\t.%s_%d(%s)" (if is_out c then "o" else "i") c s
       | None -> fail "%s: the wrapper has no port %d" name c) (List.rev !ports);
   p ");\n\n\tassign s_awready = w_wr[0], s_wready = w_wr[0], s_bvalid = w_bvalid[0], s_bresp = 2'b00;\n";
-  p "\tassign s_arready = w_arready[0], s_rvalid = w_rvalid[0], s_rdata = w_rdata, s_rresp = {w_fault[0], 1'b0};   // SLVERR\n";
+  p "\tassign %ss_rresp = {w_fault[0], 1'b0};   // SLVERR\n" (if poll then "" else "s_arready = w_arready[0], s_rvalid = w_rvalid[0], s_rdata = w_rdata, ");
   p "\tassign m_araddr = w_word, m_arvalid = w_arvalid[0], m_rready = w_rready[0];\n";
   p "\tassign m_awaddr = w_word, m_awvalid = w_awvalid[0], m_wdata = w_wdata, m_wstrb = w_strb[7:0], m_wvalid = w_wvalid[0], m_bready = w_bready[0];\nendmodule\n";
   Buffer.contents b
