@@ -918,7 +918,9 @@ let () =
             let ctl = text "_ctl" kp in
             if !designs_too then begin
               let write s k codes = Out_channel.with_open_text (Filename.concat !outdir (m ^ s ^ ".design")) (fun oc -> output_string oc (design_text k codes)) in
-              write "_core" (K.bus_design kd) reqs; write "_ctl" kw [];
+              let kb = K.bus_design kd in
+              (* the rule that the unit's netlist is made of (KoikaUnit.krule, KIRopt.orule_kcycle) *)
+              write "_core" { kb with K.kd_rule = K.orule (K.kreg_width kb) kb.K.kd_rule } reqs; write "_ctl" kw [];
               if !poll then write "_poll" K.poller_design []
             end;
             let poll = if !poll then Some (text "_poll" (poller (m ^ "_poll"))) else None in

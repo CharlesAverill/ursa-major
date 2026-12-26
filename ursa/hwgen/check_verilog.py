@@ -27,8 +27,6 @@ def parse(text):
         else: cur.append(t)
     return cur[0]
 
-def has_ext(e): return isinstance(e, list) and (e[0] == "ext" or any(map(has_ext, e[1:])))
-
 class Ref:
     """The rule as wires; [regs]: name -> width."""
     def __init__(self, d):
@@ -36,7 +34,7 @@ class Ref:
         self.pcw, self.rule = int(f["pcwidth"][0]), f["rule"][0]
         self.regs = {"cmd": 2, "status": 2, "pc": self.pcw, "ret": DATA, **{"x" + r: DATA for r in f["regs"]}}
         self.loads = [int(c) for c in f["loads"]]
-        self.lines, self.memo, self.requests, self.path = [], {}, [], "1'b1"
+        self.lines, self.memo, self.requests = [], {}, []
 
     def wire(self, w, text):
         k = (w, text)
@@ -66,11 +64,7 @@ class Ref:
         if op == "not":
             x, w = self.ex(a[0]); return self.wire(w, "~" + x)
         if op == "mux":
-            (c, _), here = self.ex(a[0]), self.path
-            yes, no = self.gates(a[0], c)
-            self.path = yes; x, w = self.ex(a[1])
-            self.path = no; y, v = self.ex(a[2])
-            self.path = here; assert w == v
+            (c, _), (x, w), (y, v) = map(self.ex, a); assert w == v
             return self.wire(w, "(|%s) ? %s : %s" % (c, x, y))
         if op == "ext":
             (x, _), (y, _) = self.ex(a[1]), self.ex(a[2]); return self.request(int(a[0]), x, y)
@@ -89,13 +83,9 @@ class Ref:
         raise SystemExit("unknown operator " + op)
 
     def request(self, f, x, y):
-        k = (f, x, y, self.path)
+        k = (f, x, y)
         if k not in self.requests: self.requests.append(k)
         return "answer%d" % self.requests.index(k), DATA
-
-    def gates(self, e, c):
-        """A load that is not reached has address 0, but for conditions that need an answer (KIRopt.gand)."""
-        return [self.path if has_ext(e) else self.wire(1, "%s & %s(|%s)" % (self.path, n, c))[0] for n in ("", "~")]
 
     def act(self, a, st):
         """[st]: register -> wire of its next value; the reads see the registers."""
@@ -105,11 +95,7 @@ class Ref:
             v, _ = self.wire(n, x if n == w else "%s[%d:0]" % (x, n - 1) if n < w else "{%d'd0, %s}" % (n - w, x))
             return {**st, r: v}
         if a[0] == "seq": return self.act(a[2], self.act(a[1], st))
-        c, _ = self.ex(a[1]); here = self.path
-        yes, no = self.gates(a[1], c)
-        self.path = yes; s1 = self.act(a[2], st)
-        self.path = no; s2 = self.act(a[3], st)
-        self.path = here
+        c, _ = self.ex(a[1]); s1, s2 = self.act(a[2], st), self.act(a[3], st)
         return {r: s1[r] if s1[r] == s2[r] else self.wire(self.regs[r], "(|%s) ? %s : %s" % (c, s1[r], s2[r]))[0] for r in st}
 
 OPS2 = {"and": "&", "or": "|", "xor": "^", "plus": "+", "minus": "-", "mul": "*"}
@@ -162,7 +148,7 @@ def check(design, top, timeout):
             elif n == "bus_rd": a.append(("output bus_rd", "p_bus_rd == q_%s" % list(ref.regs)[-1]))
         body, assumes = [], []
         nq = len(ref.loads)
-        for j, (f, x, y, path) in enumerate(ref.requests):
+        for j, (f, x, y) in enumerate(ref.requests):
             if f in (CTL, DAT): body.append("  wire [63:0] answer%d = %s;" % (j, "p_bus_ctl" if f == CTL else "p_bus_dat"))
             elif f >= BASE:
                 if out_code(f):
@@ -178,22 +164,65 @@ def check(design, top, timeout):
                     if ref.loads[k] == f: t2 = "(p_q%d_arg == {%s, %s}) ? p_q%d_out : (%s)" % (k, x, y, k, t2)
                 body.append("  wire [63:0] answer%d = %s;" % (j, t2))
         for k in range(nq):
-            same = ["p_q%d_arg == (%s ? {%s, %s} : 128'd0)" % (k, c, x, y) for f, x, y, c in ref.requests if f == ref.loads[k]]
+            same = ["p_q%d_arg == {%s, %s}" % (k, x, y) for f, x, y in ref.requests if f == ref.loads[k]]
             a.append(("load q%d is one of the design" % k, " || ".join("(%s)" % s for s in same) or "1'b0"))
             assumes += ["p_q%d_arg != p_q%d_arg || p_q%d_out == p_q%d_out" % (k, l, k, l) for l in range(k) if ref.loads[k] == ref.loads[l]]
         v.append(");\n" + "\n".join(wires + ["  %s gate(%s);" % (mod, ",\n    ".join(conn))]))
         # the answers use wires of the rule and the other way round: Verilog takes any order
         v += body + ref.lines
-        v += ["  always @* assume (%s);" % c for c in assumes]
-        v += ["  always @* assert (%s); // %s" % (c, n) for n, c in a] + ["endmodule\n"]
-        open(t + "/chk.v", "w").write("\n".join(v))
-        if os.environ.get("KEEP"): open(os.environ["KEEP"], "w").write("\n".join(v))
-        p = yosys("read_rtlil %s/g.il; read_verilog -formal -sv %s/chk.v; hierarchy -check -top chk; proc; flatten; chformal -lower; opt -full; opt_merge -share_all; "
-                  "opt_clean; sat -verify -prove-asserts -set-assumes -timeout %d -show-inputs chk" % (t, t, timeout))
-        if p.returncode == 0: return None
-        out = p.stdout + p.stderr
-        if re.search(r"time ?out|interrupted", out, re.I): return "not decided in %d s" % timeout
-        return ("DIFFERENT\n" if "proof did fail" in out else "yosys could not check it\n") + out[-3000:]
+        v += ["  wire ok%d = %s; // %s" % (i, c, n) for i, (n, c) in enumerate(a)]
+        v += ["  assign wrong = {%s} & {%d{%s}};" % (", ".join("!ok%d" % i for i in range(len(a))), len(a), " && ".join("(%s)" % c for c in assumes) or "1'b1"), "endmodule\n"]
+        v[0] += ", output [%d:0] wrong" % (len(a) - 1)
+        text = "\n".join(v)
+        open(t + "/chk.v", "w").write(text)
+        if os.environ.get("KEEP"): open(os.environ["KEEP"], "w").write(text)
+        # one output for each condition, which has to be 0 for all inputs
+        p = yosys("read_rtlil %s/g.il; read_verilog -sv %s/chk.v; hierarchy -check -top chk; proc; flatten; opt -full; opt_merge -share_all; "
+                  "opt_clean; write_json %s/flat.json" % (t, t, t))
+        if p.returncode: return "yosys could not read it\n" + (p.stdout + p.stderr)[-2000:]
+        products = free_products(t, len(a))
+        r = decide(t, "read_json %s/free.json; read_verilog -sv %s/top.v; hierarchy -check -top top; proc; flatten; opt -full; opt_clean" % (t, t), timeout)
+        if r is None or not products: return r
+        # with products as unknowns they differ: that can be because of the products
+        r = decide(t, "read_json %s/flat.json" % t, timeout)
+        return r if r is None or r == "DIFFERENT" else r + ", and different if products of different operands are"
+
+def free_products(t, n):
+    """Takes the multipliers out of flat.json: free.json, where each product is an input, and top.v,
+    which says that products of the same operands are the same.  A product of w bits depends on the
+    low w bits of its operands only.  Returns how many there were."""
+    j = json.load(open(t + "/flat.json")); m = j["modules"]["chk"]; ports, ms = m["ports"], []
+    for name in [c for c, x in m["cells"].items() if x["type"] == "$mul"]:
+        x = m["cells"].pop(name); k = len(ms); num = lambda q: int(x["parameters"][q], 2); w = num("Y_WIDTH")
+        for q in "AB":
+            b = x["connections"][q]; fill = b[-1] if num("A_SIGNED") and num("B_SIGNED") else "0"
+            ports["m%d_%s" % (k, q)] = {"direction": "output", "bits": (b + [fill] * w)[:w]}
+        ports["m%d_Y" % k] = {"direction": "input", "bits": x["connections"]["Y"]}
+        ms.append(w)
+    json.dump(j, open(t + "/free.json", "w"))
+    v = ["module top(" + ", ".join("input [%d:0] \\%s " % (len(x["bits"]) - 1, q) for q, x in ports.items() if x["direction"] == "input") + ", output [%d:0] bad);" % (n - 1)]
+    v += ["  wire [%d:0] \\%s ;" % (len(x["bits"]) - 1, q) for q, x in ports.items() if x["direction"] == "output"]
+    v.append("  chk chk(" + ", ".join(".\\%s (\\%s )" % (q, q) for q in ports) + ");")
+    same = ["1'b1"]
+    for a in range(len(ms)):
+        for b in range(a):
+            w = min(ms[a], ms[b]) - 1; lo = lambda k, q: "m%d_%s[%d:0]" % (k, q, w)
+            eq = lambda q, r: "(%s == %s)" % (lo(a, q), lo(b, r))
+            same.append("(!(%s && %s || %s && %s) || %s)" % (eq("A", "A"), eq("B", "B"), eq("A", "B"), eq("B", "A"), eq("Y", "Y")))
+    v += ["  assign bad = wrong & {%d{%s}};" % (n, " && ".join(same)), "endmodule"]
+    open(t + "/top.v", "w").write("\n".join(v))
+    return len(ms)
+
+def decide(t, read, timeout):
+    p = yosys(read + "; techmap; opt -fast; aigmap; opt_clean; write_aiger %s/m.aig" % t)
+    if p.returncode: return "yosys could not read it\n" + (p.stdout + p.stderr)[-2000:]
+    try:
+        q = subprocess.run(["yosys-abc", "-c", "&read %s/m.aig; &fraig -x; &put; orpos; iprove; dsat" % t], capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return "not decided in %d s" % timeout
+    out = q.stdout + q.stderr
+    if "UNSATISFIABLE" in out: return None
+    return "DIFFERENT" if "SATISFIABLE" in out else "not decided\n" + out[-1500:]
 
 def main():
     a = argparse.ArgumentParser(); a.add_argument("dir"); a.add_argument("-t", type=int, default=600); a = a.parse_args()
