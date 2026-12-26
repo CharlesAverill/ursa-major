@@ -7,6 +7,8 @@ Everything else is compiled to x86-64, AArch64 or RV64 by [CompCert](https://git
 What the circuit can't do, like a call to `printf`, it asks the CPU to do.
 So nearly any C function can be marked as it is, recursive ones and ones that call `malloc` included: [evaluation.md](docs/evaluation.md) counts 1573.
 
+[overview.md](docs/overview.md) says what is guaranteed and what is trusted, without the proof.
+
 The proof goes down to the circuits' netlists.
 [UrsaProcessor.v](ursa/theories-oc/UrsaProcessor.v) contains the main theorem, `ursa_processor`: on a CPU next to its circuits, the circuits that connect them to memory, and that memory, the compiled program does what a well-defined source does, unless it runs out of addresses.
 It covers runs that end and runs that don't. If the bus always answers, the program only runs forever if the source does.
