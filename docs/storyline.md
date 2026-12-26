@@ -1,6 +1,6 @@
 # Storyline
 
-Ursa Major is a CompCert fork. C functions marked `__attribute((hardware))` are compiled to Kôika circuits, and the rest to assembly, with machine-checked proofs. It was built from 2026-12-18 by the author directing Claude Code. As of 2026-12-25 the default compiler and `-fhw-fast` have end-to-end theorems on x86-64, AArch64 and RISC-V with no admits, and sixteen simulated PLDI-style reviews (by subagents, one by another model) have each returned weak reject. The thesis since 12-25 is the proved integration: one theorem covers the CPU program, the circuits and the glue between them. By the project's own measurement, none of 1,236 unchanged functions is faster than the CPU.
+Ursa Major is a CompCert fork. C functions marked `__attribute((hardware))` are compiled to Kôika circuits, and the rest to assembly, with machine-checked proofs. It was built from 2026-12-18 by the author directing Claude Code. As of 2026-12-26 the default compiler and `-fhw-fast` have end-to-end theorems on x86-64, AArch64 and RISC-V with no admits. Eighteen simulated reviews (by subagents, one by another model), seventeen in the style of PLDI and one of ICCAD and TCAD, have each returned weak reject; for TCAD the last one said major revision. The thesis since 12-25 is the proved integration: one theorem covers the CPU program, the circuits and the glue between them. By the project's own measurement, none of 1,236 unchanged functions is faster than the CPU.
 
 Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the author's transcript, in local time (UTC-6). See the last line for how to find it.
 
@@ -123,6 +123,12 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 - `ursa_processor`: any processor that implements CompCert's assembly, with words in its registers and its own view of the memory; what it and the memory must do is now a hypothesis in Rocq, and a processor that meets it is constructed ([c2321a5c](https://github.com/CharlesAverill/ursa-major/commit/c2321a5cb9c1022a6b6d92edf77a97ba6e2da864)). Writing the memory's rule down showed that the runtime had no barrier before a read, and it has one now.
 - The author asked why there were several "main theorems" (chat, 12-26). Each was about a model closer to the board than the one before. Decided: `ursa_processor` is the final statement, stronger ones are future work, and the effort goes to evaluation and explanation.
 
+## 2026-12-26: reviewers from chip design, review 18
+- The author asked for reviews in the style of TCAD and ICCAD, by reviewers who may not know formal methods (chat, 12-26). [overview.md](overview.md) explains the guarantee and what it assumes without the proof ([847adaa8](https://github.com/CharlesAverill/ursa-major/commit/847adaa88a77c062e4a8e98abdd8cbb5e3b5eaea)).
+- Review 18, weak reject for ICCAD and major revision for TCAD, 4/5: no realistic accelerator that is worth building, compared with a vendor's tool; weak evidence that interfaces go wrong; no comparison with equivalence checking; speeds are estimates. The last two are answered in the docs ([48b85fff](https://github.com/CharlesAverill/ursa-major/commit/48b85fff527d69608186f9f30b1b05306ed1cda0)). The comparison with a vendor's tool is put off (chat, 12-26).
+- The printed Verilog is now checked for each design: `check_verilog.py` rebuilds the circuit that the theorems are about without Kôika, and yosys and ABC compare the two ([2f85185d](https://github.com/CharlesAverill/ursa-major/commit/2f85185d8a12ff59ed82f2dbbdd5fd658b1d114a), [430fb34e](https://github.com/CharlesAverill/ursa-major/commit/430fb34ec655ae310800de768d53ce9e2431412c)); it runs in `dune test` ([60b53bae](https://github.com/CharlesAverill/ursa-major/commit/60b53bae5b389f38d3fdf5f4296ff39a91ceb360)). 454 modules the same, none different, 6 undecided.
+- Speed: with two more proved options, a SHA-3 chain over records in memory went from at best 1.2 to 2.0-2.9 times one Cortex-A53 core, by estimate ([63788e58](https://github.com/CharlesAverill/ursa-major/commit/63788e580754a462670bb244b0a8210f3a1c69ef)). The hash chains of SLH-DSA reach 2.0 to 2.4 times one core, but they are independent, so four cores beat the unit ([9d6f1e00](https://github.com/CharlesAverill/ursa-major/commit/9d6f1e0052e2b7de91b7073a63b61617a6aa9a00)).
+
 ## Milestones
 
 | Date | Milestone | Commit |
@@ -174,10 +180,12 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 | 12-26 | Wrapper's and poller's netlists in the theorem | [127fa769](https://github.com/CharlesAverill/ursa-major/commit/127fa76966e43f3167d85336ce44a4f7fc3b7407), [22f5307a](https://github.com/CharlesAverill/ursa-major/commit/22f5307af6c833ab377365b036c4e4d0e832857c) |
 | 12-26 | One main theorem: `ursa_main` | [0f52a5db](https://github.com/CharlesAverill/ursa-major/commit/0f52a5db4be89487c7abde1e897c0800a9269d7a) |
 | 12-26 | Any processor: `ursa_processor` | [c2321a5c](https://github.com/CharlesAverill/ursa-major/commit/c2321a5cb9c1022a6b6d92edf77a97ba6e2da864) |
+| 12-26 | Printed Verilog checked against the theorems' design | [60b53bae](https://github.com/CharlesAverill/ursa-major/commit/60b53bae5b389f38d3fdf5f4296ff39a91ceb360) |
 
 ## Open now
 - `goes_through` and the memory-address condition, still open.
 - Speed: no unchanged function wins and there is no overlap of CPU and circuit; no real board run yet.
-- An eighteenth review.
+- A nineteenth review, after the fault experiment on the wrapper.
+- A comparison with a vendor's HLS tool on a Xilinx part.
 
 To find a chat message, search the transcript of session a0e7c0d0-d55d-463e-a35a-718093e155f0 for its UTC `timestamp` (local time plus 6 hours).
