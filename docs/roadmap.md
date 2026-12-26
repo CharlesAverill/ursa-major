@@ -160,7 +160,8 @@ The paper is about the proof of the integration ([venues.md](venues.md)). From t
 reviews of that day:
 
 - [x] The barriers that a board with an ARM CPU needs around the start and the end of a unit
-- [ ] The wrapper from its proved state machine, through Kôika, and not a transcription in OCaml
+- [x] The wrapper through Kôika, proved to be its state machine, and not a transcription in OCaml
+  (`UrsaWrapperNet.v`; not with floating point)
 - [x] `ursa_any_strategy` for infinite runs (`ursa_any_strategy_endless`), if they are fair as in
   `ursa_board_endless`
 - [ ] The same for the DMA engine and its driver: that the loop ends if the engine keeps running

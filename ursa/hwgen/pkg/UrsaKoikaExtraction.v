@@ -4,7 +4,7 @@
    expect -- except that Z, N and positive keep their Rocq definitions
    (KIR's 64-bit constants do not fit OCaml's int). *)
 From Stdlib Require Import Extraction ExtrOcamlBasic ExtrOcamlString ExtrOcamlNatInt.
-From compcert.ursa Require KIRwf KoikaPackage UrsaBusPort UrsaBusNet UrsaReqs UrsaCT UrsaCTNet UrsaCTStart UrsaErase UrsaOneReq UrsaPublic.
+From compcert.ursa Require KIRwf KoikaPackage UrsaBusPort UrsaBusNet UrsaReqs UrsaCT UrsaCTNet UrsaCTStart UrsaErase UrsaOneReq UrsaPublic UrsaWrapper UrsaWrapperCircuit.
 From Koika Require Vect.
 
 Extract Constant Vect.index => int.
@@ -17,6 +17,7 @@ Global Set Extraction KeepSingleton.
 
 Extraction "ursa_koika.ml" KoikaPackage.kpackage KoikaPackage.ksim KoikaPackage.kverilog KIRwf.kd_wf
   UrsaBusPort.bus_design UrsaBusPort.rdreg UrsaBusNet.bus_ok
+  UrsaWrapperCircuit.wrapper_package UrsaWrapper.wrap_ok
   UrsaReqs.reqs_ok UrsaReqs.port_ok UrsaOneReq.single_ok UrsaPublic.public_regs
   UrsaCT.ct_errors UrsaCT.ct_check UrsaCT.start_points UrsaCT.aeval UrsaCT.aexec UrsaCT.called UrsaCT.statuses UrsaCT.public_after UrsaCT.public_stop UrsaCT.said UrsaCT.preserved
   UrsaCTNet.no_cpu UrsaCTStart.start_ok UrsaErase.erase_ok UrsaReqs.no_fpu.

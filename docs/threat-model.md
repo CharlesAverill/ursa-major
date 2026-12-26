@@ -56,7 +56,7 @@ are finished first. Then the CPU gets BUSY, and the stub reads again.
   outstanding. So a unit can add up to 4096 of its clock cycles, and the
   time of a few memory accesses, to the interrupt latency (41 µs at
   100 MHz). If that is too much, `hold` in `ursa/hwgen/board.ml` has to be
-  smaller. The theorems hold for any value.
+  smaller. The theorems hold for any value below 2^16.
 - **An interrupt between two reads** stops the unit, which only runs under a
   read. The total time then depends on the interrupts, and not on secrets.
 - **Observers.** Others see that the core is stalled, for how long, and the
