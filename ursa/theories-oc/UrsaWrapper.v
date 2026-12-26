@@ -139,8 +139,8 @@ Definition wdataE : kexpr := halfE 64 (KEbinop KLsl (cat (cst 64 0) (rd R_wdat))
 Definition wstrbE : kexpr := halfE 8 (KEbinop KLsl (KEbinop KMinus (KEbinop KLsl (cst 16 1) sizeE) (cst 16 1)) offE).
 Definition shiftedE : kexpr :=
   cut 0 64 (KEbinop KLsr (KEmux (rdb R_second) (cat (inp I_rdata) (rd R_low)) (cat (cst 64 0) (inp I_rdata))) shE).
-(** For 8 bytes, 1 << 64 is 0, and the mask is all ones. *)
-Definition loadedE : kexpr := andE shiftedE (KEbinop KMinus (KEbinop KLsl (cst 64 1) (cat sizeE (cst 3 0))) (cst 64 1)).
+Definition loadedE : kexpr :=
+  KEmux (isE 4 sizeE 8) shiftedE (andE shiftedE (KEbinop KMinus (KEbinop KLsl (cst 64 1) (cat sizeE (cst 3 0))) (cst 64 1))).
 
 (** ** The request to serve *)
 

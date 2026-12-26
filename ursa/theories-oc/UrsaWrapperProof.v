@@ -608,10 +608,9 @@ Proof.
     2: { cbn [eval_kexpr]. change (eval_kexpr W st shE) with (ev shE). rewrite e_sh.
       match goal with |- eval_binop _ ?e _ = _ => change e with (ev (KEmux (rdb R_second) (cat (inp I_rdata) (rd R_low)) (cat (cst 64 0) (inp I_rdata)))) end. rewrite B. reflexivity. }
     change (Z.of_nat 0) with 0. rewrite Z.shiftr_0_r. f_equal. rewrite !mask_pow. apply KIRtoKoika.pow_le_mod. lia. }
-  assert (Z8: z = Z.land (mask 64 (Z.shiftr (w_both (rdata U s) (r_low r) (r_second r)) (8 * w_off (r_addr r)))) (mask 64 (mask 64 (Z.shiftl 1 (8 * r_size r)) - 1))).
-  { subst z. unfold w_loaded. cbv zeta. destruct (Z.eqb_spec (r_size r) 8) as [->|]; [|reflexivity].
-    change (mask 64 (mask 64 (Z.shiftl 1 (8 * 8)) - 1)) with (Z.ones 64). rewrite Z.land_ones by lia. symmetry. apply Z.mod_small. apply mask_u64. }
-  rewrite Z8. split; [|rewrite <- mask_land; apply mask_u64]. unfold loadedE.
+  assert (E8: evb (isE 4 sizeE 8) (Z.eqb (r_size r) 8)) by (apply evb_is; [exact e_size | cbn; lia]).
+  unfold loadedE. rewrite (ev_mux _ _ _ _ _ _ E8), S. subst z. unfold w_loaded. cbv zeta. destruct (Z.eqb (r_size r) 8); [split; [reflexivity | apply mask_u64]|].
+  split; [|rewrite <- mask_land; apply mask_u64].
   unfold andE. cbn [eval_kexpr]. change (eval_kexpr W st shiftedE) with (ev shiftedE). rewrite S.
   change (eval_kexpr W st (cat sizeE (cst 3 0))) with (ev (cat sizeE (cst 3 0))). destruct (mr_size _ _ MR) as [_ R].
   rewrite (ev_cat _ _ _ _ 4 3 _ 0 e_size z3) by (cbn -[w_off Z.pow Z.shiftr]; lia). cbn [eval_binop cst eval_kexpr].

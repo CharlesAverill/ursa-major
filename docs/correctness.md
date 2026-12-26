@@ -1696,7 +1696,7 @@ be dropped. `board.ml` answers 0 there, and synthesis removes the register.
 
 The package is `UrsaWrapperCircuit.wrapper_package`. It leaves out KIRopt, which
 gates every request: that would put a multiplexer before each input, and the
-time that `ursa-hwgen` takes grows with their number. Even so it needs 5 seconds
+time that `ursa-hwgen` takes grows with their number. Even so it needs 7 seconds
 instead of half a second for a unit with 88 loads.
 
 **The theorems** (`UrsaWrapperNet.v`; they use no axioms). `wrapper_step`: if the
