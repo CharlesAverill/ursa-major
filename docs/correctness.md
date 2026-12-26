@@ -911,7 +911,8 @@ the target:
   of the work. `ursa_any_strategy` (`UrsaAnyStrategy.v`) is for every one:
   a run has the source's events for as long as it goes, and if it ends, so
   does the source. A wrong strategy can only make the assembly semantics
-  stuck, which no processor is.
+  stuck. A processor isn't: what we assume of it is in [venues.md](venues.md),
+  "What a real CPU has to do".
 
   It is not true of `board` as `UrsaBoard.v` states it. If a strategy calls a
   number an address, then a product of that number is undefined and the

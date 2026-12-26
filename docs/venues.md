@@ -226,6 +226,23 @@ What each of the main theorems asks for, beyond a source that doesn't go wrong:
 the compiler's built-in functions (`defined_respects`). For other library functions, inline assembly and volatile
 accesses the integrator has to believe it.
 "The hardware" in all of them is a model: CompCert's assembly, Kôika's netlists, and the wrapper as a state machine.
+That the wrapper's netlist is this state machine is a separate theorem (`wrapper_run`). The two aren't joined: `wrapper_run`
+is about the loads in the order of the Verilog, and `ursa_board` about those of the design
+([correctness.md](correctness.md) §6a).
+
+**The memory is synced by definition.** In `bstep` (`UrsaBoard.v`), a step of the CPU puts its memory into the flat one. So
+coherence and address translation are assumptions about the board, written as a rule of the model. What is proved is the
+other direction, and what goes on in between: that a unit's stores through its wrapper leave the flat memory equal to
+what the CPU's memory is after them, and that its loads get the right bytes.
+
+**What a real CPU has to do.** CompCert's assembly has values, and a processor has bits. The theorems say something about
+a processor if this holds of it: *in each step that CompCert's assembly defines, under any reading of the words that
+came from a device, the processor ends with bits that fit the result.* This is what CompCert's users assume already, except
+for "under any reading". `exec_same` proves that if two readings both define a step, there are bits that fit both results (an
+undefined value fits any bits), so two readings never ask for different ones. If a reading defines no step, `ursa_any_strategy` says nothing about what comes after, and the run
+counts as finished. That a run gets to the end is proved for the strategy that the proof constructs
+(`ursa_board`), and for every one with a fair infinite run (`ursa_any_strategy_endless`). So for a processor both are needed: the
+constructed strategy says that there is a next step, and the others that its choice doesn't matter.
 
 | what holds | theorem |
 |---|---|
