@@ -410,14 +410,14 @@ Qed.
 
 (** *** The CPU gets the answer *)
 
-Theorem take_poll a n s rs m m' s' W P pm o u kd w i kk b j:
+Theorem take_poll_label a n s rs m m' s' W P pm o u kd w i kk b j:
   facts a n -> crel n (mkc s W P pm o) ->
   asks s rs m kk b u j -> is_unit designs u -> W u = existT _ kd w -> calm i -> polled i = true ->
   p_ready (P u) = true -> cpu_sees a o m m' ->
   Smallstep.after_external L s (asm_ret (mmio_read_sig kk) (decode base kk (prov_at j a) (p_answer (P u))) rs, m') s' ->
   let S' := wcycle kd (inner (P u) i) (with_mem kd w pm) in
   let c' := mkc s' (bupd W u (existT _ kd (parts_of kd S'))) (qupd P u (p_next (c_reading (snd (fst w))) (shown kd w) i (P u))) (s_m _ S') None in
-  exists l n', nstep a l n E0 n' /\ fst n' = s' /\ crel n' c'.
+  exists l n', (forall v, l <> Busy v) /\ nstep a l n E0 n' /\ fst n' = s' /\ crel n' c'.
 Proof.
   intros FA CR ASK IU WU CA PI RY SEES AF S' c'. destruct (ready_on _ RY) as (ON & FU & VN). pose proof (inner_calm (P u) i CA) as CA'.
   destruct CR as [OFF BR | u0 rs0 m0 kk0 b0 j0 IU0 ASK0 J ON0 NF OFF BR | u0 rs0 m0 kk0 b0 j0 kd0 f w0 e2 e DU ASK0 J _ OFF EC WU0 PU PR OT K]; cbn [c_cpu c_dev c_poll c_pm c_own under] in *.
@@ -441,7 +441,7 @@ Proof.
   remember (p_val (P u)) as val eqn:EV. inversion K as [IM BY Q SH EO|ch src nx za zd pm0 IM BY MS ST Q V EO]; subst o.
   - (* the unit has stopped *)
     cbn [UrsaBoard.cpu_sees] in SEES. subst m'. destruct (quiet_stays kd f _ S _ INN Q CA' AR) as (Q' & M' & PG). fold S' in Q', M'.
-    eexists (read_label u j val), (s', pupd p u (pcyc (w_idle (wire j)) 0 (fun _ _ _ => 0) (p u))). split; [|split; [reflexivity|]].
+    eexists (read_label u j val), (s', pupd p u (pcyc (w_idle (wire j)) 0 (fun _ _ _ => 0) (p u))). split; [intros v0; unfold read_label; rewrite VN, andb_false_r; discriminate|]. split; [|split; [reflexivity|]].
     + eapply n_read; eauto.
       * destruct Q as [R PO WA RE X PS JW]. exact (not_at_store base designs asm lib p1 RW a (s, p) rs m u j kd f e2 e S FA AT AC DU PU PR PS PO JW).
       * rewrite PU, WJ. unfold plat, pcyc. cbn [projT1 projT2]. exact (SH e2 0 (fun _ _ _ => 0) PR).
@@ -454,7 +454,7 @@ Proof.
     destruct (quiet_stays kd f _ S _ INN Q CA' AR) as (Q' & M' & PG). fold S' in Q', M'. pose proof ST as (RDY & KPO & RT & SR & _).
     assert (X1: ix 1) by (unfold ix; lia).
     assert (OX: forall k, 0 <= k < 16 -> idx_on kd k) by (intros k K0 r _ E; destruct r; try reflexivity; cbn [kreg_index] in E; lia).
-    eexists Cpu, (s', _). split; [|split; [reflexivity|]].
+    eexists Cpu, (s', _). split; [discriminate|]. split; [|split; [reflexivity|]].
     + eapply n_store with (w1 := 1) (w2 := 1) (xt1 := fun _ _ _ => 0) (xt2 := fun _ _ _ => 0); try eassumption.
       * rewrite PU. apply (whole_ready _ _ _ PR). exact RDY.
       * rewrite PU, (whole_posted _ _ _ PR). exact KPO.
@@ -467,6 +467,18 @@ Proof.
       unfold pcyc. cbn [projT1 projT2].
       apply (port_write kd (BOK _ _ INN)); [unfold ix; cbn; lia | exact X1 | apply (OX 0); lia |].
       apply (port_write kd (BOK _ _ INN)); [unfold ix; cbn; lia | exact X1 | apply (OX 2); lia | exact PR].
+Qed.
+
+Theorem take_poll a n s rs m m' s' W P pm o u kd w i kk b j:
+  facts a n -> crel n (mkc s W P pm o) ->
+  asks s rs m kk b u j -> is_unit designs u -> W u = existT _ kd w -> calm i -> polled i = true ->
+  p_ready (P u) = true -> cpu_sees a o m m' ->
+  Smallstep.after_external L s (asm_ret (mmio_read_sig kk) (decode base kk (prov_at j a) (p_answer (P u))) rs, m') s' ->
+  let S' := wcycle kd (inner (P u) i) (with_mem kd w pm) in
+  let c' := mkc s' (bupd W u (existT _ kd (parts_of kd S'))) (qupd P u (p_next (c_reading (snd (fst w))) (shown kd w) i (P u))) (s_m _ S') None in
+  exists l n', nstep a l n E0 n' /\ fst n' = s' /\ crel n' c'.
+Proof.
+  intros FA CR ASK IU WU CA PI RY SEES AF S' c'. destruct (take_poll_label a n s rs m m' s' W P pm o u kd w i kk b j FA CR ASK IU WU CA PI RY SEES AF) as (l & n' & _ & X). exists l, n'. exact X.
 Qed.
 
 (** *** Every step *)

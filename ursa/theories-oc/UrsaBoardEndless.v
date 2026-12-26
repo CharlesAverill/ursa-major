@@ -372,7 +372,11 @@ Proof. intros W R. split; [intros _ _ W'; congruence | congruence]. Qed.
 
 (** ** The infinite runs *)
 
-Section ENDLESS.
+Definition count (b: bstate) (u: int) : nat * nat := measure _ (uview_of _) (with_mem _ (projT2 (b_dev b u)) (b_pm b)).
+
+(** From any state in which a wrapper that waits has a count that is not
+    negative. *)
+Section HELD.
 
 Variable b: nat -> bstate.
 Variable tr: nat -> trace.
@@ -381,25 +385,23 @@ Variable pr: nat -> prov.
 Variable n: nat -> nstate asm.
 Hypothesis STEP: forall i, bstep (pr i) (lb i) (b i) (tr i) (b (S i)).
 Hypothesis REL: forall i, brel (n i) (b i).
-Hypothesis START: forall u kd f, dunit_of designs u = Some (kd, f) -> exists w, b_dev (b O) u = existT _ kd w /\ c_waiting (snd (fst w)) = false.
+Hypothesis START: forall u kd f, dunit_of designs u = Some (kd, f) -> exists w, b_dev (b O) u = existT _ kd w /\ (c_waiting (snd (fst w)) = true -> 0 <= c_held (snd (fst w))).
 Hypothesis FAIR_CPU: often (fun i => cpu_moves (lb i) \/ exists u, cpu_asks (b i) u).
 Hypothesis FAIR_ASK: forall u, often (fun i => cpu_asks (b i) u -> pending (b i) u).
 Hypothesis FAIR_CLOCK: forall u, is_unit designs u -> often (fun i => pending (b i) u -> lb i = Clock u \/ cpu_moves (lb i)).
 Hypothesis FAIR_BUS: forall u c, is_unit designs u -> often (fun i => wants (fsm_of asm (b i) u) <> Some c).
 
 (** A wrapper that waits has a count that is not negative. *)
-Lemma held_ok u kd f: dunit_of designs u = Some (kd, f) -> forall i, exists w, b_dev (b i) u = existT _ kd w /\ (c_waiting (snd (fst w)) = true -> 0 <= c_held (snd (fst w))).
+Lemma held_all u kd f: dunit_of designs u = Some (kd, f) -> forall i, exists w, b_dev (b i) u = existT _ kd w /\ (c_waiting (snd (fst w)) = true -> 0 <= c_held (snd (fst w))).
 Proof.
   intros DU. induction i as [|i (w & WU & H)].
-  - destruct (START _ _ _ DU) as (w & WU & W0). exists w. split; [exact WU | congruence].
+  - destruct (START _ _ _ DU) as (w & WU & W0). exists w. split; [exact WU | exact W0].
   - destruct (unit_step _ _ _ _ _ u kd w (STEP i) WU) as [(E & _)|(x & E & _ & _)]; [exists w; auto|]. eexists. split; [exact E|].
     exact (held_next _ (ucyc_of kd) (uview_of kd) (kd_stores kd) hold x (with_mem kd w (b_pm (b i))) HOLD H).
 Qed.
 
-Definition count (b: bstate) (u: int) : nat * nat := measure _ (uview_of _) (with_mem _ (projT2 (b_dev b u)) (b_pm b)).
-
 (** The CPU does not wait for ever. *)
-Lemma cpu_often i0: exists j, (i0 <= j)%nat /\ cpu_moves (lb j).
+Lemma cpu_often_held i0: exists j, (i0 <= j)%nat /\ cpu_moves (lb j).
 Proof.
   apply NNPP. intros N.
   assert (CL: forall j, (i0 <= j)%nat -> exists v, lb j = Clock v).
@@ -410,7 +412,7 @@ Proof.
   destruct (FAIR_CPU i0) as (j0 & L0 & [M|(u & ASK)]); [exact (NM _ L0 M)|].
   assert (ASKS: forall j, (i0 <= j)%nat -> cpu_asks (b j) u).
   { intros j LE. unfold UrsaBoardEndless.cpu_asks in *. rewrite (SAME j LE), <- (SAME j0 L0). exact ASK. }
-  pose proof ASK as [[[kd f] DU] _]. assert (IU: is_unit designs u) by (exists (kd, f); exact DU). pose proof (held_ok u kd f DU) as DEV.
+  pose proof ASK as [[[kd f] DU] _]. assert (IU: is_unit designs u) by (exists (kd, f); exact DU). pose proof (held_all u kd f DU) as DEV.
   assert (NR: forall j w, (i0 <= j)%nat -> b_dev (b j) u = existT _ kd w -> c_reading (snd (fst w)) = false).
   { intros j w LE WU. destruct (c_reading (snd (fst w))) eqn:RD; [exfalso|reflexivity].
     assert (STAY: forall k, (j <= k)%nat -> b_dev (b k) u = existT _ kd w).
@@ -451,6 +453,34 @@ Proof.
     - destruct (D CK) as (c & WC). destruct (FAIR_BUS u c IU k) as (k' & LK' & F). apply F. rewrite (proj2 (STAY k' ltac:(lia))), <- (proj2 (STAY k LK)). exact WC. }
   exact (DOWN _ j1 (le_n _) eq_refl).
 Qed.
+
+End HELD.
+
+Section ENDLESS.
+
+Variable b: nat -> bstate.
+Variable tr: nat -> trace.
+Variable lb: nat -> label.
+Variable pr: nat -> prov.
+Variable n: nat -> nstate asm.
+Hypothesis STEP: forall i, bstep (pr i) (lb i) (b i) (tr i) (b (S i)).
+Hypothesis REL: forall i, brel (n i) (b i).
+Hypothesis START: forall u kd f, dunit_of designs u = Some (kd, f) -> exists w, b_dev (b O) u = existT _ kd w /\ c_waiting (snd (fst w)) = false.
+Hypothesis FAIR_CPU: often (fun i => cpu_moves (lb i) \/ exists u, cpu_asks (b i) u).
+Hypothesis FAIR_ASK: forall u, often (fun i => cpu_asks (b i) u -> pending (b i) u).
+Hypothesis FAIR_CLOCK: forall u, is_unit designs u -> often (fun i => pending (b i) u -> lb i = Clock u \/ cpu_moves (lb i)).
+Hypothesis FAIR_BUS: forall u c, is_unit designs u -> often (fun i => wants (fsm_of asm (b i) u) <> Some c).
+
+Lemma start_held u kd f: dunit_of designs u = Some (kd, f) -> exists w, b_dev (b O) u = existT _ kd w /\ (c_waiting (snd (fst w)) = true -> 0 <= c_held (snd (fst w))).
+Proof. intros DU. destruct (START u kd f DU) as (w & WU & W0). exists w. split; [exact WU | congruence]. Qed.
+
+(** A wrapper that waits has a count that is not negative. *)
+Lemma held_ok u kd f: dunit_of designs u = Some (kd, f) -> forall i, exists w, b_dev (b i) u = existT _ kd w /\ (c_waiting (snd (fst w)) = true -> 0 <= c_held (snd (fst w))).
+Proof. exact (held_all b tr lb pr STEP start_held u kd f). Qed.
+
+(** The CPU does not wait for ever. *)
+Lemma cpu_often i0: exists j, (i0 <= j)%nat /\ cpu_moves (lb j).
+Proof. exact (cpu_often_held b tr lb pr n STEP REL start_held FAIR_CPU FAIR_ASK FAIR_CLOCK FAIR_BUS i0). Qed.
 
 (** A unit of which the CPU reads BUSY for ever has clock cycles for ever. *)
 Lemma busy_clock u i: (exists j, (i <= j)%nat /\ lb j = Clock u /\ ~ cycle_idle (b j) (lb j)) \/ exists m, forall j, (m <= j)%nat -> lb j <> Busy u.
@@ -693,7 +723,7 @@ End RUNS.
 
 (** [UrsaBoard.words_facts], and the infinite runs of [words], for one
     strategy. *)
-Theorem words_all opts p asm designs:
+Theorem words_all_busy opts p asm designs:
   proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
   (forall kd f, In (kd, f) designs -> bus_ok kd = true) ->
   exists p1,
@@ -707,12 +737,12 @@ Theorem words_all opts p asm designs:
         (forall h0 t h, Closed.initial_state W h0 -> star (Closed.step W) (Closed.globalenv W) h0 t h ->
            faithful_words src base designs false asm lib p1 pi t h /\ facts base designs asm lib p1 (pi h) (now asm h)) /\
         (forall (y: nat -> hist asm) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state W (y O) ->
-           (forall i, wstep base designs false asm lib p1 pi (lb i) (y i) (tr i) (y (S i))) -> fair_run lb ->
+           (forall i, wstep base designs false asm lib p1 pi (lb i) (y i) (tr i) (y (S i))) -> fair_busy lb ->
            exists beh, program_behaves src beh /\ is_run tr beh).
 Proof.
   intros PV T BOK. destruct (compiled_hosted (Some opts) p asm designs PV T BOK) as (p1 & P1 & HO).
   destruct (ursa_hardware (Some opts) p asm designs PV T BOK) as (p1' & P1' & FIN). rewrite P1 in P1'. injection P1' as <-.
-  destruct (ursa_hardware_endless (Some opts) p asm designs PV T BOK) as (p1' & P1' & INF). rewrite P1 in P1'. injection P1' as <-.
+  destruct (ursa_hardware_endless_busy (Some opts) p asm designs PV T BOK) as (p1' & P1' & INF). rewrite P1 in P1'. injection P1' as <-.
   exists p1. split; [exact P1|]. intros base lib src SAFE.
   pose proof (HO base lib SAFE) as HS. pose proof HS as [NREP RINJ WINJ RW ANSW READS STORES (HINV & I1 & I2 & I3 & I4 & I5)].
   split; [exact NREP|]. split; [exact RW|].
@@ -736,7 +766,29 @@ Proof.
     + exact (stand_facts base designs asm lib p1 tick2 ans2 BOK HS HINV h k I3 I4 (I5 eq_refl) SK).
   - intros y tr lb I ST FAIR.
     edestruct (stands_forever base designs false tick2 ans2 asm lib p1) as (x & IX & SX); try eassumption.
-    exact (INF x tr lb IX SX FAIR).
+    apply (INF x tr lb IX SX); [discriminate | exact FAIR].
+Qed.
+
+Theorem words_all opts p asm designs:
+  proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
+  (forall kd f, In (kd, f) designs -> bus_ok kd = true) ->
+  exists p1,
+    SimplExpr.transl_program p = OK p1 /\
+    forall base lib, let src := source_c lib p in
+      (forall beh, program_behaves src beh -> not_wrong beh) ->
+      (forall kd f, In (kd, f) designs -> list_norepet (kd_regs kd)) /\
+      (designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2) /\
+      exists pi: strategy asm, let W := words base designs false asm lib p1 pi in
+        (forall h0, Closed.initial_state W h0 -> forall u kd f e', dunit_of designs u = Some (kd, f) -> snd (now asm h0) u = existT _ kd e' -> exists e, port_rel kd e' e) /\
+        (forall h0 t h, Closed.initial_state W h0 -> star (Closed.step W) (Closed.globalenv W) h0 t h ->
+           faithful_words src base designs false asm lib p1 pi t h /\ facts base designs asm lib p1 (pi h) (now asm h)) /\
+        (forall (y: nat -> hist asm) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state W (y O) ->
+           (forall i, wstep base designs false asm lib p1 pi (lb i) (y i) (tr i) (y (S i))) -> fair_run lb ->
+           exists beh, program_behaves src beh /\ is_run tr beh).
+Proof.
+  intros PV T BOK. destruct (words_all_busy opts p asm designs PV T BOK) as (p1 & P1 & X). exists p1. split; [exact P1|]. intros base lib src SAFE.
+  destruct (X base lib SAFE) as (NREP & RW & pi & A & B & C). split; [exact NREP|]. split; [exact RW|]. exists pi. split; [exact A|]. split; [exact B|].
+  intros y tr lb I ST FAIR. exact (C y tr lb I ST (proj2 FAIR)).
 Qed.
 
 (** What [UrsaBoard.ursa_board_backed] says of a state, from the state of
