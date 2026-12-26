@@ -173,7 +173,10 @@ reviews of that day:
 - [ ] The same from C; and a driver that lets the program run while the engine copies
 - [ ] `goes_through` in `UrsaRoom.v`, which is assumed
 - [ ] `wrapper_run` joined to `ursa_board`: the order of the loads in the Verilog against `gates`
-- [ ] A count of how often generated interfaces between a CPU and a circuit go wrong, in other projects
+- [x] A count of how often generated interfaces between a CPU and a circuit go wrong, in other projects:
+  they do, but mostly in parts that we don't have or trust ([seam-bugs.md](seam-bugs.md))
+- [ ] From that count: what a board needs of coherence and address translation as a hypothesis of the theorem, and
+  not as a rule of the model
 - [ ] `-fhw-fast` units that run while the CPU polls, and not under a held read
 - [ ] The theorem on the board for programs that are built in parts (now only
   `ursa_open` and `ursa_linked`)

@@ -1,0 +1,2490 @@
+{
+ "date": "2026-12-25",
+ "protocol": "docs/seam-bugs.md",
+ "repositories": {
+  "ferrandi/PandA-bambu": {
+   "issues": 122,
+   "matched": 32,
+   "read": 11
+  },
+  "UCLA-VAST/tapa": {
+   "issues": 200,
+   "matched": 17,
+   "read": 3
+  },
+  "esa-tu-darmstadt/tapasco": {
+   "issues": 196,
+   "matched": 40,
+   "read": 18
+  },
+  "sld-columbia/esp": {
+   "issues": 120,
+   "matched": 25,
+   "read": 20
+  },
+  "Xilinx/finn": {
+   "issues": 333,
+   "matched": 70,
+   "read": 22
+  },
+  "fastmachinelearning/hls4ml": {
+   "issues": 531,
+   "matched": 103,
+   "read": 16
+  },
+  "spcl/dace": {
+   "issues": 494,
+   "matched": 83,
+   "read": 12
+  },
+  "Xilinx/XRT": {
+   "issues": 512,
+   "matched": 94,
+   "read": 46
+  },
+  "Xilinx/PYNQ": {
+   "issues": 521,
+   "matched": 55,
+   "read": 25
+  }
+ },
+ "issues": [
+  {
+   "url": "https://github.com/UCLA-VAST/tapa/issues/1",
+   "date": "2020-11-21",
+   "flow": "tapa",
+   "title": "Lock in async_mmap DRAM resource contention",
+   "decision": "included",
+   "category": "g",
+   "verdict": "out",
+   "effect": "hang",
+   "state": "fixed",
+   "description": "asynchronous memory port: too many outstanding reads fill the FIFOs and lock the design"
+  },
+  {
+   "url": "https://github.com/UCLA-VAST/tapa/issues/18",
+   "date": "2022-02-22",
+   "flow": "tapa",
+   "title": "mmap arguments cannot be named \"in\", \"out\", \"input\", \"output\"",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "build",
+   "state": "fixed",
+   "description": "arguments named \"in\" or \"out\": the HLS tool renames the AXI port, and the generated wrapper has another name"
+  },
+  {
+   "url": "https://github.com/UCLA-VAST/tapa/issues/231",
+   "date": "2025-02-28",
+   "flow": "tapa",
+   "title": "RS Interface pragma problem",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "build",
+   "state": "fixed",
+   "description": "interface description wrong if one scalar argument is unused"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/110",
+   "date": "2016-07-21",
+   "flow": "PYNQ",
+   "title": "DMA wait timeout",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "fixed",
+   "description": "DMA object of the bitstream before is used again"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/117",
+   "date": "2016-08-08",
+   "flow": "PYNQ",
+   "title": "HDMI In fails",
+   "decision": "included",
+   "category": "b",
+   "verdict": "trusted",
+   "effect": "error",
+   "state": "fixed",
+   "description": "driver has the addresses of an older design"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/118",
+   "date": "2016-08-08",
+   "flow": "PYNQ",
+   "title": "HDMI Out fails",
+   "decision": "other",
+   "description": "duplicate of 117"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/284",
+   "date": "2017-03-16",
+   "flow": "PYNQ",
+   "title": "Not working interrupt - Arduino with asyncio",
+   "decision": "undetermined",
+   "description": "interrupt never arrives"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/548",
+   "date": "2018-02-12",
+   "flow": "PYNQ",
+   "title": "v2.1 iop reset signals",
+   "decision": "other",
+   "description": "two reset signals; no failure"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/677",
+   "date": "2018-08-14",
+   "flow": "PYNQ",
+   "title": "Default SIGINT handler overridden by pynq package?",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "fixed",
+   "description": "library replaces the program's signal handler"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/740",
+   "date": "2018-10-10",
+   "flow": "PYNQ",
+   "title": "Can not read HDMI IN",
+   "decision": "other",
+   "description": "video cable"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/761",
+   "date": "2018-11-15",
+   "flow": "PYNQ",
+   "title": "Some questions about using Pynq xlnk.",
+   "decision": "user",
+   "description": "own mapping of memory"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/786",
+   "date": "2019-01-17",
+   "flow": "PYNQ",
+   "title": "Pynq-Z1: Pmod_IIC TimeOut + Bus Lock-Up",
+   "decision": "undetermined",
+   "description": "I2C bus locks"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/844",
+   "date": "2019-04-05",
+   "flow": "PYNQ",
+   "title": "Cancel DMA async_wait() on receive channel",
+   "decision": "undetermined",
+   "description": "waiting for DMA can't be cancelled"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/853",
+   "date": "2019-05-01",
+   "flow": "PYNQ",
+   "title": "Pynq Z-1, notebook crash whenn calling dma",
+   "decision": "undetermined",
+   "description": "board hangs when a DMA object is made"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/888",
+   "date": "2019-08-12",
+   "flow": "PYNQ",
+   "title": "AxiGPIO.Channel.write masking bug",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "masked write to a register sets wrong bits"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/949",
+   "date": "2019-09-25",
+   "flow": "PYNQ",
+   "title": "CMA buffers cause crash when being viewed in Jupyter",
+   "decision": "included",
+   "category": "c",
+   "verdict": "trusted",
+   "effect": "error",
+   "state": "confirmed",
+   "description": "reading a buffer that isn't cached crashes library code"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1018",
+   "date": "2020-03-23",
+   "flow": "PYNQ",
+   "title": "Register.__getitem__ does not work for 64-bit wide registers",
+   "decision": "included",
+   "category": "b",
+   "verdict": "proved",
+   "effect": "error",
+   "state": "confirmed",
+   "description": "registers of 64 bits can't be read through the generated register map"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1320",
+   "date": "2021-11-23",
+   "flow": "PYNQ",
+   "title": "DMA driver fix refactoring bug",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "error",
+   "state": "fixed",
+   "description": "DMA driver has a constant where the width of the data belongs, and its alignment checks are wrong"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1370",
+   "date": "2022-07-19",
+   "flow": "PYNQ",
+   "title": "Incorrect ip_dict when using multibank Alveo memories",
+   "decision": "included",
+   "category": "e",
+   "verdict": "out",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "memory bank of an argument reported wrong if there are several"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1392",
+   "date": "2022-10-04",
+   "flow": "PYNQ",
+   "title": "_SGDMAChannel.transfer() ignores start offset",
+   "decision": "included",
+   "category": "e",
+   "verdict": "out",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "scatter-gather DMA ignores the start offset, and data goes to a wrong address"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1408",
+   "date": "2022-11-25",
+   "flow": "PYNQ",
+   "title": "Cannot load Overlay when processing_system7 IP is inside hierarchy",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "fixed",
+   "description": "design with the processor in a hierarchy can't be loaded"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1409",
+   "date": "2022-11-25",
+   "flow": "PYNQ",
+   "title": "pynq.Overlay() always uses cached .hwh information",
+   "decision": "included",
+   "category": "b",
+   "verdict": "trusted",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "addresses of the design before are used after a new one was loaded"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1435",
+   "date": "2023-11-21",
+   "flow": "PYNQ",
+   "title": "SPI-Core crashes python kernel / linux kernel when access register_map",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "error",
+   "state": "confirmed",
+   "description": "register map reads all registers of a core, also one that must not be read, and the kernel crashes"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1505",
+   "date": "2025-09-04",
+   "flow": "PYNQ",
+   "title": "Problems with interrupt.wait() method on python",
+   "decision": "undetermined",
+   "description": "waiting for an interrupt never returns outside of the notebook"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1572",
+   "date": "2026-07-24",
+   "flow": "PYNQ",
+   "title": "xrfclk Does Not Reload Updated Clock Configuration Files",
+   "decision": "other",
+   "description": "clock files"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1622",
+   "date": "2026-09-01",
+   "flow": "PYNQ",
+   "title": "Error loading bitsreams for PYNQ.remote ZCU104",
+   "decision": "other",
+   "description": "network command"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1644",
+   "date": "2026-09-09",
+   "flow": "PYNQ",
+   "title": "Incorrect observation of clocks (by measurement and register reading) following PDI writes on PYNQ.remote",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "clock registers of another chip are read and written"
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1652",
+   "date": "2026-09-22",
+   "flow": "PYNQ",
+   "title": "_current_metadata.pkl is not invalidated on bitstream change, so ip_dict serves addresses for IP that no longer exists",
+   "decision": "other",
+   "description": "same defect as 1409"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/229",
+   "date": "2018-08-20",
+   "flow": "XRT",
+   "title": "drm_mm_takedown printk reports wrong index",
+   "decision": "other",
+   "description": "number in a log message"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/725",
+   "date": "2018-11-28",
+   "flow": "XRT",
+   "title": "Panics for kick off kernel run without downloading bitstream.",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "confirmed",
+   "description": "kernel panic if a run starts before a bitstream was loaded"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/766",
+   "date": "2018-12-10",
+   "flow": "XRT",
+   "title": "Needs to revisit calls to atomic_xxx APIs in driver",
+   "decision": "other",
+   "description": "review of atomic operations; no failure"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/1425",
+   "date": "2019-05-13",
+   "flow": "XRT",
+   "title": "clEnqueueUnmapMemObject event_wait_list clarification ",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "fixed",
+   "description": "mapped pointer is checked before the events that it waits for"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/1497",
+   "date": "2019-05-30",
+   "flow": "XRT",
+   "title": "cannot flush outstanding command during tests/xrt/102_multiproc_verify test",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "hang",
+   "state": "fixed",
+   "description": "commands of an aborted process are never cleaned up, and its exit waits"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/1498",
+   "date": "2019-05-30",
+   "flow": "XRT",
+   "title": "Shouldn't abort the command which was already completed",
+   "decision": "undetermined",
+   "description": "state of finished commands; withdrawn"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/1632",
+   "date": "2019-07-10",
+   "flow": "XRT",
+   "title": "Add check for ingested xclbin (2018.3)",
+   "decision": "user",
+   "description": "wrong kind of binary file"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/2624",
+   "date": "2019-12-23",
+   "flow": "XRT",
+   "title": "System freezes when running add1_zgem.cpp",
+   "decision": "undetermined",
+   "description": "board freezes in a test"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/2747",
+   "date": "2020-01-31",
+   "flow": "XRT",
+   "title": "XRT won't configure PL on *_base platforms?",
+   "decision": "user",
+   "description": "platform without reconfiguration; documented"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/3953",
+   "date": "2020-08-28",
+   "flow": "XRT",
+   "title": "Thread-safety issue with enqueueMapBuffer() and parallel buffer allocation on Alveo boards",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "fixed",
+   "description": "mapped buffers filled by several threads crash"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/4516",
+   "date": "2020-12-01",
+   "flow": "XRT",
+   "title": "XMA CU Kernel command starting fail when Kernel is not a dataflow kernel",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "error",
+   "state": "confirmed",
+   "description": "command with extra mask words writes to wrong registers in emulation, and the kernel doesn't start"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/4525",
+   "date": "2020-12-03",
+   "flow": "XRT",
+   "title": "BUG: libXDMA: mutex taken in atomic context",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "fixed",
+   "description": "driver takes a mutex in atomic context"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/5081",
+   "date": "2021-04-09",
+   "flow": "XRT",
+   "title": "Typing error",
+   "decision": "other",
+   "description": "type error without effect"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/5156",
+   "date": "2021-04-24",
+   "flow": "XRT",
+   "title": "modprobe xocl: hung task",
+   "decision": "undetermined",
+   "description": "driver hangs when it is loaded; not in the stable release"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/5255",
+   "date": "2021-05-17",
+   "flow": "XRT",
+   "title": "sub-buffer does not work ",
+   "decision": "included",
+   "category": "c",
+   "verdict": "out",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "results in a sub-buffer are never copied to the host's memory: zeros"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/5288",
+   "date": "2021-05-21",
+   "flow": "XRT",
+   "title": "System Freeze",
+   "decision": "undetermined",
+   "description": "system freezes after ctrl-C"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/5511",
+   "date": "2021-07-21",
+   "flow": "XRT",
+   "title": "trap divide error in in libxrt_coreutil.so.2.8.743 when loading XCLBIN",
+   "decision": "user",
+   "description": "interface not supported"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/5693",
+   "date": "2021-08-27",
+   "flow": "XRT",
+   "title": "Incorrect results when using clEnqueueMigrateMemObjects with MIG (PL-DDR) on Zynq",
+   "decision": "undetermined",
+   "description": "wrong data after a migration; \"something related to cache\""
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/5935",
+   "date": "2021-10-15",
+   "flow": "XRT",
+   "title": "XCLBIN containing multiple kernels fails after second enqueue",
+   "decision": "undetermined",
+   "description": "second run hangs with several kernels; no reply"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6069",
+   "date": "2021-12-14",
+   "flow": "XRT",
+   "title": "clEnqueueMapBuffer fails with error on zcu102",
+   "decision": "user",
+   "description": "buffer mapped before it is an argument; documented"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6104",
+   "date": "2022-01-03",
+   "flow": "XRT",
+   "title": "DMA vaildation fails",
+   "decision": "included",
+   "category": "e",
+   "verdict": "trusted",
+   "effect": "error",
+   "state": "confirmed",
+   "description": "DMA fails if the IOMMU is on"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6105",
+   "date": "2022-01-03",
+   "flow": "XRT",
+   "title": "Bandwidth kernel validation fails",
+   "decision": "undetermined",
+   "description": "bandwidth test fails"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6131",
+   "date": "2022-01-11",
+   "flow": "XRT",
+   "title": "new a buffer larger or equal than 4G will cause XRT \"unable to sync BO: Input/output error\"",
+   "decision": "user",
+   "description": "buffers over 4 GB; documented"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6139",
+   "date": "2022-01-12",
+   "flow": "XRT",
+   "title": "XRT hangs on clCreateProgramWithBinary in hw emulation mode",
+   "decision": "undetermined",
+   "description": "emulation hangs in one setup; works in another"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6180",
+   "date": "2022-01-26",
+   "flow": "XRT",
+   "title": "Potential infinite loop in unix_socket::sk_read",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "hang",
+   "state": "fixed",
+   "description": "endless loop when the emulator's socket closes"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6193",
+   "date": "2022-01-28",
+   "flow": "XRT",
+   "title": "Incorrect behavior of kernel events in 2021.1 on edge",
+   "decision": "undetermined",
+   "description": "events take longer than the kernel"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6239",
+   "date": "2022-02-07",
+   "flow": "XRT",
+   "title": "Incorrect object owning in OpenCL stack between kernel and context",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "confirmed",
+   "description": "exception when kernel and context are released with profiling on"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6271",
+   "date": "2022-02-14",
+   "flow": "XRT",
+   "title": "vmalloc called when in atomic",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "hang",
+   "state": "reported",
+   "description": "driver may sleep while it holds a spinlock"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6588",
+   "date": "2022-04-08",
+   "flow": "XRT",
+   "title": "XRT stay stuck while destroying an xrt::bo",
+   "decision": "undetermined",
+   "description": "emulation hangs when a buffer is destroyed"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6589",
+   "date": "2022-04-08",
+   "flow": "XRT",
+   "title": "simple changes to operation order causes XRT to return incorrect result",
+   "decision": "undetermined",
+   "description": "wrong result in emulation if a buffer is made before the binary is loaded"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6613",
+   "date": "2022-04-16",
+   "flow": "XRT",
+   "title": "Unexpected behavior of CL_MEM_EXTR_PTR_XILINX and XCL_MEM_EXT_P2P_BUFFER",
+   "decision": "other",
+   "description": "bandwidth"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6637",
+   "date": "2022-04-27",
+   "flow": "XRT",
+   "title": "Unexpected Behavior of clEnqueueNDRangeKernel, clEnqueueTask functions",
+   "decision": "user",
+   "description": "events not released"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6787",
+   "date": "2022-06-20",
+   "flow": "XRT",
+   "title": "DMA & mem-bw validation failed with Alveo U280 ",
+   "decision": "other",
+   "description": "duplicate of 6104"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6867",
+   "date": "2022-07-20",
+   "flow": "XRT",
+   "title": "Memory leak in XRT library",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "reported",
+   "description": "sessions leak memory"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/7563",
+   "date": "2023-05-19",
+   "flow": "XRT",
+   "title": "what():  failed to close cu context (0): Invalid argument",
+   "decision": "undetermined",
+   "description": "exception when a kernel is destroyed"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/7618",
+   "date": "2023-07-07",
+   "flow": "XRT",
+   "title": "XRT Write/Read Buffer API | CoreDump",
+   "decision": "user",
+   "description": "array on the stack"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/7826",
+   "date": "2023-12-01",
+   "flow": "XRT",
+   "title": "U55C  DMA test failed ",
+   "decision": "other",
+   "description": "duplicate of 6104"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/7892",
+   "date": "2024-01-18",
+   "flow": "XRT",
+   "title": "[XRT] ERROR: See dmesg log for details. err = -22",
+   "decision": "user",
+   "description": "environment variable not set"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/7906",
+   "date": "2024-01-25",
+   "flow": "XRT",
+   "title": "xocl problems on Linux 6.6",
+   "decision": "other",
+   "description": "new version of the Linux kernel"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/7911",
+   "date": "2024-01-26",
+   "flow": "XRT",
+   "title": "Potential buffer overflow in error report",
+   "decision": "other",
+   "description": "compiler warning"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/8477",
+   "date": "2024-10-01",
+   "flow": "XRT",
+   "title": "SIGSEGV in hardware emulation mode on Alveo u50 card",
+   "decision": "undetermined",
+   "description": "emulation crashes"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/8888",
+   "date": "2025-04-18",
+   "flow": "XRT",
+   "title": "icap_unlock_bitstream tries to clean up invalid resources",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "reported",
+   "description": "cleanup after a failed unlock uses freed memory, and crashes the host"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/9639",
+   "date": "2026-03-03",
+   "flow": "XRT",
+   "title": "zocl error when allocating buffers smaller than 4096 bytes",
+   "decision": "undetermined",
+   "description": "small buffers outside of the region that the unit reaches"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/9952",
+   "date": "2026-08-01",
+   "flow": "XRT",
+   "title": "xrt::bo: a sub-buffer of a sub-buffer reports a device address that drops the outer offset",
+   "decision": "included",
+   "category": "e",
+   "verdict": "out",
+   "effect": "silent",
+   "state": "reported",
+   "description": "sub-buffer of a sub-buffer: device address without the outer offset, so the unit gets other data than the host"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/10088",
+   "date": "2026-09-30",
+   "flow": "XRT",
+   "title": "SIGBUS in load_xclbin when IP_LAYOUT m_ip_control is AP_CTRL_HS (same bitstream loads as AP_CTRL_NONE)",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "reported",
+   "description": "crash while a binary is loaded whose control protocol is declared as handshake"
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/10267",
+   "date": "2026-12-14",
+   "flow": "XRT",
+   "title": "heap out-of-bounds write in `run_update_type::update_arg_value`",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "error",
+   "state": "reported",
+   "description": "update of a kernel argument writes over the end of the command buffer"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/53",
+   "date": "2020-03-02",
+   "flow": "finn",
+   "title": "Do not instantiate DWCs in PYNQ shell if not required",
+   "decision": "included",
+   "category": "g",
+   "verdict": "out",
+   "effect": "build",
+   "state": "fixed",
+   "description": "wrapper always inserts a width converter, which refuses equal widths"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/329",
+   "date": "2021-05-14",
+   "flow": "finn",
+   "title": "Concatenation, Maxpool2D, and Upsample are causing error in ZynqBuild. \"AssertionError: Must have 1 AXI lite interface on IODMA nodes\"",
+   "decision": "undetermined",
+   "description": "assertion on the DMA's control port; answered elsewhere"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/334",
+   "date": "2021-05-25",
+   "flow": "finn",
+   "title": "Inconsistency of io_shape_dict in generated driver.py",
+   "decision": "undetermined",
+   "description": "shape of the output wrong in the generated driver; cause named elsewhere"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/341",
+   "date": "2021-06-03",
+   "flow": "finn",
+   "title": "Launch a Build: PYNQ Bitfile and Driver Failed",
+   "decision": "other",
+   "description": "board files changed"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/370",
+   "date": "2021-08-17",
+   "flow": "finn",
+   "title": "Runtime thresholds not working correctly in 2020.1",
+   "decision": "undetermined",
+   "description": "thresholds written at run time give wrong outputs; \"root cause still a mystery\""
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/659",
+   "date": "2022-08-09",
+   "flow": "finn",
+   "title": "driver.py doesn't work on my Alveo U50",
+   "decision": "undetermined",
+   "description": "generated driver never returns"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/836",
+   "date": "2023-06-14",
+   "flow": "finn",
+   "title": "Custom build flow with stitched IP doesn't have TLAST",
+   "decision": "user",
+   "description": "no TLAST on the generated core; by design"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/855",
+   "date": "2023-07-15",
+   "flow": "finn",
+   "title": "Problems with inference in PYNQ-Z1 and emulation stitched IP",
+   "decision": "undetermined",
+   "description": "wrong inference results; several causes"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/894",
+   "date": "2023-09-21",
+   "flow": "finn",
+   "title": "Replay buffer LEN=1",
+   "decision": "included",
+   "category": "h",
+   "verdict": "proved",
+   "effect": "error",
+   "state": "fixed",
+   "description": "replay buffer wrong for length 1"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/996",
+   "date": "2024-03-04",
+   "flow": "finn",
+   "title": "Accuracy Discrepancies between the built Accelerator (68%) on ZCU102 and Brevitas Model (86%)",
+   "decision": "user",
+   "description": "accuracy lost by a transformation; the model was changed"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/998",
+   "date": "2024-03-11",
+   "flow": "finn",
+   "title": "StreamingFIFO count width mismatch between Python and RTL",
+   "decision": "included",
+   "category": "h",
+   "verdict": "out",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "counter of a FIFO one bit too narrow; it overflows, and the tool removes the FIFO"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1094",
+   "date": "2024-06-03",
+   "flow": "finn",
+   "title": "U-Net on PYNQ",
+   "decision": "undetermined",
+   "description": "driver hangs; perhaps too small FIFOs"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1211",
+   "date": "2024-10-10",
+   "flow": "finn",
+   "title": "Data Mismatch in Default FINN FPGA Flow Tutorial Using MNIST Numerals Example",
+   "decision": "other",
+   "description": "tutorial's configuration outdated"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1276",
+   "date": "2025-02-11",
+   "flow": "finn",
+   "title": "[VitisLink] Unsupported bitwidth 4096 when linking multiple StreamingDataflowPartitions together",
+   "decision": "undetermined",
+   "description": "stream width refused by the vendor's linker"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1312",
+   "date": "2025-04-01",
+   "flow": "finn",
+   "title": "Simulation of HLS MVAU with URAM for UltraScale devices returns invalid values",
+   "decision": "other",
+   "description": "simulation starts before the weights are written; harness of the simulator"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1379",
+   "date": "2025-06-26",
+   "flow": "finn",
+   "title": "`mux_in` Implementation in Direct Violation of AXI Stream Specification",
+   "decision": "included",
+   "category": "a",
+   "verdict": "out",
+   "effect": "hang",
+   "state": "reported",
+   "description": "valid waits for ready in a stream multiplexer, against the AXI rule"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1402",
+   "date": "2025-07-29",
+   "flow": "finn",
+   "title": "Unexpected output for the new version",
+   "decision": "user",
+   "description": "wrong input file"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1404",
+   "date": "2025-07-30",
+   "flow": "finn",
+   "title": "Not Generated runtime weights",
+   "decision": "user",
+   "description": "option not set"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1426",
+   "date": "2025-09-22",
+   "flow": "finn",
+   "title": "Not getting the accuracy for Radioml_with_cnns on FPGA",
+   "decision": "undetermined",
+   "description": "low accuracy on the board"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1459",
+   "date": "2025-10-17",
+   "flow": "finn",
+   "title": "HLS Thresholding with runtime writeable weights not working properly when PE set to max",
+   "decision": "included",
+   "category": "h",
+   "verdict": "out",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "outputs wrong after weights were written over AXI-Lite, though they read back right"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1549",
+   "date": "2026-03-26",
+   "flow": "finn",
+   "title": "ISSUE regarding mem_mode = external",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "build",
+   "state": "fixed",
+   "description": "driver generation fails for weights in external memory"
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1692",
+   "date": "2026-09-17",
+   "flow": "finn",
+   "title": "RTL MVU: no check that operand widths fit the DSP datapaths (silent truncation / synthesis failure)",
+   "decision": "included",
+   "category": "h",
+   "verdict": "proved",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "operands wider than the multiplier are cut off without an error"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/26",
+   "date": "2019-01-22",
+   "flow": "tapasco",
+   "title": "Fallback option of requested amount of MSI-X interrupts is not available",
+   "decision": "other",
+   "description": "fallback for fewer interrupts is asked for"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/34",
+   "date": "2019-01-22",
+   "flow": "tapasco",
+   "title": "Properly unregister the driver if a device is removed",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "confirmed",
+   "description": "driver doesn't react to the removal of a device"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/36",
+   "date": "2019-01-22",
+   "flow": "tapasco",
+   "title": "Interrupts go missing sometimes",
+   "decision": "included",
+   "category": "a",
+   "verdict": "out",
+   "effect": "hang",
+   "state": "fixed",
+   "description": "interrupts for the end of a transfer get lost; solved with acknowledgements"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/61",
+   "date": "2019-05-17",
+   "flow": "tapasco",
+   "title": "Fix dangerous (and pointless) strncpy",
+   "decision": "other",
+   "description": "risky strncpy, no failure"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/175",
+   "date": "2020-04-07",
+   "flow": "tapasco",
+   "title": "TaPaSCo accesses unused addresses",
+   "decision": "undetermined",
+   "description": "writes to addresses that nobody uses crash the bus"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/180",
+   "date": "2020-04-28",
+   "flow": "tapasco",
+   "title": "HBM Adressing",
+   "decision": "included",
+   "category": "e",
+   "verdict": "out",
+   "effect": "silent",
+   "state": "confirmed",
+   "description": "several units on HBM: addresses not offset to the block of each unit, so only one reads its own data"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/198",
+   "date": "2020-05-11",
+   "flow": "tapasco",
+   "title": "Interrupts require driver-reload on zynq",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "hang",
+   "state": "fixed",
+   "description": "no interrupts after a bitstream was loaded, until the driver is loaded again"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/205",
+   "date": "2020-05-28",
+   "flow": "tapasco",
+   "title": "Host and Memory Frequencies for Ultra96v2 wrong",
+   "decision": "other",
+   "description": "clock frequencies of a board"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/228",
+   "date": "2020-06-29",
+   "flow": "tapasco",
+   "title": "Check that BAR size is big enough",
+   "decision": "other",
+   "description": "a check with a better message is asked for"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/234",
+   "date": "2020-07-30",
+   "flow": "tapasco",
+   "title": "Add infrastructure to debug deadlocks of the AXI connections",
+   "decision": "included",
+   "category": "g",
+   "verdict": "trusted",
+   "effect": "hang",
+   "state": "reported",
+   "description": "the HLS tool schedules reads and writes on one AXI port so that they wait for each other, and the system locks"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/256",
+   "date": "2020-12-09",
+   "flow": "tapasco",
+   "title": "TaPaSCo does not ignore None AXI-MM interfaces on PE",
+   "decision": "included",
+   "category": "g",
+   "verdict": "out",
+   "effect": "build",
+   "state": "fixed",
+   "description": "wrapper connects a stream port as if it were a memory port"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/261",
+   "date": "2021-01-28",
+   "flow": "tapasco",
+   "title": "PE Wrapper with AXI-Stream",
+   "decision": "other",
+   "description": "duplicate of 256"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/270",
+   "date": "2021-03-08",
+   "flow": "tapasco",
+   "title": "Crash after cancelling TaPaSCo-Job",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "confirmed",
+   "description": "program cancelled while a unit runs: the late interrupt signals a freed object and crashes the kernel"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/278",
+   "date": "2021-04-19",
+   "flow": "tapasco",
+   "title": "Rework PE wrapper in architecture",
+   "decision": "included",
+   "category": "g",
+   "verdict": "trusted",
+   "effect": "error",
+   "state": "confirmed",
+   "description": "wrapper broken for resets that are active high, and for other names of the interrupt"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/329",
+   "date": "2022-06-28",
+   "flow": "tapasco",
+   "title": "Error during DMA operation with Fork systemcall in PCIe-based FPGA",
+   "decision": "user",
+   "description": "device handle used across fork"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/341",
+   "date": "2023-01-04",
+   "flow": "tapasco",
+   "title": "MakeOutOnly does not work on Ultra96 with ALARM",
+   "decision": "included",
+   "category": "e",
+   "verdict": "trusted",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "buffer that the unit only writes was never mapped in the SMMU; the results don't arrive"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/344",
+   "date": "2023-01-11",
+   "flow": "tapasco",
+   "title": "Multi-PE compositions on Ultra96 do not work",
+   "decision": "included",
+   "category": "e",
+   "verdict": "trusted",
+   "effect": "error",
+   "state": "fixed",
+   "description": "with two units the interconnect adds request ids, which the SMMU refuses"
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/362",
+   "date": "2023-06-07",
+   "flow": "tapasco",
+   "title": "Bugs in the provided examples",
+   "decision": "included",
+   "category": "b",
+   "verdict": "proved",
+   "effect": "hang",
+   "state": "fixed",
+   "description": "the HLS tool changed the layout of the control register; the runtime uses the old one, and the second run never ends"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/189",
+   "date": "2020-04-19",
+   "flow": "hls4ml",
+   "title": "MNIST test on Vivado",
+   "decision": "undetermined",
+   "description": "outputs are 0 in a hand-made simulation"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/282",
+   "date": "2021-02-02",
+   "flow": "hls4ml",
+   "title": "FPGA porting issues",
+   "decision": "undetermined",
+   "description": "results on the board differ; own block design"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/417",
+   "date": "2021-10-15",
+   "flow": "hls4ml",
+   "title": "Vivado HLS generating multiple output streams",
+   "decision": "user",
+   "description": "option for streams not set"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/594",
+   "date": "2022-07-07",
+   "flow": "hls4ml",
+   "title": "Vivado LSTM / GRU Bugs - PR #576",
+   "decision": "other",
+   "description": "conversion of a recurrent layer"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/616",
+   "date": "2022-07-22",
+   "flow": "hls4ml",
+   "title": "Error when generate .xo file",
+   "decision": "user",
+   "description": "tool version not supported"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/637",
+   "date": "2022-08-11",
+   "flow": "hls4ml",
+   "title": "RuntimeError: No active memories in design",
+   "decision": "undetermined",
+   "description": "runtime says that the design has no memories"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/771",
+   "date": "2023-04-19",
+   "flow": "hls4ml",
+   "title": "No return in allocate_mem function ( axi_stream_driver Alveo)",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "reported",
+   "description": "generated Python driver doesn't return the buffers that it allocates"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/782",
+   "date": "2023-05-06",
+   "flow": "hls4ml",
+   "title": "Multidimensional input support for Dense layer, Resource vs resource in Conv2D layer, lower reusefactor results in almost-0 resource usage",
+   "decision": "other",
+   "description": "question on resources"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/1054",
+   "date": "2024-08-21",
+   "flow": "hls4ml",
+   "title": "PyTorch Pool1d + Squeeze bug, with cpp source code insights",
+   "decision": "other",
+   "description": "conversion of a model: order of dimensions"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/1216",
+   "date": "2025-03-05",
+   "flow": "hls4ml",
+   "title": "Vivado HLS Export IP Fails: [BD 5-390] IP definition not found for VLNV: xilinx.com:hls:myproject_axi:1.0",
+   "decision": "other",
+   "description": "installation of the vendor's tool"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/1244",
+   "date": "2025-03-25",
+   "flow": "hls4ml",
+   "title": "TLAST Signal Missing in IP Core Generated by HLS4ML",
+   "decision": "undetermined",
+   "description": "TLAST missing with some versions of the HLS tool"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/1339",
+   "date": "2025-07-22",
+   "flow": "hls4ml",
+   "title": "C/C++ driver for HLS4ML designs with AXI streaming interface",
+   "decision": "undetermined",
+   "description": "own driver waits for DMA for ever"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/1582",
+   "date": "2026-10-14",
+   "flow": "hls4ml",
+   "title": "vitis:fifo_depth_optimization fails for models with more than one input or output",
+   "decision": "other",
+   "description": "build step fails; no interface"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/1592",
+   "date": "2026-10-19",
+   "flow": "hls4ml",
+   "title": "`pooling2d_cl` (io_stream) line buffer synthesized with depth 1 in Vitis HLS 2025.1 → C/RTL co-simulation mismatch for MaxPooling2D 2×2",
+   "decision": "included",
+   "category": "h",
+   "verdict": "proved",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "line buffer synthesized with depth 1; circuit differs from the C"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/1680",
+   "date": "2026-12-12",
+   "flow": "hls4ml",
+   "title": "Libero: the io_parallel output copy loop uses the size of the input",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "loop that copies the result into the output structure has the size of the input"
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/1726",
+   "date": "2026-12-22",
+   "flow": "hls4ml",
+   "title": "Templates registered with VivadoAccelerator, Coyote or VitisUnified are never used",
+   "decision": "other",
+   "description": "templates of a custom layer are ignored"
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/17",
+   "date": "2020-10-06",
+   "flow": "PandA-bambu",
+   "title": "Unexpected behavior of the synthesized RTL model (vmul)",
+   "decision": "user",
+   "description": "memory protocol assumed by the default setting (answers after one cycle)"
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/22",
+   "date": "2020-11-06",
+   "flow": "PandA-bambu",
+   "title": "Paired memory requests with the same addresses",
+   "decision": "undetermined",
+   "description": "paired requests with equal addresses; works in a later version"
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/33",
+   "date": "2021-04-13",
+   "flow": "PandA-bambu",
+   "title": "Pipelined IP not working as expected",
+   "decision": "other",
+   "description": "loop pipelining isn't supported"
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/34",
+   "date": "2021-05-07",
+   "flow": "PandA-bambu",
+   "title": "Documentation on memory architecture",
+   "decision": "other",
+   "description": "question on the memory interface"
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/41",
+   "date": "2021-11-12",
+   "flow": "PandA-bambu",
+   "title": "Wrong FSM in top.v when modifying FloPoCo operators",
+   "decision": "user",
+   "description": "changed the operator library without its description of latencies"
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/127",
+   "date": "2023-02-27",
+   "flow": "PandA-bambu",
+   "title": "Simulation fails when using custom floating point operators",
+   "decision": "user",
+   "description": "testbench doesn't convert to the custom floating-point format; documented"
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/272",
+   "date": "2024-01-05",
+   "flow": "PandA-bambu",
+   "title": "IOB cache not always working",
+   "decision": "included",
+   "category": "g",
+   "verdict": "out",
+   "effect": "error",
+   "state": "fixed",
+   "description": "generated cache at the memory interface fails in simulation for other matrix sizes (illegal memory operations, timeouts)"
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/278",
+   "date": "2024-01-30",
+   "flow": "PandA-bambu",
+   "title": "Fully associative cache issue",
+   "decision": "included",
+   "category": "g",
+   "verdict": "out",
+   "effect": "error",
+   "state": "fixed",
+   "description": "generated fully associative cache reads out of bounds"
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/424",
+   "date": "2026-10-09",
+   "flow": "PandA-bambu",
+   "title": "Co-simulation deadlocks with 64-bit `ac_channel` on clang >= 16 front-ends (`_BitInt(W+1)` payload carrying the `valid` flag)",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "hang",
+   "state": "fixed",
+   "description": "the 64-bit payload of a channel grows to 65 bits for its valid flag, while the interface FIFO has 64; co-simulation never ends"
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/446",
+   "date": "2026-11-22",
+   "flow": "PandA-bambu",
+   "title": "False co-simulation mismatch on hls::stream outputs of ap_fixed types with padding bits",
+   "decision": "other",
+   "description": "false mismatch in the comparison of the testbench; the circuit is right"
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/454",
+   "date": "2026-11-27",
+   "flow": "PandA-bambu",
+   "title": "Explicit architecture XML is reloaded after array partitioning, causing parameter mismatch",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "build",
+   "state": "fixed",
+   "description": "description of the interface is read again after the arrays were partitioned, and doesn't fit the parameters"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/8",
+   "date": "2019-10-14",
+   "flow": "esp",
+   "title": "Leon3 Stack Pointer",
+   "decision": "other",
+   "description": "setting of a stack pointer"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/9",
+   "date": "2019-11-01",
+   "flow": "esp",
+   "title": "Fix Ethernet when caches are not present and RISC-V cannot flush",
+   "decision": "other",
+   "description": "Ethernet without caches"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/16",
+   "date": "2019-11-19",
+   "flow": "esp",
+   "title": "Incorrect accelerator nodes in Ariane's device tree",
+   "decision": "included",
+   "category": "b",
+   "verdict": "trusted",
+   "effect": "error",
+   "state": "fixed",
+   "description": "generated device tree has wrong nodes for the accelerators"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/19",
+   "date": "2019-11-25",
+   "flow": "esp",
+   "title": "Device drivers incorrectly configure accelerators with >4 config parameters",
+   "decision": "undetermined",
+   "description": "registers wrong with more than 4 parameters; not reproduced"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/20",
+   "date": "2019-11-26",
+   "flow": "esp",
+   "title": "RISC-V PLIC does not allow interrupt line sharing",
+   "decision": "included",
+   "category": "a",
+   "verdict": "out",
+   "effect": "hang",
+   "state": "fixed",
+   "description": "accelerators share an interrupt line, and one completion clears the other"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/31",
+   "date": "2020-04-06",
+   "flow": "esp",
+   "title": "L1 INVAL on SMAD(W)",
+   "decision": "included",
+   "category": "c",
+   "verdict": "trusted",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "L2 doesn't invalidate the L1 in one transition; stale data, also for the accelerators' coherent DMA"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/34",
+   "date": "2020-04-20",
+   "flow": "esp",
+   "title": "Leon3 Cache Flush Support",
+   "decision": "other",
+   "description": "question on cache flushes"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/35",
+   "date": "2020-04-21",
+   "flow": "esp",
+   "title": "Accelerator L2 wrapper issues flush before all outstanding requests are served",
+   "decision": "included",
+   "category": "c",
+   "verdict": "trusted",
+   "effect": "silent",
+   "state": "fixed",
+   "description": "wrapper of the accelerator's cache flushes it before its last requests are served, which breaks coherence"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/36",
+   "date": "2020-05-04",
+   "flow": "esp",
+   "title": "Automatically generated accelerator device driver doesn't get registered (w/ Leon3)",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "fixed",
+   "description": "generated driver never registered: upper-case letters in the device's name"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/57",
+   "date": "2020-07-30",
+   "flow": "esp",
+   "title": "Leon3 device tree generation",
+   "decision": "other",
+   "description": "boot loader tool"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/83",
+   "date": "2020-11-17",
+   "flow": "esp",
+   "title": "APB to AXI-Lite adapter fixes",
+   "decision": "included",
+   "category": "g",
+   "verdict": "trusted",
+   "effect": "error",
+   "state": "fixed",
+   "description": "adapter from APB to AXI-Lite: latches, and address 0 treated specially"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/92",
+   "date": "2021-03-16",
+   "flow": "esp",
+   "title": "The result exist a quite strange error when using caches. (ibex core)",
+   "decision": "other",
+   "description": "caches with another CPU core; no accelerator"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/93",
+   "date": "2021-03-16",
+   "flow": "esp",
+   "title": "The RTL simulation with Ariane core has \"Illegal Instruction\" error. (Ariane core)",
+   "decision": "other",
+   "description": "boot image after the CPU core was changed"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/102",
+   "date": "2021-04-13",
+   "flow": "esp",
+   "title": "FPGA prototyping with Ariane core has \"Test FAILED\" issue (\"fpga-run-linux\", vcu128 board)",
+   "decision": "undetermined",
+   "description": "test under Linux fails; went away in the next release"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/103",
+   "date": "2021-04-13",
+   "flow": "esp",
+   "title": "LLC wrapper may compute wrong L2 cache ID on YxX NoC mesh instances when Y > X",
+   "decision": "included",
+   "category": "c",
+   "verdict": "trusted",
+   "effect": "hang",
+   "state": "fixed",
+   "description": "wrapper of the last-level cache computes a wrong cache id for some layouts, and the system locks"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/117",
+   "date": "2021-05-25",
+   "flow": "esp",
+   "title": "Faulty reset of ESP and Spandex SystemC caches",
+   "decision": "included",
+   "category": "c",
+   "verdict": "trusted",
+   "effect": "error",
+   "state": "confirmed",
+   "description": "caches not reset properly, so that a second program fails"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/172",
+   "date": "2022-08-10",
+   "flow": "esp",
+   "title": "Non-coherent DMA accelerator coherence mode doesn't work with Spandex Cache hierarchy",
+   "decision": "included",
+   "category": "c",
+   "verdict": "trusted",
+   "effect": "error",
+   "state": "confirmed",
+   "description": "non-coherent DMA of accelerators fails validation with one of the cache hierarchies"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/188",
+   "date": "2023-02-16",
+   "flow": "esp",
+   "title": "P2P only works if accelerators are set to operate in non-coherent mode",
+   "decision": "included",
+   "category": "c",
+   "verdict": "out",
+   "effect": "error",
+   "state": "fixed",
+   "description": "transfers between accelerators work in one coherence mode only"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/219",
+   "date": "2024-03-22",
+   "flow": "esp",
+   "title": "Support for NVDLA with Leon3 on 64-bit DMA NoC",
+   "decision": "other",
+   "description": "combination not supported yet"
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/220",
+   "date": "2024-04-22",
+   "flow": "esp",
+   "title": "Bootloader hangs on ESP soc includes nvdla on VCU128",
+   "decision": "user",
+   "description": "board not programmed before the restart"
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/135",
+   "date": "2020-02-20",
+   "flow": "dace",
+   "title": "Variable shadowing issue after applying FPGA transform in implicit notation",
+   "decision": "other",
+   "description": "name clash inside the compiler"
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/180",
+   "date": "2020-03-24",
+   "flow": "dace",
+   "title": "Cannot run two Intel FPGA programs in same executable",
+   "decision": "included",
+   "category": "f",
+   "verdict": "out",
+   "effect": "error",
+   "state": "fixed",
+   "description": "second FPGA program in one process crashes: global context of the runtime"
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/190",
+   "date": "2020-03-30",
+   "flow": "dace",
+   "title": "Codegen for nested SDFG with vectorization",
+   "decision": "other",
+   "description": "code for the CPU only"
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/223",
+   "date": "2020-04-27",
+   "flow": "dace",
+   "title": "Intel FPGA memory conversion to scalar in WCR",
+   "decision": "included",
+   "category": "h",
+   "verdict": "proved",
+   "effect": "silent",
+   "state": "confirmed",
+   "description": "buffer of size 1 becomes a scalar, and loses its value between runs of the kernel"
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/259",
+   "date": "2020-05-08",
+   "flow": "dace",
+   "title": "FPGA polybench sample present unnecessary kernel arguments",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "build",
+   "state": "confirmed",
+   "description": "loop variables become arguments of the kernel"
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/536",
+   "date": "2020-12-13",
+   "flow": "dace",
+   "title": "ArrayInterface broken with Vitis 2020.1",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "build",
+   "state": "fixed",
+   "description": "interface class for arrays isn't accepted by the HLS tool"
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/570",
+   "date": "2021-02-08",
+   "flow": "dace",
+   "title": "Type Inference fails with pointers generated by OpenCL Keyword Remover",
+   "decision": "other",
+   "description": "type inference in the compiler"
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/902",
+   "date": "2021-12-16",
+   "flow": "dace",
+   "title": "FPGA: wrong generated data name/type when data is accessed on an interstate edge",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "build",
+   "state": "confirmed",
+   "description": "name of an array in the kernel doesn't match the argument's name"
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/1036",
+   "date": "2022-06-28",
+   "flow": "dace",
+   "title": "Reductions are broken on Xilinx FPGAs",
+   "decision": "included",
+   "category": "b",
+   "verdict": "out",
+   "effect": "build",
+   "state": "fixed",
+   "description": "scalar result passed as if it were an array"
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/1068",
+   "date": "2022-07-23",
+   "flow": "dace",
+   "title": "Xilinx FPGA hardware compilation fails because dace generates invalid kernel names (in projects with hierarchical folder structure) that are more than 64 characters long",
+   "decision": "included",
+   "category": "i",
+   "verdict": "out",
+   "effect": "build",
+   "state": "confirmed",
+   "description": "kernel names longer than the vendor's tool allows"
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/1331",
+   "date": "2023-07-25",
+   "flow": "dace",
+   "title": "Cannot compile FPGA code for Intel FPGA using OpenCL SDK",
+   "decision": "other",
+   "description": "OpenCL headers"
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/1606",
+   "date": "2024-06-20",
+   "flow": "dace",
+   "title": "FPGA Python interpreter segfaults",
+   "decision": "undetermined",
+   "description": "three FPGA tests crash the host"
+  }
+ ],
+ "matched_but_dropped_at_screening": [
+  "https://github.com/UCLA-VAST/tapa/issues/118",
+  "https://github.com/UCLA-VAST/tapa/issues/127",
+  "https://github.com/UCLA-VAST/tapa/issues/129",
+  "https://github.com/UCLA-VAST/tapa/issues/20",
+  "https://github.com/UCLA-VAST/tapa/issues/208",
+  "https://github.com/UCLA-VAST/tapa/issues/219",
+  "https://github.com/UCLA-VAST/tapa/issues/242",
+  "https://github.com/UCLA-VAST/tapa/issues/254",
+  "https://github.com/UCLA-VAST/tapa/issues/28",
+  "https://github.com/UCLA-VAST/tapa/issues/29",
+  "https://github.com/UCLA-VAST/tapa/issues/45",
+  "https://github.com/UCLA-VAST/tapa/issues/57",
+  "https://github.com/UCLA-VAST/tapa/issues/86",
+  "https://github.com/UCLA-VAST/tapa/issues/89",
+  "https://github.com/Xilinx/PYNQ/issues/1172",
+  "https://github.com/Xilinx/PYNQ/issues/1256",
+  "https://github.com/Xilinx/PYNQ/issues/1296",
+  "https://github.com/Xilinx/PYNQ/issues/1315",
+  "https://github.com/Xilinx/PYNQ/issues/1335",
+  "https://github.com/Xilinx/PYNQ/issues/136",
+  "https://github.com/Xilinx/PYNQ/issues/139",
+  "https://github.com/Xilinx/PYNQ/issues/1443",
+  "https://github.com/Xilinx/PYNQ/issues/153",
+  "https://github.com/Xilinx/PYNQ/issues/154",
+  "https://github.com/Xilinx/PYNQ/issues/1544",
+  "https://github.com/Xilinx/PYNQ/issues/1570",
+  "https://github.com/Xilinx/PYNQ/issues/1621",
+  "https://github.com/Xilinx/PYNQ/issues/1623",
+  "https://github.com/Xilinx/PYNQ/issues/172",
+  "https://github.com/Xilinx/PYNQ/issues/206",
+  "https://github.com/Xilinx/PYNQ/issues/23",
+  "https://github.com/Xilinx/PYNQ/issues/230",
+  "https://github.com/Xilinx/PYNQ/issues/283",
+  "https://github.com/Xilinx/PYNQ/issues/53",
+  "https://github.com/Xilinx/PYNQ/issues/606",
+  "https://github.com/Xilinx/PYNQ/issues/635",
+  "https://github.com/Xilinx/PYNQ/issues/676",
+  "https://github.com/Xilinx/PYNQ/issues/756",
+  "https://github.com/Xilinx/PYNQ/issues/767",
+  "https://github.com/Xilinx/PYNQ/issues/817",
+  "https://github.com/Xilinx/PYNQ/issues/823",
+  "https://github.com/Xilinx/PYNQ/issues/824",
+  "https://github.com/Xilinx/PYNQ/issues/980",
+  "https://github.com/Xilinx/PYNQ/issues/999",
+  "https://github.com/Xilinx/XRT/issues/10162",
+  "https://github.com/Xilinx/XRT/issues/1263",
+  "https://github.com/Xilinx/XRT/issues/1287",
+  "https://github.com/Xilinx/XRT/issues/191",
+  "https://github.com/Xilinx/XRT/issues/24",
+  "https://github.com/Xilinx/XRT/issues/252",
+  "https://github.com/Xilinx/XRT/issues/29",
+  "https://github.com/Xilinx/XRT/issues/3130",
+  "https://github.com/Xilinx/XRT/issues/3503",
+  "https://github.com/Xilinx/XRT/issues/3770",
+  "https://github.com/Xilinx/XRT/issues/4497",
+  "https://github.com/Xilinx/XRT/issues/4576",
+  "https://github.com/Xilinx/XRT/issues/5560",
+  "https://github.com/Xilinx/XRT/issues/565",
+  "https://github.com/Xilinx/XRT/issues/582",
+  "https://github.com/Xilinx/XRT/issues/5856",
+  "https://github.com/Xilinx/XRT/issues/6098",
+  "https://github.com/Xilinx/XRT/issues/6101",
+  "https://github.com/Xilinx/XRT/issues/6153",
+  "https://github.com/Xilinx/XRT/issues/6300",
+  "https://github.com/Xilinx/XRT/issues/6610",
+  "https://github.com/Xilinx/XRT/issues/6634",
+  "https://github.com/Xilinx/XRT/issues/6780",
+  "https://github.com/Xilinx/XRT/issues/6813",
+  "https://github.com/Xilinx/XRT/issues/6842",
+  "https://github.com/Xilinx/XRT/issues/6942",
+  "https://github.com/Xilinx/XRT/issues/7210",
+  "https://github.com/Xilinx/XRT/issues/7321",
+  "https://github.com/Xilinx/XRT/issues/7353",
+  "https://github.com/Xilinx/XRT/issues/7366",
+  "https://github.com/Xilinx/XRT/issues/7586",
+  "https://github.com/Xilinx/XRT/issues/7636",
+  "https://github.com/Xilinx/XRT/issues/7648",
+  "https://github.com/Xilinx/XRT/issues/7806",
+  "https://github.com/Xilinx/XRT/issues/7909",
+  "https://github.com/Xilinx/XRT/issues/7913",
+  "https://github.com/Xilinx/XRT/issues/7992",
+  "https://github.com/Xilinx/XRT/issues/8034",
+  "https://github.com/Xilinx/XRT/issues/8145",
+  "https://github.com/Xilinx/XRT/issues/8243",
+  "https://github.com/Xilinx/XRT/issues/8678",
+  "https://github.com/Xilinx/XRT/issues/8717",
+  "https://github.com/Xilinx/XRT/issues/8908",
+  "https://github.com/Xilinx/XRT/issues/9141",
+  "https://github.com/Xilinx/XRT/issues/9454",
+  "https://github.com/Xilinx/XRT/issues/9476",
+  "https://github.com/Xilinx/XRT/issues/9478",
+  "https://github.com/Xilinx/XRT/issues/9829",
+  "https://github.com/Xilinx/finn/issues/1034",
+  "https://github.com/Xilinx/finn/issues/1041",
+  "https://github.com/Xilinx/finn/issues/1042",
+  "https://github.com/Xilinx/finn/issues/1113",
+  "https://github.com/Xilinx/finn/issues/1122",
+  "https://github.com/Xilinx/finn/issues/1147",
+  "https://github.com/Xilinx/finn/issues/1165",
+  "https://github.com/Xilinx/finn/issues/1178",
+  "https://github.com/Xilinx/finn/issues/1209",
+  "https://github.com/Xilinx/finn/issues/1224",
+  "https://github.com/Xilinx/finn/issues/1259",
+  "https://github.com/Xilinx/finn/issues/1260",
+  "https://github.com/Xilinx/finn/issues/1278",
+  "https://github.com/Xilinx/finn/issues/1306",
+  "https://github.com/Xilinx/finn/issues/1309",
+  "https://github.com/Xilinx/finn/issues/1330",
+  "https://github.com/Xilinx/finn/issues/1368",
+  "https://github.com/Xilinx/finn/issues/1371",
+  "https://github.com/Xilinx/finn/issues/1513",
+  "https://github.com/Xilinx/finn/issues/1677",
+  "https://github.com/Xilinx/finn/issues/1682",
+  "https://github.com/Xilinx/finn/issues/1693",
+  "https://github.com/Xilinx/finn/issues/1694",
+  "https://github.com/Xilinx/finn/issues/1695",
+  "https://github.com/Xilinx/finn/issues/1708",
+  "https://github.com/Xilinx/finn/issues/1716",
+  "https://github.com/Xilinx/finn/issues/176",
+  "https://github.com/Xilinx/finn/issues/1850",
+  "https://github.com/Xilinx/finn/issues/24",
+  "https://github.com/Xilinx/finn/issues/241",
+  "https://github.com/Xilinx/finn/issues/296",
+  "https://github.com/Xilinx/finn/issues/308",
+  "https://github.com/Xilinx/finn/issues/312",
+  "https://github.com/Xilinx/finn/issues/313",
+  "https://github.com/Xilinx/finn/issues/321",
+  "https://github.com/Xilinx/finn/issues/45",
+  "https://github.com/Xilinx/finn/issues/608",
+  "https://github.com/Xilinx/finn/issues/61",
+  "https://github.com/Xilinx/finn/issues/667",
+  "https://github.com/Xilinx/finn/issues/681",
+  "https://github.com/Xilinx/finn/issues/713",
+  "https://github.com/Xilinx/finn/issues/766",
+  "https://github.com/Xilinx/finn/issues/815",
+  "https://github.com/Xilinx/finn/issues/865",
+  "https://github.com/Xilinx/finn/issues/902",
+  "https://github.com/Xilinx/finn/issues/908",
+  "https://github.com/Xilinx/finn/issues/948",
+  "https://github.com/Xilinx/finn/issues/98",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/101",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/103",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/114",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/116",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/118",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/146",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/161",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/168",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/190",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/216",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/238",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/30",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/358",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/363",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/38",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/45",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/47",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/60",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/73",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/92",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/97",
+  "https://github.com/esa-tu-darmstadt/tapasco/issues/98",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1011",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1013",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1029",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1030",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1052",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1066",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1077",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1083",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1088",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1090",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1105",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1133",
+  "https://github.com/fastmachinelearning/hls4ml/issues/115",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1166",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1168",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1231",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1242",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1266",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1268",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1277",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1320",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1332",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1364",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1382",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1406",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1431",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1458",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1464",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1508",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1512",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1523",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1566",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1579",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1580",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1627",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1629",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1658",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1691",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1700",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1707",
+  "https://github.com/fastmachinelearning/hls4ml/issues/1710",
+  "https://github.com/fastmachinelearning/hls4ml/issues/181",
+  "https://github.com/fastmachinelearning/hls4ml/issues/202",
+  "https://github.com/fastmachinelearning/hls4ml/issues/216",
+  "https://github.com/fastmachinelearning/hls4ml/issues/217",
+  "https://github.com/fastmachinelearning/hls4ml/issues/226",
+  "https://github.com/fastmachinelearning/hls4ml/issues/317",
+  "https://github.com/fastmachinelearning/hls4ml/issues/374",
+  "https://github.com/fastmachinelearning/hls4ml/issues/408",
+  "https://github.com/fastmachinelearning/hls4ml/issues/415",
+  "https://github.com/fastmachinelearning/hls4ml/issues/426",
+  "https://github.com/fastmachinelearning/hls4ml/issues/428",
+  "https://github.com/fastmachinelearning/hls4ml/issues/442",
+  "https://github.com/fastmachinelearning/hls4ml/issues/455",
+  "https://github.com/fastmachinelearning/hls4ml/issues/465",
+  "https://github.com/fastmachinelearning/hls4ml/issues/485",
+  "https://github.com/fastmachinelearning/hls4ml/issues/489",
+  "https://github.com/fastmachinelearning/hls4ml/issues/506",
+  "https://github.com/fastmachinelearning/hls4ml/issues/514",
+  "https://github.com/fastmachinelearning/hls4ml/issues/530",
+  "https://github.com/fastmachinelearning/hls4ml/issues/590",
+  "https://github.com/fastmachinelearning/hls4ml/issues/617",
+  "https://github.com/fastmachinelearning/hls4ml/issues/640",
+  "https://github.com/fastmachinelearning/hls4ml/issues/647",
+  "https://github.com/fastmachinelearning/hls4ml/issues/686",
+  "https://github.com/fastmachinelearning/hls4ml/issues/712",
+  "https://github.com/fastmachinelearning/hls4ml/issues/728",
+  "https://github.com/fastmachinelearning/hls4ml/issues/746",
+  "https://github.com/fastmachinelearning/hls4ml/issues/756",
+  "https://github.com/fastmachinelearning/hls4ml/issues/779",
+  "https://github.com/fastmachinelearning/hls4ml/issues/789",
+  "https://github.com/fastmachinelearning/hls4ml/issues/798",
+  "https://github.com/fastmachinelearning/hls4ml/issues/841",
+  "https://github.com/fastmachinelearning/hls4ml/issues/867",
+  "https://github.com/fastmachinelearning/hls4ml/issues/872",
+  "https://github.com/fastmachinelearning/hls4ml/issues/878",
+  "https://github.com/fastmachinelearning/hls4ml/issues/883",
+  "https://github.com/fastmachinelearning/hls4ml/issues/903",
+  "https://github.com/fastmachinelearning/hls4ml/issues/904",
+  "https://github.com/fastmachinelearning/hls4ml/issues/910",
+  "https://github.com/fastmachinelearning/hls4ml/issues/922",
+  "https://github.com/fastmachinelearning/hls4ml/issues/931",
+  "https://github.com/fastmachinelearning/hls4ml/issues/933",
+  "https://github.com/fastmachinelearning/hls4ml/issues/948",
+  "https://github.com/fastmachinelearning/hls4ml/issues/950",
+  "https://github.com/fastmachinelearning/hls4ml/issues/954",
+  "https://github.com/fastmachinelearning/hls4ml/issues/983",
+  "https://github.com/ferrandi/PandA-bambu/issues/24",
+  "https://github.com/ferrandi/PandA-bambu/issues/260",
+  "https://github.com/ferrandi/PandA-bambu/issues/337",
+  "https://github.com/ferrandi/PandA-bambu/issues/357",
+  "https://github.com/ferrandi/PandA-bambu/issues/358",
+  "https://github.com/ferrandi/PandA-bambu/issues/359",
+  "https://github.com/ferrandi/PandA-bambu/issues/360",
+  "https://github.com/ferrandi/PandA-bambu/issues/376",
+  "https://github.com/ferrandi/PandA-bambu/issues/377",
+  "https://github.com/ferrandi/PandA-bambu/issues/379",
+  "https://github.com/ferrandi/PandA-bambu/issues/380",
+  "https://github.com/ferrandi/PandA-bambu/issues/384",
+  "https://github.com/ferrandi/PandA-bambu/issues/403",
+  "https://github.com/ferrandi/PandA-bambu/issues/42",
+  "https://github.com/ferrandi/PandA-bambu/issues/430",
+  "https://github.com/ferrandi/PandA-bambu/issues/434",
+  "https://github.com/ferrandi/PandA-bambu/issues/445",
+  "https://github.com/ferrandi/PandA-bambu/issues/451",
+  "https://github.com/ferrandi/PandA-bambu/issues/508",
+  "https://github.com/ferrandi/PandA-bambu/issues/518",
+  "https://github.com/ferrandi/PandA-bambu/issues/520",
+  "https://github.com/sld-columbia/esp/issues/100",
+  "https://github.com/sld-columbia/esp/issues/147",
+  "https://github.com/sld-columbia/esp/issues/204",
+  "https://github.com/sld-columbia/esp/issues/22",
+  "https://github.com/sld-columbia/esp/issues/96",
+  "https://github.com/spcl/dace/issues/1060",
+  "https://github.com/spcl/dace/issues/1082",
+  "https://github.com/spcl/dace/issues/1130",
+  "https://github.com/spcl/dace/issues/1139",
+  "https://github.com/spcl/dace/issues/1151",
+  "https://github.com/spcl/dace/issues/1189",
+  "https://github.com/spcl/dace/issues/1269",
+  "https://github.com/spcl/dace/issues/1276",
+  "https://github.com/spcl/dace/issues/1277",
+  "https://github.com/spcl/dace/issues/1304",
+  "https://github.com/spcl/dace/issues/1472",
+  "https://github.com/spcl/dace/issues/1486",
+  "https://github.com/spcl/dace/issues/1579",
+  "https://github.com/spcl/dace/issues/1581",
+  "https://github.com/spcl/dace/issues/1610",
+  "https://github.com/spcl/dace/issues/1663",
+  "https://github.com/spcl/dace/issues/1665",
+  "https://github.com/spcl/dace/issues/1695",
+  "https://github.com/spcl/dace/issues/1703",
+  "https://github.com/spcl/dace/issues/1749",
+  "https://github.com/spcl/dace/issues/1763",
+  "https://github.com/spcl/dace/issues/1773",
+  "https://github.com/spcl/dace/issues/1791",
+  "https://github.com/spcl/dace/issues/1842",
+  "https://github.com/spcl/dace/issues/1921",
+  "https://github.com/spcl/dace/issues/1953",
+  "https://github.com/spcl/dace/issues/1967",
+  "https://github.com/spcl/dace/issues/1998",
+  "https://github.com/spcl/dace/issues/1999",
+  "https://github.com/spcl/dace/issues/2002",
+  "https://github.com/spcl/dace/issues/2003",
+  "https://github.com/spcl/dace/issues/2004",
+  "https://github.com/spcl/dace/issues/2023",
+  "https://github.com/spcl/dace/issues/2037",
+  "https://github.com/spcl/dace/issues/2042",
+  "https://github.com/spcl/dace/issues/2060",
+  "https://github.com/spcl/dace/issues/2072",
+  "https://github.com/spcl/dace/issues/2086",
+  "https://github.com/spcl/dace/issues/2094",
+  "https://github.com/spcl/dace/issues/2100",
+  "https://github.com/spcl/dace/issues/2107",
+  "https://github.com/spcl/dace/issues/2119",
+  "https://github.com/spcl/dace/issues/2133",
+  "https://github.com/spcl/dace/issues/2181",
+  "https://github.com/spcl/dace/issues/2182",
+  "https://github.com/spcl/dace/issues/220",
+  "https://github.com/spcl/dace/issues/2227",
+  "https://github.com/spcl/dace/issues/2333",
+  "https://github.com/spcl/dace/issues/2365",
+  "https://github.com/spcl/dace/issues/2377",
+  "https://github.com/spcl/dace/issues/2393",
+  "https://github.com/spcl/dace/issues/2481",
+  "https://github.com/spcl/dace/issues/2724",
+  "https://github.com/spcl/dace/issues/2725",
+  "https://github.com/spcl/dace/issues/2752",
+  "https://github.com/spcl/dace/issues/2778",
+  "https://github.com/spcl/dace/issues/2805",
+  "https://github.com/spcl/dace/issues/282",
+  "https://github.com/spcl/dace/issues/2877",
+  "https://github.com/spcl/dace/issues/292",
+  "https://github.com/spcl/dace/issues/324",
+  "https://github.com/spcl/dace/issues/33",
+  "https://github.com/spcl/dace/issues/34",
+  "https://github.com/spcl/dace/issues/360",
+  "https://github.com/spcl/dace/issues/408",
+  "https://github.com/spcl/dace/issues/437",
+  "https://github.com/spcl/dace/issues/46",
+  "https://github.com/spcl/dace/issues/509",
+  "https://github.com/spcl/dace/issues/554",
+  "https://github.com/spcl/dace/issues/556",
+  "https://github.com/spcl/dace/issues/85"
+ ],
+ "second_classification": [
+  {
+   "url": "https://github.com/UCLA-VAST/tapa/issues/1",
+   "first": {
+    "dec": "included",
+    "cat": "g",
+    "verdict": "out",
+    "effect": "hang",
+    "state": "fixed"
+   },
+   "second": {
+    "dec": "included",
+    "cat": "g",
+    "verdict": "out",
+    "effect": "hang",
+    "state": "fixed"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/110",
+   "first": {
+    "dec": "included",
+    "cat": "f",
+    "verdict": "out",
+    "effect": "hang",
+    "state": "fixed"
+   },
+   "second": {
+    "dec": "included",
+    "cat": "f",
+    "verdict": "out",
+    "effect": "error",
+    "state": "fixed"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1408",
+   "first": {
+    "dec": "included",
+    "cat": "f",
+    "verdict": "out",
+    "effect": "error",
+    "state": "fixed"
+   },
+   "second": {
+    "dec": "included",
+    "cat": "f",
+    "verdict": "out",
+    "effect": "error",
+    "state": "fixed"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1435",
+   "first": {
+    "dec": "other"
+   },
+   "second": {
+    "dec": "included",
+    "cat": "b",
+    "verdict": "out",
+    "effect": "error",
+    "state": "confirmed"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/PYNQ/issues/1505",
+   "first": {
+    "dec": "undet"
+   },
+   "second": {
+    "dec": "undet"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/5288",
+   "first": {
+    "dec": "undet"
+   },
+   "second": {
+    "dec": "undet"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6069",
+   "first": {
+    "dec": "user"
+   },
+   "second": {
+    "dec": "user"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6105",
+   "first": {
+    "dec": "undet"
+   },
+   "second": {
+    "dec": "undet"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6131",
+   "first": {
+    "dec": "user"
+   },
+   "second": {
+    "dec": "user"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/6139",
+   "first": {
+    "dec": "other"
+   },
+   "second": {
+    "dec": "undet"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/7563",
+   "first": {
+    "dec": "undet"
+   },
+   "second": {
+    "dec": "undet"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/7892",
+   "first": {
+    "dec": "user"
+   },
+   "second": {
+    "dec": "user"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/7906",
+   "first": {
+    "dec": "other"
+   },
+   "second": {
+    "dec": "other"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/9639",
+   "first": {
+    "dec": "undet"
+   },
+   "second": {
+    "dec": "undet"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/XRT/issues/10267",
+   "first": {
+    "dec": "included",
+    "cat": "b",
+    "verdict": "out",
+    "effect": "error",
+    "state": "reported"
+   },
+   "second": {
+    "dec": "included",
+    "cat": "b",
+    "verdict": "out",
+    "effect": "error",
+    "state": "reported"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/370",
+   "first": {
+    "dec": "undet"
+   },
+   "second": {
+    "dec": "undet"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1312",
+   "first": {
+    "dec": "other"
+   },
+   "second": {
+    "dec": "other"
+   }
+  },
+  {
+   "url": "https://github.com/Xilinx/finn/issues/1379",
+   "first": {
+    "dec": "included",
+    "cat": "a",
+    "verdict": "out",
+    "effect": "hang",
+    "state": "reported"
+   },
+   "second": {
+    "dec": "included",
+    "cat": "a",
+    "verdict": "out",
+    "effect": "hang",
+    "state": "reported"
+   }
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/175",
+   "first": {
+    "dec": "undet"
+   },
+   "second": {
+    "dec": "undet"
+   }
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/180",
+   "first": {
+    "dec": "included",
+    "cat": "e",
+    "verdict": "out",
+    "effect": "silent",
+    "state": "confirmed"
+   },
+   "second": {
+    "dec": "included",
+    "cat": "e",
+    "verdict": "out",
+    "effect": "silent",
+    "state": "confirmed"
+   }
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/228",
+   "first": {
+    "dec": "other"
+   },
+   "second": {
+    "dec": "other"
+   }
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/261",
+   "first": {
+    "dec": "other"
+   },
+   "second": {
+    "dec": "other"
+   }
+  },
+  {
+   "url": "https://github.com/esa-tu-darmstadt/tapasco/issues/344",
+   "first": {
+    "dec": "included",
+    "cat": "e",
+    "verdict": "trusted",
+    "effect": "error",
+    "state": "fixed"
+   },
+   "second": {
+    "dec": "included",
+    "cat": "e",
+    "verdict": "trusted",
+    "effect": "error",
+    "state": "fixed"
+   }
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/282",
+   "first": {
+    "dec": "undet"
+   },
+   "second": {
+    "dec": "undet"
+   }
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/417",
+   "first": {
+    "dec": "user"
+   },
+   "second": {
+    "dec": "user"
+   }
+  },
+  {
+   "url": "https://github.com/fastmachinelearning/hls4ml/issues/1582",
+   "first": {
+    "dec": "other"
+   },
+   "second": {
+    "dec": "other"
+   }
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/22",
+   "first": {
+    "dec": "undet"
+   },
+   "second": {
+    "dec": "undet"
+   }
+  },
+  {
+   "url": "https://github.com/ferrandi/PandA-bambu/issues/446",
+   "first": {
+    "dec": "other"
+   },
+   "second": {
+    "dec": "other"
+   }
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/36",
+   "first": {
+    "dec": "included",
+    "cat": "f",
+    "verdict": "out",
+    "effect": "error",
+    "state": "fixed"
+   },
+   "second": {
+    "dec": "included",
+    "cat": "f",
+    "verdict": "out",
+    "effect": "error",
+    "state": "fixed"
+   }
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/57",
+   "first": {
+    "dec": "other"
+   },
+   "second": {
+    "dec": "other"
+   }
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/103",
+   "first": {
+    "dec": "included",
+    "cat": "c",
+    "verdict": "trusted",
+    "effect": "hang",
+    "state": "fixed"
+   },
+   "second": {
+    "dec": "included",
+    "cat": "c",
+    "verdict": "trusted",
+    "effect": "hang",
+    "state": "fixed"
+   }
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/188",
+   "first": {
+    "dec": "included",
+    "cat": "c",
+    "verdict": "out",
+    "effect": "error",
+    "state": "fixed"
+   },
+   "second": {
+    "dec": "included",
+    "cat": "c",
+    "verdict": "out",
+    "effect": "error",
+    "state": "fixed"
+   }
+  },
+  {
+   "url": "https://github.com/sld-columbia/esp/issues/220",
+   "first": {
+    "dec": "user"
+   },
+   "second": {
+    "dec": "user"
+   }
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/190",
+   "first": {
+    "dec": "other"
+   },
+   "second": {
+    "dec": "other"
+   }
+  },
+  {
+   "url": "https://github.com/spcl/dace/issues/1036",
+   "first": {
+    "dec": "included",
+    "cat": "b",
+    "verdict": "out",
+    "effect": "build",
+    "state": "fixed"
+   },
+   "second": {
+    "dec": "included",
+    "cat": "b",
+    "verdict": "out",
+    "effect": "build",
+    "state": "fixed"
+   }
+  }
+ ]
+}
