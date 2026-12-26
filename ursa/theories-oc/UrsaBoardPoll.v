@@ -52,14 +52,18 @@ Local Open Scope Z_scope.
 (** ** The poller *)
 
 (** [p_on]: the CPU has read the status, and has not got its answer; the
-    poller reads it from the wrapper.  [p_full]: it has the answer, [p_val]. *)
+    poller reads it from the wrapper.  [p_full], [p_val]: the wrapper has
+    answered, and with what.  These two are the wrapper's own response
+    registers (UrsaPollNet), so the poller adds [p_on] only. *)
 Record poller : Type := mkp { p_on: bool; p_full: bool; p_val: Z }.
 
 (** The CPU reads the status in this cycle. *)
 Definition polled (i: inputs) : bool := i_ar i && Z.eqb (i_aridx i) (kreg_index KRstatus).
 
-(** What the CPU gets for it, in the same cycle. *)
-Definition p_answer (p: poller) : Z := if p_on p && p_full p then p_val p else st_busy.
+(** What the CPU gets for it, in the same cycle: the answer that is not BUSY,
+    if there is one. *)
+Definition p_ready (p: poller) : bool := p_on p && p_full p && negb (Z.eqb (p_val p) st_busy).
+Definition p_answer (p: poller) : Z := if p_ready p then p_val p else st_busy.
 
 (** What the wrapper gets as the CPU's inputs: the poller's read of the
     status, or the CPU's read of another register. *)
@@ -69,11 +73,11 @@ Definition inner (p: poller) (i: inputs) : inputs :=
     (if p_on p then kreg_index KRstatus else i_aridx i).
 
 (** The registers at the end of a cycle.  [rd]: the wrapper has an answer in
-    this cycle; [w]: the word that the unit's port shows. *)
+    this cycle; [w]: the word that the unit's port shows.  A BUSY from the
+    wrapper is dropped, and the poller reads again. *)
 Definition p_next (rd: bool) (w: Z) (i: inputs) (p: poller) : poller :=
   if p_on p then
-    if p_full p then (if polled i then mkp false false (p_val p) else p)
-    else if rd && negb (Z.eqb w st_busy) then mkp true true w else p
+    mkp (negb (p_ready p && polled i)) (rd || p_full p && negb (Z.eqb (p_val p) st_busy || polled i)) (if rd then w else p_val p)
   else if polled i then mkp true false (p_val p) else p.
 
 Definition shown (kd: kdesign) (w: parts kd) : Z := match plat (existT _ kd (fst (fst (fst w)))) with Some z => z | None => 0 end.
@@ -83,6 +87,27 @@ Proof. intros (A & B & C). repeat split; try apply A; try exact C; cbn; destruct
 
 Lemma inner_off p i: p_on p = false -> i_ar i = false -> inner p i = i.
 Proof. intros P A. unfold inner. rewrite P, A. destruct i; cbn in *. subst. reflexivity. Qed.
+
+Lemma ready_on p: p_ready p = true -> p_on p = true /\ p_full p = true /\ Z.eqb (p_val p) st_busy = false.
+Proof. unfold p_ready. intros H. apply andb_prop in H as [H H3]. apply andb_prop in H as [H1 H2]. apply negb_true_iff in H3. auto. Qed.
+
+Lemma next_off rd w i p: p_on p = false -> polled i = false -> p_next rd w i p = p.
+Proof. intros A B. unfold p_next. rewrite A, B. reflexivity. Qed.
+
+(** The poller waits, and hears nothing. *)
+Lemma next_on w i p: p_on p = true -> p_ready p = false -> p_on (p_next false w i p) = true /\ p_ready (p_next false w i p) = false.
+Proof.
+  intros A B. unfold p_next. rewrite A, B. split; [reflexivity|]. unfold p_ready in *. rewrite A in B. cbn [p_on p_full p_val andb orb negb] in *.
+  destruct (p_full p), (Z.eqb (p_val p) st_busy); cbn in *; try reflexivity; discriminate.
+Qed.
+
+(** It hears. *)
+Lemma next_hears w i p: p_on p = true -> p_ready p = false -> p_next true w i p = mkp true true w.
+Proof. intros A B. unfold p_next. rewrite A, B. reflexivity. Qed.
+
+(** It keeps the answer. *)
+Lemma next_keeps w i p: p_ready p = true -> polled i = false -> p_next false w i p = p.
+Proof. intros R B. destruct (ready_on p R) as (A & F & V). unfold p_next. rewrite A, B, F, V, andb_false_r. destruct p; cbn in *; subst; reflexivity. Qed.
 
 Section BOARD.
 
@@ -125,7 +150,7 @@ Inductive cstep (a: prov) : label -> cstate -> trace -> cstate -> Prop :=
   | c_cycle s W P pm o u kd w i:
       is_unit designs u -> W u = existT _ kd w -> calm i -> by_cpu s u i ->
       (c_reading (snd (fst w)) = true -> p_on (P u) = true) ->
-      (polled i = true -> p_answer (P u) = st_busy /\ (p_on (P u) && p_full (P u) = false)) ->
+      (polled i = true -> p_ready (P u) = false) ->
       cstep a (Clock u) (mkc s W P pm o) E0
         (let S := with_mem kd w pm in let S' := wcycle kd (inner (P u) i) S in
          mkc s (bupd W u (existT _ kd (parts_of kd S'))) (qupd P u (p_next (c_reading (snd (fst w))) (shown kd w) i (P u))) (s_m _ S')
@@ -133,7 +158,7 @@ Inductive cstep (a: prov) : label -> cstate -> trace -> cstate -> Prop :=
   (* the cycle in which it reads the status and gets another answer *)
   | c_take s rs m m' s' W P pm o u kd w i kk b j:
       asks s rs m kk b u j -> is_unit designs u -> W u = existT _ kd w -> calm i -> polled i = true -> i_aridx i = Int.unsigned j ->
-      p_on (P u) = true -> p_full (P u) = true -> cpu_sees a o m m' ->
+      p_ready (P u) = true -> cpu_sees a o m m' ->
       Smallstep.after_external L s (asm_ret (mmio_read_sig kk) (decode base kk (prov_at j a) (p_answer (P u))) rs, m') s' ->
       cstep a Cpu (mkc s W P pm o) E0
         (let S' := wcycle kd (inner (P u) i) (with_mem kd w pm) in
@@ -199,9 +224,9 @@ Definition others_off (P: int -> poller) (u: int) : Prop := forall v, is_unit de
 Inductive crel (n: nstate) (c: cstate) : Prop :=
   | cr_off: (forall u, is_unit designs u -> p_on (c_poll c u) = false) -> brel n (under c) -> crel n c
   | cr_on u rs m kk b j: is_unit designs u -> asks (c_cpu c) rs m kk b u j -> Int.unsigned j = 1 ->
-      p_on (c_poll c u) = true -> p_full (c_poll c u) = false -> others_off (c_poll c) u -> brel n (under c) -> crel n c
+      p_on (c_poll c u) = true -> p_ready (c_poll c u) = false -> others_off (c_poll c) u -> brel n (under c) -> crel n c
   | cr_full u rs m kk b j kd f w e2 e: dunit_of designs u = Some (kd, f) -> asks (c_cpu c) rs m kk b u j -> Int.unsigned j = 1 ->
-      p_on (c_poll c u) = true -> p_full (c_poll c u) = true -> others_off (c_poll c) u ->
+      p_ready (c_poll c u) = true -> others_off (c_poll c) u ->
       fst n = c_cpu c -> c_dev c u = existT _ kd w -> snd n u = existT _ kd e2 -> port_rel kd e2 e ->
       all_quiet (fun v => v <> u) (snd n) (c_dev c) ->
       kept kd e (with_mem kd w (c_pm c)) m (p_val (c_poll c u)) (c_own c) -> crel n c.
@@ -264,6 +289,9 @@ Proof.
   - destruct (quiet_stays kd f _ S i INN Q CA AR) as (Q' & M' & PG). fold S' in Q', M'. split; [|auto]. eapply k_stored; eauto. rewrite M'. exact MS.
 Qed.
 
+Lemma kept_reads kd e S m v o: kept kd e S m v o -> c_reading (s_c _ S) = false.
+Proof. intros [IM BY Q SH|ch src nx za zd pm0 IM BY MS ST Q V]; exact (qu_read _ _ _ Q). Qed.
+
 (** One of the others has a cycle. *)
 Lemma other_stays p W pm u v kd w i: all_quiet (fun v => v <> u) p W -> v <> u -> is_unit designs v -> W v = existT _ kd w -> calm i -> i_ar i = false ->
   let S := with_mem kd w pm in let S' := wcycle kd i S in
@@ -280,13 +308,6 @@ Qed.
 
 (** ** The board follows [words] *)
 
-Lemma p_next_same rd w i p: (p_on p = true -> p_full p = false -> rd = true -> w = st_busy) -> (p_on p = false -> polled i = false) ->
-  (p_on p = true -> p_full p = true -> polled i = false) -> p_next rd w i p = p.
-Proof.
-  intros A B C. unfold p_next. destruct (p_on p); [|rewrite (B eq_refl); reflexivity]. destruct (p_full p); [rewrite (C eq_refl eq_refl); reflexivity|].
-  destruct rd; [|reflexivity]. rewrite (A eq_refl eq_refl eq_refl). reflexivity.
-Qed.
-
 Lemma polled_j i j: polled i = true -> i_aridx i = Int.unsigned j -> Int.unsigned j = 1.
 Proof. unfold polled. intros A B. apply andb_prop in A as [_ A]. apply Z.eqb_eq in A. rewrite <- B. exact A. Qed.
 
@@ -294,7 +315,7 @@ Theorem cycle_poll a n s W P pm o u kd w i:
   facts a n -> crel n (mkc s W P pm o) ->
   is_unit designs u -> W u = existT _ kd w -> calm i -> by_cpu s u i ->
   (c_reading (snd (fst w)) = true -> p_on (P u) = true) ->
-  (polled i = true -> p_answer (P u) = st_busy /\ (p_on (P u) && p_full (P u) = false)) ->
+  (polled i = true -> p_ready (P u) = false) ->
   let S := with_mem kd w pm in let S' := wcycle kd (inner (P u) i) S in
   let c' := mkc s (bupd W u (existT _ kd (parts_of kd S'))) (qupd P u (p_next (c_reading (snd (fst w))) (shown kd w) i (P u))) (s_m _ S')
              (match posting kd S with Some x => Some x | None => o end) in
@@ -309,7 +330,7 @@ Proof.
   assert (KEEP: forall X: nstate -> Prop, (forall n', X n' -> fst n' = fst n -> crel n' c') -> (X n \/ exists n', nstep a (Clock u) n E0 n' /\ fst n' = fst n /\ X n') ->
             crel n c' \/ exists n', nstep a (Clock u) n E0 n' /\ fst n' = fst n /\ crel n' c').
   { intros X H [A|(n' & A & B & C)]; [left; auto | right; exists n'; auto]. }
-  destruct CR as [OFF BR | u0 rs m kk b j IU0 ASK J ON NF OFF BR | u0 rs m kk b j kd0 f w0 e2 e DU ASK J ON FU OFF EC WU0 PU PR OT K]; cbn [c_cpu c_dev c_poll c_pm c_own under] in *.
+  destruct CR as [OFF BR | u0 rs m kk b j IU0 ASK J ON NF OFF BR | u0 rs m kk b j kd0 f w0 e2 e DU ASK J RY OFF EC WU0 PU PR OT K]; cbn [c_cpu c_dev c_poll c_pm c_own under] in *.
   - (* no poller is at work *)
     pose proof (OFF u IU) as PO. assert (RD: c_reading (snd (fst w)) = false) by (destruct (c_reading _); [rewrite (RP eq_refl) in PO; discriminate | reflexivity]).
     apply (KEEP (fun n' => brel n' (under c'))).
@@ -320,10 +341,10 @@ Proof.
       apply (cr_on n' c' u rs m kk b j IU ASK (polled_j _ _ PI IX)); auto; unfold c'; cbn [c_poll]; try (rewrite qupd_same; unfold p_next; rewrite PO, PI; reflexivity).
       apply others_qupd. intros v D _. exact (OFF v D).
     + apply cr_off; [|exact BR']. unfold c'. cbn [c_poll]. intros v D. destruct (Int.eq_dec v u) as [->|N]; [|rewrite qupd_other by exact N; auto].
-      rewrite qupd_same, p_next_same; auto; congruence.
+      rewrite qupd_same, next_off; auto.
   - (* the poller waits for the wrapper *)
     destruct (Int.eq_dec u u0) as [->|NE].
-    + assert (ARI: i_ar (inner (P u0) i) = true /\ i_aridx (inner (P u0) i) = 1) by (unfold inner; rewrite ON, NF; auto).
+    + assert (ARI: i_aridx (inner (P u0) i) = 1) by (unfold inner; rewrite ON; reflexivity).
       destruct (c_reading (snd (fst w))) eqn:RD.
       * (* its answer *)
         pose proof BR as [EC MODE]. unfold under in EC, MODE. cbn [b_cpu b_dev b_pm b_own c_cpu c_dev c_pm c_own] in EC, MODE.
@@ -336,21 +357,21 @@ Proof.
         rewrite J in PH. destruct (heard kd f1 e S o m (inner (P u0) i) (in_designs _ _ _ _ D0) PH RD CA') as (PG & v & LV & BUSY & KE). fold S' in BUSY, KE.
         assert (SH: shown kd w = v) by (unfold shown, plat; cbn [projT1 projT2]; change (fst (fst (fst w))) with (s_u _ S); rewrite LV; reflexivity).
         left. destruct (Z.eq_dec v st_busy) as [VB|VN].
-        -- destruct (BUSY VB) as (O & IM & BY & Q). apply (cr_on n c' u0 rs m kk b j IU ASK J); unfold c'; cbn [c_poll]; try (rewrite qupd_same, p_next_same; auto; congruence).
+        -- destruct (BUSY VB) as (O & IM & BY & Q). apply (cr_on n c' u0 rs m kk b j IU ASK J); unfold c'; cbn [c_poll]; try (rewrite qupd_same, next_hears by assumption; try reflexivity; unfold p_ready; cbn [p_on p_full p_val]; rewrite SH, VB; reflexivity).
            ++ apply others_qupd. exact OFF.
            ++ split; [exact EC|]. left. unfold under, b_mem. cbn [b_cpu b_dev b_pm b_own c_cpu c_dev c_pm c_own]. rewrite PG, O. split; [reflexivity|].
               assert (EM: asm_mem (snd s) = m) by exact (at_mem asm _ _ _ AT0). rewrite EM. split; [exact IM|]. split; [exact BY|].
               eapply all_again; eauto.
         -- assert (PN: p_next true (shown kd w) i (P u0) = mkp true true v).
-           { unfold p_next. rewrite ON, NF, SH. destruct (Z.eqb_spec v st_busy); [contradiction | reflexivity]. }
-           eapply (cr_full n c' u0 rs m kk b j kd f1 (parts_of kd S') e2 e D0 ASK J); unfold c'; cbn [c_poll c_cpu c_dev c_pm c_own]; try (rewrite qupd_same, PN; reflexivity); auto.
+           { rewrite next_hears, SH by assumption. reflexivity. }
+           eapply (cr_full n c' u0 rs m kk b j kd f1 (parts_of kd S') e2 e D0 ASK J); unfold c'; cbn [c_poll c_cpu c_dev c_pm c_own]; try (rewrite qupd_same, PN; unfold p_ready; cbn [p_on p_full p_val]; destruct (Z.eqb_spec v st_busy); [contradiction | reflexivity]); auto.
            ++ apply others_qupd. exact OFF.
            ++ apply bupd_same.
            ++ apply others_bupd. exact OT.
            ++ rewrite with_parts, qupd_same, PN, PG. exact KE.
       * apply (KEEP (fun n' => brel n' (under c'))).
-        2: { apply OLD; auto. intros _. exists rs, m, kk, b, j. split; [exact ASK|]. rewrite (proj2 ARI), J. split; [unfold window; lia | reflexivity]. }
-        intros n' BR' _. apply (cr_on n' c' u0 rs m kk b j IU ASK J); unfold c'; cbn [c_poll]; try (rewrite qupd_same, p_next_same; auto; congruence); [|exact BR'].
+        2: { apply OLD; auto. intros _. exists rs, m, kk, b, j. split; [exact ASK|]. rewrite ARI, J. split; [unfold window; lia | reflexivity]. }
+        intros n' BR' _. apply (cr_on n' c' u0 rs m kk b j IU ASK J); unfold c'; cbn [c_poll]; try (rewrite qupd_same; apply next_on; assumption); [|exact BR'].
         apply others_qupd. exact OFF.
     + (* another one *)
       pose proof (OFF u IU NE) as PO. assert (RD: c_reading (snd (fst w)) = false) by (destruct (c_reading _); [rewrite (RP eq_refl) in PO; discriminate | reflexivity]).
@@ -361,14 +382,14 @@ Proof.
       intros n' BR' _. assert (NE': u0 <> u) by congruence.
       apply (cr_on n' c' u0 rs m kk b j IU0 ASK J); unfold c'; cbn [c_poll]; try (rewrite qupd_other by exact NE'; assumption); [|exact BR'].
       intros v D N. destruct (Int.eq_dec v u) as [->|N2]; [|rewrite qupd_other by exact N2; auto].
-      rewrite qupd_same, p_next_same; auto; try congruence. intros _. unfold polled. rewrite AR. reflexivity.
+      rewrite qupd_same, next_off; auto. unfold polled. rewrite AR. reflexivity.
   - (* the poller has the answer *)
     left. destruct (Int.eq_dec u u0) as [->|NE].
     + rewrite WU in WU0. pose proof (f_equal (@projT1 _ _) WU0) as EK. cbn [projT1] in EK. subst kd0. apply Eqdep.EqdepTheory.inj_pair2 in WU0. subst w0.
-      assert (PI: polled i = false) by (destruct (polled i); [destruct (NP eq_refl) as [_ X]; rewrite ON, FU in X; discriminate | reflexivity]).
-      assert (AR: i_ar (inner (P u0) i) = false) by (unfold inner; rewrite ON, FU; reflexivity).
+      assert (PI: polled i = false) by (destruct (polled i); [rewrite (NP eq_refl) in RY; discriminate | reflexivity]).
+      destruct (ready_on _ RY) as (ON & FU & _). assert (AR: i_ar (inner (P u0) i) = false) by (unfold inner; rewrite ON, FU; reflexivity).
       destruct (kept_stays kd f e S _ m _ _ (in_designs _ _ _ _ DU) K CA' AR) as (K' & M' & PG). fold S' in K', M'.
-      assert (PN: p_next (c_reading (snd (fst w))) (shown kd w) i (P u0) = P u0) by (apply p_next_same; auto; congruence).
+      assert (PN: p_next (c_reading (snd (fst w))) (shown kd w) i (P u0) = P u0) by (rewrite (kept_reads _ _ _ _ _ _ K : c_reading (snd (fst w)) = false); apply next_keeps; assumption).
       eapply (cr_full n c' u0 rs m kk b j kd f (parts_of kd S') e2 e DU ASK J); unfold c'; cbn [c_poll c_cpu c_dev c_pm c_own]; try (rewrite qupd_same, PN; assumption); auto.
       * apply others_qupd. exact OFF.
       * apply bupd_same.
@@ -381,7 +402,7 @@ Proof.
       destruct (other_stays _ W pm u0 u kd w _ OT NE IU WU CA' AR') as (M' & PG & RD & OT'). assert (NE': u0 <> u) by congruence.
       eapply (cr_full n c' u0 rs m kk b j kd0 f w0 e2 e DU ASK J); unfold c'; cbn [c_poll c_cpu c_dev c_pm c_own]; try (rewrite qupd_other by exact NE'; assumption); auto.
       * intros v D N. destruct (Int.eq_dec v u) as [->|N2]; [|rewrite qupd_other by exact N2; auto].
-        rewrite qupd_same, p_next_same; auto; try congruence. intros _. unfold polled. rewrite AR. reflexivity.
+        rewrite qupd_same, next_off; auto. unfold polled. rewrite AR. reflexivity.
       * rewrite bupd_other by exact NE'. exact WU0.
       * rewrite qupd_other by exact NE'. unfold S', S. rewrite M', PG. exact K.
 Qed.
@@ -391,14 +412,14 @@ Qed.
 Theorem take_poll a n s rs m m' s' W P pm o u kd w i kk b j:
   facts a n -> crel n (mkc s W P pm o) ->
   asks s rs m kk b u j -> is_unit designs u -> W u = existT _ kd w -> calm i -> polled i = true ->
-  p_on (P u) = true -> p_full (P u) = true -> cpu_sees a o m m' ->
+  p_ready (P u) = true -> cpu_sees a o m m' ->
   Smallstep.after_external L s (asm_ret (mmio_read_sig kk) (decode base kk (prov_at j a) (p_answer (P u))) rs, m') s' ->
   let S' := wcycle kd (inner (P u) i) (with_mem kd w pm) in
   let c' := mkc s' (bupd W u (existT _ kd (parts_of kd S'))) (qupd P u (p_next (c_reading (snd (fst w))) (shown kd w) i (P u))) (s_m _ S') None in
   exists l n', nstep a l n E0 n' /\ fst n' = s' /\ crel n' c'.
 Proof.
-  intros FA CR ASK IU WU CA PI ON FU SEES AF S' c'. pose proof (inner_calm (P u) i CA) as CA'.
-  destruct CR as [OFF BR | u0 rs0 m0 kk0 b0 j0 IU0 ASK0 J ON0 NF OFF BR | u0 rs0 m0 kk0 b0 j0 kd0 f w0 e2 e DU ASK0 J ON0 _ OFF EC WU0 PU PR OT K]; cbn [c_cpu c_dev c_poll c_pm c_own under] in *.
+  intros FA CR ASK IU WU CA PI RY SEES AF S' c'. destruct (ready_on _ RY) as (ON & FU & VN). pose proof (inner_calm (P u) i CA) as CA'.
+  destruct CR as [OFF BR | u0 rs0 m0 kk0 b0 j0 IU0 ASK0 J ON0 NF OFF BR | u0 rs0 m0 kk0 b0 j0 kd0 f w0 e2 e DU ASK0 J _ OFF EC WU0 PU PR OT K]; cbn [c_cpu c_dev c_poll c_pm c_own under] in *.
   { rewrite (OFF u IU) in ON. discriminate. }
   { destruct (asks_same _ _ _ _ _ _ _ _ _ _ _ _ _ ASK ASK0) as (_ & _ & -> & _). congruence. }
   destruct (asks_same _ _ _ _ _ _ _ _ _ _ _ _ _ ASK ASK0) as (-> & -> & -> & ->).
@@ -414,8 +435,8 @@ Proof.
   assert (WJ: wire j = 1) by (rewrite <- J; apply wire_small; lia).
   assert (OFF': forall v, is_unit designs v -> p_on (c_poll c' v) = false).
   { intros v D. unfold c'. cbn [c_poll]. destruct (Int.eq_dec v u) as [->|N]; [|rewrite qupd_other by exact N; auto].
-    rewrite qupd_same. unfold p_next. rewrite ON, FU, PI. reflexivity. }
-  unfold p_answer in AF. rewrite ON, FU in AF. cbn [andb] in AF.
+    rewrite qupd_same. unfold p_next. rewrite ON, RY, PI. reflexivity. }
+  unfold p_answer in AF. rewrite RY in AF.
   remember (p_val (P u)) as val eqn:EV. inversion K as [IM BY Q SH EO|ch src nx za zd pm0 IM BY MS ST Q V EO]; subst o.
   - (* the unit has stopped *)
     cbn [UrsaBoard.cpu_sees] in SEES. subst m'. destruct (quiet_stays kd f _ S _ INN Q CA' AR) as (Q' & M' & PG). fold S' in Q', M'.
@@ -453,7 +474,7 @@ Lemma off_same P u rd w i: (forall v, is_unit designs v -> p_on (P v) = false) -
   forall v, is_unit designs v -> p_on (qupd P u (p_next rd w i (P u)) v) = false.
 Proof.
   intros OFF AR v D. destruct (Int.eq_dec v u) as [->|N]; [|rewrite qupd_other by exact N; auto].
-  rewrite qupd_same, p_next_same; auto; try (rewrite (OFF u D); discriminate). intros _. unfold polled. rewrite AR. reflexivity.
+  rewrite qupd_same, next_off; auto. unfold polled. rewrite AR. reflexivity.
 Qed.
 
 (** What the CPU does without a poller, [UrsaBoard] says. *)
@@ -476,10 +497,10 @@ Proof.
   { intros n' E. unfold nplaced, n_mem. rewrite EC, E. exact PL. }
   (* a step of the CPU: no poller is at work *)
   assert (AWAY: (forall u, is_unit designs u -> p_on (c_poll c u) = false) \/ exists rs m kk b u j, is_unit designs u /\ asks (c_cpu c) rs m kk b u j /\ p_on (c_poll c u) = true).
-  { destruct CR as [OFF BR | u0 rs m kk b j IU0 ASK J ON NF OFF BR | u0 rs m kk b j kd0 f w0 e2 e DU ASK J ON FU OFF]; [left; exact OFF | right | right];
-      exists rs, m, kk, b, u0, j; (split; [|auto]); [assumption | exists (kd0, f); exact DU]. }
+  { destruct CR as [OFF BR | u0 rs m kk b j IU0 ASK J ON NF OFF BR | u0 rs m kk b j kd0 f w0 e2 e DU ASK J RY OFF]; [left; exact OFF | right | right];
+      exists rs, m, kk, b, u0, j; [auto|]. split; [exists (kd0, f); exact DU|]. split; [exact ASK | exact (proj1 (ready_on _ RY))]. }
   assert (BRO: (forall u, is_unit designs u -> p_on (c_poll c u) = false) -> brel n (under c)).
-  { intros OFF. destruct CR as [_ BR | u0 rs m kk b j IU0 ASK J ON NF _ BR | u0 rs m kk b j kd0 f w0 e2 e DU ASK J ON]; [exact BR | exact BR |].
+  { intros OFF. destruct CR as [_ BR | u0 rs m kk b j IU0 ASK J ON NF _ BR | u0 rs m kk b j kd0 f w0 e2 e DU ASK J RY]; [exact BR | exact BR |]. destruct (ready_on _ RY) as [ON _].
     rewrite (OFF u0) in ON by (exists (kd0, f); exact DU). discriminate. }
   inv ST; cbn [c_cpu c_dev c_poll c_pm c_own] in *.
   - destruct AWAY as [OFF|(rs & m & kk & b & u & j & _ & (AT & _) & _)]; [|exfalso; eapply (sd_at_external_nostep DT); eauto].
@@ -521,11 +542,10 @@ Qed.
 Lemma can_take a n u rs m kk b j kd f w e2 e s W P pm o:
   facts a n -> dunit_of designs u = Some (kd, f) -> asks s rs m kk b u j -> Int.unsigned j = 1 -> fst n = s ->
   snd n u = existT _ kd e2 -> port_rel kd e2 e -> kept kd e (with_mem kd w pm) m (p_val (P u)) o -> W u = existT _ kd w ->
-  p_on (P u) = true -> p_full (P u) = true ->
   exists rs1 m1 kk1 b1 j1 m' s', asks s rs1 m1 kk1 b1 u j1 /\ Int.unsigned j1 = 1 /\ cpu_sees a o m1 m' /\ placed base (asm_mem (snd s)) (asm_mem (snd s')) /\
     Smallstep.after_external L s (asm_ret (mmio_read_sig kk1) (decode base kk1 (prov_at j1 a) (p_answer (P u))) rs1, m') s'.
 Proof.
-  intros FA DU ASK J EC PU PR K WU ON FU. pose proof (asks_access _ _ _ _ _ _ _ _ _ ASK) as AC. pose proof ASK as (AT & _).
+  intros FA DU ASK J EC PU PR K WU. pose proof (asks_access _ _ _ _ _ _ _ _ _ ASK) as AC. pose proof ASK as (AT & _).
   assert (ATN: Smallstep.at_external L (fst n) (rs, m)) by (rewrite EC; exact AT).
   assert (GO: forall kk1 b1 m' s1 v, asks s rs m kk1 b1 u j -> cpu_sees a o m m' -> Smallstep.after_external L s (asm_ret (mmio_read_sig kk1) v rs, m') s1 ->
              exists rs1 m1 kk1 b1 j1 m' s', asks s rs1 m1 kk1 b1 u j1 /\ Int.unsigned j1 = 1 /\ cpu_sees a o m1 m' /\ placed base (asm_mem (snd s)) (asm_mem (snd s')) /\
@@ -571,24 +591,24 @@ Theorem poll_clocks a n c u kd w i:
     c_dev c' u = existT _ kd (parts_of kd S') /\ c_poll c' u = p_next (c_reading (snd (fst w))) (shown kd w) i (c_poll c u) /\ c_pm c' = s_m _ S'.
 Proof.
   intros FA CR IU WU CA BC ONE S'. destruct c as [s W P pm o]. cbn [c_cpu c_dev c_poll c_pm c_own] in *.
-  destruct (p_on (P u) && p_full (P u) && polled i) eqn:TAKE.
+  destruct (p_ready (P u) && polled i) eqn:TAKE.
   - (* the CPU gets its answer *)
-    apply andb_prop in TAKE as [ONF PI]. apply andb_prop in ONF as [ON FU]. pose proof PI as PI2. apply andb_prop in PI2 as [AR _].
+    apply andb_prop in TAKE as [RY PI]. destruct (ready_on _ RY) as (ON & FU & _). pose proof PI as PI2. apply andb_prop in PI2 as [AR _].
     destruct (BC AR) as (rs & m & kk & b & j & ASK & _ & IX).
-    destruct CR as [OFF BR | u0 rs0 m0 kk0 b0 j0 IU0 ASK0 J ON0 NF OFF BR | u0 rs0 m0 kk0 b0 j0 kd0 f w0 e2 e DU ASK0 J ON0 _ OFF EC WU0 PU PR OT K]; cbn [c_cpu c_dev c_poll c_pm c_own under] in *.
+    destruct CR as [OFF BR | u0 rs0 m0 kk0 b0 j0 IU0 ASK0 J ON0 NF OFF BR | u0 rs0 m0 kk0 b0 j0 kd0 f w0 e2 e DU ASK0 J _ OFF EC WU0 PU PR OT K]; cbn [c_cpu c_dev c_poll c_pm c_own under] in *.
     { rewrite (OFF u IU) in ON. discriminate. }
     { destruct (asks_same _ _ _ _ _ _ _ _ _ _ _ _ _ ASK ASK0) as (_ & _ & -> & _). congruence. }
     destruct (asks_same _ _ _ _ _ _ _ _ _ _ _ _ _ ASK ASK0) as (-> & -> & -> & ->).
     rewrite WU in WU0. pose proof (f_equal (@projT1 _ _) WU0) as EK. cbn [projT1] in EK. subst kd0. apply Eqdep.EqdepTheory.inj_pair2 in WU0. subst w0.
-    destruct (can_take a n u rs m kk b j kd f w e2 e s W P pm o FA DU ASK J EC PU PR K WU ON FU) as (rs1 & m1 & kk1 & b1 & j1 & m' & s' & ASK1 & J1 & SE & PL & AF).
+    destruct (can_take a n u rs m kk b j kd f w e2 e s W P pm o FA DU ASK J EC PU PR K WU) as (rs1 & m1 & kk1 & b1 & j1 & m' & s' & ASK1 & J1 & SE & PL & AF).
     destruct (asks_same _ _ _ _ _ _ _ _ _ _ _ _ _ ASK ASK1) as (-> & -> & _ & ->).
     exists Cpu. eexists. split; [eapply c_take; try eassumption|]. cbn [c_dev c_poll c_pm]. split; [exact PL|]. rewrite bupd_same, qupd_same. auto.
   - destruct (c_reading (snd (fst w)) && negb (p_on (P u))) eqn:DIR.
     + (* another register *)
       apply andb_prop in DIR as [RD PO]. apply negb_true_iff in PO. pose proof (ONE PO RD) as AR.
       assert (BR: brel n (under (mkc s W P pm o))).
-      { destruct CR as [OFF BR | u0 rs0 m0 kk0 b0 j0 IU0 ASK0 J ON0 NF OFF BR | u0 rs0 m0 kk0 b0 j0 kd0 f w0 e2 e DU ASK0 J ON0 _ OFF EC WU0 PU PR OT K]; [exact BR | exact BR |]. exfalso.
-        cbn [c_cpu c_dev c_poll c_pm c_own] in *. assert (NE: u <> u0) by (intros ->; congruence). destruct (other_stays _ W pm u0 u kd w (inner (P u) i) OT NE IU WU (inner_calm _ _ CA) ltac:(unfold inner; rewrite PO, AR; reflexivity)) as (_ & _ & X & _). congruence. }
+      { destruct CR as [OFF BR | u0 rs0 m0 kk0 b0 j0 IU0 ASK0 J ON0 NF OFF BR | u0 rs0 m0 kk0 b0 j0 kd0 f w0 e2 e DU ASK0 J RY0 OFF EC WU0 PU PR OT K]; [exact BR | exact BR |]. exfalso.
+        cbn [c_cpu c_dev c_poll c_pm c_own] in *. assert (NE: u <> u0) by (intros ->; destruct (ready_on _ RY0) as [X _]; congruence). destruct (other_stays _ W pm u0 u kd w (inner (P u) i) OT NE IU WU (inner_calm _ _ CA) ltac:(unfold inner; rewrite PO, AR; reflexivity)) as (_ & _ & X & _). congruence. }
       destruct (board_clocks base designs asm lib p1 hold RW a n _ u kd w (inner (P u) i) FA BR IU WU (inner_calm _ _ CA)) as (l & b' & ST & LAB & _).
       { unfold inner. rewrite PO, AR. discriminate. }
       unfold under in ST, BR. cbn [c_cpu c_dev c_pm c_own] in ST, BR.
@@ -620,7 +640,7 @@ Proof.
       destruct ASK as (AT & _). destruct (ext_mem asm p1 _ _ _ _ AT AF) as [E1 E2]. unfold cplaced, c_mem. cbn [c_cpu asm_mem snd] in *. rewrite E1, E2. exact (sees_placed _ _ _ _ SE).
     + exists (Clock u). eexists. split; [eapply c_cycle; try eassumption|].
       * intros RD. rewrite RD in DIR. cbn [andb] in DIR. apply negb_false_iff in DIR. exact DIR.
-      * intros PI. rewrite PI, andb_true_r in TAKE. split; [unfold p_answer; rewrite TAKE; reflexivity | exact TAKE].
+      * intros PI. rewrite PI, andb_true_r in TAKE. exact TAKE.
       * cbn [c_dev c_poll c_pm]. rewrite bupd_same, qupd_same. split; [apply placed_refl | auto].
 Qed.
 
@@ -798,6 +818,6 @@ Proof.
     assert (OLD: brel base designs asm p1 (now asm w) (under asm (cnow asm h)) -> image base (c_mem asm (cnow asm h)) (c_pm asm (cnow asm h))).
     { intros [_ [(_ & IM & _)|(u & kd & f & ww & e2 & e & rs & m & j & _ & _ & _ & _ & AT & _ & _ & _ & PH)]]; [exact IM|].
       unfold c_mem. change (c_cpu asm (cnow asm h)) with (b_cpu asm (under asm (cnow asm h))). rewrite (at_mem asm _ _ _ AT). inversion PH; try (unfold under in *; cbn [b_own] in *; congruence); assumption. }
-    destruct CR as [_ BR|u0 rs m kk b j _ _ _ _ _ _ BR|u0 rs m kk b j kd f ww e2 e _ (AT & _) _ _ _ _ _ _ _ _ _ K]; [exact (OLD BR) | exact (OLD BR) |].
+    destruct CR as [_ BR|u0 rs m kk b j _ _ _ _ _ _ BR|u0 rs m kk b j kd f ww e2 e _ (AT & _) _ _ _ _ _ _ _ _ K]; [exact (OLD BR) | exact (OLD BR) |].
     unfold c_mem. rewrite (at_mem asm _ _ _ AT). rewrite O in K. inversion K; assumption.
 Qed.
