@@ -4,7 +4,8 @@
 usage: check_verilog.py DIR [-t SECONDS]
   DIR: what `ursa-hwgen -designs prog.kir -o DIR` wrote.  For each NAME_core.design, NAME_ctl.design and
   NAME_poll.design, compares the module of that name in NAME_top.v with it.
-  Needs yosys.  Exit status 0: all of them are the same.
+  Needs yosys and yosys-abc.  Exit status 0: all of them are the same; 1: one differs, or can't be read;
+  2: for some there was no answer in time (large products), and the others are the same.
 
 The theorems are about a design's rule (KIR), and about the netlist that Kôika's proved
 compiler makes of it.  Kôika's printer writes that netlist as Verilog, and is
@@ -230,9 +231,10 @@ def main():
     if not ds: sys.exit("no .design files in %s: ursa-hwgen -designs" % a.dir)
     for d in ds:
         top = re.sub(r"_(core|ctl|poll)\.design$", "_top.v", d)
-        why = check(d, top, a.t); bad += why is not None
+        why = check(d, top, a.t)
+        if why is not None: bad = 2 if why.startswith("not decided") and bad != 1 else 1
         print("%s: %s" % (os.path.basename(d)[:-7], "same" if why is None else why), flush=True)
-    sys.exit(1 if bad else 0)
+    sys.exit(bad)
 
 if __name__ == "__main__":
     main()

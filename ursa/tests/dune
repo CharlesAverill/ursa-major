@@ -203,6 +203,19 @@
  (action
   (run sh %{dep:run-cross.sh} %{workspace_root}/dist-riscv64 riscv64)))
 
+; The printed Verilog against the designs of the theorems (needs yosys; skipped without it)
+(rule
+ (alias runtest)
+ (deps
+  ../hwgen/check_verilog.py
+  (glob_files unit/*.c)
+  %{workspace_root}/dist)
+ (action
+  (setenv CCOMP %{workspace_root}/dist/bin/ccomp
+   (setenv STDLIB %{workspace_root}/dist/lib/compcert
+    (setenv URSA_HWGEN %{workspace_root}/dist/bin/ursa-hwgen
+     (run sh %{dep:netlist.sh}))))))
+
 ; The barriers of a board's MMIO functions, against the CPUs' memory models
 ; (needs herd7; skipped without it)
 (rule

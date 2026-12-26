@@ -1767,14 +1767,20 @@ can't tell from the text which is which, and would have to make merged loads twi
 
 - Kôika's Verilog printer, as for the units. It names an instance by its code and a
   counter without a separator, so that two instances can get one name; the
-  wrapper's codes all have six digits for this reason.
+  wrapper's codes all have six digits for this reason. **It can be checked for each design**:
+  `ursa-hwgen -designs` writes the rules that the theorems are about, and [check_verilog.py](../ursa/hwgen/check_verilog.py) makes a second circuit
+  of each, one wire per operator as `KIR.eval_kexpr` has it, without Kôika. Yosys and ABC then prove, for all values of the registers and
+  inputs, that the printed module has the same next registers, the same reset and the same outputs. An error gets past it if the script or yosys
+  makes the same one. `netlist.sh` does it for the unit tests. It covers the unit and the wrapper with `circuit`, `core` and `ported`, and not `top`, nor
+  floating point's wrapper. It rejects the output of the printer before its error with products was fixed. Large products can take
+  too long: then it says so.
 - `board.ml`: `circuit` replaces the instances of `ext_N` by ports; `core` does so for
   the unit, `ported` for the wrapper and the poller; `top` has the header of the module and the lists of
   connections: which signal is on which code. They are meant to be `inputs_of`, `net_cycle`, `poll_pins` and `wrapper_gets`. An output's answer is 0.
 - That the loads of the unit's text (`q0`, `q1`..) are the list of a `load_order`: port `k` has the size and the address of the `k`-th load
   of the list, and the list is as said above. That the netlist needs no other answers is plain from the text, which has no other inputs;
   that each port is a load of `gates` is the printer's and the compiler's doing. `ursa-hwgen` checks only the
-  sizes: no size is there more often than in `gates`.
+  sizes: no size is there more often than in `gates`. `check_verilog.py` proves that each port has the address of a load of the rule.
 - In the netlists' semantics, two loads of one cycle with the same size and address get the same answer. In the
   hardware each gets that of its own port. When the unit has its clock cycle both have been answered from the same memory, or have address 0 and get 0
   (`unit_tick`); in other cycles the unit does not use them.

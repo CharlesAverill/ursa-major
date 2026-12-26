@@ -88,6 +88,9 @@ dune test
 # Run the fuzzer (slow)
 dune build @fuzz
 
+# Compare the generated Verilog with the design that the theorem is about (needs yosys)
+ursa/tests/netlist.sh
+
 # Run the generated Verilog in Verilator
 ursa/tests/verilog.sh
 

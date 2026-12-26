@@ -66,7 +66,8 @@ The guarantee is a theorem about netlists, a processor and a memory. Each line i
 | The processor does what CompCert says its instructions do | **assumed**, as by every user of CompCert. No real core is proved to do so | the software part can be wrong |
 | When the CPU reads or writes a register of a circuit, both see the same memory | **assumed**. The driver has the barriers, tested against the ARM and RISC-V memory models; the port has to be coherent | a circuit can work on old data, or the CPU can. The theorem says nothing about such a run |
 | Circuit and CPU use the same addresses | **assumed**: no virtual memory, or an IOMMU with the process's page tables | loads and stores go to wrong places |
-| The Verilog text is the netlist, and the modules are connected as in the theorem | **tested**: Kôika's printer, and about 120 lines of ours. One error was found in the printer, and worked around | the circuit can be wrong |
+| The Verilog text of the circuit and of the wrapper is what the theorem is about | **checked for each circuit**, if you ask for it: a second, independent translation is compared with the text by an equivalence checker, for all inputs. Large products can be too hard for it | the circuit can be wrong |
+| The two are connected as in the theorem | **tested**: about 45 lines of ours | the circuit can be wrong |
 | Synthesis, place and route, the bus between the chip's parts | **trusted** | anything |
 | CompCert's parser, the assembler, the linker, and Rocq | **trusted** | anything |
 
