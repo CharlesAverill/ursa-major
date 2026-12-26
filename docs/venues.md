@@ -203,7 +203,7 @@ A reviewer will say these, so the paper should say them first.
   both, without their memory orders ([arm.md](arm.md), [riscv.md](riscv.md)).
 - **Concurrency.** While a `-fhw-fast` unit runs, the CPU waits: for a held
   read of the unit's status, up to 70 µs at 60 MHz, without interrupts. With `ursa-hwgen -poll` it
-  makes short reads instead, and can take interrupts between them (`ursa_board_polling`, finite runs;
+  makes short reads instead, and can take interrupts between them (`ursa_board_polling`; infinite runs: `ursa_polling_runs`;
   [polling.md](polling.md)). In both a unit is a synchronous
   coprocessor, and the CPU is its server for calls and I/O. A CPU and an
   accelerator that work on the same memory at once, which other heterogeneous

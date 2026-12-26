@@ -178,8 +178,8 @@ reviews of that day:
 - [ ] From that count: what a board needs of coherence and address translation as a hypothesis of the theorem, and
   not as a rule of the model
 - [x] `-fhw-fast` units that run while the CPU polls, and not under a held read (`ursa-hwgen -poll`,
-  `ursa_board_polling`, finite runs; [polling.md](polling.md))
-- [ ] The same for infinite runs, for every strategy, and with the poller as a netlist
+  `ursa_board_polling`, `ursa_polling_endless`; [polling.md](polling.md))
+- [ ] The same for every strategy, and with the poller as a netlist
 - [ ] The theorem on the board for programs that are built in parts (now only
   `ursa_open` and `ursa_linked`)
 

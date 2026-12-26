@@ -676,6 +676,12 @@ End FREE.
 
 (** ** Units with memory: a clock while the CPU waits *)
 
+(** The half of [fair_run] that is about BUSY.  A unit of -fhw-fast has its
+    clock only while the CPU waits for it, so a CPU that is stopped for ever
+    there is one whose unit runs for ever, as its source does. *)
+Definition fair_busy (lb: nat -> label) : Prop :=
+  forall u i, (exists j, (i <= j)%nat /\ lb j = Clock u) \/ (exists n, forall j, (n <= j)%nat -> lb j <> Busy u).
+
 Section WAIT.
 
 Variable base: Values.block -> Z.
@@ -901,12 +907,12 @@ Proof.
   exact (ginv_init base designs tick2 ans2 asm lib p1 zeros init_ok _ I0).
 Qed.
 
-Theorem wait_forever (y: nat -> hstate) (tr: nat -> trace) (lb: nat -> label):
+Theorem wait_forever_busy (y: nat -> hstate) (tr: nat -> trace) (lb: nat -> label):
   (forall i, hstep base designs false tick2 ans2 asm lib p1 (lb i) (y i) (tr i) (y (Datatypes.S i)) /\ placed base (h_mem asm (y i)) (h_mem asm (y (Datatypes.S i)))) ->
-  fair_run lb -> winv (y O) ->
+  fair_busy lb -> winv (y O) ->
   exists o b, state_behaves (P zeros) (fst (y O), o) b /\ is_run tr b.
 Proof.
-  intros ST [_ F2] I0.
+  intros ST F2 I0.
   assert (IA: forall i, winv (y i)).
   { induction i as [|i IH]; [exact I0|]. destruct (ST i) as [S1 PL]. exact (proj2 (wstep_kind _ _ _ _ S1 PL IH)). }
   assert (KE: forall i, exists k, kind_ok (lb i) k /\ kplus base designs tick2 ans2 asm lib p1 k (fst (y i)) (tr i) (fst (y (Datatypes.S i)))).
@@ -927,6 +933,12 @@ Proof.
   - intros i o2. apply plus_star. exact (proj2 (K i) o2).
   - intros i. exists i. split; [lia | exact (proj2 (K i))].
 Qed.
+
+Theorem wait_forever (y: nat -> hstate) (tr: nat -> trace) (lb: nat -> label):
+  (forall i, hstep base designs false tick2 ans2 asm lib p1 (lb i) (y i) (tr i) (y (Datatypes.S i)) /\ placed base (h_mem asm (y i)) (h_mem asm (y (Datatypes.S i)))) ->
+  fair_run lb -> winv (y O) ->
+  exists o b, state_behaves (P zeros) (fst (y O), o) b /\ is_run tr b.
+Proof. intros ST [_ F2] I0. exact (wait_forever_busy y tr lb ST F2 I0). Qed.
 
 (** *** It does not get stuck *)
 
@@ -1129,16 +1141,9 @@ Proof.
     + split; [right; exact (hstep_progress base designs OKD WF BOK asm lib p1 _ _ _ _ _ HI NCL N PLN) | apply free_clocked].
 Qed.
 
-(** ** Runs without end
-
-    If the clocks are fair ([UrsaRuns.fair_run]: the CPU is not stopped for
-    ever, and a unit whose status the CPU reads for ever gets clock cycles
-    for ever), then what an infinite run of the hardware does is a behavior
-    of the source ([UrsaRuns.is_run]): if the hardware has events for ever,
-    these are the ones of a source that has them for ever; if there is a
-    last one, the source has the same events and then goes on without any,
-    for ever.  So if the source always ends, the hardware ends too. *)
-Theorem ursa_hardware_endless fast p asm designs:
+(** The theorem below, with a weaker premise for -fhw-fast: nothing is said
+    of a CPU that is stopped for ever. *)
+Theorem ursa_hardware_endless_busy fast p asm designs:
   proved fast -> compile fast p = OK (asm, designs) ->
   (forall kd f, In (kd, f) designs -> bus_ok kd = true) ->
   exists p1,
@@ -1151,11 +1156,11 @@ Theorem ursa_hardware_endless fast p asm designs:
         Closed.initial_state HW (y O) ->
         (forall i, hstep base designs (runs_free fast) tick answer asm lib p1 (lb i) (y i) (tr i) (y (Datatypes.S i)) /\
                    placed base (h_mem asm (y i)) (h_mem asm (y (Datatypes.S i)))) ->
-        fair_run lb ->
+        (runs_free fast = true -> fair_run lb) -> fair_busy lb ->
         exists beh, program_behaves src beh /\ is_run tr beh.
 Proof.
   intros PV T BOK. destruct (ursa_timing fast p asm designs PV T) as (p1 & P1 & X).
-  exists p1. split; [exact P1|]. intros base lib src H tick answer HW SAFE y tr lb I ST FAIR.
+  exists p1. split; [exact P1|]. intros base lib src H tick answer HW SAFE y tr lb I ST FAIR FB.
   assert (RUNS0: forall i, star (Closed.step HW) (Closed.globalenv HW) (y O) (seg tr O i) (y i)).
   { intros i. refine (run_seg HW y tr _ i O). intros n. apply star_one. destruct (ST n) as [A B]. split; [eexists; exact A | exact B]. }
   destruct (X lib) as (DET & SRC & EVERY).
@@ -1201,16 +1206,45 @@ Proof.
                  exists k', kanswer base designs (Genv.symboltbl (erased p1)) k q r k' /\ kdev_rel base designs d' k') by (intros; eapply answer_sim_f; eauto).
     pose proof (winit base designs tick answer asm lib p1 PCW INI (y O) I) as W0.
     apply (safe_endless base designs tick answer asm lib p1 src SRC SAFE DETV EV (fst (y O)) tr (proj1 I)). left.
-    exact (wait_forever base designs tick answer asm lib p1 BOK NREP ANSW SHR TOK AKE RUNS y tr lb ST FAIR W0).
+    exact (wait_forever_busy base designs tick answer asm lib p1 BOK NREP ANSW SHR TOK AKE RUNS y tr lb ST FB W0).
   - destruct (transf_c_program_hw_inv _ _ _ T)
       as (? & p2 & p3 & p4 & p5 & p6 & p7 & p8 & p9 & p10 & p11 & p12 & p13 & p14 & tp & Y).
     assert (S: ursa_split p14 = OK (tp, designs)) by (decompose [and ex] Y; assumption).
     pose proof (ursa_split_designs_ok _ _ _ S) as OKD. pose proof (ursa_split_designs_wf _ _ _ S) as WF.
     destruct (hinit base designs OKD asm lib p1 (y O) I) as (b0 & I0 & HI0).
     apply (safe_endless base designs tick answer asm lib p1 src SRC SAFE DETV EV (fst (y O)) tr (proj1 I)).
-    apply (free_forever base designs OKD WF BOK asm lib p1 y tr lb ST FAIR); [|exists b0; exact HI0].
+    apply (free_forever base designs OKD WF BOK asm lib p1 y tr lb ST (FAIR eq_refl)); [|exists b0; exact HI0].
     intros j. destruct (hrun base designs OKD WF BOK asm lib p1 _ _ _ (RUNS0 j) _ HI0) as (b & ST2 & HI).
     destruct HI0 as (IV & LAG & _). destruct (fstar_match base designs OKD WF asm lib p1 _ _ _ ST2 IV LAG) as (PR & IJ & _).
     exact (safe_never_stuck base designs tick answer asm lib p1 src SRC SAFE (inv_star base designs OKD WF asm lib p1) (d_follows base designs OKD WF asm lib p1)
                 _ _ _ (proj1 I) PR IJ).
+Qed.
+
+(** ** Runs without end
+
+    If the clocks are fair ([UrsaRuns.fair_run]: the CPU is not stopped for
+    ever, and a unit whose status the CPU reads for ever gets clock cycles
+    for ever), then what an infinite run of the hardware does is a behavior
+    of the source ([UrsaRuns.is_run]): if the hardware has events for ever,
+    these are the ones of a source that has them for ever; if there is a
+    last one, the source has the same events and then goes on without any,
+    for ever.  So if the source always ends, the hardware ends too. *)
+Theorem ursa_hardware_endless fast p asm designs:
+  proved fast -> compile fast p = OK (asm, designs) ->
+  (forall kd f, In (kd, f) designs -> bus_ok kd = true) ->
+  exists p1,
+    SimplExpr.transl_program p = OK p1 /\
+    forall base lib, let src := source_c lib p in let H := units_of designs in
+      let tick := spec_tick fast H in let answer := spec_answer fast H in
+      let HW := hardware base designs (runs_free fast) tick answer asm lib p1 in
+      (forall beh, program_behaves src beh -> not_wrong beh) ->
+      forall (y: nat -> Closed.state HW) (tr: nat -> trace) (lb: nat -> label),
+        Closed.initial_state HW (y O) ->
+        (forall i, hstep base designs (runs_free fast) tick answer asm lib p1 (lb i) (y i) (tr i) (y (Datatypes.S i)) /\
+                   placed base (h_mem asm (y i)) (h_mem asm (y (Datatypes.S i)))) ->
+        fair_run lb ->
+        exists beh, program_behaves src beh /\ is_run tr beh.
+Proof.
+  intros PV T BOK. destruct (ursa_hardware_endless_busy fast p asm designs PV T BOK) as (p1 & P1 & X). exists p1. split; [exact P1|].
+  intros base lib src H tick answer HW SAFE y tr lb I ST FAIR. exact (X base lib SAFE y tr lb I ST (fun _ => FAIR) (proj2 FAIR)).
 Qed.
