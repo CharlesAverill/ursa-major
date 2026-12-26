@@ -9,6 +9,11 @@
    ID is the unit's number (ursa-hwgen prints it).  Under Linux the base
    is what mmap of the UIO device gives, set before the first call.
 
+   With -DURSA_POLL, for the wrappers of ursa-hwgen -poll: the read of the
+   status is a loop, until the unit has stopped or stored.  The program sees
+   one call; the CPU makes short reads, and can take interrupts between them
+   (docs/polling.md).
+
    Trusted, and not run on a board yet. */
 #include <stdint.h>
 #include <stdlib.h>
@@ -19,6 +24,7 @@ struct ursa_unit { int id; volatile uint64_t *base; };
 extern struct ursa_unit ursa_units[];
 
 enum { CMD = 0, STATUS = 1 };   /* KIR.kreg_index */
+enum { BUSY = 1 };              /* KIR.st_busy */
 
 static volatile uint64_t *reg(int unit, int idx)
 {
@@ -29,7 +35,11 @@ static volatile uint64_t *reg(int unit, int idx)
 
 static uint64_t get(int unit, int idx)
 {
-  uint64_t v = *reg(unit, idx);
+  volatile uint64_t *r = reg(unit, idx);
+  uint64_t v = *r;
+#ifdef URSA_POLL
+  if (idx == STATUS) while (v == BUSY) v = *r;
+#endif
   if (idx == STATUS) __asm__ volatile(URSA_AFTER_STATUS ::: "memory");
   return v;
 }

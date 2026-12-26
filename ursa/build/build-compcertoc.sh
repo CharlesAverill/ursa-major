@@ -107,6 +107,8 @@ if [ "$arch" != x86 ]; then
   check_axioms ursa_hardware UrsaMain "$work/choice.txt"
   check_axioms ursa_words UrsaWords "$work/choice.txt"
   check_axioms ursa_board UrsaBoard "$work/choice.txt"
+  check_axioms ursa_board_polling UrsaBoardPoll "$work/choice.txt"
+  check_axioms polling_step UrsaPollNet "$work/allowed.txt"
   check_axioms ursa_any_strategy UrsaAnyStrategy "$work/choice.txt"
   check_axioms any_strategy UrsaAnyDevice "$work/choice.txt"
   check_axioms any_strategy_endless UrsaAnyDeviceEndless "$work/choice.txt"
@@ -239,6 +241,12 @@ if [ -f UrsaWrapperNet.v ]; then
     check_axioms "$t" UrsaWrapperNet "$src/ursa/build/allowed-axioms.txt"
   done
   fast="$fast; the wrapper's netlist checked"
+fi
+# The units run while the CPU polls.
+if [ -f UrsaBoardPoll.v ]; then
+  check_axioms ursa_board_polling UrsaBoardPoll "$work/choice-allowed-fast.txt"
+  check_axioms polling_step UrsaPollNet "$src/ursa/build/allowed-axioms.txt"
+  fast="$fast; polling checked"
 fi
 # Constant time.
 if [ -f UrsaCTNet.v ]; then

@@ -3,7 +3,8 @@
     In [UrsaBoard] a unit has its clock only while the wrapper holds a read of
     the status by the CPU: the CPU is stopped in one bus read for as long as
     the unit runs.  Here every read of the status is answered in the cycle in
-    which it comes ([p_answer]), and the unit runs between the reads.
+    which it comes ([p_answer]), and the unit runs between the reads.  See
+    docs/polling.md.
 
     Two parts are new:
     - the *poller* ([poller], [p_next]), a few registers between the CPU's
