@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """ursa/tests/unit/sha3log.c and sha3events.c: check them against hashlib and
-measure them.  KERNEL=sha3events chooses the second (default: sha3log).
+measure them.  KERNEL=sha3events chooses the second, KERNEL=slhdsa the chains
+of SLH-DSA (ursa/tests/unit/slhdsa.c).  Default: sha3log.
 
 usage: sha3log.py check|cycles|pnr|sw [-DORDINARY]
        sha3log.py estimate MHZ < OUTPUT_OF_cycles
@@ -13,16 +14,18 @@ usage: sha3log.py check|cycles|pnr|sw [-DORDINARY]
           work for an upcall is left out on both sides
   sw      instructions per hash of gcc -O3 for AArch64, in QEMU
 env: KERNEL, CCOMP, STDLIB, URSA_HWGEN, URSA_VERILATOR and CPATH as in tests/verilog.sh,
-CHAIN (-fhw-chain, default 16), OSS_CAD (pnr), CROSS_CC (sw; default aarch64-linux-gnu-gcc -static)"""
+CHAIN (-fhw-chain, default 16), EXTRA (more options, default "-fhw-simp -fhw-cut-loops"), OSS_CAD and SEEDS (pnr), CROSS_CC (sw; default aarch64-linux-gnu-gcc -static)"""
 import hashlib, json, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 KERNEL = os.environ.get("KERNEL", "sha3log")
 EVENTS = KERNEL == "sha3events"
+CHAINS = KERNEL == "slhdsa"
 SRC = ROOT / f"ursa/tests/unit/{KERNEL}.c"
-FLAGS = "-fhw-fast -fhw-load-ports=1 -fhw-sched".split() + ["-fhw-chain=" + os.environ.get("CHAIN", "16")]
-SEEDS = (1, 9, 5, 3, 7, 11)
+FLAGS = "-fhw-fast -fhw-load-ports=1 -fhw-sched".split() + ["-fhw-chain=" + os.environ.get("CHAIN", "16")] + \
+    os.environ.get("EXTRA", "-fhw-simp -fhw-cut-loops").split()
+SEEDS = tuple(map(int, os.environ.get("SEEDS", "1,9,5,3,7,11").split(",")))
 
 def reference(n, ticks, every=1):
     h, out, words = bytes(32), [], 1 if EVENTS else 4
@@ -35,6 +38,18 @@ def reference(n, ticks, every=1):
             out.append(h.hex())
     return "\n".join(out + [h.hex()]) + "\n"
 
+def chains(length, steps, keys=1):
+    """FIPS 205, algorithm 5, with F = SHAKE256(PK.seed || ADRS || M, 128 bits)."""
+    word, out = lambda i, m: (i * m % 2**64).to_bytes(8, "little"), []
+    head = b"".join(word(i + 1, 0xD1B54A32D192ED03) for i in range(4))
+    for j in range(keys):
+        for i in range(length):
+            m = b"".join(word(2 * length * j + 2 * i + w + 1, 0x9E3779B97F4A7C15) for w in range(2))
+            for k in range(steps):
+                m = hashlib.shake_256(head + bytes(4) + b"".join(x.to_bytes(4, "big") for x in (j, i, k)) + m).digest(16)
+            out.append(m.hex())
+    return "\n".join(out) + "\n"
+
 def build(work, defs):
     subprocess.run([os.environ["CCOMP"], "-stdlib", os.environ["STDLIB"], *FLAGS, *defs, str(SRC), "-o", "log"],
                    cwd=work, check=True, capture_output=True)
@@ -44,9 +59,9 @@ def run(work, args, **env):
                           env={**os.environ, **{k: str(v) for k, v in env.items()}}).stdout
 
 def check(work, defs):
-    for args in ((12, 4, 3), (7, 1, 1), (3, 40, 2), (20, 2, 50)):
+    for args in ((35, 15, 2), (3, 1, 1), (1, 40, 2)) if CHAINS else ((12, 4, 3), (7, 1, 1), (3, 40, 2), (20, 2, 50)):
         args = args[:2] if EVENTS else args
-        ok = run(work, args, URSA_MEM_LATENCY=5, URSA_JITTER=args[0]) == reference(*args)
+        ok = run(work, args, URSA_MEM_LATENCY=5, URSA_JITTER=args[0]) == (chains if CHAINS else reference)(*args)
         print(*args, "ok" if ok else "WRONG", flush=True)
 
 def cycles(work, defs):
@@ -57,6 +72,8 @@ def cycles(work, defs):
         grid += [(20, 40, t, e) for t in (1, 16) for e in (1, 4, 10)] + [(20, n, 16, 1000) for n in (1, 4, 10)]
     if EVENTS:
         grid = [(l, 40, t, 1) for l in (2, 40) for t in (1, 4, 6, 10, 16, 64, 256)]
+    if CHAINS:
+        grid = [(l, 35, 15, 1) for l in (2, 10, 20, 40)]
     for l, n, t, e in grid:
         run(work, (n, t, "q") if EVENTS else (n, t, e, "q"), URSA_MEM_LATENCY=l, URSA_STATS=work + "/st")
         u = json.load(open(work + "/st"))["units"][0]
@@ -99,7 +116,7 @@ def estimate(mhz):
         # a call reads the status once and after each of 4 stores, an upcall 8
         # registers (sha3events: 7); more reads are
         # polls while the unit runs, which its cycles include
-        rd = min(rd, 5 + 7 * up if EVENTS else 5 + 8 * up)
+        rd = min(rd, 1 + 2 * n if CHAINS else 5 + 7 * up if EVENTS else 5 + 8 * up)
         us = (cyc / mhz + 0.15 * (rd + wr)) / (n * t)
         print(l, n, t, "%d:" % e, "%.2f %.2f" % (us, 1768 / 1330 / us))
 

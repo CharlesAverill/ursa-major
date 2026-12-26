@@ -115,6 +115,13 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 - Review 16, weak reject 4/5 (chat, 12-25 21:20): no evidence that generated interfaces break; the proved setting freezes the CPU; the README claims more than a theorem says. Claims were corrected ([92f4abaa](https://github.com/CharlesAverill/ursa-major/commit/92f4abaa805776b7f8b418dafa37833d53ad38df)). A study of nine issue trackers found 67 defects at generated CPU-accelerator interfaces; the theorems would exclude 2 ([c89e7029](https://github.com/CharlesAverill/ursa-major/commit/c89e7029e8a450cd348e8a26033b13cc7e587295), [seam-bugs.md](seam-bugs.md)).
 - Polling: units run while the CPU polls, each status read answered within 32 cycles, so interrupts can be taken; `ursa_board_polling`, with `-poll` ([3e753f5f](https://github.com/CharlesAverill/ursa-major/commit/3e753f5fce05e813e8466168a5d86cf58592e193), [44307c82](https://github.com/CharlesAverill/ursa-major/commit/44307c8270f2f8d5eed3f45c2dbf1b9a59d029bb), [polling.md](polling.md)). It is opt-in, gives no speedup, and the poller loop and about 25 lines of Verilog are trusted. Infinite runs followed: `ursa_polling_endless`, `ursa_polling_runs` ([9156ba5a](https://github.com/CharlesAverill/ursa-major/commit/9156ba5a0b401043aa2f1330cf179142540cccfa), [092caaec](https://github.com/CharlesAverill/ursa-major/commit/092caaecad6bddc57b355796cd7f7607622c3eab)).
 
+## 2026-12-26: one main theorem, any processor, review 17
+- The wrapper's netlist, and the poller's, went into the board theorem ([127fa769](https://github.com/CharlesAverill/ursa-major/commit/127fa76966e43f3167d85336ce44a4f7fc3b7407), [22f5307a](https://github.com/CharlesAverill/ursa-major/commit/22f5307af6c833ab377365b036c4e4d0e832857c), [6b31d661](https://github.com/CharlesAverill/ursa-major/commit/6b31d66119bd1e2f159cc5a507eab9afea2cf236)). The order in which the Verilog makes the loads can't be proved harmless cycle by cycle, so the theorems now hold for every order. The poller comes out of Kôika's compiler instead of being 25 lines of Verilog.
+- Review 17, weak reject 4/5 (chat, 12-26 07:27): what is proved and what pays off don't overlap; the memory is synced by definition; the link to a real CPU is prose; no single theorem has netlists, every strategy and infinite runs. It also asked how often units are entered again: 20 of 1,230 functions, all by recursion.
+- The author asked that work be done without subagents, except for reviews (chat, 12-26 07:24).
+- `ursa_main`: the netlists, every strategy, finite and infinite runs in one theorem ([ebf809c7](https://github.com/CharlesAverill/ursa-major/commit/ebf809c7b0d6f83d6fd49c481c5f57098ca72dd5), [0f52a5db](https://github.com/CharlesAverill/ursa-major/commit/0f52a5db4be89487c7abde1e897c0800a9269d7a)).
+- `ursa_processor`: any processor that implements CompCert's assembly, with words in its registers and its own view of the memory; what it and the memory must do is now a hypothesis in Rocq, and a processor that meets it is constructed ([c2321a5c](https://github.com/CharlesAverill/ursa-major/commit/c2321a5cb9c1022a6b6d92edf77a97ba6e2da864)). Writing the memory's rule down showed that the runtime had no barrier before a read, and it has one now.
+
 ## Milestones
 
 | Date | Milestone | Commit |
@@ -163,11 +170,13 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 | 12-25 | Study of generated interfaces: 67 defects | [c89e7029](https://github.com/CharlesAverill/ursa-major/commit/c89e7029e8a450cd348e8a26033b13cc7e587295) |
 | 12-25 | `ursa_board_polling` | [3e753f5f](https://github.com/CharlesAverill/ursa-major/commit/3e753f5fce05e813e8466168a5d86cf58592e193) |
 | 12-25 | Infinite runs with polling | [9156ba5a](https://github.com/CharlesAverill/ursa-major/commit/9156ba5a0b401043aa2f1330cf179142540cccfa) |
+| 12-26 | Wrapper's and poller's netlists in the theorem | [127fa769](https://github.com/CharlesAverill/ursa-major/commit/127fa76966e43f3167d85336ce44a4f7fc3b7407), [22f5307a](https://github.com/CharlesAverill/ursa-major/commit/22f5307af6c833ab377365b036c4e4d0e832857c) |
+| 12-26 | One main theorem: `ursa_main` | [0f52a5db](https://github.com/CharlesAverill/ursa-major/commit/0f52a5db4be89487c7abde1e897c0800a9269d7a) |
+| 12-26 | Any processor: `ursa_processor` | [c2321a5c](https://github.com/CharlesAverill/ursa-major/commit/c2321a5cb9c1022a6b6d92edf77a97ba6e2da864) |
 
 ## Open now
-- Joining the wrapper's netlist proof to `ursa_board`.
 - `goes_through` and the memory-address condition, still open.
 - Speed: no unchanged function wins and there is no overlap of CPU and circuit; no real board run yet.
-- A seventeenth review.
+- An eighteenth review.
 
 To find a chat message, search the transcript of session a0e7c0d0-d55d-463e-a35a-718093e155f0 for its UTC `timestamp` (local time plus 6 hours).
