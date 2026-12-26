@@ -50,6 +50,9 @@ Require Import UrsaFlat UrsaAdapterData UrsaAdapterFsm UrsaAdapterUnit UrsaReqs 
 
 Local Open Scope Z_scope.
 
+Section ORDER.
+Context {ORD: load_order}.
+
 (** ** The poller *)
 
 (** [p_on]: the CPU has read the status, and has not got its answer; the
@@ -592,6 +595,35 @@ Proof.
     eapply GO; [exact (conj AT (conj F (conj PC AR1))) | exists bl, ofs; split; [exact PE | split; [exact V0 | exact MST]] | exact AF].
 Qed.
 
+(** The CPU can take the answer that the poller has .. *)
+Theorem poll_takes a n c u kd w:
+  facts a n -> crel n c -> is_unit designs u -> c_dev c u = existT _ kd w -> p_ready (c_poll c u) = true ->
+  exists rs m kk b j m' s', asks (c_cpu c) rs m kk b u j /\ Int.unsigned j = 1 /\ cpu_sees a (c_own c) m m' /\
+    Smallstep.after_external L (c_cpu c) (asm_ret (mmio_read_sig kk) (decode base kk (prov_at j a) (p_answer (c_poll c u))) rs, m') s'.
+Proof.
+  intros FA CR IU WU RY. destruct c as [s W P pm o]. cbn [c_cpu c_dev c_poll c_pm c_own] in *. destruct (ready_on _ RY) as (ON & FU & _).
+  destruct CR as [OFF BR | u0 rs0 m0 kk0 b0 j0 IU0 ASK0 J ON0 NF OFF BR | u0 rs0 m0 kk0 b0 j0 kd0 f w0 e2 e DU ASK0 J _ OFF EC WU0 PU PR OT K]; cbn [c_cpu c_dev c_poll c_pm c_own under] in *.
+  { rewrite (OFF u IU) in ON. discriminate. }
+  { destruct (Int.eq_dec u u0) as [->|NE]; [congruence|]. rewrite (OFF u IU NE) in ON. discriminate. }
+  destruct (Int.eq_dec u u0) as [->|NE]; [|rewrite (OFF u IU NE) in ON; discriminate].
+  rewrite WU in WU0. pose proof (f_equal (@projT1 _ _) WU0) as EK. cbn [projT1] in EK. subst kd0. apply Eqdep.EqdepTheory.inj_pair2 in WU0. subst w0.
+  destruct (can_take a n u0 rs0 m0 kk0 b0 j0 kd f w e2 e s W P pm o FA DU ASK0 J EC PU PR K WU) as (rs1 & m1 & kk1 & b1 & j1 & m' & s' & ASK1 & J1 & SE & PL & AF).
+  exists rs1, m1, kk1, b1, j1, m', s'. auto.
+Qed.
+
+(** .. and that of the wrapper to a read of another register. *)
+Theorem poll_answers a n c u kd w:
+  facts a n -> crel n c -> is_unit designs u -> c_dev c u = existT _ kd w -> p_on (c_poll c u) = false -> c_reading (snd (fst w)) = true ->
+  exists rs m kk b j bits m' s', asks (c_cpu c) rs m kk b u j /\ plat (existT _ kd (fst (fst (fst w)))) = Some bits /\ cpu_sees a (c_own c) m m' /\
+    Smallstep.after_external L (c_cpu c) (asm_ret (mmio_read_sig kk) (decode base kk (prov_at j a) bits) rs, m') s'.
+Proof.
+  intros FA CR IU WU PO RD. refine (board_answers base designs asm lib p1 RW a n (under c) u kd w FA _ IU WU RD).
+  destruct CR as [OFF BR | u0 rs0 m0 kk0 b0 j0 IU0 ASK0 J ON0 NF OFF BR | u0 rs0 m0 kk0 b0 j0 kd0 f w0 e2 e DU ASK0 J RY0 OFF EC WU0 PU PR OT K]; [exact BR | exact BR |]. exfalso.
+  assert (NE: u <> u0) by (intros ->; destruct (ready_on _ RY0) as [X _]; congruence). destruct IU as [[kd1 g] D].
+  destruct (OT u kd1 g NE D) as (w1 & e3 & e4 & A & _ & _ & QQ). rewrite WU in A. pose proof (f_equal (@projT1 _ _) A) as EK. cbn [projT1] in EK. subst kd1.
+  apply Eqdep.EqdepTheory.inj_pair2 in A. subst w1. pose proof (qu_read _ _ _ (QQ (c_pm c))) as X. change (c_reading (snd (fst w)) = false) in X. congruence.
+Qed.
+
 (** Every wrapper can have its next cycle, with any inputs that the CPU and
     the memory's bus can give.  So a read of the status can come in any cycle,
     and is answered in it. *)
@@ -606,49 +638,16 @@ Proof.
   intros FA CR IU WU CA BC ONE S'. destruct c as [s W P pm o]. cbn [c_cpu c_dev c_poll c_pm c_own] in *.
   destruct (p_ready (P u) && polled i) eqn:TAKE.
   - (* the CPU gets its answer *)
-    apply andb_prop in TAKE as [RY PI]. destruct (ready_on _ RY) as (ON & FU & _). pose proof PI as PI2. apply andb_prop in PI2 as [AR _].
+    apply andb_prop in TAKE as [RY PI]. pose proof PI as PI2. apply andb_prop in PI2 as [AR _].
     destruct (BC AR) as (rs & m & kk & b & j & ASK & _ & IX).
-    destruct CR as [OFF BR | u0 rs0 m0 kk0 b0 j0 IU0 ASK0 J ON0 NF OFF BR | u0 rs0 m0 kk0 b0 j0 kd0 f w0 e2 e DU ASK0 J _ OFF EC WU0 PU PR OT K]; cbn [c_cpu c_dev c_poll c_pm c_own under] in *.
-    { rewrite (OFF u IU) in ON. discriminate. }
-    { destruct (asks_same _ _ _ _ _ _ _ _ _ _ _ _ _ ASK ASK0) as (_ & _ & -> & _). congruence. }
-    destruct (asks_same _ _ _ _ _ _ _ _ _ _ _ _ _ ASK ASK0) as (-> & -> & -> & ->).
-    rewrite WU in WU0. pose proof (f_equal (@projT1 _ _) WU0) as EK. cbn [projT1] in EK. subst kd0. apply Eqdep.EqdepTheory.inj_pair2 in WU0. subst w0.
-    destruct (can_take a n u rs m kk b j kd f w e2 e s W P pm o FA DU ASK J EC PU PR K WU) as (rs1 & m1 & kk1 & b1 & j1 & m' & s' & ASK1 & J1 & SE & PL & AF).
+    destruct (poll_takes a n _ u kd w FA CR IU WU RY) as (rs1 & m1 & kk1 & b1 & j1 & m' & s' & ASK1 & J1 & SE & AF). cbn [c_cpu c_poll c_own] in *.
     destruct (asks_same _ _ _ _ _ _ _ _ _ _ _ _ _ ASK ASK1) as (-> & -> & _ & ->).
-    exists Cpu. eexists. split; [right; reflexivity|]. split; [eapply c_take; try eassumption|]. cbn [c_dev c_poll c_pm]. split; [exact PL|]. rewrite bupd_same, qupd_same. auto.
+    exists Cpu. eexists. split; [right; reflexivity|]. split; [eapply c_take; try eassumption|]. cbn [c_dev c_poll c_pm]. rewrite bupd_same, qupd_same. split; [|auto].
+    destruct ASK1 as (AT & _). destruct (ext_mem asm p1 _ _ _ _ AT AF) as [E1 E2]. unfold cplaced, c_mem. cbn [c_cpu asm_mem snd] in *. rewrite E1, E2. exact (sees_placed _ _ _ _ SE).
   - destruct (c_reading (snd (fst w)) && negb (p_on (P u))) eqn:DIR.
     + (* another register *)
       apply andb_prop in DIR as [RD PO]. apply negb_true_iff in PO. pose proof (ONE PO RD) as AR.
-      assert (BR: brel n (under (mkc s W P pm o))).
-      { destruct CR as [OFF BR | u0 rs0 m0 kk0 b0 j0 IU0 ASK0 J ON0 NF OFF BR | u0 rs0 m0 kk0 b0 j0 kd0 f w0 e2 e DU ASK0 J RY0 OFF EC WU0 PU PR OT K]; [exact BR | exact BR |]. exfalso.
-        cbn [c_cpu c_dev c_poll c_pm c_own] in *. assert (NE: u <> u0) by (intros ->; destruct (ready_on _ RY0) as [X _]; congruence). destruct (other_stays _ W pm u0 u kd w (inner (P u) i) OT NE IU WU (inner_calm _ _ CA) ltac:(unfold inner; rewrite PO, AR; reflexivity)) as (_ & _ & X & _). congruence. }
-      destruct (board_clocks base designs asm lib p1 hold RW a n _ u kd w (inner (P u) i) FA BR IU WU (inner_calm _ _ CA)) as (l & b' & ST & LAB & _).
-      { unfold inner. rewrite PO, AR. discriminate. }
-      unfold under in ST, BR. cbn [c_cpu c_dev c_pm c_own] in ST, BR.
-      (* the CPU is at this read *)
-      assert (AT: exists rs m j, Smallstep.at_external L s (rs, m) /\ access (rs, m) u j None).
-      { destruct BR as [_ [(_ & _ & _ & Q)|(u1 & kd1 & f1 & w1 & e2 & e & rs & m & j & _ & _ & _ & _ & AT & AC & _ & OT & _)]]; cbn [b_cpu b_dev] in *.
-        - exfalso. pose proof IU as [[kd0 f0] DU]. destruct (Q u kd0 f0 I DU) as (w0 & e2 & e & A & _ & _ & QQ). rewrite WU in A. pose proof (f_equal (@projT1 _ _) A) as EK. cbn [projT1] in EK. subst kd0.
-          apply Eqdep.EqdepTheory.inj_pair2 in A. subst w0. pose proof (qu_read _ _ _ (QQ pm)) as X. change (c_reading (snd (fst w)) = false) in X. congruence.
-        - destruct (Int.eq_dec u u1) as [->|NE]; [eauto|]. exfalso.
-          destruct (other_stays _ W pm u1 u kd w (inner (P u) i) OT NE IU WU (inner_calm _ _ CA) ltac:(unfold inner; rewrite PO, AR; reflexivity)) as (_ & _ & X & _). congruence. }
-      destruct AT as (rs0 & m0 & j0 & AT & AC).
-      assert (X: exists rs m kk b j bits m' s', asks s rs m kk b u j /\ plat (existT _ kd (fst (fst (fst w)))) = Some bits /\ cpu_sees a o m m' /\
-                   Smallstep.after_external L s (asm_ret (mmio_read_sig kk) (decode base kk (prov_at j a) bits) rs, m') s').
-      { inv ST.
-        - exfalso. eapply (sd_at_external_nostep DT); eauto.
-        - exfalso. match goal with A: Smallstep.at_external _ _ q, N: ~ mmio_asm _ q |- _ => rewrite (sd_at_external_determ DT _ _ _ A AT) in N; exact (N (access_mmio _ _ _ _ _ AC)) end.
-        - exfalso. assert (u0 = u) by (destruct LAB as [LAB|(j1 & bits & LAB)]; [injection LAB as LAB; exact LAB | unfold read_label in LAB; destruct (Z.eqb (Int.unsigned j1) (kreg_index KRstatus) && Z.eqb bits st_busy); discriminate LAB]). subst u0.
-          match goal with A: W u = existT _ kd0 w0, C: c_reading (snd (fst w0)) = false |- _ => rewrite WU in A; pose proof (f_equal (@projT1 _ _) A) as EK; cbn [projT1] in EK; subst kd0;
-            apply Eqdep.EqdepTheory.inj_pair2 in A; subst w0; congruence end.
-        - match goal with A: UrsaBoard.asks _ _ s _ _ _ _ _ _ |- _ => pose proof A as ASK end. pose proof (asks_access _ _ _ _ _ _ _ _ _ ASK) as AC2. pose proof ASK as (AT2 & _).
-          pose proof (sd_at_external_determ DT _ _ _ AT AT2) as EQ. injection EQ as <- <-. pose proof (names_same _ _ _ (access_arg p1 _ _ _ _ AC2) (access_arg p1 _ _ _ _ AC)). subst u0.
-          match goal with A: W u = existT _ kd0 w0 |- _ => rewrite WU in A; pose proof (f_equal (@projT1 _ _) A) as EK; cbn [projT1] in EK; subst kd0; apply Eqdep.EqdepTheory.inj_pair2 in A; subst w0 end.
-          do 8 eexists. eauto.
-        - exfalso. match goal with A: Smallstep.at_external _ _ (?rs1, ?m1), F: Genv.find_symbol _ (mmio_write_ident ?k) = _, Q: ?rs1 Asm.PC = _, G: asm_args (mmio_write_sig ?k) ?rs1 ?m1 = _ |- _ =>
-            pose proof (access_write p1 _ _ _ _ _ _ _ F Q G) as AC2; pose proof (sd_at_external_determ DT _ _ _ A AT) as EQ end. injection EQ as -> ->.
-          destruct IU as [x D]. exact (read_or_write designs p1 RW _ _ _ _ _ _ (some_design _ _ _ D) AC2 AC). }
-      clear AT AC. destruct X as (rs & m & kk & b & j & bits & m' & s' & ASK & BT & SE & AF).
+      destruct (poll_answers a n _ u kd w FA CR IU WU PO RD) as (rs & m & kk & b & j & bits & m' & s' & ASK & BT & SE & AF). cbn [c_cpu c_poll c_own] in *.
       exists Cpu. eexists. split; [right; reflexivity|]. split; [eapply c_answer; try eassumption|]. cbn [c_dev c_poll c_pm]. rewrite bupd_same, qupd_same, RD. split; [|auto].
       destruct ASK as (AT & _). destruct (ext_mem asm p1 _ _ _ _ AT AF) as [E1 E2]. unfold cplaced, c_mem. cbn [c_cpu asm_mem snd] in *. rewrite E1, E2. exact (sees_placed _ _ _ _ SE).
     + exists (Clock u). eexists. split; [left; reflexivity|]. split; [eapply c_cycle; try eassumption|].
@@ -806,7 +805,12 @@ Record faithful_polling (src: Closed.semantics) base designs asm lib p1 hold (pi
   fp_memory: c_own asm (cnow asm h) = None -> image base (c_mem asm (cnow asm h)) (c_pm asm (cnow asm h))
 }.
 
-Theorem ursa_board_polling opts p asm designs:
+(** With the state of [words] behind each state of a run, as [UrsaBoard.backed]. *)
+Definition polling_backed base designs asm lib p1 (pi: cstrategy asm) (h: chist asm) : Prop :=
+  (designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2) /\
+  exists n, facts base designs asm lib p1 (pi h) n /\ crel base designs asm p1 n (cnow asm h).
+
+Theorem ursa_board_polling_backed opts p asm designs:
   proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
   (* ursa-hwgen checks these; units with floating point are left out *)
   (forall kd f, In (kd, f) designs -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
@@ -816,7 +820,7 @@ Theorem ursa_board_polling opts p asm designs:
       (forall beh, program_behaves src beh -> not_wrong beh) ->
       exists pi: cstrategy asm, let B := polling base designs asm lib p1 hold pi in
         forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B) (Closed.globalenv B) h0 t h ->
-          faithful_polling src base designs asm lib p1 hold pi t h.
+          faithful_polling src base designs asm lib p1 hold pi t h /\ polling_backed base designs asm lib p1 pi h.
 Proof.
   intros PV T OKS.
   assert (BOK: forall kd f, In (kd, f) designs -> bus_ok kd = true) by (intros kd f IN; exact (proj1 (OKS _ _ IN))).
@@ -832,12 +836,12 @@ Proof.
   destruct (FA _ _ _ IW RW1) as [[A E _ _ _] FW]. change (E0 ** t) with t in *.
   assert (PI: on_polling base designs asm lib p1 pw h = pw w) by (unfold on_polling; rewrite SH; reflexivity).
   assert (EC: fst (now asm w) = c_cpu asm (cnow asm h)) by (destruct CR as [? BR|? ? ? ? ? ? ? ? ? ? ? ? BR|]; [exact (proj1 BR) | exact (proj1 BR) | assumption]).
-  constructor.
+  split; [|split; [exact RW | exists (now asm w); rewrite PI; auto]]. constructor.
   - exact A.
   - intros r (rr & F1 & F2). apply E. exists rr. split; [exact F1|]. rewrite EC. exact F2.
   - intros WIN. rewrite PI. destruct (poll_cpu base designs asm lib p1 hold RW (pw w) _ _ FW CR WIN) as [C|[C|[C|C]]]; auto.
     right. right. right. exists (pw w), (now asm w). split; [exact EC | exact C].
-  - intros u kd ww i IU WU CA BC q ONE S'. rewrite PI. exact (poll_clocks base designs asm lib p1 hold BOK RW (pw w) _ _ u kd ww i FW CR IU WU CA BC ONE).
+  - intros u kd ww i IU WU CA BC q ONE S'. rewrite PI. exact (poll_clocks base designs asm lib p1 hold RW (pw w) _ _ u kd ww i FW CR IU WU CA BC ONE).
   - intros O.
     assert (OLD: brel base designs asm p1 (now asm w) (under asm (cnow asm h)) -> image base (c_mem asm (cnow asm h)) (c_pm asm (cnow asm h))).
     { intros [_ [(_ & IM & _)|(u & kd & f & ww & e2 & e & rs & m & j & _ & _ & _ & _ & AT & _ & _ & _ & PH)]]; [exact IM|].
@@ -845,3 +849,21 @@ Proof.
     destruct CR as [_ BR|u0 rs m kk b j _ _ _ _ _ _ BR|u0 rs m kk b j kd f ww e2 e _ (AT & _) _ _ _ _ _ _ _ _ K]; [exact (OLD BR) | exact (OLD BR) |].
     unfold c_mem. rewrite (at_mem asm _ _ _ AT). rewrite O in K. inversion K; assumption.
 Qed.
+
+Theorem ursa_board_polling opts p asm designs:
+  proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
+  (* ursa-hwgen checks these; units with floating point are left out *)
+  (forall kd f, In (kd, f) designs -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
+  exists p1,
+    SimplExpr.transl_program p = OK p1 /\
+    forall base lib hold, let src := source_c lib p in
+      (forall beh, program_behaves src beh -> not_wrong beh) ->
+      exists pi: cstrategy asm, let B := polling base designs asm lib p1 hold pi in
+        forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B) (Closed.globalenv B) h0 t h ->
+          faithful_polling src base designs asm lib p1 hold pi t h.
+Proof.
+  intros PV T OKS. destruct (ursa_board_polling_backed opts p asm designs PV T OKS) as (p1 & P1 & X). exists p1. split; [exact P1|].
+  intros base lib hold src SAFE. destruct (X base lib hold SAFE) as (pi & Y). exists pi. intros B h0 t h I ST. exact (proj1 (Y h0 t h I ST)).
+Qed.
+
+End ORDER.

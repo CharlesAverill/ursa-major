@@ -724,7 +724,7 @@ Proof.
   - intros r (rr & F1 & F2). apply E. exists rr. split; [exact F1|]. rewrite EC. exact F2.
   - intros WIN. rewrite PI. destruct (poll_cpu base designs asm lib p1 hold RW (pw w) _ _ FW CR WIN) as [C|[C|[C|C]]]; auto.
     right. right. right. exists (pw w), (now asm w). split; [exact EC | exact C].
-  - intros u kd ww i IU WU CA BC q ONE S'. rewrite PI. exact (poll_clocks base designs asm lib p1 hold BOK RW (pw w) _ _ u kd ww i FW CR IU WU CA BC ONE).
+  - intros u kd ww i IU WU CA BC q ONE S'. rewrite PI. exact (poll_clocks base designs asm lib p1 hold RW (pw w) _ _ u kd ww i FW CR IU WU CA BC ONE).
   - intros O.
     assert (OLD: brel base designs asm p1 (now asm w) (under asm (cnow asm h)) -> image base (c_mem asm (cnow asm h)) (c_pm asm (cnow asm h))).
     { intros [_ [(_ & IM & _)|(u & kd & f & ww & e2 & e & rs & m & j & _ & _ & _ & _ & AT & _ & _ & _ & PH)]]; [exact IM|].
@@ -803,7 +803,7 @@ Proof.
     destruct (unit_wired base designs asm p1 BOK ROK NOF _ _ _ _ _ _ CR DU WU) as [WI RW0].
     set (go := negb (c_reading (snd (fst w)) && negb (p_on (c_poll asm (cnow h) u)))).
     set (ins := mkinputs true true true true true false 0 0 go (Int.unsigned j)).
-    destruct (poll_clocks_label base designs asm lib p1 hold BOK RW (pi h) n (cnow h) u kd w ins FA CR IU WU) as (l & c' & LB & S1 & PL & D' & P' & _).
+    destruct (poll_clocks_label base designs asm lib p1 hold RW (pi h) n (cnow h) u kd w ins FA CR IU WU) as (l & c' & LB & S1 & PL & D' & P' & _).
     { split; [unfold window; cbn; lia|]. split; [exact WJ | reflexivity]. }
     { intros _. exists rs, m, kk, bb, j. auto. }
     { intros A R0. cbn. unfold go. rewrite A, R0. reflexivity. }

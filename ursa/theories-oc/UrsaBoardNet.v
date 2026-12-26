@@ -190,7 +190,7 @@ Lemma net_one W Wb pm u kd w x w' pm': same_dev W Wb pm -> is_unit designs u -> 
     rvalid kd w = f_rvalid f /\ s_bvalid hold kd (single kd) w = f_bvalid f /\ rvalid kd w' = c_reading (s_c _ S) || (f_rvalid f && negb (x_rready x)) /\
     s_bvalid hold kd (single kd) w' = wr _ i S || (f_bvalid f && negb (x_bready x)) /\
     (c_reading (s_c _ S) = true -> f_rvalid f = false /\ c_waiting (s_c _ S) = false /\ s_rdata hold kd (single kd) w' = bus_rd kd (fst (fst w))) /\
-    s_u _ S = fst (fst w).
+    s_u _ S = fst (fst w) /\ stands kd w S f /\ stands kd w' S' (front_next (wr _ i S) (c_reading (s_c _ S)) (pins_of kd x (fst (fst w))) f).
 Proof.
   intros D IU E FB NC. destruct (dev_of W Wb pm u kd w D IU E) as ((g0 & IN) & wb & f & EB & ST). destruct (CK _ _ IN) as ((OK & RQ & NF) & WK & SK).
   exists wb, f. split; [exact EB|]. intros S i S'. pose proof (fits_windows x FB) as WX.
@@ -202,7 +202,7 @@ Proof.
   { destruct (D u kd1 g DU) as (w1 & _ & _ & A & _). rewrite E in A. pose proof (f_equal (@projT1 _ _) A) as K. symmetry. exact K. }
   split; [symmetry; exact M'|]. rewrite M'. split; [exact BY|]. split; [exact (same_upd W Wb pm u kd w' S' _ g D DU BY ST')|].
   split; [exact (posting_same kd w S f ST)|]. split; [exact AW|]. split; [exact RV0|]. split; [exact BV0|]. split; [rewrite RV; reflexivity|]. split; [rewrite BV; reflexivity|].
-  split; [|exact (sd_u _ _ _ _ _ _ ST)]. intros R. pose proof (sd_free _ _ _ _ _ _ ST) as F. pose proof (sd_one _ _ _ _ _ _ ST) as O. fold S in F, O. rewrite R in F, O. rewrite orb_true_r in F. rewrite andb_true_r in O.
+  split; [|split; [exact (sd_u _ _ _ _ _ _ ST) | split; [exact ST | exact ST']]]. intros R. pose proof (sd_free _ _ _ _ _ _ ST) as F. pose proof (sd_one _ _ _ _ _ _ ST) as O. fold S in F, O. rewrite R in F, O. rewrite orb_true_r in F. rewrite andb_true_r in O.
   split; [auto|]. split; [exact O|]. rewrite RD. cbn [front_next f_rdata]. rewrite R. reflexivity.
 Qed.
 
@@ -226,7 +226,7 @@ Proof.
     { destruct (c_reading (snd (fst wb))) eqn:C; [|reflexivity]. destruct (RR C) as (F0 & _). rewrite R1 in NA. change (c_reading (s_c _ (with_mem kd wb pm))) with (c_reading (snd (fst wb))) in NA. rewrite C in NA. rewrite R0, F0 in NA. discriminate (NA eq_refl). }
     pose proof (b_cycle base designs asm lib p1 hold a s Wb pm o u kd wb (unwrite (in_of x f)) IU EB (in_calm x f FB) RD (fun H => RA (proj1 (andb_prop _ _ H)))) as B.
     cbv zeta in B, M, D', PG, W0. rewrite (unwrite_cycle kd _ _ W0), M, <- PG in B. eexists. split; [exact B|]. constructor; try reflexivity; assumption.
-  - destruct (net_one _ _ _ _ _ _ _ _ _ D IU WU FB NC) as (wb & f & EB & M & BY' & D' & PG & W0 & R0 & _ & R1 & _ & RR & SU). rewrite AW in W0. symmetry in W0.
+  - destruct (net_one _ _ _ _ _ _ _ _ _ D IU WU FB NC) as (wb & f & EB & M & BY' & D' & PG & W0 & R0 & _ & R1 & _ & RR & SU & _). rewrite AW in W0. symmetry in W0.
     assert (RD: c_reading (snd (fst wb)) = true) by (rewrite R0 in RV; rewrite RV' in R1; rewrite RV in R1; symmetry in R1; rewrite andb_false_l, orb_false_r in R1; exact R1).
     destruct (RR RD) as (_ & _ & DT). rewrite DT in *.
     assert (PL: plat (existT _ kd (fst (fst (fst wb)))) = Some (bus_rd kd (fst (fst w)))) by (change (fst (fst (fst wb))) with (s_u _ (with_mem kd wb pm)); rewrite SU; apply rd_plat).
@@ -321,7 +321,7 @@ Lemma net_clocks a n b c u kd w x: facts base designs asm lib p1 a n -> brel bas
   exists l b', net_step a l b E0 b' /\ n_dev b' u = existT _ kd (fst (net_cycle kd x w (n_pm b))) /\ n_pm b' = snd (net_cycle kd x w (n_pm b)).
 Proof.
   intros FA BR [EC EP EO BY D] RW IU WU FB RA AW. destruct b as [s W pm o]. cbn [n_cpu n_dev n_pm n_own] in *. destruct (net_cycle kd x w pm) as [w' pm'] eqn:NC. cbn [fst snd].
-  destruct (net_one _ _ _ _ _ _ _ _ _ D IU WU FB NC) as (wb & f & EB & M & BY' & D' & PG & W0 & R0 & _ & R1 & _ & RR & SU). cbv zeta in *.
+  destruct (net_one _ _ _ _ _ _ _ _ _ D IU WU FB NC) as (wb & f & EB & M & BY' & D' & PG & W0 & R0 & _ & R1 & _ & RR & SU & _). cbv zeta in *.
   assert (UP: forall y, nupd W u y u = y) by (intros y; unfold nupd; destruct (Int.eq_dec u u); congruence).
   destruct (c_reading (s_c _ (with_mem kd wb pm))) eqn:RD.
   - destruct (RR eq_refl) as (F0 & _ & DT). rewrite F0 in *. rewrite orb_true_l in R1.

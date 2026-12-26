@@ -31,6 +31,12 @@ Definition reg_of (d: kdesign) (e: kenv d) (r: kreg) : Z :=
 Lemma reg_krel d st e r: krel d st e -> kd_mapped d r = true -> reg_of d e r = st r.
 Proof. intros R M. unfold reg_of. destruct (kmap d r) as [i|] eqn:K; [exact (R _ _ K) | destruct (kmap_mapped _ _ M K)]. Qed.
 
+Lemma reg_range d e r: 0 <= reg_of d e r < 2 ^ Z.of_nat (kreg_width d r).
+Proof.
+  unfold reg_of. destruct (kmap d r) as [i|] eqn:K; [rewrite <- (kmap_rw _ _ _ K); apply UrsaBits.bz_range|].
+  split; [lia | apply Z.pow_pos_nonneg; lia].
+Qed.
+
 (** A wire of one bit: [w[0]] in board.ml. *)
 Definition on (z: Z) : bool := Z.odd z.
 Lemma on_b2z b: on (b2z b) = b.
@@ -218,10 +224,7 @@ Qed.
 Definition windows (x: outside) : Prop := ix (x_awidx x) /\ ix (x_aridx x) /\ 0 <= x_wdata x < 2 ^ 64.
 
 Lemma bus_rd_range u: 0 <= bus_rd u < 2 ^ 64.
-Proof.
-  unfold bus_rd, reg_of. destruct (kmap _ _) as [i|] eqn:M; [|lia].
-  change (2 ^ 64) with (2 ^ Z.of_nat (kreg_width (bus_design kd) (KRpseudo (rdreg kd)))). rewrite <- (kmap_rw _ _ _ M). apply UrsaBits.bz_range.
-Qed.
+Proof. exact (reg_range (bus_design kd) u (KRpseudo (rdreg kd))). Qed.
 
 Lemma in_fits x f u: windows x -> inputs_ok (in_of x f) (pins_of x u).
 Proof. intros (A & B & C). split; [split; assumption|]. split; [exact C | apply bus_rd_range]. Qed.
