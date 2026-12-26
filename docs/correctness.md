@@ -14,12 +14,14 @@ There is one theorem of each kind, for every setting that is `proved`: all
 but `-fhw-memport` and its FPU ports, which are off unless asked for
 (`UrsaTheorem.v`, `UrsaMain.v`).
 
-**The one to read is `ursa_processor`** (`UrsaProcessor.v`, §6b): the compiled program on any processor that implements CompCert's
+**The theorem is `ursa_processor`** (`UrsaProcessor.v`, §6b): the compiled program on any processor that implements CompCert's
 assembly, next to the netlists of its units and of their wrappers and the memory behind their port, for `-fhw-fast` without
-floating point, for finite and infinite runs. `ursa_main` (`UrsaBoardNetAny.v`) is the same with CompCert's
-assembly semantics as the processor, for every strategy. The others are steps to them (`ursa_board`, `ursa_board_endless`, `ursa_any_strategy`,
-`ursa_board_net_runs`), or say something that it doesn't: any setting, floating point, all behaviors, open programs,
-a CPU that polls, or timing (`ursa_board_ct`).
+floating point, for finite and infinite runs. Its statement is settled (2026-12-26). What it assumes of the CPU and the memory is
+written in it, and what is left out is a list ([roadmap.md](roadmap.md), "Beyond the theorem").
+
+The others in this table are of two kinds. Some are steps to it, each about a system closer to the board than the one before
+(`ursa_hardware`, `ursa_board`, `ursa_board_endless`, `ursa_board_net_runs`). Some say something that it doesn't: every strategy
+for CompCert's own CPU (`ursa_main`), any setting and floating point (`ursa_words`, `ursa_hardware`), open programs, a CPU that polls, or timing (`ursa_board_ct`).
 
 | theorem | what it relates | about |
 |---|---|---|

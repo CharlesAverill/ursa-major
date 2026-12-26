@@ -121,6 +121,7 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 - The author asked that work be done without subagents, except for reviews (chat, 12-26 07:24).
 - `ursa_main`: the netlists, every strategy, finite and infinite runs in one theorem ([ebf809c7](https://github.com/CharlesAverill/ursa-major/commit/ebf809c7b0d6f83d6fd49c481c5f57098ca72dd5), [0f52a5db](https://github.com/CharlesAverill/ursa-major/commit/0f52a5db4be89487c7abde1e897c0800a9269d7a)).
 - `ursa_processor`: any processor that implements CompCert's assembly, with words in its registers and its own view of the memory; what it and the memory must do is now a hypothesis in Rocq, and a processor that meets it is constructed ([c2321a5c](https://github.com/CharlesAverill/ursa-major/commit/c2321a5cb9c1022a6b6d92edf77a97ba6e2da864)). Writing the memory's rule down showed that the runtime had no barrier before a read, and it has one now.
+- The author asked why there were several "main theorems" (chat, 12-26). Each was about a model closer to the board than the one before. Decided: `ursa_processor` is the final statement, stronger ones are future work, and the effort goes to evaluation and explanation.
 
 ## Milestones
 

@@ -195,3 +195,13 @@ Not planned: proofs of arrays of the frame in registers (`-fhw-frame-regs`), of 
 logic (`-fhw-tables`), or block RAM. The prototype didn't make unchanged code pay, and the tables
 that are simple to prove make much worse circuits ([local-memory.md](local-memory.md)). For speed, a wider
 or pipelined port to the CPU's memory comes first.
+
+## Beyond the theorem
+
+`ursa_processor` is the theorem of this project, and its statement does not change unless it is wrong. What it does not cover:
+
+- *Trusted or assumed.* That a real core implements CompCert's assembly, that a board's caches and barriers keep the memory's rule, that Kôika's
+  printer is right, and that `board.ml` connects the circuits as the theorem does. Each would take a verified core, a model of caches or a
+  verified printer: projects of their own.
+- *Not covered.* Floating point in a unit, programs whose parts are compiled apart, libraries that call back, a CPU that polls while the units run, and
+  units with memory of their own or that overlap with the CPU. Weaker theorems cover the first four. They would be extensions.

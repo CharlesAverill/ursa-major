@@ -12,7 +12,6 @@ The proof goes down to the circuits' netlists.
 It covers runs that end and runs that don't. If the bus always answers, the program only runs forever if the source does.
 The CPU can be any machine that does what CompCert's assembly says, with words in its registers and its own view of memory. That a real CPU is one is not proved.
 Its view and the circuits' memory have to be the same whenever the CPU is at a register of a circuit. A board needs [barriers](ursa/board/ursa_barriers.h) for that, and a port that is coherent with the CPU's caches and takes the CPU's addresses.
-[UrsaBoardNetAny.v](ursa/theories-oc/UrsaBoardNetAny.v) contains the same for CompCert's own model of the CPU.
 It is about `-fhw-fast` circuits without floating point.
 [UrsaWords.v](ursa/theories-oc/UrsaWords.v) contains the theorem for every verified setting, without the wrappers.
 They are for sequential programs on x86-64, AArch64 and RV64, built atop CompCertOC, on CompCert 3.18.
