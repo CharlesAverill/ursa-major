@@ -94,8 +94,8 @@ Definition poll_regs : kaction := acts [
   set G_on (KEmux onE (notE (andE readyE polledE)) polledE);
   set G_av (orE takenE (andE avE (notE (inb Q_rready))));
   set G_abusy (KEmux takenE (notE readyE) (rdb G_abusy));
-  wr1 G_count (KEmux takenE (cst 64 0)
-    (KEmux (andE onE (andE (inb Q_arvalid) (andE (notE avE) (notE countE)))) (KEbinop KPlus (rd G_count) (cst 64 1)) (rd G_count))) ].
+  wr1 G_count (zx (cut 0 6 (KEmux takenE (cst 64 0)                          (* 6 bits: synthesis removes the others *)
+    (KEmux (andE onE (andE (inb Q_arvalid) (andE (notE avE) (notE countE)))) (KEbinop KPlus (rd G_count) (cst 64 1)) (rd G_count))))) ].
 
 Definition poller_design : kdesign :=
   {| kd_name := xH; kd_pc_width := 1; kd_entry := xH;
@@ -210,7 +210,9 @@ Proof.
     rewrite (ev_mux _ _ _ _ _ _ T). pose proof (ev_rd W st G_count w64) as RC. rewrite CN in RC. destruct (g_on g && _) eqn:C; [|split; [exact RC | exact CR]].
     rewrite !andb_true_iff in C. destruct C as (_ & _ & _ & C). apply negb_true_iff, Z.eqb_neq in C. cbn [eval_kexpr] in RC |- *. fold (rd G_count) in *. change (eval_kexpr W st (rd G_count)) with (64%nat, st (rg G_count)).
     rewrite CN. cbn [cst eval_kexpr eval_binop]. change (mask 64 1) with 1. rewrite (mask_in 64) by (change (Z.of_nat 64) with 64; unfold grace in *; lia). split; [reflexivity | lia]. }
-  destruct CO as [CO CB].
+  destruct CO as [CO0 CB]. assert (CO: forall e, ev e = (64%nat, g_count (g_next q g)) -> ev (zx (cut 0 6 e)) = (64%nat, g_count (g_next q g))).
+  { intros e E. apply (ev_zx _ _ _ 6%nat); [apply (ev_cut0 _ _ _ _ 64%nat _ E); change (Z.of_nat 6) with 6 | unfold u64]; unfold grace in CB; lia. }
+  apply CO in CO0. clear CO. rename CO0 into CO.
   assert (N: forall n, (n < 32)%nat -> st' (rg n) = after W st st poll_regs (rg n)).
   { intros n L. cbn [kd_rule poller_design]. change (after W st st (KAseq ?a ?b)) with (after W st (after W st st a) b). apply nw_after, nw_loads. intros; nwt. }
   rewrite !N by lia. unfold poll_regs. cbn [acts fold_right]. repeat change (after W st ?s0 (KAseq ?a ?b)) with (after W st (after W st s0 a) b). change (after W st ?s0 KAskip) with s0.

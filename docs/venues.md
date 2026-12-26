@@ -228,9 +228,10 @@ What each of the main theorems asks for, beyond a source that doesn't go wrong:
 the compiler's built-in functions (`defined_respects`). For other library functions, inline assembly and volatile
 accesses the integrator has to believe it.
 "The hardware" in all of them is a model: CompCert's assembly, Kôika's netlists, and the wrapper as a state machine.
-That the wrapper's netlist is this state machine is a separate theorem (`wrapper_run`). The two aren't joined: `wrapper_run`
-is about the loads in the order of the Verilog, and `ursa_board` about those of the design
-([correctness.md](correctness.md) §6a).
+`ursa_board_net` is `ursa_board` with the wrapper's netlist in its place, and `ursa_board_polling_net` is `ursa_board_polling`
+with those of the wrapper and the poller (finite runs). They are for every order of the loads that the Verilog can have;
+that the text is connected as in the theorem is trusted ([correctness.md](correctness.md) §6a). The other theorems of the
+table are still about the state machine.
 
 **The memory is synced by definition.** In `bstep` (`UrsaBoard.v`), a step of the CPU puts its memory into the flat one. So
 coherence and address translation are assumptions about the board, written as a rule of the model. What is proved is the

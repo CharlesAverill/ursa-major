@@ -121,6 +121,7 @@ others. In particular they don't use `device_lift` or `kproduct_asm`.
 | `circuits_free` | [UrsaClock.v](../ursa/theories-oc/UrsaClock.v) | default units only. Removes the timing; adds the units as they are now, which can be ahead of what the CPU has seen | a running unit, at any moment |
 | `hardware` | [UrsaMain.v](../ursa/theories-oc/UrsaMain.v) | adds the bus port | default: any unit, at any moment. `-fhw-fast`: while the CPU waits for the unit's status |
 | `board` | [UrsaBoard.v](../ursa/theories-oc/UrsaBoard.v) | `-fhw-fast` only. Adds the wrappers' state machines and one flat memory; a step is one clock cycle of one wrapper, or of the CPU. `ursa_board`; `ursa_board_endless` for infinite runs with fair clocks and buses | any wrapper, at any moment; the unit inside when its loads are answered |
+| `net_board`, `poll_net_board` | [UrsaBoardNet.v](../ursa/theories-oc/UrsaBoardNet.v), [UrsaBoardPollNet.v](../ursa/theories-oc/UrsaBoardPollNet.v) | `board`, and the board of [polling.md](polling.md), with the netlists of the wrappers and the poller in place of the state machines. The CPU's side is the wires of AXI4-Lite. `ursa_board_net`, `ursa_board_polling_net` |
 | `words` | [UrsaWords.v](../ursa/theories-oc/UrsaWords.v) | removes the record. The CPU's registers and memory may be more defined than in `hardware` | as in `hardware` |
 
 The timing does not matter: a program does the same for every one

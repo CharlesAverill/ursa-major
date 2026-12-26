@@ -299,6 +299,12 @@ let wrapper d ~reread ~single name reqs : (unit, char list, unit, unit, int, K.z
   | Some kp -> Obj.magic kp
   | None -> fail "%s: the wrapper does not convert to Kôika" d.name
 
+(* The poller (UrsaPoller.poller_design), the same for every unit. *)
+let poller name : (unit, char list, unit, unit, int, K.z) Cuttlebone.Extr.koika_package_t =
+  match K.poller_package (coq_string name) with
+  | Some kp -> Obj.magic kp
+  | None -> fail "%s: the poller does not convert to Kôika" name
+
 let sim_package : K.z Cuttlebone.Extr.sim_package_t = Obj.magic K.ksim
 let verilog_package : K.z Cuttlebone.Extr.verilog_package_t = Obj.magic K.kverilog
 
@@ -890,11 +896,18 @@ let () =
             if !poll then Printf.eprintf "ursa-hwgen: %s: floating point: a wrapper without -poll\n" d.name;
             Boardfp.top ~reread:!reread ~name:m ~pcw:d.pcw ~srcs ~stores:d.stores ~reqs ~core
           end else begin
-            Backends.Rtl.main !outdir (m ^ "_ctl")
-              (Cuttlebone.Graphs.graph_of_verilog_package (wrapper d ~reread:!reread ~single:(K.single_ok kd && not !poll) (m ^ "_ctl") reqs) verilog_package);
-            let ctl = read "_ctl" in
-            Sys.remove (file "_ctl");
-            Board.top ~poll:!poll ~name:m ~pcw:d.pcw ~srcs ~reqs ~core ~ctl
+            (* The theorems are for every order of the loads on the ports
+               (UrsaAdapterUnit.load_order), if each is a load of the design, and
+               there at most as often: checked for their sizes. *)
+            let count c l = List.length (List.filter (( = ) c) l) in
+            let loads = List.map (fun ((f, _), _) -> Z.to_int (z_of_kz f)) (K.gates kd) in
+            if List.exists (fun c -> count c reqs > count c loads) reqs then fail "%s: the circuit has a load that the design has not" d.name;
+            let text s kp =
+              Backends.Rtl.main !outdir (m ^ s) (Cuttlebone.Graphs.graph_of_verilog_package kp verilog_package);
+              let t = read s in Sys.remove (file s); t in
+            let ctl = text "_ctl" (wrapper d ~reread:!reread ~single:(K.single_ok kd && not !poll) (m ^ "_ctl") reqs) in
+            let poll = if !poll then Some (text "_poll" (poller (m ^ "_poll"))) else None in
+            Board.top ~poll ~name:m ~pcw:d.pcw ~srcs ~reqs ~core ~ctl
           end in
         Out_channel.with_open_text (file "_top") (fun oc -> output_string oc text)
       end)
