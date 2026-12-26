@@ -14,7 +14,7 @@
    This file only connects them.  Trusted (correctness.md section 6):
    [circuit], which puts ports in place of the instances of ext_N, and the
    list of the connections in [top].  Tested by tests/board.sh and
-   tests/verilog.sh.
+   tests/verilog.sh, and the poller by tests/poller.sh.
 
    With [~poll] (ursa-hwgen -poll) there is a poller between the CPU's bus and
    the wrapper: a read of the status is answered soon, and the unit runs between
@@ -164,8 +164,7 @@ let top ~poll ~name ~pcw ~srcs ~(reqs: int list) ~core ~ctl : string =
       | Some s -> p ",\n\t\t.%s_%d(%s)" (if is_out c then "o" else "i") c s
       | None -> fail "%s: the wrapper has no port %d" name c) (List.rev !ports);
   p ");\n\n\tassign s_awready = w_wr[0], s_wready = w_wr[0], s_bvalid = w_bvalid[0], s_bresp = 2'b00;\n";
-  if not poll then p "\tassign s_arready = w_arready[0], s_rvalid = w_rvalid[0], s_rdata = w_rdata;\n";
-  p "\tassign s_rresp = {w_fault[0], 1'b0};   // SLVERR\n";
+  p "\tassign %ss_rresp = {w_fault[0], 1'b0};   // SLVERR\n" (if poll then "" else "s_arready = w_arready[0], s_rvalid = w_rvalid[0], s_rdata = w_rdata, ");
   p "\tassign m_araddr = w_word, m_arvalid = w_arvalid[0], m_rready = w_rready[0];\n";
   p "\tassign m_awaddr = w_word, m_awvalid = w_awvalid[0], m_wdata = w_wdata, m_wstrb = w_strb[7:0], m_wvalid = w_wvalid[0], m_bready = w_bready[0];\nendmodule\n";
   Buffer.contents b

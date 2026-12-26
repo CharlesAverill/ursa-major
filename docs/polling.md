@@ -157,7 +157,8 @@ before each access, also before each write.
 - Logic (yosys, ECP5, not placed): 11 flip-flops and 117 to 130 LUTs more for `steps` and `fill`. `dot`: 77 and 177, as it also gets two
   answer registers in place of one.
 
-Tests: `URSA_POLL=1 ursa/tests/verilog.sh`.
+Tests: `URSA_POLL=1 ursa/tests/verilog.sh` runs programs with the poller in Verilator. `ursa/tests/poller.sh` runs the poller's Verilog with
+random inputs, and Rocq compares every cycle with `cpu_reads`, `to_wrapper`, `p_next` and `p_answer`.
 
 ## Rejected
 
