@@ -28,7 +28,7 @@ MEM_LATENCY = os.environ.get("URSA_MEM_LATENCY", "2")   # Bambu's default extern
 # -fhw-fast baseline (one load in flight), and the optimizations, cumulative.
 OPT = ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-store-ports=2", "-fhw-local-mem", "-fhw-partition=64", "-fhw-fpu"]
 VER = ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-unroll", "-fhw-narrow"]
-VER1 = ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=1", "-fhw-unroll", "-fhw-narrow", "-fhw-simp", "-fhw-cut-loops", "-fhw-chain=12"]
+VER1 = ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=1", "-fhw-unroll=250", "-fhw-narrow", "-fhw-simp", "-fhw-cut-loops", "-fhw-bind", "-fhw-chain=12"]
 INL = ["-fhw-inline", "-fhw-inline-loops", "-fhw-inline-size=2000"]
 URSA_FLAGS = {
     "ursa-hw": [],
@@ -44,7 +44,8 @@ URSA_EXTRA = {
     # the verified optimizations (UrsaFastEnd.ursa_fast_correct)
     "ursa-ver": VER,
     "ursa-ver-inl": VER + INL,
-    # the same with the one memory port that the board's wrapper has, and with the options of 2026-12-24
+    # the same with the one memory port that the board's wrapper has; synthesized
+    # with that wrapper (UNIT_top.v). The options were chosen on these same kernels (README.md)
     "ursa-one": VER1,
     "ursa-one-inl": VER1 + INL,
     "ursa-lp4": ["-fhw-memport", "-fhw-load-ports=4"],
@@ -134,7 +135,14 @@ def run_ursa(tool, k, work):
                      + incs(k) + k["cflags"] + ["-c", srcs(k)[0], "-o", os.path.join(vdir, "k.o")], cwd=vdir)
         vs = [os.path.join(dp, f) for dp, _, fs in os.walk(vdir) for f in fs
               if f.startswith("ursa_") and f.endswith(".v")]
-        if rc == 0 and vs:
+        tops = [f for f in vs if f.endswith("_top.v")]
+        vs = [f for f in vs if f not in tops]
+        if rc == 0 and tops and tool.startswith("ursa-one"):
+            if "ursa_fpu fpu(" in open(tops[0]).read():
+                syn = {"synth_error": "needs a floating-point core, which is not part of the wrapper"}
+            else:
+                syn = synth(tops[:1], os.path.basename(tops[0])[:-2], work)
+        elif rc == 0 and vs:
             bus = os.path.join(work, "unit_bus.v")
             kirs = [os.path.join(vdir, f) for f in os.listdir(vdir) if f.endswith(".kir")]
             sh([sys.executable, os.path.join(HERE, "ursa_bus.py"), vs[0], bus] + kirs[:1])

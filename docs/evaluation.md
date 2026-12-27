@@ -805,3 +805,33 @@ tried to bring there by small steps did not arrive. What is known to win was wri
 * `lms_calc` prints another result on AArch64 with `gcc -O3` (floating point; not examined). Its count was used.
 * The routing ran next to other jobs, with a limit in seconds.
 * The compiler is the one of commit `d8de7475`, before `compcert/` was removed. It was not measured again after that.
+
+## 11. Do the tests notice a wrong wrapper? (2026-12-27)
+
+The wrapper (`UrsaWrapper.v`) is proved, but its last step to Verilog text is
+only checked, by tests and by `ursa/tests/netlist.sh`. So: are the tests good
+enough to notice a mistake there? `ursa/tests/mutants` makes 376 variants of
+the wrapper, each with one small fault (another operator, a dropped operand, a
+constant off by one, ...), and runs the tests on each.
+
+First each variant went through a bounded model checker (yosys-smtbmc) on one
+small unit with one load and one store. It asks whether the bus and the results
+can ever differ from what the call has to do, for any timing of the bus:
+
+| | faults |
+|---|---|
+| can go wrong | 137 |
+| nothing wrong found in 60 cycles | 56 |
+| nothing wrong found in 43 cycles or more, then the 10-minute limit | 183 |
+
+**The tests catch all 137.** They did not at first: six faults needed a bus
+that sends address and data apart, answers late, and puts garbage on the wires
+while `valid` is low, and two made a needless second access to the next
+word, which the test bus did not notice. The test bus does all this now (it
+rejects a store that enables no bytes). It was changed after seeing which
+faults it missed, so the 137 are not an independent sample.
+
+Of the other 239, 91 were tested too: the tests catch 49 (they use larger
+units than the checked one) and 42 pass everything. Nothing wrong was found
+for those 42; that is not a proof that they are harmless. The remaining 148
+were not tested. The wrapper without a fault passes all 92 runs.

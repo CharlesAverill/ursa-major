@@ -380,7 +380,7 @@ let bus_unit_verilated buf dir d =
     if (ar) { rd = true; raddr = ra; rwait = ursa_mem_latency() + ursa_jitter(); }
     else if (rd) { if (rwait) rwait--; else { std::uint64_t x; std::memcpy(&x, (const void*)(std::uintptr_t) raddr, 8); t->m_rdata = x; t->m_rresp = 0; t->m_rvalid = 1; rd = false; } }
     if (awh) { aw = true; waddr = wa; wwait = ursa_mem_latency() + ursa_jitter(); }
-    if (wh) { w = true; wdata = wd; wstrb = ws; }
+    if (wh) { if (!ws) bad("a store of no bytes: an access that the program did not make"); w = true; wdata = wd; wstrb = ws; }
     if (aw && w && !t->m_bvalid && !bdone && !awh && !wh) { if (wwait) wwait--; else {
       for (int i = 0; i < 8; i++) if (wstrb >> i & 1) ((unsigned char*)(std::uintptr_t) waddr)[i] = (unsigned char)(wdata >> (8 * i));
       t->m_bresp = 0; t->m_bvalid = 1; } }
