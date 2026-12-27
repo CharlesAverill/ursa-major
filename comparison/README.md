@@ -53,7 +53,11 @@ them would also pay for an interface to the CPU.
 
 **Synthesis** (`--synth`) uses the same open flow for every tool:
 Yosys `synth_ecp5` and nextpnr-ecp5 (Lattice ECP5-85k), giving Fmax,
-LUTs, flip-flops, DSPs and block RAMs. An Ursa unit has only a clock
+LUTs, flip-flops, DSPs and block RAMs. Every design is placed with
+seeds 1, 9 and 5 and nextpnr's `--router2-alt-weights`; Fmax is the
+median of the seeds that route within 30 minutes (`SEEDS`,
+`PNR_TIMEOUT`). Results before 2026-12-27 used one seed and the default
+weights. An Ursa unit has only a clock
 and a reset (the simulator reaches its registers directly), so
 `ursa_bus.py` first adds the register bus a board would use, with the
 CPU stubs' register map. Without it, synthesis would remove the whole

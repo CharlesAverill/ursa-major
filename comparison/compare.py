@@ -15,7 +15,7 @@ Tools (paths from the environment; see README.md):
 Simulators come from the OSS CAD Suite (OSS_CAD: its directory).
 """
 
-import argparse, datetime, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, datetime, json, os, re, shutil, statistics, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -67,6 +67,8 @@ URSA_FLAGS.update(URSA_FLAGS_NARROW)
 # the accelerators' ports would not fit the package's pins, and on a board they
 # connect to the SoC, not to pins)
 SYNTH_DEVICE = ["--85k", "--package", "CABGA381", "--out-of-context"]
+PNR_OPTIONS = ["--router", "router2", "--router2-alt-weights"]
+SEEDS = os.environ.get("SEEDS", "1 9 5").split()
 
 
 def sh(cmd, cwd=None, env=None, timeout=3600):
@@ -222,22 +224,27 @@ def synth(files, top, work):
     syn = {"yosys_cells": {t: cells.get(t, 0) for t in ("LUT4", "CCU2C", "TRELLIS_FF", "MULT18X18D", "DP16KD")}}
     if os.environ.get("SYNTH_NOPNR"):   # area only (Yosys), no place and route
         return syn
-    rc, log = sh([os.path.join(b, "nextpnr-ecp5")] + SYNTH_DEVICE + ["--json", js, "--freq", "100"],
-                 cwd=work, timeout=int(os.environ.get("PNR_TIMEOUT", "2400")))
-    if rc == 124:
-        return dict(syn, synth_error="nextpnr: timeout")
-    open(os.path.join(work, "pnr.log"), "w").write(log)
-    res = syn
-    fm = re.findall(r"Max frequency for clock '[^']*': ([\d.]+) MHz", log)
-    if fm:
-        res["fmax_mhz"] = float(fm[-1])
-    for key, pat in [("luts", r"Total LUT4s:\s+(\d+)"), ("ffs", r"Total DFFs:\s+(\d+)"),
-                     ("dsp", r"MULT18X18D:\s+(\d+)"), ("bram", r"DP16KD:\s+(\d+)")]:
-        m = re.findall(pat, log)
-        if m:
-            res[key] = int(m[-1])
-    if not fm:
-        res["synth_error"] = "nextpnr: " + log[-500:]
+    # every tool with the same seeds and the same router settings; the clock is
+    # the median over the seeds that route
+    res, clocks, log = syn, {}, ""
+    for seed in SEEDS:
+        rc, log = sh([os.path.join(b, "nextpnr-ecp5")] + SYNTH_DEVICE + PNR_OPTIONS
+                     + ["--json", js, "--freq", "100", "--timing-allow-fail", "--seed", seed],
+                     cwd=work, timeout=int(os.environ.get("PNR_TIMEOUT", "1800")))
+        fm = re.findall(r"Max frequency for clock '[^']*': ([\d.]+) MHz", log)
+        clocks[seed] = float(fm[-1]) if fm and not rc else None
+        open(os.path.join(work, f"pnr-{seed}.log"), "w").write(log)
+        for key, pat in [("luts", r"Total LUT4s:\s+(\d+)"), ("ffs", r"Total DFFs:\s+(\d+)"),
+                         ("dsp", r"MULT18X18D:\s+(\d+)"), ("bram", r"DP16KD:\s+(\d+)")]:
+            m = re.findall(pat, log)
+            if m:
+                res[key] = int(m[-1])
+    res["fmax_mhz_by_seed"] = clocks
+    routed = [f for f in clocks.values() if f]
+    if routed:
+        res["fmax_mhz"] = statistics.median(routed)
+    else:
+        res["synth_error"] = "nextpnr: no seed routes: " + log[-500:]
     return res
 
 
