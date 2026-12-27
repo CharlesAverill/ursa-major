@@ -15,7 +15,9 @@ for all values of the registers and inputs, that both have the same next value o
 register, the same value after a reset, and the same outputs; and that each
 load on a port is one of the rule.  It knows nothing of Kôika.  An error in the
 printer gets past it only if this script, or yosys, makes the same one."""
-import argparse, glob, json, os, re, subprocess, sys, tempfile
+import argparse, concurrent.futures, glob, json, os, re, subprocess, sys, tempfile, threading
+# expressions of big units are deep; the stack size is that of new threads only
+sys.setrecursionlimit(200000); threading.stack_size(512 * 2 ** 20)
 
 DATA = 64
 CTL, DAT, BASE = 512, 513, 100000
@@ -231,7 +233,7 @@ def main():
     if not ds: sys.exit("no .design files in %s: ursa-hwgen -designs" % a.dir)
     for d in ds:
         top = re.sub(r"_(core|ctl|poll)\.design$", "_top.v", d)
-        why = check(d, top, a.t)
+        with concurrent.futures.ThreadPoolExecutor(1) as ex: why = ex.submit(check, d, top, a.t).result()
         if why is not None: bad = 2 if why.startswith("not decided") and bad != 1 else 1
         print("%s: %s" % (os.path.basename(d)[:-7], "same" if why is None else why), flush=True)
     sys.exit(bad)
