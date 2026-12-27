@@ -12,7 +12,7 @@ each repository was looked at, to choose the repositories. Changes are in §2.9.
 ## 1. The question
 
 The compiler proves that what passes between CPU and circuit is right
-([venues.md](venues.md), "The position"). Other flows generate this seam too. How often is
+([overview.md](overview.md)). Other flows generate this seam too. How often is
 it wrong there, in which part, and would our theorems exclude the error?
 The study can come out either way. "Rarely, and mostly in parts that we trust" is a result.
 

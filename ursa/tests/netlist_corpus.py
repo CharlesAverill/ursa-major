@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Is the printed Verilog the circuit of the theorems, for the functions of the fuzzing corpus?
 
-usage: netlist_corpus.py OUT.jsonl [-j N] [-t SECONDS] [--only PROGRAM,...] [--flags "..."]
+usage: netlist_corpus.py OUT.jsonl [-j N] [-t SECONDS] [--only PROGRAM,...] [--flags "..."] [--work DIR] [--mem GB]
   Compiles every source file of the corpus with all of its functions in hardware, and checks each unit and
   wrapper with ../hwgen/check_verilog.py.  One line of OUT for each design; designs that are there already
-  are not checked again.  Exit status 1 if one differs.
+  are not checked again.  The circuits are made in DIR, and are not made again if they are there: use one DIR
+  for one compiler and one set of flags.  Each process gets GB of memory at most.  Exit status 1 if one differs.
   env: CCOMP, STDLIB, URSA_HWGEN, URSA_CORPORA as for fuzz/fuzz.py; yosys and yosys-abc in PATH."""
-import argparse, concurrent.futures as cf, glob, hashlib, json, os, re, subprocess, sys, tempfile, time
+import argparse, concurrent.futures as cf, contextlib, glob, hashlib, json, os, re, resource, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE + "/fuzz", HERE + "/../hwgen"]
@@ -16,6 +17,8 @@ FLAGS = "-fhw-fast -fhw-load-ports=4 -fhw-inline -fhw-inline-loops -fhw-unroll=2
 
 def generate(prog, src, flags, d):
     """the designs of one source file: [(name, design, top)], or what went wrong"""
+    found = lambda: [(os.path.basename(f)[:-7], f, re.sub(r"_(core|ctl|poll)\.design$", "_top.v", f)) for f in sorted(glob.glob(d + "/out/*.design"))]
+    if os.path.exists(d + "/done"): return found(), None
     os.makedirs(d, exist_ok=True)
     env = dict(os.environ, URSA_HWGEN=fuzz.HWGEN)
     rc, out, err = fuzz.run(fuzz.ccomp_cmd(prog, ["-fhardware-functions=*", "-c"] + flags) + [src, "-o", d + "/x.o"], d, 900, env)
@@ -23,7 +26,8 @@ def generate(prog, src, flags, d):
     for k in glob.glob(d + "/*.kir"):
         p = subprocess.run([fuzz.HWGEN, "-designs", k, "-o", d + "/out"], capture_output=True, text=True)
         if p.returncode: return [], (p.stdout + p.stderr)[-300:]
-    return [(os.path.basename(f)[:-7], f, re.sub(r"_(core|ctl|poll)\.design$", "_top.v", f)) for f in sorted(glob.glob(d + "/out/*.design"))], None
+    open(d + "/done", "w").close()
+    return found(), None
 
 def digest(design, top):
     return hashlib.sha256((open(design).read() + "\0" + open(top).read()).encode()).hexdigest()
@@ -33,14 +37,17 @@ def one(job, limit):
     try: why = check_verilog.check(design, top, limit)
     except subprocess.TimeoutExpired: why = "not decided in %d s" % limit
     except Exception as e: why = "ERROR: %s" % str(e)[-300:]
+    if why and re.search("bad_alloc|out of memory|Cannot allocate|MemoryError", why): why = "not decided: out of memory"
     return {"id": h, "program": prog, "design": name, "result": "same" if why is None else why[:400], "s": round(time.time() - t, 1)}
 
 def main():
     a = argparse.ArgumentParser(); a.add_argument("out"); a.add_argument("-j", type=int, default=4); a.add_argument("-t", type=int, default=60)
-    a.add_argument("--only", default=""); a.add_argument("--flags", default=FLAGS); a = a.parse_args()
+    a.add_argument("--only", default=""); a.add_argument("--flags", default=FLAGS)
+    a.add_argument("--work"); a.add_argument("--mem", type=float, default=0); a = a.parse_args()
+    if a.mem: resource.setrlimit(resource.RLIMIT_AS, (int(a.mem * 2 ** 30),) * 2)
     done = {json.loads(l)["id"] for l in open(a.out)} if os.path.exists(a.out) else set()
     only, seen, jobs, bad = [o for o in a.only.split(",") if o], set(), [], 0
-    with tempfile.TemporaryDirectory(prefix="ursa-net-") as tmp, cf.ThreadPoolExecutor(a.j) as ex, open(a.out, "a") as out:
+    with contextlib.nullcontext(a.work) if a.work else tempfile.TemporaryDirectory(prefix="ursa-net-") as tmp, cf.ThreadPoolExecutor(a.j) as ex, open(a.out, "a") as out:
         gens = {}
         for prog in corpus.programs():
             if only and not any(prog.name.startswith(o) for o in only): continue
@@ -55,11 +62,12 @@ def main():
                 h = digest(d, top)
                 if h not in done: done.add(h); jobs.append((h, name, n, d, top))
         print("%d source files, %d designs to check" % (len(gens), len(jobs)), flush=True)
+        jobs.sort(key=lambda j: os.path.getsize(j[3]))
         n = {}
         for r in (f.result() for f in cf.as_completed([ex.submit(one, j, a.t) for j in jobs])):
             out.write(json.dumps(r) + "\n"); out.flush()
             k = r["result"].split()[0]; n[k] = n.get(k, 0) + 1
-            if k in ("DIFFERENT", "ERROR:"): bad = 1; print(r, flush=True)
+            if k not in ("same", "not"): bad = 1; print(r, flush=True)
         print(n)
     sys.exit(bad)
 

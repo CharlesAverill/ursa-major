@@ -54,7 +54,7 @@ to measure power.
 | Digilent Zybo Z7 / TUL PYNQ-Z2 (Zynq-7000) | 2× Cortex-A9, 650 MHz (`arm`) | 53K–85K cells | ≈ $150–300 | budget option; older 32-bit CPU |
 
 Recommendation: start on the **Kria KV260**. Add a **ZCU104** if per-rail
-power attribution matters for the paper. Use the **Icicle Kit** for the
+power attribution matters. Use the **Icicle Kit** for the
 RISC-V and low-power angle. Avoid x86 + PCIe FPGA cards (e.g. Alveo) for
 this design: per-upcall PCIe latency would dominate.
 

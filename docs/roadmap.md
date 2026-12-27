@@ -31,7 +31,7 @@ CPUs: AArch64 and RV64 work (`dune build @aarch64 @riscv64`, `ursa/arch`).
 The end-to-end theorems hold for both too ([arm.md](arm.md),
 [riscv.md](riscv.md)), and all compilers are extracted from the proof.
 
-From an outside review of the design (2026-12-22):
+Gaps found in the design (2026-12-22):
 
 - [x] a whole-program theorem next to the circuits, not the value-level
   units (`ursa/theories-oc/UrsaCircuitsWhole.v`)
@@ -154,10 +154,7 @@ value-level device refuses other accesses, so the proof of the split shows
 that the stub makes none. Next, for what still doesn't route: sharing
 operators (binding), or splitting a unit.
 
-## After the change of thesis (2026-12-25)
-
-The paper is about the proof of the integration ([venues.md](venues.md)). From two more
-reviews of that day:
+## The proof of the integration (2026-12-25)
 
 - [x] The barriers that a board with an ARM CPU needs around the start and the end of a unit
 - [x] The wrapper through Kôika, proved to be its state machine, and not a transcription in OCaml
