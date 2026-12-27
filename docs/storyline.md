@@ -1,6 +1,6 @@
 # Storyline
 
-Ursa Major is a CompCert fork. C functions marked `__attribute((hardware))` are compiled to Kôika circuits, and the rest to assembly, with machine-checked proofs. It was built from 2026-12-18 by the author directing Claude Code. As of 2026-12-26 the default compiler and `-fhw-fast` have end-to-end theorems on x86-64, AArch64 and RISC-V with no admits. Eighteen simulated reviews (by subagents, one by another model), seventeen in the style of PLDI and one of ICCAD and TCAD, have each returned weak reject; for TCAD the last one said major revision. The thesis since 12-25 is the proved integration: one theorem covers the CPU program, the circuits and the glue between them. By the project's own measurement, none of 1,236 unchanged functions is faster than the CPU.
+Ursa Major is a CompCert fork. C functions marked `__attribute((hardware))` are compiled to Kôika circuits, and the rest to assembly, with machine-checked proofs. It was built from 2026-12-18 by the author directing Claude Code. As of 2026-12-27 the default compiler and `-fhw-fast` have end-to-end theorems on x86-64, AArch64 and RISC-V with no admits. Eighteen simulated reviews (by subagents, one by another model), seventeen in the style of PLDI and one of ICCAD and TCAD, have each returned weak reject; for TCAD the last one said major revision. The thesis since 12-25 is the proved integration: one theorem covers the CPU program, the circuits and the glue between them. By the project's own measurement, none of 1,236 unchanged functions is faster than the CPU.
 
 Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the author's transcript, in local time (UTC-6). See the last line for how to find it.
 
@@ -181,11 +181,16 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 | 12-26 | One main theorem: `ursa_main` | [0f52a5db](https://github.com/CharlesAverill/ursa-major/commit/0f52a5db4be89487c7abde1e897c0800a9269d7a) |
 | 12-26 | Any processor: `ursa_processor` | [c2321a5c](https://github.com/CharlesAverill/ursa-major/commit/c2321a5cb9c1022a6b6d92edf77a97ba6e2da864) |
 | 12-26 | Printed Verilog checked against the theorems' design | [60b53bae](https://github.com/CharlesAverill/ursa-major/commit/60b53bae5b389f38d3fdf5f4296ff39a91ceb360) |
+| 12-27 | Stricter test bus; all 137 wrapper faults that can go wrong are caught | [2399de44](https://github.com/CharlesAverill/ursa-major/commit/2399de4477c4873a812e762927e3b466fbb76404), [f7f5e482](https://github.com/CharlesAverill/ursa-major/commit/f7f5e4829b5534ee1208a1caeb553adfb601816c) |
+| 12-27 | Unchanged kernels with the generated wrapper: Bambu takes 2.7 to 4.5 times less time | [49958e1d](https://github.com/CharlesAverill/ursa-major/commit/49958e1d86dbcb5b764b943a40ebf9ecf9f28505) |
+| 12-27 | The wrapper keeps the rules of AXI4-Lite: proved (`ursa_axi`) | [abc522af](https://github.com/CharlesAverill/ursa-major/commit/abc522afe55ac6567b33304eaedc5dad616848d7) |
 
 ## Open now
 - `goes_through` and the memory-address condition, still open.
 - Speed: no unchanged function wins and there is no overlap of CPU and circuit; no real board run yet.
-- A nineteenth review, after the fault experiment on the wrapper.
+- Paper drafts for four venues, not in the repository. Order: FMCAD first, then TCAD. A second simulated FMCAD review scored -1 (weak reject): more of the proof in the text, bus rules in the theorem; both done since.
+- The check of the printed Verilog on all functions of the corpus is running.
+- A wider memory port in the wrapper.
 - A comparison with a vendor's HLS tool on a Xilinx part.
 
 To find a chat message, search the transcript of session a0e7c0d0-d55d-463e-a35a-718093e155f0 for its UTC `timestamp` (local time plus 6 hours).
