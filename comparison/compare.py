@@ -28,6 +28,7 @@ MEM_LATENCY = os.environ.get("URSA_MEM_LATENCY", "2")   # Bambu's default extern
 # -fhw-fast baseline (one load in flight), and the optimizations, cumulative.
 OPT = ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-store-ports=2", "-fhw-local-mem", "-fhw-partition=64", "-fhw-fpu"]
 VER = ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=4", "-fhw-unroll", "-fhw-narrow"]
+VER1 = ["-fhw-fast", "-fhw-sched", "-fhw-load-ports=1", "-fhw-unroll", "-fhw-narrow", "-fhw-simp", "-fhw-cut-loops", "-fhw-chain=12"]
 INL = ["-fhw-inline", "-fhw-inline-loops", "-fhw-inline-size=2000"]
 URSA_FLAGS = {
     "ursa-hw": [],
@@ -43,6 +44,9 @@ URSA_EXTRA = {
     # the verified optimizations (UrsaFastEnd.ursa_fast_correct)
     "ursa-ver": VER,
     "ursa-ver-inl": VER + INL,
+    # the same with the one memory port that the board's wrapper has, and with the options of 2026-12-24
+    "ursa-one": VER1,
+    "ursa-one-inl": VER1 + INL,
     "ursa-lp4": ["-fhw-memport", "-fhw-load-ports=4"],
     "ursa-sched": ["-fhw-memport", "-fhw-sched", "-fhw-load-ports=4"],
     "ursa-lmem": ["-fhw-memport", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem"],
