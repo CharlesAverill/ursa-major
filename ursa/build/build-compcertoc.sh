@@ -254,6 +254,7 @@ fi
 # The board with the netlists of the units and of their wrappers.
 if [ -f UrsaBoardNet.v ]; then
   check_axioms net_cycle_ok UrsaWrapperWires "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ursa_axi UrsaAxi "$src/ursa/build/allowed-axioms.txt"
   check_axioms net_starts UrsaBoardNet "$src/ursa/build/allowed-axioms.txt"
   check_axioms ursa_board_net UrsaBoardNet "$work/choice-allowed-fast.txt"
   for t in ursa_board_net_runs ursa_board_net_ends; do check_axioms "$t" UrsaBoardNetEndless "$work/choice-allowed-fast.txt"; done
