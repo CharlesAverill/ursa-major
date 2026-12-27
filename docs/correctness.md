@@ -1775,10 +1775,12 @@ can't tell from the text which is which, and would have to make merged loads twi
   are the same, none was shown to differ, and 6 were not decided: these have large products, except `ursa_schedule`, which was too slow twice. It covers the unit and the wrapper with `circuit`, `core` and `ported`, and not `top`, nor
   floating point's wrapper. It rejects the output of the printer before its error with products was fixed. Large products can take
   too long: then it says so.
-- That the wrapper keeps the rules of AXI4-Lite is not in the theorems, which say that the right data goes through. **It is checked** on the printed Verilog
-  ([axi.sh](../ursa/tests/axi.sh)): valid signals and what they carry stay until they are taken, no answer comes without a request and none out of the reset, one transfer is open at a time, and
-  addresses are aligned. The other side of both ports is free but for the same rules. ABC proves it for runs of any length (2026-12-26): 113 of the 114 wrappers of the unit tests without floating point, in two
-  settings, in 23 seconds (median); one (`ursa_bytes`, with every option) was not decided in 15 minutes. Wrappers with a seeded error in `wrE` fail within five cycles.
+- That the wrapper keeps the rules of AXI4-Lite is **proved** (`ursa_axi`, [UrsaAxi.v](../ursa/theories-oc/UrsaAxi.v), 2026-12-27) for the netlists of every unit that passes
+  ursa-hwgen's checks, in every cycle of every run from the reset: a request to the memory or an answer to the CPU stays, with what it carries, until it is taken; one transfer is open at a time;
+  addresses are multiples of 8; the CPU gets one answer for each request, and none before it; nothing comes out of the reset. The signals of the CPU's side are free, and the memory's, but
+  that it answers only what it has taken, with OKAY. Not in it: the poller, floating point's wrapper, and a memory that reports an error.
+  The same rules are checked on the printed Verilog ([axi.sh](../ursa/tests/axi.sh)), with memory errors: 113 of the 114 wrappers of the unit tests are proved by ABC for runs of any length, and one
+  (`ursa_bytes`, with every option) was not decided in 15 minutes. Wrappers with a seeded error in `wrE` fail within five cycles.
 - `board.ml`: `circuit` replaces the instances of `ext_N` by ports; `core` does so for
   the unit, `ported` for the wrapper and the poller; `top` has the header of the module and the lists of
   connections: which signal is on which code. They are meant to be `inputs_of`, `net_cycle`, `poll_pins` and `wrapper_gets`. An output's answer is 0.

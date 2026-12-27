@@ -111,6 +111,7 @@ if [ "$arch" != x86 ]; then
   for t in ursa_polling_runs ursa_polling_endless ursa_polling_ends cpu_or_silent; do check_axioms "$t" UrsaBoardPollEndless "$work/choice.txt"; done
   check_axioms polling_step UrsaPollNet "$work/allowed.txt"
   check_axioms net_cycle_ok UrsaWrapperWires "$work/allowed.txt"
+  check_axioms ursa_axi UrsaAxi "$work/allowed.txt"
   check_axioms ursa_board_net UrsaBoardNet "$work/choice.txt"
   for t in ursa_board_net_runs ursa_board_net_ends; do check_axioms "$t" UrsaBoardNetEndless "$work/choice.txt"; done
   check_axioms ursa_main UrsaBoardNetAny "$work/choice.txt"

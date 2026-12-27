@@ -67,7 +67,7 @@ The guarantee is a theorem about netlists, a processor and a memory. Each line i
 | When the CPU reads or writes a register of a circuit, both see the same memory | **assumed**. The driver has the barriers, tested against the ARM and RISC-V memory models; the port has to be coherent | a circuit can work on old data, or the CPU can. The theorem says nothing about such a run |
 | Circuit and CPU use the same addresses | **assumed**: no virtual memory, or an IOMMU with the process's page tables | loads and stores go to wrong places |
 | The Verilog text of the circuit and of the wrapper is what the theorem is about | **checked for each circuit**, if you ask for it: a second, independent translation is compared with the text by an equivalence checker, for all inputs. Large products can be too hard for it | the circuit can be wrong |
-| The wrapper keeps the rules of AXI4-Lite | **checked** with a model checker, for runs of any length, on the wrappers of the tests ([axi.sh](../ursa/tests/axi.sh)) | the bus can stop |
+| The wrapper keeps the rules of AXI4-Lite | **proved** ([UrsaAxi.v](../ursa/theories-oc/UrsaAxi.v)), for a memory without errors; the printed Verilog is checked too ([axi.sh](../ursa/tests/axi.sh)) | the bus can stop |
 | The two are connected as in the theorem | **tested**: about 45 lines of ours | the circuit can be wrong |
 | Synthesis, place and route, the bus between the chip's parts | **trusted** | anything |
 | CompCert's parser, the assembler, the linker, and Rocq | **trusted** | anything |
