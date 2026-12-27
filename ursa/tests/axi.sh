@@ -2,7 +2,7 @@
 # Do the generated wrappers keep the rules of AXI4-Lite?  For the units of the unit tests, on the printed Verilog,
 # for runs of any length (ursa/tests/axi.sv, ABC's PDR through SymbiYosys).  Not in the theorems, which say that the data is right.
 #
-# usage: axi.sh [NAME_top.v ...]     needs sby in PATH; skipped without it
+# usage: axi.sh [prog.c | NAME_top.v ...]     needs sby in PATH; skipped without it
 #   env: CCOMP, STDLIB, URSA_HWGEN (default: _build/default/dist); FLAGS (-fhw-fast); LIMIT, seconds per wrapper (900)
 # Units with floating point are left out: their arithmetic unit is not in the file.
 set -u
@@ -14,14 +14,15 @@ here=$(cd "$(dirname "$0")" && pwd); dist=$(cd "$here/../.." && pwd)/_build/defa
 CCOMP=${CCOMP:-$dist/bin/ccomp} STDLIB=${STDLIB:-$dist/lib/compcert}; export URSA_HWGEN=${URSA_HWGEN:-$dist/bin/ursa-hwgen}
 command -v sby >/dev/null || { echo "axi.sh: no sby, skipped"; exit 0; }
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT; st=0
-if [ $# -eq 0 ]; then
-  for t in "$here"/unit/*.c; do
+[ $# -gt 0 ] || set -- "$here"/unit/*.c
+case $1 in *.c)
+  for t in "$@"; do t=$(cd "$(dirname "$t")" && pwd)/$(basename "$t")
     n=$(basename "$t" .c); mkdir "$work/$n"
     # shellcheck disable=SC2086
     (cd "$work/$n" && "$CCOMP" -stdlib "$STDLIB" ${FLAGS:--fhw-fast} "$t" -c -o /dev/null) >"$work/cc" 2>&1 || { cat "$work/cc"; exit 1; }
   done
   set -- "$work"/*/*.ursa/*_top.v
-fi
+esac
 for v in "$@"; do
   m=$(sed -n 's/^module \([A-Za-z0-9_]*_top\).*/\1/p' "$v" | tail -1); d=$work/run-$m; rm -rf "$d"; mkdir "$d"
   if grep -q ursa_fpu "$v"; then echo "$m: floating point, left out"; continue; fi

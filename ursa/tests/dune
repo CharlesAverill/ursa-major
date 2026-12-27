@@ -224,3 +224,23 @@
   ../board/ursa_barriers.h)
  (action
   (run python3 %{dep:litmus.py})))
+
+; Do the wrappers keep the rules of AXI4-Lite?  One program here; axi.sh alone does all of them
+; (skipped without sby)
+(rule
+ (alias runtest)
+ (deps
+  axi.sv
+  unit/memory.c
+  %{workspace_root}/dist)
+ (action
+  (setenv
+   CCOMP
+   %{workspace_root}/dist/bin/ccomp
+   (setenv
+    STDLIB
+    %{workspace_root}/dist/lib/compcert
+    (setenv
+     URSA_HWGEN
+     %{workspace_root}/dist/bin/ursa-hwgen
+     (run sh %{dep:axi.sh} unit/memory.c))))))

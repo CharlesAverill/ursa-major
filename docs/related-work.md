@@ -373,8 +373,8 @@ Read from abstracts, vendors' pages and blogs; none of these tools was run on ou
   circuits of one compiler.
 * **Protocol checking.** Properties of AXI for a model checker: commercial assertion IP, or
   [Gisselquist's for SymbiYosys](https://zipcpu.com/formal/2019/09/06/axi-story.html), which found errors in the AXI4-Lite slave that Vivado generates. They say that
-  the handshake is right, and not that the right data goes through. `ursa_board_net` says the second. They could be run on our
-  wrapper as a check of the trusted Verilog printer; that has not been done.
+  the handshake is right, and not that the right data goes through. `ursa_board_net` says the second. Properties of our own, for the rules of
+  the protocol, are checked on our printed wrappers ([axi.sh](../ursa/tests/axi.sh)); his were not run.
 * **Cosimulation** of C and RTL, the default in HLS flows. It is testing: we do it, too (`verilog.sh`).
 
 ### Proof-carrying hardware: Love, Jin, Makris (TIFS 2012); Jin, Makris (ICCAD 2013); Bidmeshki, Makris (VeriCoq)
