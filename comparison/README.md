@@ -309,6 +309,36 @@ for Bambu, was not run):
 
 ## Synthesis
 
+### With the wrapper that is generated and proved (2026-12-27)
+
+The table further down is of units with four load ports, two store ports and
+options that are not proved. The wrapper that ursa-hwgen makes has one memory
+port. With that wrapper, and with verified options only (`ursa-one`;
+`ursa-one-inl` for aes and adpcm-enc), against Bambu with its data in external
+memory. Three seeds for each design, the clock is the median of those that
+route (`results/2026-12-27-one-port.json`):
+
+| kernel | Ursa cycles | MHz | LUTs | µs | Bambu cycles | MHz | LUTs | µs |
+|---|---|---|---|---|---|---|---|---|
+| sha256 | 1,546 | 48.5 | 8,100 | 31.9 | 660 | 93.4 | 4,203 | 7.1 |
+| md5 | 390 | 41.3 | 23,012 | 9.4 | 158 | 46.7 | 17,179 | 3.4 |
+| matrix1 | 6,512 | 48.7 | 5,789 | 133.6 | 4,522 | 91.8 | 834 | 49.2 |
+| aes | 2,516 + 9 upcalls | does not fit | 189,943 | | 1,122 | 40.5 | 27,056 | 27.7 |
+| adpcm-enc | 875 | does not route | | | fails | | | |
+| fir2dim | 2,094 + 2 upcalls | needs an FPU | | | 2,572 | 59.5 | 7,963 | 43.2 |
+| iir | 207 + 48 upcalls | needs an FPU | | | 178 | 64.3 | 3,237 | 2.8 |
+
+- Bambu's circuits take 2.7 to 4.5 times less time.
+- Ursa's LUTs include the bus wrapper, Bambu's have no bus interface.
+- Bambu's on-chip matrix1, fir2dim and iir (42 to 452 LUTs, no multiplier)
+  are not comparable: nothing reads their results, and synthesis removes the
+  computation.
+- The options were chosen on these kernels. `-fhw-bind` makes md5 route.
+  `-fhw-unroll` without a limit unrolls sha256's 64 rounds: 17 cycles less,
+  but 20,476 LUTs instead of 8,100, and a slower clock. So the limit is 250.
+
+### With four ports and unproved options (before 2026-12-22)
+
 The designs are synthesized for a Lattice ECP5 (LFE5U-85F) with the open
 flow (Yosys `synth_ecp5`, then nextpnr-ecp5, placed out of context;
 `compare.py run --synth`, `PNR_TIMEOUT=5400`). Ursa's units are wrapped

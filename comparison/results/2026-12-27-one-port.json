@@ -1,0 +1,692 @@
+{
+ "date": "2026-12-27",
+ "ncalls": 8,
+ "ursa_mem_latency": "2",
+ "note": "SEEDS=1 9 5, --router2-alt-weights, 30 minutes for each seed",
+ "results": [
+  {
+   "kernel": "sha256",
+   "top": "sha256_transform",
+   "tools": {
+    "gcc": {
+     "checksum": 2696030997
+    },
+    "ursa-one": {
+     "yosys_cells": {
+      "LUT4": 5844,
+      "CCU2C": 1128,
+      "TRELLIS_FF": 1397,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "luts": 8100,
+     "ffs": 1397,
+     "dsp": 0,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 48.46,
+      "9": 42.9,
+      "5": 52.44
+     },
+     "fmax_mhz": 48.46,
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 1546.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 6.0,
+     "mem_loads_per_call": 400.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "bambu": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 384.0,
+     "fmax_mhz_est": 105.90696073499461,
+     "area_est": 5878,
+     "yosys_cells": {
+      "LUT4": 19194,
+      "CCU2C": 638,
+      "TRELLIS_FF": 4044,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "luts": 20470,
+     "ffs": 4044,
+     "dsp": 0,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 37.19,
+      "9": 41.69,
+      "5": 38.21
+     },
+     "fmax_mhz": 38.21,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 660.0,
+     "fmax_mhz_est": 119.36307859827608,
+     "area_est": 5413,
+     "yosys_cells": {
+      "LUT4": 2971,
+      "CCU2C": 616,
+      "TRELLIS_FF": 2034,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "luts": 4203,
+     "ffs": 2034,
+     "dsp": 0,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 93.76,
+      "9": 88.32,
+      "5": 93.38
+     },
+     "fmax_mhz": 93.38,
+     "correct": true
+    }
+   }
+  },
+  {
+   "kernel": "matrix1",
+   "top": "matrix1_main",
+   "tools": {
+    "gcc": {
+     "checksum": 54418664
+    },
+    "ursa-one": {
+     "yosys_cells": {
+      "LUT4": 4009,
+      "CCU2C": 890,
+      "TRELLIS_FF": 1856,
+      "MULT18X18D": 3,
+      "DP16KD": 0
+     },
+     "luts": 5789,
+     "ffs": 1856,
+     "dsp": 3,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 45.95,
+      "9": null,
+      "5": 51.54
+     },
+     "fmax_mhz": 48.745000000000005,
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 6512.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 2000.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "bambu": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 1112.0,
+     "fmax_mhz_est": 224.36868256893928,
+     "area_est": 379,
+     "yosys_cells": {
+      "LUT4": 42,
+      "CCU2C": 0,
+      "TRELLIS_FF": 22,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "luts": 42,
+     "ffs": 22,
+     "dsp": 0,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 247.59,
+      "9": 218.39,
+      "5": 232.88
+     },
+     "fmax_mhz": 232.88,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 4522.0,
+     "fmax_mhz_est": 117.79950524207803,
+     "area_est": 1756,
+     "yosys_cells": {
+      "LUT4": 588,
+      "CCU2C": 123,
+      "TRELLIS_FF": 595,
+      "MULT18X18D": 3,
+      "DP16KD": 0
+     },
+     "luts": 834,
+     "ffs": 595,
+     "dsp": 3,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 91.84,
+      "9": 92.79,
+      "5": 90.94
+     },
+     "fmax_mhz": 91.84,
+     "correct": true
+    }
+   }
+  },
+  {
+   "kernel": "md5",
+   "top": "md5_transform",
+   "tools": {
+    "gcc": {
+     "checksum": 2210636146
+    },
+    "ursa-one": {
+     "yosys_cells": {
+      "LUT4": 16312,
+      "CCU2C": 3350,
+      "TRELLIS_FF": 1593,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "luts": 23012,
+     "ffs": 1593,
+     "dsp": 0,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 36.09,
+      "9": 44.1,
+      "5": 41.27
+     },
+     "fmax_mhz": 41.27,
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 390.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 88.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "bambu": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 100.0,
+     "fmax_mhz_est": 100.000000005,
+     "area_est": 17516,
+     "yosys_cells": {
+      "LUT4": 13170,
+      "CCU2C": 3514,
+      "TRELLIS_FF": 8898,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "luts": 20198,
+     "ffs": 8898,
+     "dsp": 0,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 47.07,
+      "9": 49.37,
+      "5": 51.12
+     },
+     "fmax_mhz": 49.37,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 158.0,
+     "fmax_mhz_est": 100.000000005,
+     "area_est": 17424,
+     "yosys_cells": {
+      "LUT4": 10183,
+      "CCU2C": 3498,
+      "TRELLIS_FF": 8510,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "luts": 17179,
+     "ffs": 8510,
+     "dsp": 0,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 45.35,
+      "9": 47.41,
+      "5": 46.67
+     },
+     "fmax_mhz": 46.67,
+     "correct": true
+    }
+   }
+  },
+  {
+   "kernel": "fir2dim",
+   "top": "fir2dim_main",
+   "tools": {
+    "gcc": {
+     "checksum": 0
+    },
+    "ursa-one": {
+     "synth_error": "needs a floating-point core, which is not part of the wrapper",
+     "checksum": 0,
+     "calls": 8,
+     "cycles_per_call": 2094.0,
+     "upcalls_per_call": 2.0,
+     "mmio_per_call": 26.0,
+     "mem_loads_per_call": 291.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 16,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "bambu": {
+     "checksum": 0,
+     "calls": 8,
+     "cycles_per_call": 2082.0,
+     "fmax_mhz_est": 102.22440288408845,
+     "area_est": 1798,
+     "yosys_cells": {
+      "LUT4": 428,
+      "CCU2C": 12,
+      "TRELLIS_FF": 143,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "luts": 452,
+     "ffs": 143,
+     "dsp": 0,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 85.11,
+      "9": 86.81,
+      "5": 83.65
+     },
+     "fmax_mhz": 85.11,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 0,
+     "calls": 8,
+     "cycles_per_call": 2572.0,
+     "fmax_mhz_est": 102.22440288408845,
+     "area_est": 1798,
+     "yosys_cells": {
+      "LUT4": 5815,
+      "CCU2C": 1074,
+      "TRELLIS_FF": 3990,
+      "MULT18X18D": 4,
+      "DP16KD": 0
+     },
+     "luts": 7963,
+     "ffs": 3990,
+     "dsp": 4,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 64.43,
+      "9": 59.5,
+      "5": 56.77
+     },
+     "fmax_mhz": 59.5,
+     "correct": true
+    }
+   }
+  },
+  {
+   "kernel": "iir",
+   "top": "iir_main",
+   "tools": {
+    "gcc": {
+     "checksum": 3102066688
+    },
+    "ursa-one": {
+     "synth_error": "needs a floating-point core, which is not part of the wrapper",
+     "checksum": 3102066688,
+     "calls": 8,
+     "cycles_per_call": 207.0,
+     "upcalls_per_call": 48.0,
+     "mmio_per_call": 293.0,
+     "mem_loads_per_call": 1.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 384,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "bambu": {
+     "checksum": 3102066688,
+     "calls": 8,
+     "cycles_per_call": 119.0,
+     "fmax_mhz_est": 102.22440288408845,
+     "area_est": 1798,
+     "yosys_cells": {
+      "LUT4": 270,
+      "CCU2C": 0,
+      "TRELLIS_FF": 69,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "luts": 270,
+     "ffs": 69,
+     "dsp": 0,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 83.97,
+      "9": 82.37,
+      "5": 85.9
+     },
+     "fmax_mhz": 83.97,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 3102066688,
+     "calls": 8,
+     "cycles_per_call": 178.0,
+     "fmax_mhz_est": 102.22440288408845,
+     "area_est": 1798,
+     "yosys_cells": {
+      "LUT4": 2405,
+      "CCU2C": 416,
+      "TRELLIS_FF": 2079,
+      "MULT18X18D": 4,
+      "DP16KD": 0
+     },
+     "luts": 3237,
+     "ffs": 2079,
+     "dsp": 4,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 64.29,
+      "9": 57.49,
+      "5": 64.87
+     },
+     "fmax_mhz": 64.29,
+     "correct": true
+    }
+   }
+  },
+  {
+   "kernel": "aes",
+   "top": "aes_encrypt",
+   "tools": {
+    "gcc": {
+     "checksum": 3645798359
+    },
+    "ursa-one": {
+     "yosys_cells": {
+      "LUT4": 8022,
+      "CCU2C": 2147,
+      "TRELLIS_FF": 938,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "luts": 12316,
+     "ffs": 938,
+     "dsp": 0,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 40.61,
+      "9": 37.34,
+      "5": null
+     },
+     "fmax_mhz": 38.975,
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 274.0,
+     "upcalls_per_call": 40.0,
+     "mmio_per_call": 489.0,
+     "mem_loads_per_call": 32.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 320,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-one-inl": {
+     "yosys_cells": {
+      "LUT4": 164713,
+      "CCU2C": 12615,
+      "TRELLIS_FF": 2742,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "luts": 189943,
+     "ffs": 2742,
+     "dsp": 0,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": null,
+      "9": null,
+      "5": null
+     },
+     "synth_error": "nextpnr: no seed routes:    8     0%\nInfo: \t        ECLKBRIDGECS:       0/      2     0%\nInfo: \t                DCSC:       0/      2     0%\nInfo: \t                 GND:       1/      1   100%\nInfo: \t          TRELLIS_FF:    2742/  83640     3%\nInfo: \t                 VCC:       1/      1   100%\nInfo: \t        TRELLIS_COMB:  195451/  83640   233%\nInfo: \t        TRELLIS_RAMW:       0/  10455     0%\nERROR: Attempting to place 195451 cells of category 'TRELLIS_COMB', but only 83640 available in device.\n0 warnings, 1 error\n",
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 2516.0,
+     "upcalls_per_call": 9.0,
+     "mmio_per_call": 116.0,
+     "mem_loads_per_call": 380.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 72,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "bambu": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 393.0,
+     "fmax_mhz_est": 126.00647665351568,
+     "area_est": 9234,
+     "yosys_cells": {
+      "LUT4": 21604,
+      "CCU2C": 2776,
+      "TRELLIS_FF": 12095,
+      "MULT18X18D": 0,
+      "DP16KD": 2
+     },
+     "luts": 27156,
+     "ffs": 12095,
+     "dsp": 0,
+     "bram": 2,
+     "fmax_mhz_by_seed": {
+      "1": 38.7,
+      "9": 39.3,
+      "5": 38.34
+     },
+     "fmax_mhz": 38.7,
+     "correct": true
+    },
+    "bambu-ext": {
+     "checksum": 3645798359,
+     "calls": 8,
+     "cycles_per_call": 1122.0,
+     "fmax_mhz_est": 121.38573952963877,
+     "area_est": 9132,
+     "yosys_cells": {
+      "LUT4": 21364,
+      "CCU2C": 2846,
+      "TRELLIS_FF": 11494,
+      "MULT18X18D": 0,
+      "DP16KD": 0
+     },
+     "luts": 27056,
+     "ffs": 11494,
+     "dsp": 0,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 39.12,
+      "9": 41.95,
+      "5": 40.47
+     },
+     "fmax_mhz": 40.47,
+     "correct": true
+    }
+   }
+  },
+  {
+   "kernel": "adpcm-enc",
+   "top": "adpcm_enc_encode",
+   "tools": {
+    "gcc": {
+     "checksum": 774870931
+    },
+    "ursa-one": {
+     "yosys_cells": {
+      "LUT4": 28155,
+      "CCU2C": 2355,
+      "TRELLIS_FF": 5097,
+      "MULT18X18D": 12,
+      "DP16KD": 0
+     },
+     "fmax_mhz_by_seed": {
+      "1": null,
+      "9": null,
+      "5": null
+     },
+     "synth_error": "nextpnr: no seed routes: timeout",
+     "checksum": 774870931,
+     "calls": 8,
+     "cycles_per_call": 557.25,
+     "upcalls_per_call": 16.0,
+     "mmio_per_call": 584.0,
+     "mem_loads_per_call": 124.875,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 128,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-one-inl": {
+     "yosys_cells": {
+      "LUT4": 25557,
+      "CCU2C": 2839,
+      "TRELLIS_FF": 4340,
+      "MULT18X18D": 26,
+      "DP16KD": 0
+     },
+     "fmax_mhz_by_seed": {
+      "1": null,
+      "9": null,
+      "5": null
+     },
+     "synth_error": "nextpnr: no seed routes: timeout",
+     "checksum": 774870931,
+     "calls": 8,
+     "cycles_per_call": 875.125,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 53.0,
+     "mem_loads_per_call": 196.75,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "bambu": {
+     "checksum": 774870931,
+     "calls": 8,
+     "cycles_per_call": 194.25,
+     "fmax_mhz_est": 100.000000005,
+     "area_est": 58541,
+     "yosys_cells": {
+      "LUT4": 6563,
+      "CCU2C": 1697,
+      "TRELLIS_FF": 4740,
+      "MULT18X18D": 69,
+      "DP16KD": 0
+     },
+     "luts": 10053,
+     "ffs": 4740,
+     "dsp": 69,
+     "bram": 0,
+     "fmax_mhz_by_seed": {
+      "1": 54.3,
+      "9": 53.91,
+      "5": 60.07
+     },
+     "fmax_mhz": 54.3,
+     "correct": true
+    },
+    "bambu-ext": {
+     "error": "bambu: error -> Returned error code!"
+    }
+   }
+  }
+ ]
+}
