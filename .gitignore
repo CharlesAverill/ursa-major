@@ -24,3 +24,5 @@ ursa/ocaml/*.o
 ursa/tests/fuzz/corpora/
 __pycache__/
 docs/papers/
+# drafts of papers, not published
+/papers/
