@@ -3,7 +3,8 @@
 
 usage: check_verilog.py DIR [-t SECONDS]
   DIR: what `ursa-hwgen -designs prog.kir -o DIR` wrote.  For each NAME_core.design, NAME_ctl.design and
-  NAME_poll.design, compares the module of that name in NAME_top.v with it.
+  NAME_poll.design, compares the module of that name in NAME_top.v with it.  Then follows each wire between them and
+  to the pins back to its source, and compares it with the one in the theorems.
   Needs yosys and yosys-abc.  Exit status 0: all of them are the same; 1: one differs, or can't be read;
   2: for some there was no answer in time (large products), and the others are the same.
 
@@ -227,10 +228,75 @@ def decide(t, read, timeout):
     if "UNSATISFIABLE" in out: return None
     return "DIFFERENT" if "SATISFIABLE" in out else "not decided\n" + out[-1500:]
 
+def wires(poll):
+    """What feeds each input of the circuits in NAME_top, and each pin: UrsaWrapperWires.net_cycle, with inputs_of for the
+    wrapper's inputs, bus_next for the memory's bus, and wrapper_gets and poll_pins of UrsaBoardPollNet for the poller.
+    A source: (signal, lowest bit, bits); the bits above are 0."""
+    o = lambda j, w=64: ("ctl.o_%d" % (BASE + 32 + j), 0, w)
+    p = lambda j, w=64: ("poll.o_%d" % (BASE + 32 + j), 0, w)
+    pin, addr = (lambda n: (n, 0, 1)), (lambda n: (n, 3, 16))
+    err = lambda n: (n, 1, 1)
+    ar = [p(0), p(1), p(2)] if poll else [pin("s_arvalid"), addr("s_araddr"), pin("s_rready")]
+    i = [("core.o_cmd", 0, 2), ("core.o_status", 0, 2), ("core.o_pc", 0, None), ("core.o_ret", 0, 64),
+         pin("m_arready"), pin("m_rvalid"), ("m_rdata", 0, 64), err("m_rresp"), pin("m_awready"), pin("m_wready"), pin("m_bvalid"), err("m_bresp"),
+         pin("s_awvalid"), pin("s_wvalid"), addr("s_awaddr"), ("s_wdata", 0, 64), pin("s_bready")] + ar + [("core.bus_rd", 0, 64)]
+    t = {"ctl.i_%d" % (BASE + c): x for c, x in enumerate(i)}
+    t.update({"core.bus_ctl": o(0), "core.bus_dat": o(1), "m_araddr": o(2), "m_awaddr": o(2), "m_wdata": o(3), "m_wstrb": o(4, 8),
+              "m_rready": o(5, 1), "m_bready": o(6, 1), "m_arvalid": o(7, 1), "m_awvalid": o(8, 1), "m_wvalid": o(9, 1),
+              "s_awready": o(10, 1), "s_wready": o(10, 1), "s_bvalid": o(12, 1), "s_bresp": None})
+    if poll:
+        t.update({"poll.i_%d" % (BASE + c): x for c, x in enumerate([pin("s_arvalid"), addr("s_araddr"), pin("s_rready"), o(13, 1), o(15), o(11, 1)])})
+    t.update({"s_arready": p(3, 1), "s_rvalid": p(4, 1), "s_rdata": p(5)} if poll else {"s_arready": o(11, 1), "s_rvalid": o(13, 1), "s_rdata": o(15)})
+    return t
+
+def check_top(top):
+    """NAME_top has wires only: is each one that of the theorems?  The circuits in it are boxes here."""
+    text = open(top).read(); name = os.path.basename(top)[:-2]; at = text.index("\nmodule %s(" % name)
+    boxes = ["(* blackbox *) " + m[0] + "\nendmodule\n" for m in re.finditer(r"^module (\w+)_(core|ctl|poll)\(.*?\);$", text[:at], re.M | re.S)]
+    with tempfile.TemporaryDirectory() as t:
+        open(t + "/top.v", "w").write("\n".join(boxes) + text[at:])
+        p = yosys("read_verilog -sv %s/top.v; hierarchy -check -top %s; proc; opt_clean; write_json %s/top.json" % (t, name, t))
+        if p.returncode: return "yosys could not read it\n" + (p.stdout + p.stderr)[-2000:]
+        mods = json.load(open(t + "/top.json"))["modules"]
+    m = mods[name]; src, use = {}, {}
+    logic = [c for c, x in m["cells"].items() if c not in ("core", "ctl", "poll")]
+    if logic: return "DIFFERENT: more than wires: " + ", ".join(logic[:5])
+    for c, x in m["cells"].items():
+        if x["type"] != name[:-3] + c: return "DIFFERENT: %s is a %s" % (c, x["type"])
+        for q, d in mods[x["type"]]["ports"].items():
+            b = x["connections"].get(q, ["not connected"] * len(d["bits"]))
+            if d["direction"] == "input": use[c + "." + q] = b
+            else: src.update({y: (c + "." + q, k) for k, y in enumerate(b)})
+    for q, d in m["ports"].items():
+        if d["direction"] == "output": use[q] = d["bits"]
+        else: src.update({y: (q, k) for k, y in enumerate(d["bits"])})
+    want = wires("poll" in m["cells"])
+    for u, bits in use.items():
+        q = u.split(".")[-1]
+        if q in ("CLK", "RST_N"): f = (q, 0, 1)
+        elif u.startswith("core.q"): f = ("ctl.o_%d" % (BASE + 66 + 3 * int(q[1:-4])), 0, 64)
+        elif u == "s_rresp": f = None
+        elif u in want: f = want[u]
+        elif u.startswith("ctl.i_"):
+            k, r = divmod(int(q[2:]) - BASE - 64, 3)
+            f = ("core.q%d_arg" % k, 64, 64) if r == 0 else ("core.o_x%d" % k, 0, 64) if r == 1 else ("?", 0, 0)
+        else: return "DIFFERENT: %s is not in the theorems" % u
+        got = [src.get(b, b) for b in bits]
+        exp = [(f[0], f[1] + k) if f and (f[2] is None or k < f[2]) else "0" for k in range(len(bits))]
+        if u == "s_rresp": exp = ["0", ("ctl.o_%d" % (BASE + 32 + 14), 0)]        # SLVERR after an error of the memory
+        if f and f[2] is None: exp = [e if e in src.values() else "0" for e in exp]      # the pc: as wide as it is
+        if got != exp: k = [a == b for a, b in zip(got, exp)].index(False); return "DIFFERENT: %s[%d] is %s, not %s" % (u, k, got[k], exp[k])
+    lost = [u for u in want if "." not in u and u not in use]
+    return "DIFFERENT: no " + ", ".join(lost) if lost else None
+
 def main():
     a = argparse.ArgumentParser(); a.add_argument("dir"); a.add_argument("-t", type=int, default=600); a = a.parse_args()
     ds, bad = sorted(glob.glob(a.dir + "/*.design")), 0
     if not ds: sys.exit("no .design files in %s: ursa-hwgen -designs" % a.dir)
+    for top in sorted({re.sub(r"_(core|ctl|poll)\.design$", "_top.v", d) for d in ds}):
+        why = check_top(top)
+        if why is not None: bad = 1
+        print("%s: %s" % (os.path.basename(top)[:-2], "same" if why is None else why), flush=True)
     for d in ds:
         top = re.sub(r"_(core|ctl|poll)\.design$", "_top.v", d)
         with concurrent.futures.ThreadPoolExecutor(1) as ex: why = ex.submit(check, d, top, a.t).result()

@@ -176,7 +176,7 @@ operators (binding), or splitting a unit.
 - [x] The CPU as any processor that implements CompCert's assembly, with words in its registers (`ursa_processor`)
 - [ ] The same for a CPU that polls: the units run while it computes, so the rule for the memory is another one
 - [ ] A model of a CPU's caches and order of accesses, in which the runtime's barriers give the rule for the memory
-- [ ] Constant time for the board of netlists, and infinite runs for the one with the poller: each step is a step of
+- [ ] Constant time for the board of netlists: each step is a step of
   the board of state machines, but these theorems are not carried over
 - [x] A count of how often generated interfaces between a CPU and a circuit go wrong, in other projects:
   they do, but mostly in parts that we don't have or trust ([seam-bugs.md](seam-bugs.md))

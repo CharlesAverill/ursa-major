@@ -112,12 +112,14 @@ if [ "$arch" != x86 ]; then
   check_axioms polling_step UrsaPollNet "$work/allowed.txt"
   check_axioms net_cycle_ok UrsaWrapperWires "$work/allowed.txt"
   check_axioms ursa_axi UrsaAxi "$work/allowed.txt"
+  check_axioms ursa_axi_valid UrsaAxi "$work/allowed.txt"
   check_axioms ursa_board_net UrsaBoardNet "$work/choice.txt"
   for t in ursa_board_net_runs ursa_board_net_ends; do check_axioms "$t" UrsaBoardNetEndless "$work/choice.txt"; done
   check_axioms ursa_main UrsaBoardNetAny "$work/choice.txt"
   for t in ursa_processor bits_cpu_implements bits_cpu_holds; do check_axioms "$t" UrsaProcessor "$work/choice.txt"; done
   check_axioms poller_ok UrsaPoller "$work/allowed.txt"
   check_axioms ursa_board_polling_net UrsaBoardPollNet "$work/choice.txt"
+  for t in ursa_polling_net_runs ursa_polling_net_ends; do check_axioms "$t" UrsaBoardPollNetEndless "$work/choice.txt"; done
   check_axioms ursa_any_strategy UrsaAnyStrategy "$work/choice.txt"
   check_axioms any_strategy UrsaAnyDevice "$work/choice.txt"
   check_axioms any_strategy_endless UrsaAnyDeviceEndless "$work/choice.txt"
@@ -255,6 +257,7 @@ fi
 if [ -f UrsaBoardNet.v ]; then
   check_axioms net_cycle_ok UrsaWrapperWires "$src/ursa/build/allowed-axioms.txt"
   check_axioms ursa_axi UrsaAxi "$src/ursa/build/allowed-axioms.txt"
+  check_axioms ursa_axi_valid UrsaAxi "$src/ursa/build/allowed-axioms.txt"
   check_axioms net_starts UrsaBoardNet "$src/ursa/build/allowed-axioms.txt"
   check_axioms ursa_board_net UrsaBoardNet "$work/choice-allowed-fast.txt"
   for t in ursa_board_net_runs ursa_board_net_ends; do check_axioms "$t" UrsaBoardNetEndless "$work/choice-allowed-fast.txt"; done
@@ -272,6 +275,7 @@ if [ -f UrsaBoardPoll.v ]; then
   check_axioms poller_ok UrsaPoller "$src/ursa/build/allowed-axioms.txt"
   check_axioms poll_net_starts UrsaBoardPollNet "$src/ursa/build/allowed-axioms.txt"
   check_axioms ursa_board_polling_net UrsaBoardPollNet "$work/choice-allowed-fast.txt"
+  for t in ursa_polling_net_runs ursa_polling_net_ends; do check_axioms "$t" UrsaBoardPollNetEndless "$work/choice-allowed-fast.txt"; done
   fast="$fast; polling checked"
 fi
 # Constant time.

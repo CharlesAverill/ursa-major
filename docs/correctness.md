@@ -36,7 +36,7 @@ for CompCert's own CPU (`ursa_main`), any setting and floating point (`ursa_word
 | `ursa_board_net` | the same as `ursa_board`, with the netlists of the wrappers in place of their state machines (§6a) | whole programs, finite runs |
 | `ursa_board_net_runs`, `ursa_board_net_ends` | the same as `ursa_board_runs` (without timing) and `ursa_board_ends`, on that board | whole programs, finite and infinite runs |
 | `ursa_board_polling` | the same as `ursa_board`, on a board that answers each read of the status at once, where the units run between the reads ([polling.md](polling.md)) | whole programs, finite runs |
-| `ursa_board_polling_net` | the same as `ursa_board_polling`, with the netlists of the wrappers and of the poller (§6a) | whole programs, finite runs |
+| `ursa_board_polling_net`, `ursa_polling_net_runs`, `ursa_polling_net_ends` | the same as `ursa_board_polling` and `ursa_polling_runs`, with the netlists of the wrappers and of the poller (§6a) | whole programs; infinite runs if the surroundings of the circuits are fair |
 | `ursa_polling_endless`, `ursa_polling_runs`, `ursa_polling_ends`, `cpu_or_silent` | the same as `ursa_board_endless`, `ursa_board_runs` and `ursa_board_ends`, on that board; and the CPU gets its answers, or the source runs for ever without an event | whole programs, infinite runs with fair clocks and buses, and a CPU that reads the status again and again |
 | `ursa_any_strategy` | the same as `ursa_board`, for every strategy, on the board with bits in the CPU's registers (§3b) | whole programs, finite runs |
 | `ursa_any_strategy_endless`, `ursa_any_strategy_fair` | the same as `ursa_board_endless`, for every strategy; and which strategies have fair runs (§3b) | whole programs, infinite runs with fair clocks and buses |
@@ -1774,18 +1774,21 @@ can't tell from the text which is which, and would have to make merged loads twi
   are the same, none was shown to differ, and 6 were not decided: these have large products, except `ursa_schedule`, which was too slow twice.
   [netlist_corpus.py](../ursa/tests/netlist_corpus.py) does it for the fuzzing corpus with every verified option (2026-12-28): of 2,676 modules, 2,655 are the same, none was shown to differ,
   and 21 were not decided, with up to 10 GB and 40 minutes per question. All 1,338 wrappers are the same. The 21 are units, most of them ciphers, hashes, field arithmetic and codecs.
-  The corpus's other 408 units use floating point, and were not checked. It covers the unit and the wrapper with `circuit`, `core` and `ported`, and not `top`, nor
+  The corpus's other 408 units use floating point, and were not checked. It covers the unit and the wrapper with `circuit`, `core` and `ported`, not
   floating point's wrapper. It rejects the output of the printer before its error with products was fixed. Large products can take
   too long: then it says so.
 - That the wrapper keeps the rules of AXI4-Lite is **proved** (`ursa_axi`, [UrsaAxi.v](../ursa/theories-oc/UrsaAxi.v), 2026-12-27) for the netlists of every unit that passes
   ursa-hwgen's checks, in every cycle of every run from the reset: a request to the memory or an answer to the CPU stays, with what it carries, until it is taken; one transfer is open at a time;
   addresses are multiples of 8; the CPU gets one answer for each request, and none before it; nothing comes out of the reset. The signals of the CPU's side are free, and the memory's, but
-  that it answers only what it has taken, with OKAY. Not in it: the poller, floating point's wrapper, and a memory that reports an error.
+  that it answers only what it has taken, with OKAY. `ursa_axi_valid`: no request to the memory depends on a READY of the same cycle. Not in it: the poller, floating point's wrapper, and a memory that reports an error.
   The same rules are checked on the printed Verilog ([axi.sh](../ursa/tests/axi.sh)), with memory errors: 113 of the 114 wrappers of the unit tests are proved by ABC for runs of any length, and one
   (`ursa_bytes`, with every option) was not decided in 15 minutes. Wrappers with a seeded error in `wrE` fail within five cycles.
 - `board.ml`: `circuit` replaces the instances of `ext_N` by ports; `core` does so for
   the unit, `ported` for the wrapper and the poller; `top` has the header of the module and the lists of
   connections: which signal is on which code. They are meant to be `inputs_of`, `net_cycle`, `poll_pins` and `wrapper_gets`. An output's answer is 0.
+  `check_verilog.py` checks `top` for each design (2026-12-28): that it has wires only, and that each input bit of the circuits and each pin comes from
+  the source that these functions say, from its own list of them. All 1,338 designs of the corpus are right. Of 307 connections changed at random in three designs, one with
+  the poller, it refuses 306, and the other one means the same wire. The list is written by hand after the Rocq functions, so the same misreading in both would get past it.
 - That the loads of the unit's text (`q0`, `q1`..) are the list of a `load_order`: port `k` has the size and the address of the `k`-th load
   of the list, and the list is as said above. That the netlist needs no other answers is plain from the text, which has no other inputs;
   that each port is a load of `gates` is the printer's and the compiler's doing. `ursa-hwgen` checks only the
@@ -1809,7 +1812,7 @@ there is a strategy for `board` that says the same in this run (`behind_finite`,
 and `ursa_any_strategy_endless` are for every strategy, so for that one. `ursa_main` says it of every strategy, and that there is one with which
 the CPU doesn't get stuck. That there are fair runs is proved for that one, not for every one, as `ursa_any_strategy_fair` does for `board`.
 
-**Not carried over** to the netlists: constant time and erasure, and for the board with the poller also infinite runs. These are
+**Not carried over** to the netlists: constant time and erasure. These are
 about `step`, `step1` and the poller of `UrsaBoardPoll.v`.
 
 ## 6b. Any processor
@@ -1917,7 +1920,7 @@ In `ursa/theories-oc/`, checked by `dune build`:
 | `UrsaWrapperWires.v`, `UrsaBoardNet.v` | the netlists of a unit and its wrapper, connected, and the board with them: `net_cycle_ok`, **`ursa_board_net`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaBoardNetEndless.v`, `UrsaBoardNetAny.v` | infinite runs of that board, and every strategy: **`ursa_board_net_runs`**, **`ursa_main`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaProcessor.v` | any processor that implements the assembly semantics, with a memory of its own: **`ursa_processor`**, `bits_cpu_implements` (§6b) | ✅ no admits, axioms checked by the build |
-| `UrsaPoller.v`, `UrsaBoardPollNet.v` | the poller as a design, extracted for `ursa-hwgen`, and the board with three netlists per unit: `poller_ok`, **`ursa_board_polling_net`** (§6a) | ✅ no admits, axioms checked by the build |
+| `UrsaPoller.v`, `UrsaBoardPollNet.v`, `UrsaBoardPollNetEndless.v` | the poller as a design, extracted for `ursa-hwgen`, and the board with three netlists per unit, for finite and infinite runs: `poller_ok`, **`ursa_board_polling_net`**, **`ursa_polling_net_runs`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaReadings.v`, `UrsaReadInstr.v` (for each CPU), `UrsaReadStep.v`, `UrsaReadCpu.v`, `UrsaAnyDevice.v`, `UrsaBitsBoard.v`, `UrsaAnyStrategy.v` | two readings of the same bits, and every strategy: `exec_same`, `step_same`, `move_same`, `bits_after`, `any_strategy` for any device on bits, `ursa_any_strategy` for the units. `UrsaAnyDeviceEndless.v`, `UrsaAnyStrategyEndless.v`: infinite runs, `any_strategy_endless`, `ursa_any_strategy_endless`, `ursa_any_strategy_fair`. `UrsaDma.v`, `UrsaDmaCopy.v` and `UrsaDmaDriver.v` (`ursa/arch/x86`): a DMA engine and its driver, `dma_any_strategy`; `UrsaDmaExample.v`: one program that meets its hypotheses | ✅ no admits, axioms checked by the build |
 | `UrsaPublic.v`, `UrsaStubArgs.v`, `UrsaBoardArgs.v` | the public registers, from the arguments of a call: `public_same`, `split_stubs`, `ursa_board_words` | ✅ no admits, axioms checked by the build |
 | `UrsaAdapterLive.v`, `UrsaBoardEndless.v` | infinite runs of the board, with fair clocks and buses: **`ursa_board_endless`**, `ursa_board_runs`, `ursa_board_ends`, `fair_signals` | ✅ no admits, axioms checked by the build |

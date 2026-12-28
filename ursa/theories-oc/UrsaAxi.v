@@ -14,6 +14,7 @@
     - the CPU gets as many answers as it has made requests, but for one that
       is open, and none before its request;
     - no request and no answer comes out of the reset.
+    [ursa_axi_valid]: a request does not depend on READY.
 
     ursa/tests/axi.sh checks the same rules on the printed Verilog. *)
 
@@ -272,6 +273,17 @@ Proof.
   - intros ->. rewrite <- P4, <- P5, <- P6, <- P9, <- P10. assert (A0: at_ Datatypes.O (mksys U (kreset (bus_design kd)) regs0 cregs0 (mkslave None None None) (pm Datatypes.O)) front0).
     { constructor; [reflexivity | exact (reset_stands hold kd single _ (pm Datatypes.O) eq_refl (BY Datatypes.O)) |]. cbn. unfold neither. auto 10. }
     destruct (ports _ _ _ A0) as (_ & _ & _ & -> & -> & -> & _ & _ & -> & -> & _). cbn. auto 10.
+Qed.
+
+(** A request does not wait for READY: with any other signals [y] from
+    outside in cycle [n], the wrapper's requests are the same. *)
+Theorem ursa_axi_valid n y j: windows y -> In j [2; 3; 4; 7; 8; 9]%nat ->
+  (let '(u, e, b) := nets n in out hold kd single (inputs_of kd y u b (pm n)) e j) = port n j.
+Proof.
+  intros WY J. destruct (at_ever n) as (S & f & [M N _]). unfold port. destruct (nets n) as [[u e] b] eqn:E.
+  destruct (outputs_ok hold kd single OK ROK NF WOK SOK y u e b (pm n) S f WY N M) as [P _].
+  destruct (outputs_ok hold kd single OK ROK NF WOK SOK (x n) u e b (pm n) S f (WX n) N M) as [Q _].
+  cbn [In] in J. destruct J as [<-|[<-|[<-|[<-|[<-|[<-|[]]]]]]]; rewrite P, Q by lia; reflexivity.
 Qed.
 
 End NETS.

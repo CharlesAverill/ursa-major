@@ -187,7 +187,6 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 ## Open now
 - `goes_through` and the memory-address condition, still open.
 - Speed: no unchanged function wins and there is no overlap of CPU and circuit; no real board run yet.
-- The check of the printed Verilog on all functions of the corpus is running.
 - A wider memory port in the wrapper.
 - A comparison with a vendor's HLS tool on a Xilinx part.
 

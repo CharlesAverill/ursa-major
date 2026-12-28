@@ -472,49 +472,75 @@ Section SHADOW.
 Variable pi: cstrategy asm.
 Notation B := (polling base designs asm lib p1 hold pi).
 
+(** The same step, with its label. *)
+Definition next_poll (l: label) (t: trace) (w w': chist asm) : Prop :=
+  exists c, cstep base designs asm lib p1 hold (pi w) l (cnow asm w) t c /\ cplaced base asm (cnow asm w) c /\ w' = CThen asm w l t c.
+
 Fixpoint poll_behind (h: pnhist) : option (chist asm) :=
   match h with
   | PStart b => choose (fun w => Closed.initial_state B w /\ prel b (cnow asm w))
   | PThen h l t b => match poll_behind h with
-      | Some w => choose (fun w' => Closed.step B tt w t w' /\ prel b (cnow asm w'))
+      | Some w => choose (fun w' => next_poll l t w w' /\ prel b (cnow asm w'))
       | None => None
       end
   end.
 Definition on_poll_nets : pnhist -> prov := fun h => match poll_behind h with Some w => pi w | None => None end.
 
+Lemma poll_behind_start b: poll_net_init b -> exists w, poll_behind (PStart b) = Some w /\ Closed.initial_state B w /\ prel b (cnow asm w).
+Proof. intros I. destruct (poll_init_rel b I) as (c & IC & RC). apply choose_some. exists (CStart asm c). split; [exists c; auto | exact RC]. Qed.
+
+Lemma poll_behind_next h w l t b: poll_behind h = Some w -> prel (pnow h) (cnow asm w) -> poll_net_step (on_poll_nets h) l (pnow h) t b -> poll_net_placed (pnow h) b ->
+  exists w', poll_behind (PThen h l t b) = Some w' /\ next_poll l t w w' /\ prel b (cnow asm w').
+Proof.
+  intros BH R S PL. unfold on_poll_nets in S. rewrite BH in S. destruct (poll_net_follows _ _ _ _ _ _ R S) as (c & BS & R').
+  cbn [poll_behind]. rewrite BH. apply choose_some. exists (CThen asm w l t c). split; [|exact R']. exists c. split; [exact BS|]. split; [|reflexivity].
+  unfold cplaced, c_mem. rewrite (pr_cpu _ _ R), (pr_cpu _ _ R'). exact PL.
+Qed.
+
+Lemma next_poll_step l t w w': next_poll l t w w' -> Closed.step B tt w t w'.
+Proof. intros (c & A & P & ->). constructor; assumption. Qed.
+
 Theorem poll_net_run h0 t h: Closed.initial_state (poll_net_board on_poll_nets) h0 -> star (Closed.step (poll_net_board on_poll_nets)) tt h0 t h ->
   exists w0 w, Closed.initial_state B w0 /\ star (Closed.step B) tt w0 t w /\ poll_behind h = Some w /\ prel (pnow h) (cnow asm w).
 Proof.
-  intros (b & -> & I) ST. destruct (poll_init_rel b I) as (c & IC & RC).
-  destruct (choose_some (fun w => Closed.initial_state B w /\ prel b (cnow asm w))) as (w0 & C & I0 & R0); [exists (CStart asm c); split; [exists c; split; [reflexivity | exact IC] | exact RC]|].
-  exists w0. cut (exists w, star (Closed.step B) tt w0 t w /\ poll_behind h = Some w /\ prel (pnow h) (cnow asm w)); [intros (w & X); exists w; auto|].
-  assert (C0: poll_behind (PStart b) = Some w0) by exact C. assert (R: prel (pnow (PStart b)) (cnow asm w0)) by exact R0. clear C R0 I0 I IC RC. revert ST C0 R. generalize (PStart b). intros h1 ST. revert w0.
+  intros (b & -> & I) ST. destruct (poll_behind_start b I) as (w0 & C0 & I0 & R). exists w0.
+  cut (exists w, star (Closed.step B) tt w0 t w /\ poll_behind h = Some w /\ prel (pnow h) (cnow asm w)); [intros (w & X); exists w; auto|].
+  change b with (pnow (PStart b)) in R. clear I0 I. revert ST C0 R. generalize (PStart b). intros h1 ST. revert w0.
   induction ST as [h2|h2 t1 h3 t2 h4 t3 S1 _ IH ->]; intros w0 C0 R; [exists w0; split; [apply star_refl | auto]|].
-  cbn in S1. inversion S1 as [h' l t' b' S2 PL]; subst. unfold on_poll_nets in S2. rewrite C0 in S2. destruct (poll_net_follows _ _ _ _ _ _ R S2) as (c' & BS & R').
-  assert (X: exists w1, Closed.step B tt w0 t1 w1 /\ prel b' (cnow asm w1)).
-  { exists (CThen asm w0 l t1 c'). split; [|exact R']. constructor; [exact BS|]. unfold cplaced, c_mem. rewrite (pr_cpu _ _ R), (pr_cpu _ _ R'). exact PL. }
-  destruct (choose_some _ X) as (w1 & C1 & S3 & R1). destruct (IH w1) as (w & S4 & X4); [cbn [poll_behind]; rewrite C0; exact C1 | exact R1|].
-  exists w. split; [eapply star_step; [exact S3 | exact S4 | reflexivity] | exact X4].
+  cbn in S1. inversion S1 as [h' l t' b' S2 PL]; subst. destruct (poll_behind_next _ _ _ _ _ C0 R S2 PL) as (w1 & C1 & S3 & R1).
+  destruct (IH w1 C1 R1) as (w & S4 & X4). exists w. split; [eapply star_step; [exact (next_poll_step _ _ _ _ S3) | exact S4 | reflexivity] | exact X4].
 Qed.
 End SHADOW.
 
 (** *** Nothing holds it up *)
+
+Lemma poll_net_clocks_label a n b c u kd w x: facts base designs asm lib p1 a n -> UrsaBoardPoll.crel base designs asm p1 n c -> prel b c ->
+  (designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2) ->
+  is_unit designs u -> pn_dev b u = existT _ kd w -> fits_bus x -> reads_if_asked asm p1 (pn_cpu b) u x -> awready kd x w (pn_pm b) = false ->
+  exists l b', poll_net_step a l b E0 b' /\ pn_dev b' u = existT _ kd (fst (cycle kd x w (pn_pm b))) /\ pn_pm b' = snd (cycle kd x w (pn_pm b)) /\
+    poll_net_placed b b' /\
+    (l = Clock u /\ pn_cpu b' = pn_cpu b \/ l = Cpu /\ exists rs m kk bb j, asks (pn_cpu b) rs m kk bb u j).
+Proof.
+  intros FA CR [EC EP EO BY D PO] RW IU WU FB RA AW. destruct b as [s W pm o]. cbn [pn_cpu pn_dev pn_pm pn_own] in *. destruct (cycle kd x w pm) as [w' pm'] eqn:NC. cbn [fst snd].
+  destruct (poll_one _ _ _ _ _ _ _ _ _ _ D PO IU WU FB NC) as (wb & i & EB & _ & _ & _ & _ & _ & PL & TK & _). cbv zeta in *.
+  assert (UP: forall y, pnupd W u y u = y) by (intros y; unfold pnupd; destruct (Int.eq_dec u u); congruence).
+  assert (SP: forall rs m m' q s', Smallstep.at_external L s (rs, m) -> cpu_sees base a o m m' -> Smallstep.after_external L s (q, m') s' -> placed base (asm_mem (snd s)) (asm_mem (snd s'))).
+  { intros rs m m' q s' AT SE AF. destruct (ext_mem asm p1 _ _ _ _ AT AF) as [E1 E2]. cbn [asm_mem snd] in *. rewrite E1, E2. exact (sees_placed base _ _ _ _ SE). }
+  destruct (classic (valid kd w' = true /\ valid kd w = false -> status_read kd x w pm = true /\ data kd w' = 1)) as [NA|A].
+  - eexists _, _. split; [eapply pn_cycle; eauto|]. cbn [pn_dev pn_pm pn_cpu]. rewrite UP. split; [reflexivity|]. split; [reflexivity|]. split; [apply placed_refl | auto].
+  - apply imply_to_and in A as [RI NB]. destruct (TK RI NB) as [(_ & _ & RY & DT)|(OF & _ & RD & DT)].
+    + destruct (poll_takes base designs asm lib p1 RW a n c u kd wb FA CR IU EB RY) as (rs & m & kk & bb & j & m' & s' & ASK & _ & SE & AF). rewrite EC, EO in *. rewrite <- DT in AF.
+      eexists _, _. split; [eapply pn_answer; eauto|]. cbn [pn_dev pn_pm pn_cpu]. rewrite UP. split; [reflexivity|]. split; [reflexivity|]. split; [exact (SP _ _ _ _ _ (proj1 ASK) SE AF) | right; eauto 8].
+    + destruct (poll_answers base designs asm lib p1 RW a n c u kd wb FA CR IU EB OF RD) as (rs & m & kk & bb & j & bits & m' & s' & ASK & PL1 & SE & AF). rewrite EC, EO in *. rewrite PL in PL1. injection PL1 as <-. rewrite <- DT in AF.
+      eexists _, _. split; [eapply pn_answer; eauto|]. cbn [pn_dev pn_pm pn_cpu]. rewrite UP. split; [reflexivity|]. split; [reflexivity|]. split; [exact (SP _ _ _ _ _ (proj1 ASK) SE AF) | right; eauto 8].
+Qed.
 
 Lemma poll_net_clocks a n b c u kd w x: facts base designs asm lib p1 a n -> UrsaBoardPoll.crel base designs asm p1 n c -> prel b c ->
   (designs <> nil -> forall k1 k2, mmio_read_ident k1 <> mmio_write_ident k2) ->
   is_unit designs u -> pn_dev b u = existT _ kd w -> fits_bus x -> reads_if_asked asm p1 (pn_cpu b) u x -> awready kd x w (pn_pm b) = false ->
   exists l b', poll_net_step a l b E0 b' /\ pn_dev b' u = existT _ kd (fst (cycle kd x w (pn_pm b))) /\ pn_pm b' = snd (cycle kd x w (pn_pm b)).
 Proof.
-  intros FA CR [EC EP EO BY D PO] RW IU WU FB RA AW. destruct b as [s W pm o]. cbn [pn_cpu pn_dev pn_pm pn_own] in *. destruct (cycle kd x w pm) as [w' pm'] eqn:NC. cbn [fst snd].
-  destruct (poll_one _ _ _ _ _ _ _ _ _ _ D PO IU WU FB NC) as (wb & i & EB & _ & _ & _ & _ & _ & PL & TK & _). cbv zeta in *.
-  assert (UP: forall y, pnupd W u y u = y) by (intros y; unfold pnupd; destruct (Int.eq_dec u u); congruence).
-  destruct (classic (valid kd w' = true /\ valid kd w = false -> status_read kd x w pm = true /\ data kd w' = 1)) as [NA|A].
-  - eexists _, _. split; [eapply pn_cycle; eauto|]. cbn [pn_dev pn_pm]. rewrite UP. auto.
-  - apply imply_to_and in A as [RI NB]. destruct (TK RI NB) as [(_ & _ & RY & DT)|(OF & _ & RD & DT)].
-    + destruct (poll_takes base designs asm lib p1 RW a n c u kd wb FA CR IU EB RY) as (rs & m & kk & bb & j & m' & s' & ASK & _ & SE & AF). rewrite EC, EO in *. rewrite <- DT in AF.
-      eexists _, _. split; [eapply pn_answer; eauto|]. cbn [pn_dev pn_pm]. rewrite UP. auto.
-    + destruct (poll_answers base designs asm lib p1 RW a n c u kd wb FA CR IU EB OF RD) as (rs & m & kk & bb & j & bits & m' & s' & ASK & PL1 & SE & AF). rewrite EC, EO in *. rewrite PL in PL1. injection PL1 as <-. rewrite <- DT in AF.
-      eexists _, _. split; [eapply pn_answer; eauto|]. cbn [pn_dev pn_pm]. rewrite UP. auto.
+  intros FA CR R RW IU WU FB RA AW. destruct (poll_net_clocks_label a n b c u kd w x FA CR R RW IU WU FB RA AW) as (l & b' & A & B & C & _). eauto.
 Qed.
 
 (** The CPU can take its next step, or waits. *)
@@ -583,6 +609,30 @@ Record faithful_poll_net (src: Closed.semantics) base designs asm lib p1 hold (s
   gn_memory: pn_own _ _ _ (pnow _ _ _ h) = None -> image base (asm_mem (snd (pn_cpu _ _ _ (pnow _ _ _ h)))) (pn_pm _ _ _ (pnow _ _ _ h))
 }.
 
+(** If each finite run of [polling] is so, each run of the netlists is. *)
+Lemma poll_net_faithful src base designs asm lib p1 hold (single: kdesign -> bool) (pi: cstrategy asm): checked designs hold single ->
+  (forall h0 t h, Closed.initial_state (polling base designs asm lib p1 hold pi) h0 -> star (Closed.step (polling base designs asm lib p1 hold pi)) tt h0 t h ->
+     faithful_polling src base designs asm lib p1 hold pi t h /\ polling_backed base designs asm lib p1 pi h) ->
+  let pn := on_poll_nets base designs asm lib p1 hold single pi in
+  forall h0 t h, Closed.initial_state (poll_net_board base designs asm lib p1 hold single pn) h0 -> star (Closed.step (poll_net_board base designs asm lib p1 hold single pn)) tt h0 t h ->
+    faithful_poll_net src base designs asm lib p1 hold single pn t h.
+Proof.
+  intros CK Y pn h0 t h I ST. subst pn.
+  destruct (poll_net_run base designs asm lib p1 hold single CK pi h0 t h I ST) as (w0 & w & I0 & S0 & BH & NR).
+  destruct (Y w0 t w I0 S0) as [[E F _ _ M] (RW & n & FA & CR)].
+  assert (PI: on_poll_nets base designs asm lib p1 hold single pi h = pi w) by (unfold on_poll_nets; rewrite BH; reflexivity).
+  assert (EF: fst n = c_cpu asm (cnow asm w)) by (destruct CR as [? BR|? ? ? ? ? ? ? ? ? ? ? ? BR|]; [exact (proj1 BR) | exact (proj1 BR) | assumption]).
+  pose proof NR as [EC EP EO BY D PO]. constructor.
+  - exact E.
+  - intros r (rr & F1 & F2). apply F. exists rr. cbn [under b_cpu]. rewrite EC. auto.
+  - intros WIN. rewrite PI. destruct (poll_net_cpu base designs asm lib p1 hold single CK (pi w) n _ _ FA CR NR RW WIN) as [C|[C|[C|[C|C]]]]; auto 6.
+    right. right. right. right. exists (pi w), n. split; [rewrite <- EC; exact EF | exact C].
+  - intros u kd ww x IU WU FB RA AW r. rewrite PI. exact (poll_net_clocks base designs asm lib p1 hold single CK (pi w) n _ _ u kd ww x FA CR NR RW IU WU FB RA AW).
+  - intros u kd ww x IU WU FB AW BRD. destruct (poll_net_cycle hold kd (single kd) x ww _) as [w' pm'] eqn:NC.
+    destruct (poll_one designs hold single CK _ _ _ _ _ _ _ _ _ _ D PO IU WU FB NC) as (wb & i & _ & _ & _ & _ & _ & (_ & A) & _). cbn [fst]. rewrite A, AW, BRD. apply andb_false_r.
+  - intros O. rewrite <- EP. unfold c_mem in M. rewrite <- EC. apply M. rewrite EO. exact O.
+Qed.
+
 (** The program next to the netlists of its units, their wrappers and pollers. *)
 Theorem ursa_board_polling_net opts p asm designs:
   proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
@@ -599,21 +649,9 @@ Theorem ursa_board_polling_net opts p asm designs:
           faithful_poll_net src base designs asm lib p1 hold single pi t h.
 Proof.
   intros PV T OKS. destruct (ursa_board_polling_backed opts p asm designs PV T OKS) as (p1 & P1 & X). exists p1. split; [exact P1|].
-  intros base lib hold single src WOK SAFE. destruct (X base lib hold SAFE) as (pi & Y). exists (on_poll_nets base designs asm lib p1 hold single pi). intros B h0 t h I ST.
+  intros base lib hold single src WOK SAFE. destruct (X base lib hold SAFE) as (pi & Y). exists (on_poll_nets base designs asm lib p1 hold single pi). intros B.
   assert (CK: checked designs hold single) by (intros kd f IN; split; [exact (OKS _ _ IN) | exact (WOK _ _ IN)]).
-  destruct (poll_net_run base designs asm lib p1 hold single CK pi h0 t h I ST) as (w0 & w & I0 & S0 & BH & NR).
-  destruct (Y w0 t w I0 S0) as [[E F _ _ M] (RW & n & FA & CR)].
-  assert (PI: on_poll_nets base designs asm lib p1 hold single pi h = pi w) by (unfold on_poll_nets; rewrite BH; reflexivity).
-  assert (EF: fst n = c_cpu asm (cnow asm w)) by (destruct CR as [? BR|? ? ? ? ? ? ? ? ? ? ? ? BR|]; [exact (proj1 BR) | exact (proj1 BR) | assumption]).
-  pose proof NR as [EC EP EO BY D PO]. constructor.
-  - exact E.
-  - intros r (rr & F1 & F2). apply F. exists rr. cbn [under b_cpu]. rewrite EC. auto.
-  - intros WIN. rewrite PI. destruct (poll_net_cpu base designs asm lib p1 hold single CK (pi w) n _ _ FA CR NR RW WIN) as [C|[C|[C|[C|C]]]]; auto 6.
-    right. right. right. right. exists (pi w), n. split; [rewrite <- EC; exact EF | exact C].
-  - intros u kd ww x IU WU FB RA AW r. rewrite PI. exact (poll_net_clocks base designs asm lib p1 hold single CK (pi w) n _ _ u kd ww x FA CR NR RW IU WU FB RA AW).
-  - intros u kd ww x IU WU FB AW BRD. destruct (poll_net_cycle hold kd (single kd) x ww _) as [w' pm'] eqn:NC.
-    destruct (poll_one designs hold single CK _ _ _ _ _ _ _ _ _ _ D PO IU WU FB NC) as (wb & i & _ & _ & _ & _ & _ & (_ & A) & _). cbn [fst]. rewrite A, AW, BRD. apply andb_false_r.
-  - intros O. rewrite <- EP. unfold c_mem in M. rewrite <- EC. apply M. rewrite EO. exact O.
+  exact (poll_net_faithful src base designs asm lib p1 hold single pi CK Y).
 Qed.
 
 End ORDER.

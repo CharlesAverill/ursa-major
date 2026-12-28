@@ -68,7 +68,7 @@ The guarantee is a theorem about netlists, a processor and a memory. Each line i
 | Circuit and CPU use the same addresses | **assumed**: no virtual memory, or an IOMMU with the process's page tables | loads and stores go to wrong places |
 | The Verilog text of the circuit and of the wrapper is what the theorem is about | **checked for each circuit**, if you ask for it: a second, independent translation is compared with the text by an equivalence checker, for all inputs. Of 2,676 modules from the fuzzing corpus, 2,655 were proved the same, none was shown to differ, and 21 were too hard for it | the circuit can be wrong |
 | The wrapper keeps the rules of AXI4-Lite | **proved** ([UrsaAxi.v](../ursa/theories-oc/UrsaAxi.v)), for a memory without errors; the printed Verilog is checked too ([axi.sh](../ursa/tests/axi.sh)) | the bus can stop |
-| The two are connected as in the theorem | **tested**: about 45 lines of ours | the circuit can be wrong |
+| The two are connected as in the theorem | **checked for each circuit**: every wire is followed to its source. All 1,338 circuits of the corpus are right | the circuit can be wrong |
 | Synthesis, place and route, the bus between the chip's parts | **trusted** | anything |
 | CompCert's parser, the assembler, the linker, and Rocq | **trusted** | anything |
 
@@ -82,7 +82,7 @@ The tests run the generated Verilog with random bus timing and compare programs 
 - *One thread* uses a circuit at a time. A lock is the programmer's job.
 - *The CPU waits.* In the setting of the theorem it waits in a single bus read, for up to 4096 clock cycles of the circuit (70 µs at 60 MHz), and most cores take
   no interrupt in that time. Where that is too long, `-poll` answers within 32 cycles. It has a theorem of its own
-  (`ursa_board_polling`), which trusts the polling loop in the driver ([polling.md](polling.md)).
+  (`ursa_polling_net_runs`), down to the netlists, which trusts the polling loop in the driver ([polling.md](polling.md)).
 
 ## Why not only test?
 

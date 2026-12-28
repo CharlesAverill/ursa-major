@@ -83,7 +83,7 @@ and how many cycles a read has waited. `poller_ok`: its netlist is the machine `
 has three netlists, connected as in `board.ml` (`poll_net_cycle`). Its premises are those of `ursa_board_polling` and `wrap_ok`. The CPU's read is
 over with the cycle that raises `s_rvalid`, and gets `s_rdata`. If it was a read of the status and that is
 BUSY, the CPU reads again: this is the loop, and a rule of the system. So the up to 32 cycles that a read waits are in this model as they are. Each
-of its steps is a step of `polling` (`poll_net_follows`). It is for finite runs. What is trusted is in [correctness.md](correctness.md) §6a.
+of its steps is a step of `polling` (`poll_net_follows`). Infinite runs are below. What is trusted is in [correctness.md](correctness.md) §6a.
 
 ## Infinite runs
 
@@ -91,7 +91,7 @@ of its steps is a step of `polling` (`poll_net_follows`). It is for finite runs.
 (`fair_polling`) if again and again
 
 - `fp_moves`: the CPU has a step, if it is not at a read of a unit;
-- `fp_polls`: if the CPU wants the status of a unit, it reads it, in *some* cycle. A loop does so, also with interrupts
+- `fp_polls`: if the CPU wants the status of a unit, and the poller is off or has the answer, it reads it, in *some* cycle. A loop does so, also with interrupts
   between its reads. Nothing is said about how often, or in which cycle;
 - `fp_reads`: a read of another register is accepted;
 - `fp_clocks`: a wrapper or poller that has something to do has a clock cycle;
@@ -118,6 +118,21 @@ weaker premise (`ursa_hardware_endless_busy`): its proof had never used that the
 `on` off, it also counts in the first one, as a read that gets BUSY, after which the CPU reads again. The cycles between are cycles without a
 read. So `fp_polls` holds of a CPU whose loop reads again and again: each read counts within `grace` cycles of the wrapper's clock.
 
+### With the netlists
+
+`ursa_polling_net_runs` ([UrsaBoardPollNetEndless.v](../ursa/theories-oc/UrsaBoardPollNetEndless.v), 2026-12-28) is `ursa_polling_runs` for the board with three netlists
+for each unit: finite runs, fair infinite runs, and that there are such. `ursa_polling_net_ends`: if the source always ends, no infinite run is fair.
+Here "fair" (`fair_poll_net`) says something about the surroundings of the circuits only. Again and again
+
+- `pf_cpu`, `pf_response`: the CPU has a step, if it is not at an access to a unit that waits; and a write does not wait for ever for the response to the last one;
+- `pf_ask`: while the CPU wants a register, its side of the bus offers the read (`arvalid`, with the address) in some clock cycle of the unit;
+- `pf_take`: it takes an answer that is there (`rready`);
+- `pf_bus`: the memory's bus has done what the wrapper wants.
+
+`fp_polls`, `fp_reads` and `fp_clocks` are not premises any more. They follow (`asked_is_heard`): suppose that the CPU's offers are never heard. Then the poller stays off, or
+has the answer. The wrapper gives no new answer to a read of the CPU. The last one is taken, and nothing sets the poller's `av` or the wrapper's `rvalid` again. The next offer finds both low, and is heard.
+The loop in the driver is a rule of this board: a read of the status that gets BUSY is made again.
+
 ## The proof for finite runs
 
 The relation (`crel`) is between a state of `words` and one of the new board:
@@ -133,7 +148,7 @@ other answers lead to 3 (`heard`). When the CPU takes the answer, `words` makes 
 `n_read` or `n_store` (`take_poll`).
 
 The proof has 823 lines, and `UrsaPollNet.v` 89. (This page was written after it. The estimate before was 800.) The infinite runs took
-about 1,100 more, 992 of them in their own file. The estimate was 500 to 800.
+about 1,100 more, 992 of them in their own file, and those of the netlists 760. The estimate was 500 to 800.
 
 ## The questions, and what we found
 

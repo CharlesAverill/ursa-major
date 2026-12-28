@@ -33,6 +33,9 @@ Require Import UrsaBits UrsaReqs UrsaFlat UrsaCoherence UrsaAdapterData UrsaAdap
 
 Local Open Scope Z_scope.
 
+Section ORDER.
+Context {ORD: load_order}.
+
 (** ** Fair runs *)
 
 (** A step of a run ([UrsaBoardPoll.chstep]), with its label. *)
@@ -64,10 +67,15 @@ Definition at_reg (c: cstate) (u j: int) : Prop := is_unit designs u /\ exists r
 (** The wrapper or the poller of [u] has something to do for the CPU. *)
 Definition at_work (c: cstate) (u: int) : Prop := p_on (c_poll asm c u) = true \/ UrsaBoardEndless.pending asm (under asm c) u.
 
+(** The poller of [u] reads the status for the CPU, and has no answer yet.  What
+    the CPU reads then is BUSY, and changes nothing here. *)
+Definition waits (c: cstate) (u: int) : Prop := p_on (c_poll asm c u) = true /\ p_ready (c_poll asm c u) = false.
+
 (** A run: the states [y], and the label of the step from each one.  Again
     and again:
     - the CPU has a step, if it is not at a read of a unit;
-    - if it wants the status of a unit, it reads it;
+    - if it wants the status of a unit, and the poller is off or has the
+      answer, it reads it;
     - a read of another register is accepted;
     - a wrapper and its poller that have something to do have a clock cycle;
     - the memory's bus has done what the wrapper wants, if it wants
@@ -75,7 +83,7 @@ Definition at_work (c: cstate) (u: int) : Prop := p_on (c_poll asm c u) = true \
 Record fair_polling (y: nat -> chist asm) (lb: nat -> label) : Prop := {
   fp_moves: often (fun i => cpu_moves (lb i) \/ exists u j, at_reg (cnow asm (y i)) u j);
   fp_polls: forall u j, Int.unsigned j = kreg_index KRstatus ->
-    often (fun i => at_reg (cnow asm (y i)) u j -> polls u (cnow asm (y i)) (cnow asm (y (S i))));
+    often (fun i => at_reg (cnow asm (y i)) u j -> polls u (cnow asm (y i)) (cnow asm (y (S i))) \/ waits (cnow asm (y i)) u);
   fp_reads: forall u j, Int.unsigned j <> kreg_index KRstatus ->
     often (fun i => at_reg (cnow asm (y i)) u j -> UrsaBoardEndless.pending asm (under asm (cnow asm (y i))) u);
   fp_clocks: forall u, is_unit designs u -> often (fun i => at_work (cnow asm (y i)) u -> lb i = Clock u \/ cpu_moves (lb i));
@@ -83,6 +91,11 @@ Record fair_polling (y: nat -> chist asm) (lb: nat -> label) : Prop := {
 }.
 
 End FAIR.
+
+End ORDER.
+
+Section ORDERED.
+Context {ORD: load_order}.
 
 Section BOARD.
 
@@ -300,7 +313,7 @@ Hypothesis STEP: forall i, cstep (pr i) (lb i) (c i) (tr i) (c (S i)).
 Hypothesis REL: forall i, crel (n i) (c i).
 Hypothesis START: forall u kd f, dunit_of designs u = Some (kd, f) -> exists w, c_dev (c O) u = existT _ kd w /\ c_waiting (snd (fst w)) = false.
 Hypothesis MOVES: often (fun i => cpu_moves (lb i) \/ exists u j, at_reg (c i) u j).
-Hypothesis POLLS: forall u j, Int.unsigned j = kreg_index KRstatus -> often (fun i => at_reg (c i) u j -> polls u (c i) (c (S i))).
+Hypothesis POLLS: forall u j, Int.unsigned j = kreg_index KRstatus -> often (fun i => at_reg (c i) u j -> polls u (c i) (c (S i)) \/ waits asm (c i) u).
 Hypothesis READS: forall u j, Int.unsigned j <> kreg_index KRstatus -> often (fun i => at_reg (c i) u j -> pending (c i) u).
 Hypothesis CLOCKS: forall u, is_unit designs u -> often (fun i => at_work (c i) u -> lb i = Clock u \/ cpu_moves (lb i)).
 Hypothesis BUS: forall u w, is_unit designs u -> often (fun i => wants (fsm_of asm (under (c i)) u) <> Some w).
@@ -369,7 +382,7 @@ Proof.
     destruct (t_unit j u kd w ltac:(lia) WU) as [(_ & B & _)|(i & _ & B & _ & _ & _ & PI & _)]; [rewrite B; exact IH|].
     rewrite B, (proj2 (ready_quiet _ _ _ _ _ (REL j) IU IH WU)), next_keeps; auto. destruct (polled i); [rewrite (PI eq_refl) in IH; discriminate | reflexivity]. }
   destruct (on_asks _ _ _ (REL k) IU (proj1 (ready_on _ RY))) as (r & R1 & AR).
-  destruct (POLLS u r R1 k) as (j & LJ & P). destruct (P (t_reg k j u r LK ltac:(lia) AR)) as (i & PI & kd1 & w & _ & _ & E).
+  destruct (POLLS u r R1 k) as (j & LJ & P). destruct (P (t_reg k j u r LK ltac:(lia) AR)) as [(i & PI & kd1 & w & _ & _ & E)|[_ NR]]; [|rewrite (STAY j LJ) in NR; discriminate].
   pose proof (STAY (S j) ltac:(lia)) as X. apply ready_on in X as [X _]. rewrite E in X. unfold p_next in X. pose proof (STAY j LJ) as Y. rewrite (proj1 (ready_on _ Y)), Y, PI in X. discriminate.
 Qed.
 
@@ -443,10 +456,11 @@ Proof.
   { intros j w LE WU. destruct (c_reading (snd (fst w))) eqn:RD; [destruct (NA j LE); exists w; auto | reflexivity]. }
   destruct (Z.eq_dec (Int.unsigned r) (kreg_index KRstatus)) as [R1|R1].
   2: { destruct (READS u r R1 k) as (m & LM & P). exists m. split; [exact LM | exact (P (AR m ltac:(lia)))]. }
-  destruct (POLLS u r R1 k) as (j & LJ & P). destruct (P (AR j ltac:(lia))) as (i & PI & kd1 & w & WU & _ & E). destruct (dev_unit _ _ u kd f (REL j) DU) as (w1 & WU1).
-  same_unit WU1. pose proof (NR j _ ltac:(lia) WU1) as RD. rewrite RD in E.
+  destruct (POLLS u r R1 k) as (j & LJ & P). destruct (dev_unit _ _ u kd f (REL j) DU) as (w1 & WU1).
   assert (ON: p_on (c_poll (c (S j)) u) = true).
-  { rewrite E. destruct (p_on (c_poll (c j) u)) eqn:ON; [apply next_on; [exact ON | apply t_not_ready; [exact IU | lia]] | unfold p_next; rewrite ON, PI; reflexivity]. }
+  { destruct (P (AR j ltac:(lia))) as [(i & PI & kd1 & w & WU & _ & E)|[ON _]].
+    2: { destruct (t_unit j u kd w1 ltac:(lia) WU1) as [(_ & B & _)|(i & _ & B & _)]; rewrite B; [exact ON|]. rewrite (NR j w1 ltac:(lia) WU1). apply next_on; [exact ON | apply t_not_ready; [exact IU | lia]]. }
+    same_unit WU1. pose proof (NR j _ ltac:(lia) WU1) as RD. rewrite RD in E. rewrite E. destruct (p_on (c_poll (c j) u)) eqn:ON; [apply next_on; [exact ON | apply t_not_ready; [exact IU | lia]] | unfold p_next; rewrite ON, PI; reflexivity]. }
   destruct (p_full (c_poll (c (S j)) u)) eqn:FU.
   2: { destruct (t_accept (S j) ltac:(lia) ON FU) as (m & LM & X). exists m. split; [lia | exact X]. }
   (* the poller drops BUSY first *)
@@ -782,8 +796,8 @@ Proof.
   intros ALL. split.
   - intros i. exists i. split; [lia|]. exact (proj1 (ALL i)).
   - intros u j J i. destruct (classic (at_reg (cnow (y i)) u j)) as [A|N]; [|exists i; split; [lia | contradiction]].
-    destruct (proj1 (proj1 (proj2 (ALL i)) u j A) J) as [P|[_ NA]]; [exists i; auto|]. exists (S i). split; [lia|]. intros A'.
-    destruct (proj1 (proj1 (proj2 (ALL (S i))) u j A') J) as [P|[X _]]; [exact P | contradiction].
+    destruct (proj1 (proj1 (proj2 (ALL i)) u j A) J) as [P|[_ NA]]; [exists i; split; [lia | auto]|]. exists (S i). split; [lia|]. intros A'.
+    destruct (proj1 (proj1 (proj2 (ALL (S i))) u j A') J) as [P|[X _]]; [left; exact P | contradiction].
   - intros u j J i. destruct (classic (at_reg (cnow (y i)) u j -> pending (cnow (y i)) u)) as [X|X]; [exists i; split; [lia | exact X]|].
     apply imply_to_and in X as [A NP]. exists (S i). split; [lia|]. intros _. exact (proj2 (proj1 (proj2 (ALL i)) u j A) J NP).
   - intros u IU i. exists i. split; [lia|]. exact (proj1 (proj2 (proj2 (ALL i)) u IU)).
@@ -883,7 +897,7 @@ End EXIST.
 (** One strategy for all: finite runs ([ursa_board_polling]); infinite runs
     that are fair; there are such runs, if the program does not end; and a
     memory bus whose signals come often enough is fair. *)
-Theorem ursa_polling_runs opts p asm designs:
+Theorem ursa_polling_runs_backed opts p asm designs:
   proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
   (* ursa-hwgen checks these; units with floating point are left out *)
   (forall kd f, In (kd, f) designs -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
@@ -893,7 +907,7 @@ Theorem ursa_polling_runs opts p asm designs:
       (forall beh, program_behaves src beh -> not_wrong beh) -> 0 < hold ->
       exists pi: cstrategy asm, let B := polling base designs asm lib p1 hold pi in
         (forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B) (Closed.globalenv B) h0 t h ->
-           faithful_polling src base designs asm lib p1 hold pi t h) /\
+           faithful_polling src base designs asm lib p1 hold pi t h /\ backed_poll base designs asm lib p1 pi h) /\
         (forall (y: nat -> chist asm) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state B (y O) ->
            (forall i, poll_run_step base designs asm lib p1 hold pi (lb i) (y i) (tr i) (y (S i))) -> fair_polling designs asm p1 hold y lb ->
            exists beh, program_behaves src beh /\ is_run tr beh) /\
@@ -924,10 +938,38 @@ Proof.
     destruct (FA _ _ _ IW RW1) as [FW FT]. change (E0 ** t) with t in *.
     assert (PI: by_polls base designs asm lib p1 pw h = pw w) by (unfold by_polls; rewrite SH; reflexivity).
     split; [apply (polls_faithful src base designs asm lib p1 hold _ t h pw w BOK RW PI FW FT CR) | split; [exact RW | exists (now asm w); rewrite PI; auto]]. }
-  split; [intros h0 t h I ST; exact (proj1 (FIN h0 t h I ST))|]. split; [|split].
+  split; [exact FIN|]. split; [|split].
   - exact (polling_endless base designs asm lib p1 hold BOK ROK NOF NREP RW pw PORTS FC HOLD src INF).
   - intros h0 I WIN. exact (polling_run_exists src base designs asm lib p1 hold _ BOK ROK NOF FIN h0 E0 h0 I (star_refl _ _ _) WIN).
   - intros y tr lb I ST. exact (polling_signals src base designs asm lib p1 hold _ BOK ROK NOF FIN y tr lb E0 (y O) I (star_refl _ _ _) ST).
+Qed.
+
+Theorem ursa_polling_runs opts p asm designs:
+  proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
+  (* ursa-hwgen checks these; units with floating point are left out *)
+  (forall kd f, In (kd, f) designs -> bus_ok kd = true /\ reqs_ok kd = true /\ no_fpu kd = true) ->
+  exists p1,
+    SimplExpr.transl_program p = OK p1 /\
+    forall base lib hold, let src := source_c lib p in
+      (forall beh, program_behaves src beh -> not_wrong beh) -> 0 < hold ->
+      exists pi: cstrategy asm, let B := polling base designs asm lib p1 hold pi in
+        (forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B) (Closed.globalenv B) h0 t h ->
+           faithful_polling src base designs asm lib p1 hold pi t h) /\
+        (forall (y: nat -> chist asm) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state B (y O) ->
+           (forall i, poll_run_step base designs asm lib p1 hold pi (lb i) (y i) (tr i) (y (S i))) -> fair_polling designs asm p1 hold y lb ->
+           exists beh, program_behaves src beh /\ is_run tr beh) /\
+        (forall h0, Closed.initial_state B h0 -> (forall t h, star (Closed.step B) (Closed.globalenv B) h0 t h -> poll_in_window asm p1 h) ->
+           (exists t h, star (Closed.step B) (Closed.globalenv B) h0 t h /\ poll_stops base designs asm lib p1 h) \/
+           exists (y: nat -> chist asm) (tr: nat -> trace) (lb: nat -> label),
+             y O = h0 /\ (forall i, poll_run_step base designs asm lib p1 hold pi (lb i) (y i) (tr i) (y (S i))) /\ fair_polling designs asm p1 hold y lb) /\
+        (forall (y: nat -> chist asm) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state B (y O) ->
+           (forall i, poll_run_step base designs asm lib p1 hold pi (lb i) (y i) (tr i) (y (S i))) ->
+           (forall u w, is_unit designs u -> often (fun i => wants (fsm_of asm (under asm (cnow asm (y i))) u) = Some w ->
+              exists ins, cycled asm hold u ins (cnow asm (y i)) (cnow asm (y (S i))) /\ gives w ins = true)) ->
+           forall u w, is_unit designs u -> often (fun i => wants (fsm_of asm (under asm (cnow asm (y i))) u) <> Some w)).
+Proof.
+  intros PV T OKS. destruct (ursa_polling_runs_backed opts p asm designs PV T OKS) as (p1 & P1 & X). exists p1. split; [exact P1|].
+  intros base lib hold src SAFE HOLD. destruct (X base lib hold SAFE HOLD) as (pi & F & Y). exists pi. split; [intros h0 t h I ST; exact (proj1 (F h0 t h I ST)) | exact Y].
 Qed.
 
 (** What a fair infinite run does, the source does. *)
@@ -990,3 +1032,5 @@ Proof.
   { intros y tr lb IY ST FAIR. destruct (Y y tr lb IY ST FAIR) as (beh & BE & RU). destruct (ENDS beh BE) as (t & r & ->). exact RU. }
   split; [exact NO|]. intros h0 IH WIN. destruct (Z h0 IH WIN) as [E|(y & tr & lb & Y0 & ST & FAIR)]; [exact E | exfalso]. subst h0. exact (NO y tr lb IH ST FAIR).
 Qed.
+
+End ORDERED.

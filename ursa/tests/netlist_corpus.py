@@ -2,8 +2,8 @@
 """Is the printed Verilog the circuit of the theorems, for the functions of the fuzzing corpus?
 
 usage: netlist_corpus.py OUT.jsonl [-j N] [-t SECONDS] [--only PROGRAM,...] [--flags "..."] [--work DIR] [--mem GB]
-  Compiles every source file of the corpus with all of its functions in hardware, and checks each unit and
-  wrapper with ../hwgen/check_verilog.py.  One line of OUT for each design; designs that are there already
+  Compiles every source file of the corpus with all of its functions in hardware, and checks each unit, each
+  wrapper and the wires between them with ../hwgen/check_verilog.py.  One line of OUT for each design; designs that are there already
   are not checked again.  The circuits are made in DIR, and are not made again if they are there: use one DIR
   for one compiler and one set of flags.  Each process gets GB of memory at most.  Exit status 1 if one differs.
   env: CCOMP, STDLIB, URSA_HWGEN, URSA_CORPORA as for fuzz/fuzz.py; yosys and yosys-abc in PATH."""
@@ -30,11 +30,11 @@ def generate(prog, src, flags, d):
     return found(), None
 
 def digest(design, top):
-    return hashlib.sha256((open(design).read() + "\0" + open(top).read()).encode()).hexdigest()
+    return hashlib.sha256(((open(design).read() if design else "wires") + "\0" + open(top).read()).encode()).hexdigest()
 
 def one(job, limit):
     h, prog, name, design, top = job; t = time.time()
-    try: why = check_verilog.check(design, top, limit)
+    try: why = check_verilog.check(design, top, limit) if design else check_verilog.check_top(top)
     except subprocess.TimeoutExpired: why = "not decided in %d s" % limit
     except Exception as e: why = "ERROR: %s" % str(e)[-300:]
     if why and re.search("bad_alloc|out of memory|Cannot allocate|MemoryError", why): why = "not decided: out of memory"
@@ -58,11 +58,11 @@ def main():
         for f in cf.as_completed(gens):
             ds, why = f.result(); name, src = gens[f]
             if why: print("no circuit: %s %s: %s" % (name, os.path.basename(src), why.strip().splitlines()[-1][:160] if why.strip() else "?"), flush=True)
-            for n, d, top in ds:
+            for n, d, top in ds + sorted({(os.path.basename(top)[:-2], None, top) for _, _, top in ds}):
                 h = digest(d, top)
                 if h not in done: done.add(h); jobs.append((h, name, n, d, top))
         print("%d source files, %d designs to check" % (len(gens), len(jobs)), flush=True)
-        jobs.sort(key=lambda j: os.path.getsize(j[3]))
+        jobs.sort(key=lambda j: j[3] and os.path.getsize(j[3]) or 0)
         n = {}
         for r in (f.result() for f in cf.as_completed([ex.submit(one, j, a.t) for j in jobs])):
             out.write(json.dumps(r) + "\n"); out.flush()
