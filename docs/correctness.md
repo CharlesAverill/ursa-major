@@ -1771,7 +1771,10 @@ can't tell from the text which is which, and would have to make merged loads twi
   of each, one wire per operator as `KIR.eval_kexpr` has it, without Kôika. Yosys and ABC then prove, for all values of the registers and
   inputs, that the printed module has the same next registers, the same reset and the same outputs. An error gets past it if the script or yosys
   makes the same one. `netlist.sh` does it for the unit tests. In four settings of the compiler (2026-12-26, 300 s per question), 454 modules
-  are the same, none was shown to differ, and 6 were not decided: these have large products, except `ursa_schedule`, which was too slow twice. It covers the unit and the wrapper with `circuit`, `core` and `ported`, and not `top`, nor
+  are the same, none was shown to differ, and 6 were not decided: these have large products, except `ursa_schedule`, which was too slow twice.
+  [netlist_corpus.py](../ursa/tests/netlist_corpus.py) does it for the fuzzing corpus with every verified option (2026-12-28): of 2,676 modules, 2,655 are the same, none was shown to differ,
+  and 21 were not decided, with up to 10 GB and 40 minutes per question. All 1,338 wrappers are the same. The 21 are units, most of them ciphers, hashes, field arithmetic and codecs.
+  The corpus's other 408 units use floating point, and were not checked. It covers the unit and the wrapper with `circuit`, `core` and `ported`, and not `top`, nor
   floating point's wrapper. It rejects the output of the printer before its error with products was fixed. Large products can take
   too long: then it says so.
 - That the wrapper keeps the rules of AXI4-Lite is **proved** (`ursa_axi`, [UrsaAxi.v](../ursa/theories-oc/UrsaAxi.v), 2026-12-27) for the netlists of every unit that passes
