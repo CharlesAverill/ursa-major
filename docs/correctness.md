@@ -1880,7 +1880,8 @@ changed; for it this is a memory's bus like any other, and the theorems are for 
   take each word that is asked for at some time, and the clock must not stop while the wrapper waits.
 
 The memory's bus of this theorem takes any number of reads and answers them in the order in which it took them, as AXI4-Lite asks. A read gets what the memory holds when
-it is answered. No store is under way then, since a unit stores only when its loads are done. It is not for `-poll`, and units that make one load at a time do not get the circuit.
+it is answered. No store is under way then, since a unit stores only when its loads are done. It is not for `-poll`, and units that make one load at a time do not get the circuit. The printed Verilog of the unit tests with
+it is compared with these designs by `check_verilog.py`, and `axi.sh` checks the rules of AXI4-Lite on it (`URSA_AHEAD=1`): 46 wrappers keep them for runs of any length, 11 are not decided in 10 minutes, 2 have floating point.
 
 **What it doesn't say.** It has no fair-run existence theorem of its own (`net_run_exists` is for the assembly semantics). It
 is about the wrapper that holds the CPU's read. With the poller the units run while the CPU computes, and the rule for the memory would
