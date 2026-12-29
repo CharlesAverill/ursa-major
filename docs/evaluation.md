@@ -853,6 +853,8 @@ were not tested. The wrapper without a fault passes all 92 runs.
 | printed Verilog | 291 of 292 modules the same as in the theorems; `sha512_compress` not decided. The wires are right in all 146 |
 | size with the wrapper (yosys, ECP5) | 311 to 82,512 LUTs, median 1,713. An ECP5-85k has 84,000 |
 
+With every verified optimization on, the vectors pass, too: 11.0 million cycles, 915,434 calls back, and 35 circuits that never need the CPU.
+
 Volatile accesses are events in C, so the CPU makes them. Monocypher uses them to wipe secrets, and in `fe_ccopy` and `fe_cswap`.
 
 What the theorem says beyond the vectors: in every run, the system does what this C program does, under the assumptions in [overview.md](overview.md). It

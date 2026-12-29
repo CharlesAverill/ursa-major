@@ -1790,6 +1790,7 @@ can't tell from the text which is which, and would have to make merged loads twi
   tools failed. Wrappers with a seeded error in `wrE` fail within five cycles.
   That list is our reading of the standard. With `WB2AXIP` set, `axi.sh` puts the printed wrapper between the AXI4-Lite properties of [wb2axip](https://github.com/ZipCPU/wb2axip) in place of
   ours (`faxil_slave` towards the CPU, `faxil_master` towards memory; [axi_zipcpu.sv](../ursa/tests/axi_zipcpu.sv)), also for runs of any length. Ten wrappers with a seeded error are all refused, and loads and stores happen under the properties' assumptions.
+  Of the corpus's 1,338 designs, 1,322 keep them (2026-12-29); 15 of the largest were not decided in 15 minutes, on base64's test the tool failed, and none breaks a rule.
 - `board.ml`: `circuit` replaces the instances of `ext_N` by ports; `core` does so for
   the unit, `ported` for the wrapper and the poller; `top` has the header of the module and the lists of
   connections: which signal is on which code. They are meant to be `inputs_of`, `net_cycle`, `poll_pins` and `wrapper_gets`. An output's answer is 0.
