@@ -84,6 +84,21 @@ The tests run the generated Verilog with random bus timing and compare programs 
   no interrupt in that time. Where that is too long, `-poll` answers within 32 cycles. It has a theorem of its own
   (`ursa_polling_net_runs`), down to the netlists, which trusts the polling loop in the driver ([polling.md](polling.md)).
 
+## What a board has to do
+
+`ursa_processor` is about any processor and memory that keep these rules. For an UltraScale+ (four Cortex-A53 and an FPGA), which is the board that
+[evaluation.md](evaluation.md) plans for, this is what should keep them. **None of it has been tried.**
+
+| rule in the theorem | on the board |
+|---|---|
+| the processor does what CompCert's assembly says (`implements`, points 1 and 2) | the A53, one core, the program not moved to another one |
+| a read or write of a register of a circuit is one transaction, in the program's order (point 3) | the registers are mapped as device memory (nGnRE), 64-bit accesses |
+| when the CPU is at such an access, the circuit sees the CPU's stores | the driver's barrier before the access (`dmb osh`, [ursa_barriers.h](../ursa/board/ursa_barriers.h)), and the circuit's port on HPC or ACP, coherent with the caches (its `AxCACHE` and `AxPROT` set for that) |
+| after it, the CPU sees the circuit's stores | the driver's barrier after the read of the status (`dmb oshld`), and the same port |
+| the circuit uses the CPU's addresses | bare metal with an identity map; under an operating system, the SMMU with the page tables of the process, and pages that stay |
+| nothing else writes the program's memory while a circuit runs | one thread; interrupt handlers that leave this memory alone |
+| each transfer is answered once, without an error; the clocks run | the interconnect, which also crosses the clock domains |
+
 ## Why not only test?
 
 Because of when the errors show. The first version of this project's own protocol lost the circuit's state if a call came back

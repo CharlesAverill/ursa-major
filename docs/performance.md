@@ -112,7 +112,8 @@ lack: much work per cycle with little logic depth (a Keccak round is about
 the one before it, so software can't compute several at once.
 
 The unit is compiled with verified options only: `-fhw-fast
--fhw-load-ports=1 -fhw-sched -fhw-chain=16`.
+-fhw-load-ports=1 -fhw-sched -fhw-chain=16`. (These are the first numbers. With the options of 12-26 it is 25.3 cycles and 0.36 µs, see
+"Before and after" below.)
 
 | | cycles per hash | clock | time per hash |
 |---|---|---|---|
@@ -163,7 +164,7 @@ hour, so its clock is not known.
 ### The same C with an unverified compiler (2026-12-23)
 
 `comparison/sha3.py` compiles the same function with Bambu 2026.11 for the
-same FPGA:
+same FPGA (ours before the later options, see above):
 
 | | cycles per hash | clock | time per hash | LUTs |
 |---|---|---|---|---|

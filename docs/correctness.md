@@ -1573,11 +1573,13 @@ about programs that are compiled at once: one file, or several with `-fwhole-pro
 * `C2C` recognizes the `hardware` attribute (unverified OCaml, trivial).
 * The `.kir` interface between `ccomp` and `ursa-hwgen`. The conversion
   to Kôika that `ursa-hwgen` runs is the extraction of the proved
-  `KoikaPackage.kpackage` (§2c.2). What is trusted is that the text
-  `ccomp` writes (`ursa/ocaml/PrintKIR.ml`, a printer of the KIR tree)
-  denotes the design ccomp computed. `ursa-hwgen` reads it into the
-  extracted KIR syntax and checks that it prints back to the same text,
-  so its reader is checked on every design.
+  `KoikaPackage.kpackage` (§2c.2). The text between them is **checked** in each
+  compilation (2026-12-28): both programs read it with the same source file
+  ([KirText.ml](../ursa/ocaml/KirText.ml)), and `ccomp` reads back what it wrote and stops if this is not
+  the design that it has in memory: the rule, the registers, the width of `pc`, the entry,
+  the stores, the upcalls and the port. So an error of the printer or of the reader gives no circuit. With eight
+  seeded errors in the printer, like `ltu` for `lts` or swapped operands, it stops for all whose text differs. Before, `ursa-hwgen` only printed the
+  rule back, and a printer that wrote `ltu` for a signed comparison would have passed. Left are OCaml's comparison, and that nobody changes the file in between.
 * The extracted package records reach Kôika's backends through
   `Obj.magic`, as in Kôika's own interop: `KoikaPackage.v` copies Kôika's
   record definitions field for field, and both are extracted with
@@ -1950,5 +1952,4 @@ In `ursa/theories-oc/`, checked by `dune build`:
 
 **OCaml** (unverified, outside the theorem): `ursa/ocaml/Ursacoalesce.ml`
 (the coalescing oracle, checked), `ursa/ocaml/PrintKIR.ml` (the `.kir`
-printer), `ursa/hwgen/hwgen.ml` (the `.kir` reader, checked by
-re-printing, and the MMIO bus of the simulation).
+printer) and `ursa/ocaml/KirText.ml` (the `.kir` reader; `ccomp` checks both on each design), `ursa/hwgen/hwgen.ml` (the MMIO bus of the simulation).
