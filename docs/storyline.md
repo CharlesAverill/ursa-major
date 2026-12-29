@@ -189,7 +189,7 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 ## Open now
 - `goes_through` and the memory-address condition, still open.
 - Speed: no unchanged function wins and there is no overlap of CPU and circuit; no real board run yet.
-- A wider memory port in the wrapper.
+- Several reads under way at a time (`-ahead`) are proved (`ursa_processor_ahead`, 12-29). Bursts and memory inside the units are not there.
 - A comparison with a vendor's HLS tool on a Xilinx part.
 
 To find a chat message, search the transcript of session a0e7c0d0-d55d-463e-a35a-718093e155f0 for its UTC `timestamp` (local time plus 6 hours).

@@ -1867,6 +1867,21 @@ An infinite run that is fair (`fair_pr`), and in which there is always room, has
 (`pr_follows`). When the CPU is not at a read, no unit is at work and the memory's bus is empty (`at_rest`), so a clock cycle doesn't depend on
 the port's memory (`cycle_apart`). When it is, the two memories are the same. The strategy is in the proof only.
 
+**With `ursa-hwgen -ahead`.** The wrapper makes the loads of a clock cycle one after another. With this option a third circuit
+([UrsaAhead.v](../ursa/theories-oc/UrsaAhead.v)) sits between it and the memory's bus. It knows all loads of the cycle, since none of them can depend on another
+(`reqs_ok`). It asks for them in the wrapper's order while the memory still works on the first, and gives the wrapper one answer at a time. The wrapper is not
+changed; for it this is a memory's bus like any other, and the theorems are for every bus. So the proof is a refinement:
+
+- `ahead_step`: what holds between the two in every cycle. The words that the memory has taken for later, and those still to be asked for, are
+  those that the wrapper is still to ask for.
+- `ahead_net_ok`: the netlist of the circuit is that machine, for any number of loads that `ahead_ok` accepts.
+- `ahead_cycle_ok`: a clock cycle of the three netlists is a cycle of the unit and the wrapper alone, with some other bus.
+- **`ursa_processor_ahead`** (`UrsaAheadBoard.v`): the conclusions of `ursa_processor` hold for the board on which any of the units have the circuit. For an infinite run the memory has to
+  take each word that is asked for at some time, and the clock must not stop while the wrapper waits.
+
+The memory's bus of this theorem takes any number of reads and answers them in the order in which it took them, as AXI4-Lite asks. A read gets what the memory holds when
+it is answered. No store is under way then, since a unit stores only when its loads are done. It is not for `-poll`, and units that make one load at a time do not get the circuit.
+
 **What it doesn't say.** It has no fair-run existence theorem of its own (`net_run_exists` is for the assembly semantics). It
 is about the wrapper that holds the CPU's read. With the poller the units run while the CPU computes, and the rule for the memory would
 have to be another one. Interrupts, a second core and self-modifying code are outside, as they are in CompCert.
@@ -1928,6 +1943,7 @@ In `ursa/theories-oc/`, checked by `dune build`:
 | `UrsaWrapperWires.v`, `UrsaBoardNet.v` | the netlists of a unit and its wrapper, connected, and the board with them: `net_cycle_ok`, **`ursa_board_net`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaBoardNetEndless.v`, `UrsaBoardNetAny.v` | infinite runs of that board, and every strategy: **`ursa_board_net_runs`**, **`ursa_main`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaProcessor.v` | any processor that implements the assembly semantics, with a memory of its own: **`ursa_processor`**, `bits_cpu_implements` (§6b) | ✅ no admits, axioms checked by the build |
+| `UrsaAhead.v`, `UrsaAheadFsm.v`, `UrsaAheadNet.v`, `UrsaAheadWires.v`, `UrsaAheadBoard.v` | the circuit of `-ahead`, extracted for `ursa-hwgen`, and the board with it: `ahead_net_ok`, `ahead_cycle_ok`, **`ursa_processor_ahead`** (§6b) | ✅ no admits, axioms checked by the build |
 | `UrsaPoller.v`, `UrsaBoardPollNet.v`, `UrsaBoardPollNetEndless.v` | the poller as a design, extracted for `ursa-hwgen`, and the board with three netlists per unit, for finite and infinite runs: `poller_ok`, **`ursa_board_polling_net`**, **`ursa_polling_net_runs`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaReadings.v`, `UrsaReadInstr.v` (for each CPU), `UrsaReadStep.v`, `UrsaReadCpu.v`, `UrsaAnyDevice.v`, `UrsaBitsBoard.v`, `UrsaAnyStrategy.v` | two readings of the same bits, and every strategy: `exec_same`, `step_same`, `move_same`, `bits_after`, `any_strategy` for any device on bits, `ursa_any_strategy` for the units. `UrsaAnyDeviceEndless.v`, `UrsaAnyStrategyEndless.v`: infinite runs, `any_strategy_endless`, `ursa_any_strategy_endless`, `ursa_any_strategy_fair`. `UrsaDma.v`, `UrsaDmaCopy.v` and `UrsaDmaDriver.v` (`ursa/arch/x86`): a DMA engine and its driver, `dma_any_strategy`; `UrsaDmaExample.v`: one program that meets its hypotheses | ✅ no admits, axioms checked by the build |
 | `UrsaPublic.v`, `UrsaStubArgs.v`, `UrsaBoardArgs.v` | the public registers, from the arguments of a call: `public_same`, `split_stubs`, `ursa_board_words` | ✅ no admits, axioms checked by the build |

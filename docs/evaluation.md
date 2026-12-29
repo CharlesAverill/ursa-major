@@ -831,10 +831,20 @@ word, which the test bus did not notice. The test bus does all this now (it
 rejects a store that enables no bytes). It was changed after seeing which
 faults it missed, so the 137 are not an independent sample.
 
-Of the other 239, 91 were tested too: the tests catch 49 (they use larger
-units than the checked one) and 42 pass everything. Nothing wrong was found
-for those 42; that is not a proof that they are harmless. The remaining 148
-were not tested. The wrapper without a fault passes all 92 runs.
+Of the other 239, 91 were tested too: the tests catch 51 (they use larger
+units than the checked one) and 40 pass everything. The remaining 148
+were not tested. The wrapper without a fault passes all 92 runs. (Until 2026-12-29 this said 49 and 42. Those runs were made
+before the test bus rejected stores that enable no bytes. It catches two more.)
+
+**Are the 40 harmless?** (2026-12-29) Each was put next to the right wrapper, on two other units with loads and stores of
+different sizes. Both copies make the same calls, each at its own speed, for any timing of the faulty one's bus. What has to be the same: each access to memory, and each answer
+that the driver uses. A status other than 2 and 3 makes the driver ask again, so an early "busy" is no error.
+
+- 39 give no wrong call in the 32 to 39 clock cycles that were checked, which is calls with up to three accesses. On one unit they were also checked for a call that does not end, for over 80 cycles: none.
+- One (70.0) gives a wrong result for an access that is not aligned. CompCert C does not allow these, and with aligned addresses there is no difference in 48 cycles.
+
+The check finds each of five faults that the tests catch, and the two above. So here the tests missed no fault that can go wrong in a program with defined
+behavior, as far as this check sees. The theorem is for all units and runs of any length.
 
 ## 12. A whole library: Monocypher (2026-12-28)
 

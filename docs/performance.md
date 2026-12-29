@@ -486,6 +486,23 @@ cycles and from 1,868 to 92 memory accesses, and 72 functions get 1.9 times fast
 average. **None beats the A53**: the best reaches 0.12 of its speed at an assumed 71 MHz (0.043 before). What is left are
 the accesses to the caller's data, one at a time, and the logic. The two circuits that were routed have 40 and 41 MHz. Table, costs, and Bambu on the same source: [local-memory.md](local-memory.md).
 
+## Several reads under way: `-ahead` (2026-12-29)
+
+`ursa-hwgen -ahead` adds a circuit that asks for all loads of a clock cycle before the first is answered ([correctness.md](correctness.md) §6b, proved). Clock cycles of the
+units in the printed Verilog, with a simulated memory that takes 8 reads at a time and answers each after 2, 10 or 30 cycles; four load ports and every optimization with a
+proof:
+
+| | 2 cycles | 10 cycles | 30 cycles |
+|---|---|---|---|
+| tacle-bench `matrix1` | 14,016 → 10,016 (1.40×) | 30,816 → 14,816 (2.08×) | 72,816 → 26,816 (2.72×) |
+| tacle-bench `gsm_enc`, LTP parameters | 3.37 M → 2.33 M (1.45×) | 7.62 M → 3.45 M (2.21×) | 18.27 M → 6.26 M (2.92×) |
+| `sha256_transform` | 56.0 M → 45.5 M (1.23×) | 115.0 M → 71.0 M (1.62×) | not measured |
+| `md5_transform` | 3,504 → 2,800 (1.25×) | 6,960 → 4,144 (1.68×) | 15,600 → 7,504 (2.08×) |
+| tiny-AES-c, five functions | 385,560 → 354,206 (1.09×) | 732,008 → 582,998 (1.26×) | 1.60 M → 1.15 M (1.38×) |
+
+The clock rate and the area with it are not measured yet. The wrapper takes about 3 cycles to take in each word. A wrapper that takes one in each cycle was
+tried and is faster (2.72× for `matrix1` at 10 cycles), but it would need a new proof of the wrapper; this one needs none.
+
 ## Fewer reads of the status (2026-12-23)
 
 The board wrapper holds the CPU's read of the status while a `-fhw-fast`

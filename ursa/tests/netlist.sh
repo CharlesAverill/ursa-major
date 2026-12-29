@@ -17,16 +17,18 @@ command -v yosys >/dev/null && command -v yosys-abc >/dev/null || { echo "netlis
 [ $# -gt 0 ] || set -- "$here"/unit/*.c
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT; st=0
 fast="-fhw-fast -fhw-load-ports=4 -fhw-inline -fhw-inline-loops -fhw-unroll -fhw-sched -fhw-narrow -fhw-simp -fhw-cut-loops -fhw-bind -fhw-chain=12"
-for flags in "-fhw-fast" "$fast"; do
+for flags in "-fhw-fast" "$fast" "$fast -ahead"; do
+  # -ahead is an option of ursa-hwgen
+  ahead=; case $flags in *" -ahead") ahead=-ahead; flags=${flags% -ahead} ;; esac
   for t in "$@"; do
     d=$work/$(basename "$t" .c); rm -rf "$d"; mkdir "$d"; src=$(cd "$(dirname "$t")" && pwd)/$(basename "$t")
     # shellcheck disable=SC2086
     (cd "$d" && "$CCOMP" -stdlib "$STDLIB" $flags "$src" -c -o /dev/null) >"$d/cc" 2>&1 || { cat "$d/cc"; exit 1; }
     for k in "$d"/*.kir; do
-      "$URSA_HWGEN" -designs "$k" -o "$d/out" >"$d/gen" 2>&1 || { cat "$d/gen"; exit 1; }
+      "$URSA_HWGEN" $ahead -designs "$k" -o "$d/out" >"$d/gen" 2>&1 || { cat "$d/gen"; exit 1; }
     done
     python3 "$here/../hwgen/check_verilog.py" "$d/out" -t "${LIMIT:-60}" >"$d/res"; r=$?
-    echo "$(basename "$t") [$flags]: $(grep -c ': same' "$d/res") same"; grep -v ': same' "$d/res"
+    echo "$(basename "$t") [$flags${ahead:+ $ahead}]: $(grep -c ': same' "$d/res") same"; grep -v ': same' "$d/res"
     [ $r = 1 ] && st=1
   done
 done

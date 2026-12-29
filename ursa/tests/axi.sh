@@ -4,6 +4,7 @@
 #
 # usage: axi.sh [prog.c | NAME_top.v ...]     needs sby in PATH; skipped without it
 #   env: CCOMP, STDLIB, URSA_HWGEN (default: _build/default/dist); FLAGS (-fhw-fast); LIMIT, seconds per wrapper (900)
+#   URSA_AHEAD=1: with the circuit of ursa-hwgen -ahead, which has several reads under way
 #   WB2AXIP: a clone of github.com/ZipCPU/wb2axip; then its AXI4-Lite properties are checked, which are not ours, in place of axi.sv
 # Units with floating point are left out: their arithmetic unit is not in the file.
 set -u
@@ -33,7 +34,7 @@ for v in "$@"; do
     more="read_verilog -formal -sv faxil_slave.v faxil_master.v"
   fi
   printf '%s\n' "[options]" "mode prove" "timeout ${LIMIT:-900}" "[engines]" "abc pdr" "[script]" "read_verilog -sv top.v" "$more" \
-    "read_verilog -formal -sv -DTOP=$m axi.sv" "prep -flatten -top axi" "[files]" top.v axi.sv ${more:+faxil_slave.v faxil_master.v} >"$d/r.sby"
+    "read_verilog -formal -sv $([ "${URSA_AHEAD:-}" = 1 ] && echo -DAHEAD) -DTOP=$m axi.sv" "prep -flatten -top axi" "[files]" top.v axi.sv ${more:+faxil_slave.v faxil_master.v} >"$d/r.sby"
   (cd "$d" && sby -f r.sby) >"$d/log" 2>&1
   case $(grep -o 'DONE ([A-Z]*' "$d/log") in
     *PASS) echo "$m: keeps the rules" ;;

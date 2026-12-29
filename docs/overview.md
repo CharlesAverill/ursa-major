@@ -83,6 +83,7 @@ The tests run the generated Verilog with random bus timing and compare programs 
 - *The CPU waits.* In the setting of the theorem it waits in a single bus read, for up to 4096 clock cycles of the circuit (70 µs at 60 MHz), and most cores take
   no interrupt in that time. Where that is too long, `-poll` answers within 32 cycles. It has a theorem of its own
   (`ursa_polling_net_runs`), down to the netlists, which trusts the polling loop in the driver ([polling.md](polling.md)).
+- *A memory that takes several reads at a time* can be used with `ursa-hwgen -ahead`, or `URSA_AHEAD=1` for `ccomp`. This is proved too (`ursa_processor_ahead`), and off by default.
 
 ## What a board has to do
 

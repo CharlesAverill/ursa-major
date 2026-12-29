@@ -9,7 +9,11 @@ module axi(input clk, input rst_n,
     .m_araddr(mara), .m_arvalid(marv), .m_arready(marre), .m_rdata(mrd), .m_rresp(mrr), .m_rvalid(mrv), .m_rready(mrre));
   reg started = 0; always @(posedge clk) started <= 1; always @* assume (rst_n == started);
   // the memory: one answer for each request that it took, never before
+`ifdef AHEAD
+  reg [7:0] nr = 0; reg [1:0] na = 0, nw = 0;    // ursa-hwgen -ahead: several reads at a time
+`else
   reg [1:0] nr = 0, na = 0, nw = 0;
+`endif
   always @(posedge clk) if (!rst_n) begin nr <= 0; na <= 0; nw <= 0; end else begin
     nr <= nr + (marv && marre) - (mrv && mrre); na <= na + (mawv && mawre) - (mbv && mbre); nw <= nw + (mwv && mwre) - (mbv && mbre); end
   always @* begin if (mrv) assume (nr != 0); if (mbv) assume (na != 0 && nw != 0); end
@@ -33,7 +37,10 @@ module axi(input clk, input rst_n,
       if (q_b) a_b_stable: assert (bv); if (q_r) a_r_stable: assert (rv && rd == q_rd && rr == q_rr); end
     if (!p) a_reset: assert (!marv && !mawv && !mwv && !bv && !rv);           // no request or answer comes out of reset
     if (bv) a_b_asked: assert (oa != 0 && ow != 0); if (rv) a_r_asked: assert (orr != 0);
-    a_one_read: assert (!(marv && nr != 0)); a_one_write: assert (!(mawv && na != 0) && !(mwv && nw != 0));   // one transfer at a time
+`ifndef AHEAD
+    a_one_read: assert (!(marv && nr != 0));
+`endif
+    a_one_write: assert (!(mawv && na != 0) && !(mwv && nw != 0));   // one transfer at a time
     a_not_both: assert (!(nr != 0 && (mawv || mwv || na != 0 || nw != 0)));
     if (marv) a_ar_aligned: assert (mara[2:0] == 0); if (mawv) a_aw_aligned: assert (mawa[2:0] == 0);
     a_bresp: assert (br == 0);

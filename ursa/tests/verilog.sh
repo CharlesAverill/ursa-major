@@ -38,6 +38,12 @@ for flags in "-fhw-fast" "$small"; do
   # shellcheck disable=SC2086
   for t in "$here"/unit/*.c; do URSA_HOLD=8 sh "$here/difftest.sh" "$t" $flags || st=1; done
 done
+# The circuit that asks for the loads ahead, and a memory that takes 8 reads at a time, or 1.
+for n in 8 1; do
+  echo "== unit tests, -ahead, a memory that takes $n reads [$fast]"
+  # shellcheck disable=SC2086
+  for t in "$here"/unit/*.c; do URSA_AHEAD=1 URSA_READS=$n sh "$here/difftest.sh" "$t" $fast || st=1; done
+done
 [ $# -gt 0 ] || set -- --only crypto/sha256,crypto/aes,dsp/fir2dim,compcert/chomp
 echo "== corpus [$fast]"
 python3 "$here/fuzz/fuzz.py" --mode each -j "${JOBS:-4}" "--hw-flags=$fast" "$@" || st=1

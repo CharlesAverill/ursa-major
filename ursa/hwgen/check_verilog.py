@@ -2,8 +2,8 @@
 """Is the Verilog that ursa-hwgen printed the circuit of the theorems?
 
 usage: check_verilog.py DIR [-t SECONDS]
-  DIR: what `ursa-hwgen -designs prog.kir -o DIR` wrote.  For each NAME_core.design, NAME_ctl.design and
-  NAME_poll.design, compares the module of that name in NAME_top.v with it.  Then follows each wire between them and
+  DIR: what `ursa-hwgen -designs prog.kir -o DIR` wrote.  For each NAME_core.design, NAME_ctl.design,
+  NAME_poll.design and NAME_ask.design, compares the module of that name in NAME_top.v with it.  Then follows each wire between them and
   to the pins back to its source, and compares it with the one in the theorems.
   Needs yosys and yosys-abc.  Exit status 0: all of them are the same; 1: one differs, or can't be read;
   2: for some there was no answer in time (large products), and the others are the same.
@@ -383,9 +383,10 @@ def decide(t, read, timeout):
     if "UNSATISFIABLE" in out: return None
     return "DIFFERENT" if "SATISFIABLE" in out else "not decided\n" + out[-1500:]
 
-def wires(poll):
+def wires(poll, ask):
     """What feeds each input of the circuits in NAME_top, and each pin: UrsaWrapperWires.net_cycle, with inputs_of for the
-    wrapper's inputs, bus_next for the memory's bus, and wrapper_gets and poll_pins of UrsaBoardPollNet for the poller.
+    wrapper's inputs, bus_next for the memory's bus, wrapper_gets and poll_pins of UrsaBoardPollNet for the poller,
+    and wrapper_in and ask_pins of UrsaAheadWires for the circuit that asks ahead.
     A source: (signal, lowest bit, bits); the bits above are 0."""
     o = lambda j, w=64: ("ctl.o_%d" % (BASE + 32 + j), 0, w)
     p = lambda j, w=64: ("poll.o_%d" % (BASE + 32 + j), 0, w)
@@ -401,20 +402,24 @@ def wires(poll):
               "s_awready": o(10, 1), "s_wready": o(10, 1), "s_bvalid": o(12, 1), "s_bresp": None})
     if poll:
         t.update({"poll.i_%d" % (BASE + c): x for c, x in enumerate([pin("s_arvalid"), addr("s_araddr"), pin("s_rready"), o(13, 1), o(15), o(11, 1)])})
+    if ask:
+        a = lambda j, w=64: ("ask.o_%d" % (BASE + 32 + j), 0, w)
+        t.update({"ask.i_%d" % (BASE + c): x for c, x in enumerate([o(7, 1), o(5, 1), o(0), pin("m_arready"), pin("m_rvalid"), pin("s_awvalid"), ("m_rdata", 0, 64)])})
+        t.update({"m_araddr": a(0), "m_arvalid": a(1, 1), "m_rready": a(2, 1), "ctl.i_%d" % (BASE + 4): a(3), "ctl.i_%d" % (BASE + 5): a(4), "ctl.i_%d" % (BASE + 12): a(5), "ctl.i_%d" % (BASE + 6): a(6)})
     t.update({"s_arready": p(3, 1), "s_rvalid": p(4, 1), "s_rdata": p(5)} if poll else {"s_arready": o(11, 1), "s_rvalid": o(13, 1), "s_rdata": o(15)})
     return t
 
 def check_top(top):
     """NAME_top has wires only: is each one that of the theorems?  The circuits in it are boxes here."""
     text = open(top).read(); name = os.path.basename(top)[:-2]; at = text.index("\nmodule %s(" % name)
-    boxes = ["(* blackbox *) " + m[0] + "\nendmodule\n" for m in re.finditer(r"^module (\w+)_(core|ctl|poll)\(.*?\);$", text[:at], re.M | re.S)]
+    boxes = ["(* blackbox *) " + m[0] + "\nendmodule\n" for m in re.finditer(r"^module (\w+)_(core|ctl|poll|ask)\(.*?\);$", text[:at], re.M | re.S)]
     with tempfile.TemporaryDirectory() as t:
         open(t + "/top.v", "w").write("\n".join(boxes) + text[at:])
         p = yosys("read_verilog -sv %s/top.v; hierarchy -check -top %s; proc; opt_clean; write_json %s/top.json" % (t, name, t))
         if p.returncode: return "yosys could not read it\n" + (p.stdout + p.stderr)[-2000:]
         mods = json.load(open(t + "/top.json"))["modules"]
     m = mods[name]; src, use = {}, {}
-    logic = [c for c, x in m["cells"].items() if c not in ("core", "ctl", "poll")]
+    logic = [c for c, x in m["cells"].items() if c not in ("core", "ctl", "poll", "ask")]
     if logic: return "DIFFERENT: more than wires: " + ", ".join(logic[:5])
     for c, x in m["cells"].items():
         if x["type"] != name[:-3] + c: return "DIFFERENT: %s is a %s" % (c, x["type"])
@@ -425,14 +430,14 @@ def check_top(top):
     for q, d in m["ports"].items():
         if d["direction"] == "output": use[q] = d["bits"]
         else: src.update({y: (q, k) for k, y in enumerate(d["bits"])})
-    want = wires("poll" in m["cells"])
+    want = wires("poll" in m["cells"], "ask" in m["cells"])
     for u, bits in use.items():
         q = u.split(".")[-1]
         if q in ("CLK", "RST_N"): f = (q, 0, 1)
         elif u.startswith("core.q"): f = ("ctl.o_%d" % (BASE + 66 + 3 * int(q[1:-4])), 0, 64)
         elif u == "s_rresp": f = None
         elif u in want: f = want[u]
-        elif u.startswith("ctl.i_"):
+        elif u.startswith(("ctl.i_", "ask.i_")):
             k, r = divmod(int(q[2:]) - BASE - 64, 3)
             f = ("core.q%d_arg" % k, 64, 64) if r == 0 else ("core.o_x%d" % k, 0, 64) if r == 1 else ("?", 0, 0)
         else: return "DIFFERENT: %s is not in the theorems" % u
@@ -448,12 +453,12 @@ def main():
     a = argparse.ArgumentParser(); a.add_argument("dir"); a.add_argument("-t", type=int, default=600); a = a.parse_args()
     ds, bad = sorted(glob.glob(a.dir + "/*.design")), 0
     if not ds: sys.exit("no .design files in %s: ursa-hwgen -designs" % a.dir)
-    for top in sorted({re.sub(r"_(core|ctl|poll)\.design$", "_top.v", d) for d in ds}):
+    for top in sorted({re.sub(r"_(core|ctl|poll|ask)\.design$", "_top.v", d) for d in ds}):
         why = check_top(top)
         if why is not None: bad = 1
         print("%s: %s" % (os.path.basename(top)[:-2], "same" if why is None else why), flush=True)
     for d in ds:
-        top = re.sub(r"_(core|ctl|poll)\.design$", "_top.v", d)
+        top = re.sub(r"_(core|ctl|poll|ask)\.design$", "_top.v", d)
         with concurrent.futures.ThreadPoolExecutor(1) as ex: why = ex.submit(check, d, top, a.t).result()
         if why is not None: bad = 2 if why.startswith("not decided") and bad != 1 else 1
         print("%s: %s" % (os.path.basename(d)[:-7], "same" if why is None else why), flush=True)
