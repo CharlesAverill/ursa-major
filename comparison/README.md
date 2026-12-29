@@ -320,15 +320,18 @@ route (`results/2026-12-27-one-port.json`):
 
 | kernel | Ursa cycles | MHz | LUTs | µs | Bambu cycles | MHz | LUTs | µs |
 |---|---|---|---|---|---|---|---|---|
-| sha256 | 1,546 | 48.5 | 8,100 | 31.9 | 660 | 93.4 | 4,203 | 7.1 |
-| md5 | 390 | 41.3 | 23,012 | 9.4 | 158 | 46.7 | 17,179 | 3.4 |
-| matrix1 | 6,512 | 48.7 | 5,789 | 133.6 | 4,522 | 91.8 | 834 | 49.2 |
+| sha256 | 3,870 | 48.5 | 8,100 | 79.8 | 660 | 93.4 | 4,203 | 7.1 |
+| md5 | 946 | 41.3 | 23,012 | 22.9 | 158 | 46.7 | 17,179 | 3.4 |
+| matrix1 | 15,516 | 48.7 | 5,789 | 318.6 | 4,522 | 91.8 | 834 | 49.2 |
 | aes | 2,516 + 9 upcalls | does not fit | 189,943 | | 1,122 | 40.5 | 27,056 | 27.7 |
 | adpcm-enc | 875 | does not route | | | fails | | | |
 | fir2dim | 2,094 + 2 upcalls | needs an FPU | | | 2,572 | 59.5 | 7,963 | 43.2 |
 | iir | 207 + 48 upcalls | needs an FPU | | | 178 | 64.3 | 3,237 | 2.8 |
 
-- Bambu's circuits take 2.7 to 4.5 times less time.
+- Bambu's circuits take 6.5 (matrix1), 6.7 (md5) and 11.2 (sha256) times less time.
+- **Corrected on 2026-12-29.** Until then this table had 1,546, 390 and 6,512 cycles, and said 2.7 to 4.5 times. Those cycles were counted in the C++
+  model, in which an access to memory takes the memory's latency only. In the wrapper each access costs 4.5 to 6 cycles more, all counted. Now they are counted in the printed Verilog with its wrapper
+  (`ursa-bus`, `results/2026-12-29-bus-latency-2.json`). The cycles of aes, adpcm-enc, fir2dim and iir are still those of the C++ model, and too low in the same way.
 - Ursa's LUTs include the bus wrapper, Bambu's have no bus interface.
 - Bambu's on-chip matrix1, fir2dim and iir (42 to 452 LUTs, no multiplier)
   are not comparable: nothing reads their results, and synthesis removes the

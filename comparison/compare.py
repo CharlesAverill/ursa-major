@@ -48,6 +48,12 @@ URSA_EXTRA = {
     # with that wrapper (UNIT_top.v). The options were chosen on these same kernels (README.md)
     "ursa-one": VER1,
     "ursa-one-inl": VER1 + INL,
+    # the same two, but the cycles are counted in the printed Verilog with its wrapper, not in the C++ model, which makes
+    # memory accesses in fewer cycles.  -ahead: four loads in a cycle, asked for before the first is
+    # answered (ursa-hwgen -ahead), and a memory that takes 8 reads at a time
+    "ursa-bus": VER1,
+    "ursa-bus-4": [f.replace("ports=1", "ports=4") for f in VER1],
+    "ursa-bus-ahead": [f.replace("ports=1", "ports=4") for f in VER1],
     "ursa-lp4": ["-fhw-memport", "-fhw-load-ports=4"],
     "ursa-sched": ["-fhw-memport", "-fhw-sched", "-fhw-load-ports=4"],
     "ursa-lmem": ["-fhw-memport", "-fhw-sched", "-fhw-load-ports=4", "-fhw-local-mem"],
@@ -61,8 +67,11 @@ URSA_EXTRA = {
 # Bambu: default (data the top function owns in on-chip memories), and
 # with every object in external memory, as Ursa Major's units have it
 BAMBU_FLAGS = {"bambu": [], "bambu-ext": ["--memory-allocation-policy=NO_BRAM"]}
+# the memory answers a read after 10 cycles, as URSA_MEM_LATENCY=10
+BAMBU_EXTRA = {"bambu-ext-10": BAMBU_FLAGS["bambu-ext"] + ["--mem-delay-read=10"]}
 TOOLS = ["gcc"] + list(URSA_FLAGS) + list(BAMBU_FLAGS) + ["vericert"]
 URSA_FLAGS.update(URSA_EXTRA)
+BAMBU_FLAGS.update(BAMBU_EXTRA)
 URSA_FLAGS.update(URSA_FLAGS_NARROW)
 # Lattice ECP5 (open flow: Yosys + nextpnr), placed out of context (no I/O pads:
 # the accelerators' ports would not fit the package's pins, and on a board they
@@ -115,13 +124,18 @@ def run_ursa(tool, k, work):
     ccomp = os.environ.get("URSA_CCOMP", os.path.join(BUILD, "bin", "ccomp"))
     stdlib = os.path.join(os.path.dirname(os.path.dirname(ccomp)), "lib", "compcert")
     exe = os.path.join(work, "prog")
-    cmd = [ccomp, "-stdlib", stdlib, "-fall", f"-DNCALLS={NCALLS}", "-fhardware-functions=" + k["top"],
-           "-fno-hardware-verilog"] + URSA_FLAGS[tool] + incs(k) + k["cflags"] + srcs(k) + ["-o", exe, "-lm"]
-    rc, log = sh(cmd, cwd=work)
+    bus, ahead = tool.startswith("ursa-bus"), {"URSA_AHEAD": "1"} if tool.endswith("-ahead") else {}
+    benv = dict(os.environ, **ahead)
+    if bus:
+        vr = sh(["verilator", "--getenv", "VERILATOR_ROOT"])[1].strip()
+        benv.update(CPATH=vr + "/include:" + vr + "/include/vltstd", URSA_VERILATOR=os.path.join(ROOT, "ursa", "board", "ursa_fpu_sim.v"))
+    cmd = [ccomp, "-stdlib", stdlib, "-fall", f"-DNCALLS={NCALLS}", "-fhardware-functions=" + k["top"]] + \
+          ([] if bus else ["-fno-hardware-verilog"]) + URSA_FLAGS[tool] + incs(k) + k["cflags"] + srcs(k) + ["-o", exe, "-lm"]
+    rc, log = sh(cmd, cwd=work, env=benv)
     if rc:
         return {"error": "build: " + log[-2000:]}
     stats = os.path.join(work, "stats.json")
-    env = dict(os.environ, URSA_STATS=stats, URSA_MEM_LATENCY=MEM_LATENCY)
+    env = dict(os.environ, URSA_STATS=stats, URSA_MEM_LATENCY=MEM_LATENCY, URSA_READS="8" if ahead else "1")
     rc, out = sh([exe], cwd=work, env=env)
     if rc:
         return {"error": f"run: rc={rc} " + out[-2000:]}
@@ -132,12 +146,12 @@ def run_ursa(tool, k, work):
         vdir = os.path.join(work, "verilog")
         os.makedirs(vdir, exist_ok=True)
         rc, log = sh([ccomp, "-stdlib", stdlib, "-fall", "-fhardware-functions=" + k["top"]] + URSA_FLAGS[tool]
-                     + incs(k) + k["cflags"] + ["-c", srcs(k)[0], "-o", os.path.join(vdir, "k.o")], cwd=vdir)
+                     + incs(k) + k["cflags"] + ["-c", srcs(k)[0], "-o", os.path.join(vdir, "k.o")], cwd=vdir, env=dict(os.environ, **ahead))
         vs = [os.path.join(dp, f) for dp, _, fs in os.walk(vdir) for f in fs
               if f.startswith("ursa_") and f.endswith(".v")]
         tops = [f for f in vs if f.endswith("_top.v")]
         vs = [f for f in vs if f not in tops]
-        if rc == 0 and tops and tool.startswith("ursa-one"):
+        if rc == 0 and tops and tool.startswith(("ursa-one", "ursa-bus")):
             if "ursa_fpu fpu(" in open(tops[0]).read():
                 syn = {"synth_error": "needs a floating-point core, which is not part of the wrapper"}
             else:

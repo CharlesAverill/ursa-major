@@ -1,0 +1,274 @@
+{
+ "date": "2026-12-29",
+ "ncalls": 8,
+ "ursa_mem_latency": "2",
+ "results": [
+  {
+   "kernel": "sha256",
+   "top": "sha256_transform",
+   "tools": {
+    "gcc": {
+     "checksum": 2696030997
+    },
+    "ursa-one": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 1546.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 6.0,
+     "mem_loads_per_call": 400.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-bus": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 3870.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 78.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-bus-4": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 3601.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 78.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-bus-ahead": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 2929.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 78.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    }
+   }
+  },
+  {
+   "kernel": "md5",
+   "top": "md5_transform",
+   "tools": {
+    "gcc": {
+     "checksum": 2210636146
+    },
+    "ursa-one": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 390.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 88.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-bus": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 946.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 25.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-bus-4": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 892.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 25.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-bus-ahead": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 716.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 25.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    }
+   }
+  },
+  {
+   "kernel": "matrix1",
+   "top": "matrix1_main",
+   "tools": {
+    "gcc": {
+     "checksum": 54418664
+    },
+    "ursa-one": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 6512.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 5.0,
+     "mem_loads_per_call": 2000.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-bus": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 15516.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 105.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-bus-4": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 14016.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 105.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    },
+    "ursa-bus-ahead": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 10016.0,
+     "upcalls_per_call": 0.0,
+     "mmio_per_call": 105.0,
+     "mem_loads_per_call": 0.0,
+     "upcall_kinds": {
+      "load-stack": 0,
+      "store-stack": 0,
+      "load": 0,
+      "store": 0,
+      "call": 0,
+      "builtin": 0,
+      "cond": 0,
+      "op": 0,
+      "other": 0
+     },
+     "correct": true
+    }
+   }
+  }
+ ]
+}

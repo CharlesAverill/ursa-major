@@ -857,7 +857,7 @@ behavior, as far as this check sees. The theorem is for all units and runs of an
 | test vectors | all pass, with the output of the software build |
 | circuits that the vectors reach | 137; 31 of them never need the CPU, `fe_mul` and `fe_sq` among them |
 | starts in this run | 487,103 |
-| cycles | 11.9 million, 1.6 million of them waiting for the simulated memory |
+| cycles | 11.9 million in the C++ model, which counts less for an access to memory than the wrapper takes (4.0 million accesses, 4.5 to 6 cycles more for each) |
 | loads and stores by circuits | 2,433,740 and 1,539,098 |
 | calls back to the CPU | 925,284: 496,464 calls of functions, 428,648 volatile accesses, 172 divisions |
 | printed Verilog | 291 of 292 modules the same as in the theorems; `sha512_compress` not decided. The wires are right in all 146 |

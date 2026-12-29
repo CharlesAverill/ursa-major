@@ -70,6 +70,8 @@ the MMIO counts from its own `__ursa_mmio_*` functions. Everything in
 
 `targets.json` says where programs are built and run:
 
+* The cycles of units from the C++ (Cuttlesim) model are too low where a unit uses memory: an access takes the memory's latency there, and 4.5 to 6 cycles more in the
+  wrapper. The printed Verilog in Verilator counts them all (`URSA_VERILATOR`). See the correction in [comparison/README.md](../comparison/README.md).
 * `local` (`local-sim`): this machine; hardware units are Cuttlesim
   models.
 * `ssh` (the `kv260` template): programs are cross-compiled here (an
