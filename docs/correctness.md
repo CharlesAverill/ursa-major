@@ -586,7 +586,7 @@ registers. Pointers cross the bus as concrete addresses `base b + ofs` of
 the assembly program's memory. The theorem holds for every `base`.
 
 `dune build` checks that `Print Assumptions ursa_correct` lists only the
-axioms in `ursa/build/allowed-axioms.txt`: 40 names. These are CompCert's
+axioms in `ursa/build/allowed-axioms.txt`: 40 names. (With the optimizations five oracles of theirs are added, and for the theorems that say that a behavior exists, a form of choice: 46 for `ursa_processor`.) These are CompCert's
 parameters implemented in OCaml, the classical axioms CompCert uses
 (functional extensionality, excluded middle, proof irrelevance, the
 classical reals of Flocq), Ursa Major's four uninterpreted
