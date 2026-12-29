@@ -33,7 +33,8 @@ for v in "$@"; do
   case $(grep -o 'DONE ([A-Z]*' "$d/log") in
     *PASS) echo "$m: keeps the rules" ;;
     *TIMEOUT) echo "$m: not decided in ${LIMIT:-900} s" ;;
-    *) echo "$m: FAIL"; grep "failed assertion\|ERROR" "$d/log" | head -3; st=1 ;;
+    *FAIL) echo "$m: FAIL"; grep "failed assertion" "$d/log" | head -3; st=1 ;;
+    *) echo "$m: ERROR"; grep "ERROR\|terminate\|bad_alloc" "$d/log" | head -3; st=1 ;;
   esac
 done
 exit $st

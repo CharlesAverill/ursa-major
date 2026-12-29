@@ -16,7 +16,7 @@ for all values of the registers and inputs, that both have the same next value o
 register, the same value after a reset, and the same outputs; and that each
 load on a port is one of the rule.  It knows nothing of Kôika.  An error in the
 printer gets past it only if this script, or yosys, makes the same one."""
-import argparse, concurrent.futures, glob, json, os, re, subprocess, sys, tempfile, threading
+import argparse, concurrent.futures, glob, json, os, re, shutil, subprocess, sys, tempfile, threading, time
 # expressions of big units are deep; the stack size is that of new threads only
 sys.setrecursionlimit(200000); threading.stack_size(512 * 2 ** 20)
 
@@ -106,8 +106,33 @@ OPS2 = {"and": "&", "or": "|", "xor": "^", "plus": "+", "minus": "-", "mul": "*"
 CMP = {"eq": ("==", 0), "ne": ("!=", 0), "ltu": ("<", 0), "leu": ("<=", 0), "gtu": (">", 0), "geu": (">=", 0),
        "lts": ("<", 1), "les": ("<=", 1), "gts": (">", 1), "ges": (">=", 1)}
 
-def yosys(script):
-    return subprocess.run(["yosys", "-q", "-p", script], capture_output=True, text=True)
+PART = 4000         # lines of Verilog for each part of a question
+MEM = 0             # the most memory of a tool, in bytes, if not 0
+class TooBig(Exception): pass
+
+def resident(pid):
+    """the memory in use by a process and those that it started (yosys is a script in some packages)"""
+    try:
+        kb = int(re.search(r"VmRSS:\s*(\d+)", open("/proc/%d/status" % pid).read())[1])
+        kids = [int(k) for t in os.listdir("/proc/%d/task" % pid) for k in open("/proc/%d/task/%s/children" % (pid, t)).read().split()]
+    except (OSError, TypeError): return 0
+    return kb * 1024 + sum(resident(k) for k in kids)
+
+def tool(cmd, timeout):
+    """Runs it.  Not with a limit of the address space: then the tools can't start their threads, and say that memory is out."""
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True); t = time.time()
+    try:
+        while True:
+            try:
+                out, err = p.communicate(timeout=1); return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+            except subprocess.TimeoutExpired:
+                if timeout and time.time() - t > timeout: raise
+                if MEM and resident(p.pid) > MEM: raise TooBig()
+    finally:
+        if p.poll() is None: os.killpg(p.pid, 9); p.wait()
+
+def yosys(script): return tool(["yosys", "-q", "-p", script], YOSYS_LIMIT)
+YOSYS_LIMIT = 0     # seconds for each step of yosys, if not 0
 
 def check(design, top, timeout):
     mod = os.path.basename(design)[:-len(".design")]
@@ -150,53 +175,144 @@ def check(design, top, timeout):
             if x["direction"] != "output" or re.search(r"\.[qdcr]$", n): continue
             if re.fullmatch(r"o_(cmd|status|pc|ret|x\d+)", n): a.append(("output " + n, "p_%s == q_%s" % (n, shown.get(n, n[2:]))))
             elif n == "bus_rd": a.append(("output bus_rd", "p_bus_rd == q_%s" % list(ref.regs)[-1]))
-        body, assumes = [], []
         nq = len(ref.loads)
+        top = lambda ps, lines: "\n".join([ps + ");\n" + "\n".join(wires + ["  %s gate(%s);" % (mod, ",\n    ".join(conn))])] + lines + ref.lines)
+        loads = [(j, f, x, y) for j, (f, x, y) in enumerate(ref.requests) if f not in (CTL, DAT) and f < BASE]
         for j, (f, x, y) in enumerate(ref.requests):
-            if f in (CTL, DAT): body.append("  wire [63:0] answer%d = %s;" % (j, "p_bus_ctl" if f == CTL else "p_bus_dat"))
+            if f < BASE or out_code(f): continue
+            if "i_%d" % f not in ports: inp("p_i_%d" % f, 64)       # an input that has no use
+        fixed = []
+        for j, (f, x, y) in enumerate(ref.requests):
+            if f in (CTL, DAT): fixed.append("  wire [63:0] answer%d = %s;" % (j, "p_bus_ctl" if f == CTL else "p_bus_dat"))
             elif f >= BASE:
                 if out_code(f):
-                    body.append("  wire [63:0] answer%d = 64'd0;" % j)
+                    fixed.append("  wire [63:0] answer%d = 64'd0;" % j)
                     if "o_%d" % f not in ports: return "output %d is not in the Verilog" % f
                     a.append(("output %d" % f, "p_o_%d == %s" % (f, x)))
-                else:
-                    if "i_%d" % f not in ports: inp("p_i_%d" % f, 64)       # an input that has no use
-                    body.append("  wire [63:0] answer%d = p_i_%d;" % (j, f))
-            else:       # a load: the answer of the port that has the same address
-                inp("other%d" % j, 64); t2 = "other%d" % j
-                for k in range(nq):
-                    if ref.loads[k] == f: t2 = "(p_q%d_arg == {%s, %s}) ? p_q%d_out : (%s)" % (k, x, y, k, t2)
-                body.append("  wire [63:0] answer%d = %s;" % (j, t2))
-        for k in range(nq):
-            same = ["p_q%d_arg == {%s, %s}" % (k, x, y) for f, x, y in ref.requests if f == ref.loads[k]]
-            a.append(("load q%d is one of the design" % k, " || ".join("(%s)" % s for s in same) or "1'b0"))
-            assumes += ["p_q%d_arg != p_q%d_arg || p_q%d_out == p_q%d_out" % (k, l, k, l) for l in range(k) if ref.loads[k] == ref.loads[l]]
-        v.append(");\n" + "\n".join(wires + ["  %s gate(%s);" % (mod, ",\n    ".join(conn))]))
-        # the answers use wires of the rule and the other way round: Verilog takes any order
-        v += body + ref.lines
-        v += ["  wire ok%d = %s; // %s" % (i, c, n) for i, (n, c) in enumerate(a)]
-        v += ["  assign wrong = {%s} & {%d{%s}};" % (", ".join("!ok%d" % i for i in range(len(a))), len(a), " && ".join("(%s)" % c for c in assumes) or "1'b1"), "endmodule\n"]
-        v[0] += ", output [%d:0] wrong" % (len(a) - 1)
-        text = "\n".join(v)
-        open(t + "/chk.v", "w").write(text)
-        if os.environ.get("KEEP"): open(os.environ["KEEP"], "w").write(text)
-        # one output for each condition, which has to be 0 for all inputs
-        p = yosys("read_rtlil %s/g.il; read_verilog -sv %s/chk.v; hierarchy -check -top chk; proc; flatten; opt -full; opt_merge -share_all; "
-                  "opt_clean; write_json %s/flat.json" % (t, t, t))
-        if p.returncode: return "yosys could not read it\n" + (p.stdout + p.stderr)[-2000:]
-        products = free_products(t, len(a))
-        r = decide(t, "read_json %s/free.json; read_verilog -sv %s/top.v; hierarchy -check -top top; proc; flatten; opt -full; opt_clean" % (t, t), timeout)
-        if r is None or not products: return r
-        # with products as unknowns they differ: that can be because of the products
-        r = decide(t, "read_json %s/flat.json" % t, timeout)
-        return r if r is None or r == "DIFFERENT" else r + ", and different if products of different operands are"
+                else: fixed.append("  wire [63:0] answer%d = p_i_%d;" % (j, f))
+        # A load of the rule gets the answer of the port with the same address, and a port has the address of a
+        # load.  Which: every pair is a lot of wide comparisons, so first only the pairs that a simulation finds.  This is
+        # sound for any choice: a load that finds no port gets any answer.  If a port still can have another address, it is
+        # compared with every load the next time.
+        every = {j: [k for k in range(nq) if ref.loads[k] == f] for j, f, x, y in loads}
+        few = pairs(t, top, v, fixed, loads, ref, nq) if nq * len(loads) > 64 else None
+        chosen, rounds, all_ports, todo = few or every, 0, False, None
+        while True:
+            body, w, b = list(fixed), list(v), list(a)
+            for j, f, x, y in loads:
+                w.append(", input [63:0] other%d" % j); body.append("  wire [63:0] else%d_0 = other%d;" % (j, j))
+                for n, k in enumerate(chosen[j]):
+                    body.append("  wire [63:0] else%d_%d = (p_q%d_arg == {%s, %s}) ? p_q%d_out : else%d_%d;" % (j, n + 1, k, x, y, k, j, n))
+                body.append("  wire [63:0] answer%d = else%d_%d;" % (j, j, len(chosen[j])))
+            for k in range(nq):
+                same = ["p_q%d_arg == {%s, %s}" % (k, x, y) for j, f, x, y in loads if k in chosen[j]]
+                b.append(("load q%d is one of the design" % k, "|{%s}" % ", ".join(same) if same else "1'b0"))
+            # two ports with the same address give the same: said of those that one load can get its answer from
+            pairs_of = sorted({(k, l) for x in (every if all_ports else chosen).values() for k in x for l in x if l < k})
+            assumes = ["(p_q%d_arg != p_q%d_arg || p_q%d_out == p_q%d_out)" % (k, l, k, l) for k, l in pairs_of]
+            # the answers use wires of the rule and the other way round: Verilog takes any order
+            lines = body + ["  wire ok%d = %s; // %s" % (i, c, n) for i, (n, c) in enumerate(b)]
+            lines += ["  wire real_memory = &{1'b1%s};" % "".join(", " + c for c in assumes),
+                      "  assign wrong = {%s} & {%d{real_memory}};" % (", ".join("!ok%d" % i for i in reversed(range(len(b)))), len(b))]
+            r, still = prove(t, top("".join(w) + ", output [%d:0] wrong" % (len(b) - 1), lines) + "\nendmodule\n", len(b), timeout, counters(ref), chosen is every, todo)
+            if r is None or chosen is every: return r
+            # what is 0 for any answers of a load that finds no port stays so: the next question is about the others
+            if still is not None: todo = still
+            still = [b[i][0] for i in still or []]; loose = {int(m[1]) for n in still for m in [re.match(r"load q(\d+) ", n)] if m}
+            free = loose | set(range(nq)) - {k for x in chosen.values() for k in x}       # first with the loads that have no port yet
+            more = {j: x or [k for k in every[j] if k in free] for j, x in chosen.items()}
+            if more == chosen: more = {j: sorted(set(x) | {k for k in loose if k in every[j]}) for j, x in chosen.items()}
+            rounds += 1
+            if more != chosen and rounds < 6: chosen = more
+            elif not all_ports: all_ports = True
+            elif nq * len(loads) > 3000: return "not decided: open are " + ", ".join(still)[:200]      # with every pair it is too big
+            else: chosen = every
 
-def free_products(t, n):
-    """Takes the multipliers out of flat.json: free.json, where each product is an input, and top.v,
+def counters(ref):
+    """the program counters that the rule asks for"""
+    return sorted({int(m[1]) for l in ref.lines for m in [re.search(r"= %d'd(\d+);" % ref.pcw, l)] if m} | {1})
+
+def states(regs, pcs):
+    """a testbench's loop: random registers, often 0, small, or the same as another one"""
+    n = max(600, min(12 * len(pcs), 4000))
+    run = "  integer i, k; reg [31:0] r; reg [63:0] last; reg [31:0] pcs[0:%d];\n  initial begin last = 0;\n" % (len(pcs) - 1)
+    run += "".join("    pcs[%d] = %d;\n" % x for x in enumerate(pcs)) + "    for (i = 0; i < %d; i = i + 1) begin\n" % n
+    for q in regs: run += "    r = $random; case (r[2:0]) 0: %s = 0; 1: %s = r[7:3]; 2: %s = last; default: %s = {$random, $random}; endcase last = %s;\n" % ((q,) * 5)
+    return run + "    q_pc = pcs[i %% %d]; r = $random; if (r[2:0] != 0) q_status = 1;\n    #1;\n" % len(pcs)
+
+def pairs(t, top, v, fixed, loads, ref, nq):
+    """{load: ports}: which ports have the address of a load, in a simulation with random registers."""
+    if not shutil.which("iverilog") or nq == 0: return None
+    # the memory: any function of the address
+    mem = "  function [63:0] mem(input [127:0] a); reg [63:0] h; begin h = (a[127:64] ^ (a[63:0] * 64'h9E3779B97F4A7C15)) * 64'hD6E8FEB86659FD93; mem = h ^ (h >> 31); end endfunction\n"
+    body = fixed + ["  wire [63:0] answer%d = mem({%s, %s});" % (j, x, y) for j, f, x, y in loads]
+    body += ["  assign p_q%d_out = mem(p_q%d_arg);" % (k, k) for k in range(nq)]
+    body += ["  assign port[%d] = p_q%d_arg;" % (k, k) for k in range(nq)] + ["  assign load[%d] = {%s, %s};" % (n, x, y) for n, (j, f, x, y) in enumerate(loads)]
+    ins = [re.fullmatch(r"(?:, )?input (\[\d+:0\]) (\S+)", x) for x in v[1:]]
+    outs = ["p_q%d_out" % k for k in range(nq)]
+    decl = "module tb;\n  reg RST_N = 1;\n" + "".join("  %s %s %s;\n" % ("wire" if m[2] in outs else "reg", m[1], m[2]) for m in ins)
+    decl += "  wire [127:0] port[0:%d], load[0:%d];\n" % (nq - 1, len(loads) - 1) + mem
+    regs = [m for m in ins if m[2] not in outs]
+    run = states([m[2] for m in regs], counters(ref))
+    run += "    for (k = 0; k < %d; k = k + 1) $display(\"p %%0d %%0d %%h\", i, k, port[k]);\n    for (k = 0; k < %d; k = k + 1) $display(\"l %%0d %%0d %%h\", i, k, load[k]);\n  end end\nendmodule\n" % (nq, len(loads))
+    p = yosys("read_rtlil %s/g.il; write_verilog -noattr %s/gate.v" % (t, t))
+    if p.returncode: return None
+    # iverilog wants declarations before their use
+    named = [(m[1], m[2]) if m else (None, l) for l in top("", body).split("\n")[1:] for m in [re.match(r"(  wire \[\d+:0\] \w+) = (.*)", l)]]
+    text = decl + "".join(d + ";\n" for d, _ in named if d) + "\n".join("  assign %s = %s" % (d.split()[-1], e) if d else e for d, e in named)
+    open(t + "/tb.v", "w").write(text + "\n" + run)
+    p = tool(["iverilog", "-g2012", "-o", t + "/tb", t + "/tb.v", t + "/gate.v"], 600)
+    if p.returncode: return None
+    p = tool(["vvp", "-n", t + "/tb"], 600)
+    at_port, at_load, size, seen = {}, {}, [f for j, f, x, y in loads], {}
+    for l in p.stdout.splitlines():
+        side, i, n, z = l.split(); i, n = int(i), int(n)
+        if side == "p": seen.setdefault((i, ref.loads[n], z), []).append(n)
+        else:
+            same = seen.get((i, size[n], z), [])
+            if len(same) > 8: continue          # nearly all addresses are 0 in this state: it says nothing, and they are many
+            for k in same: at_port.setdefault(k, {}).setdefault(n, set()).add(i); at_load.setdefault(n, {}).setdefault(k, set()).add(i)
+    chosen = {j: set() for j, f, x, y in loads}
+    def cover(seen, put):        # the fewest partners, greedily, that explain each cycle
+        left = set().union(*seen.values())
+        while left:
+            b = max(seen, key=lambda q: len(seen[q] & left)); put(b); left -= seen[b]
+    for k, seen in at_port.items(): cover(seen, lambda n: chosen[loads[n][0]].add(k))
+    for n, seen in at_load.items(): cover(seen, lambda k: chosen[loads[n][0]].add(k))
+    return {j: sorted(x) for j, x in chosen.items()}
+
+def prove(t, text, n, timeout, pcs, last, todo):
+    """None if each of the n outputs of chk is 0 for all inputs (of those in todo, if it is given), or why not; and the outputs that are left"""
+    open(t + "/chk.v", "w").write(text)
+    if os.environ.get("KEEP"): open(os.environ["KEEP"], "w").write(text)
+    p = yosys("read_rtlil %s/g.il; read_verilog -sv %s/chk.v; hierarchy -check -top chk; proc; flatten; opt -full; opt_merge -share_all; "
+              "opt_clean; write_json %s/flat.json" % (t, t, t))
+    if p.returncode: return "yosys could not read it\n" + (p.stdout + p.stderr)[-2000:], None
+    # a big circuit in parts, some of the outputs at a time: yosys needs a lot of memory for single gates
+    m = text.count("\n") // PART + 1; todo = list(range(n)) if todo is None else todo; parts = [todo[k::m] for k in range(min(m, len(todo)))]
+    products = free_products(t, n, pcs, parts); why, left = None, []
+    for k, part in enumerate(parts):
+        r = decide(t, "read_json %s/free.json; read_verilog -sv %s/top%d.v; hierarchy -check -top top; proc; flatten; opt -full; opt_clean" % (t, t, k), timeout)
+        o = None if r is None else still_open(t)
+        if r is None or o == []: continue
+        why = why or r; left += [part[i] for i in (range(len(part)) if o is None else o)]
+    if why is None or not products or not last: return why, left
+    # with products as unknowns they differ: that can be because of the products
+    m = json.load(open(t + "/flat.json")); w = m["modules"]["chk"]["ports"]["wrong"]; w["bits"] = [w["bits"][i] for i in todo]
+    m["modules"]["chk"]["netnames"].pop("wrong", None); json.dump(m, open(t + "/some.json", "w"))
+    r = decide(t, "read_json %s/some.json; opt_clean" % t, timeout)
+    return r if r is None or r == "DIFFERENT" else r + ", and different if products of different operands are", left
+
+def free_products(t, n, pcs, parts):
+    """Takes the multipliers out of flat.json: free.json, where each product is an input, and top0.v, top1.v..
+    for some of the n outputs each,
     which says that products of the same operands are the same.  A product of w bits depends on the
-    low w bits of its operands only.  Returns how many there were."""
+    low w bits of its operands only.  If there are many, it says so only of those that have the same operands
+    in a simulation, which is sound: the others can be anything.  Returns how many there were."""
     j = json.load(open(t + "/flat.json")); m = j["modules"]["chk"]; ports, ms = m["ports"], []
-    for name in [c for c, x in m["cells"].items() if x["type"] == "$mul"]:
+    # a product with a constant is a few additions, and stays
+    constant = lambda x: any(all(isinstance(b, str) for b in x["connections"][q]) for q in "AB")
+    for name in [c for c, x in m["cells"].items() if x["type"] == "$mul" and not constant(x)]:
         x = m["cells"].pop(name); k = len(ms); num = lambda q: int(x["parameters"][q], 2); w = num("Y_WIDTH")
         for q in "AB":
             b = x["connections"][q]; fill = b[-1] if num("A_SIGNED") and num("B_SIGNED") else "0"
@@ -204,24 +320,59 @@ def free_products(t, n):
         ports["m%d_Y" % k] = {"direction": "input", "bits": x["connections"]["Y"]}
         ms.append(w)
     json.dump(j, open(t + "/free.json", "w"))
-    v = ["module top(" + ", ".join("input [%d:0] \\%s " % (len(x["bits"]) - 1, q) for q, x in ports.items() if x["direction"] == "input") + ", output [%d:0] bad);" % (n - 1)]
+    v = ["module top(" + ", ".join("input [%d:0] \\%s " % (len(x["bits"]) - 1, q) for q, x in ports.items() if x["direction"] == "input") + ", output [%d:0] bad);"]
     v += ["  wire [%d:0] \\%s ;" % (len(x["bits"]) - 1, q) for q, x in ports.items() if x["direction"] == "output"]
     v.append("  chk chk(" + ", ".join(".\\%s (\\%s )" % (q, q) for q in ports) + ");")
     same = ["1'b1"]
-    for a in range(len(ms)):
-        for b in range(a):
-            w = min(ms[a], ms[b]) - 1; lo = lambda k, q: "m%d_%s[%d:0]" % (k, q, w)
-            eq = lambda q, r: "(%s == %s)" % (lo(a, q), lo(b, r))
-            same.append("(!(%s && %s || %s && %s) || %s)" % (eq("A", "A"), eq("B", "B"), eq("A", "B"), eq("B", "A"), eq("Y", "Y")))
-    v += ["  assign bad = wrong & {%d{%s}};" % (n, " && ".join(same)), "endmodule"]
-    open(t + "/top.v", "w").write("\n".join(v))
+    every = [(a, b) for a in range(len(ms)) for b in range(a)]
+    found = alike(t, ports, ms, pcs) if len(ms) > 24 else None
+    if found is not None: every = found
+    for a, b in every:
+        w = min(ms[a], ms[b]) - 1; lo = lambda k, q: "m%d_%s[%d:0]" % (k, q, w)
+        eq = lambda q, r: "(%s == %s)" % (lo(a, q), lo(b, r))
+        same.append("(!(%s && %s || %s && %s) || %s)" % (eq("A", "A"), eq("B", "B"), eq("A", "B"), eq("B", "A"), eq("Y", "Y")))
+    for k, part in enumerate(parts):
+        bits = "{%s}" % ", ".join("wrong[%d]" % i for i in reversed(part))
+        open(t + "/top%d.v" % k, "w").write("\n".join([v[0] % (len(part) - 1)] + v[1:] + ["  wire same = &{%s};" % ", ".join(same), "  assign bad = %s & {%d{same}};" % (bits, len(part)), "endmodule"]))
     return len(ms)
 
+def alike(t, ports, ms, pcs):
+    """pairs of products that have the same operands in each state of a simulation, with the true products"""
+    if not shutil.which("iverilog"): return None
+    p = yosys("read_json %s/free.json; write_verilog -noattr %s/free.v" % (t, t))
+    if p.returncode: return None
+    width = lambda q: len(ports[q]["bits"])
+    ins = [q for q, x in ports.items() if x["direction"] == "input" and not re.fullmatch(r"m\d+_Y", q)]
+    tb = "module tb;\n" + "".join("  reg [%d:0] %s = 0;\n" % (width(q) - 1, q) for q in ins)
+    for k, w in enumerate(ms): tb += "  wire [%d:0] m%d_A, m%d_B, m%d_Y; assign m%d_Y = m%d_A * m%d_B;\n" % ((w - 1,) + (k,) * 6)
+    tb += "  wire [%d:0] wrong;\n  chk chk(%s);\n" % (width("wrong") - 1, ", ".join(".%s(%s)" % (q, q) for q in ports))
+    run = states([q for q in ins if q != "RST_N"], pcs).replace("last = 0;\n", "last = 0; RST_N = 1;\n", 1)
+    run += "".join("    $display(\"%d %%h %%h\", m%d_A, m%d_B);\n" % (k, k, k) for k in range(len(ms))) + "  end end\nendmodule\n"
+    open(t + "/tb2.v", "w").write(tb + run)
+    p = tool(["iverilog", "-g2012", "-o", t + "/tb2", t + "/tb2.v", t + "/free.v"], 600)
+    if p.returncode: return None
+    p = tool(["vvp", "-n", t + "/tb2"], 600); seen, first, found = [[] for _ in ms], {}, []
+    for l in p.stdout.splitlines(): k, x, y = l.split(); seen[int(k)].append(tuple(sorted((x, y))))
+    for k, x in enumerate(seen):
+        x = (ms[k], hash(tuple(x)))
+        if x in first: found.append((k, first[x]))
+        else: first[x] = k
+    return found
+
+def still_open(t):
+    """the outputs of the last question that are not found to be 0 quickly; None if there is no answer.  An empty list is a proof."""
+    try: p = tool(["yosys-abc", "-c", "&read %s/m.aig; &fraig -x; &put; write_aiger -s %s/o.aig" % (t, t)], 300)
+    except (subprocess.TimeoutExpired, TooBig): return None
+    if p.returncode or not os.path.exists(t + "/o.aig"): return None
+    with open(t + "/o.aig", "rb") as f: h = f.readline().split(); return [i for i in range(int(h[3]) + int(h[4])) if int(f.readline().split()[0]) != 0]
+
 def decide(t, read, timeout):
+    for f in ("m.aig", "o.aig"):
+        if os.path.exists(t + "/" + f): os.remove(t + "/" + f)
     p = yosys(read + "; techmap; opt -fast; aigmap; opt_clean; write_aiger %s/m.aig" % t)
     if p.returncode: return "yosys could not read it\n" + (p.stdout + p.stderr)[-2000:]
     try:
-        q = subprocess.run(["yosys-abc", "-c", "&read %s/m.aig; &fraig -x; &put; orpos; iprove; dsat" % t], capture_output=True, text=True, timeout=timeout)
+        q = tool(["yosys-abc", "-c", "&read %s/m.aig; &fraig -x; &put; orpos; iprove; dsat" % t], timeout)
     except subprocess.TimeoutExpired:
         return "not decided in %d s" % timeout
     out = q.stdout + q.stderr

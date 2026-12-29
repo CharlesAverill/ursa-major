@@ -835,3 +835,26 @@ Of the other 239, 91 were tested too: the tests catch 49 (they use larger
 units than the checked one) and 42 pass everything. Nothing wrong was found
 for those 42; that is not a proof that they are harmless. The remaining 148
 were not tested. The wrapper without a fault passes all 92 runs.
+
+## 12. A whole library: Monocypher (2026-12-28)
+
+[Monocypher](https://monocypher.org) (3,514 lines of C, unchanged) with its test driver `tis-ci.c`, compiled as one program with
+`-fwhole-program -fhw-fast` and all of its functions in `-fhardware-functions`. This is the setting of `ursa_processor`: no floating point, all files at once.
+
+| | |
+|---|---|
+| functions of the library | 147, of which 146 are circuits. `hash_reduce` is static in both files, and the option by name takes one |
+| test vectors | all pass, with the output of the software build |
+| circuits that the vectors reach | 137; 31 of them never need the CPU, `fe_mul` and `fe_sq` among them |
+| starts in this run | 487,103 |
+| cycles | 11.9 million, 1.6 million of them waiting for the simulated memory |
+| loads and stores by circuits | 2,433,740 and 1,539,098 |
+| calls back to the CPU | 925,284: 496,464 calls of functions, 428,648 volatile accesses, 172 divisions |
+| printed Verilog | 291 of 292 modules the same as in the theorems; `sha512_compress` not decided. The wires are right in all 146 |
+| size with the wrapper (yosys, ECP5) | 311 to 82,512 LUTs, median 1,713. An ECP5-85k has 84,000 |
+
+Volatile accesses are events in C, so the CPU makes them. Monocypher uses them to wipe secrets, and in `fe_ccopy` and `fe_cswap`.
+
+What the theorem says beyond the vectors: in every run, the system does what this C program does, under the assumptions in [overview.md](overview.md). It
+does not say that the C is right. Others prove algorithms right, and then need a verified way to hardware:
+[Hardin](https://arxiv.org/abs/2205.11709) writes a part of Monocypher in a subset of Rust for that purpose.

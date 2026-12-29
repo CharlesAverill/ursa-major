@@ -1772,8 +1772,10 @@ can't tell from the text which is which, and would have to make merged loads twi
   inputs, that the printed module has the same next registers, the same reset and the same outputs. An error gets past it if the script or yosys
   makes the same one. `netlist.sh` does it for the unit tests. In four settings of the compiler (2026-12-26, 300 s per question), 454 modules
   are the same, none was shown to differ, and 6 were not decided: these have large products, except `ursa_schedule`, which was too slow twice.
-  [netlist_corpus.py](../ursa/tests/netlist_corpus.py) does it for the fuzzing corpus with every verified option (2026-12-28): of 2,676 modules, 2,655 are the same, none was shown to differ,
-  and 21 were not decided, with up to 10 GB and 40 minutes per question. All 1,338 wrappers are the same. The 21 are units, most of them ciphers, hashes, field arithmetic and codecs.
+  [netlist_corpus.py](../ursa/tests/netlist_corpus.py) does it for the fuzzing corpus with every verified option (2026-12-28): of 2,676 modules, 2,670 are the same, none was shown to differ,
+  and 6 were not decided: two functions of MPEG-2's motion estimation, a corner detector, two state machines of `statemate`, and base64's test. All 1,338 wrappers are the same.
+  Big units need two shortcuts. Which port has the address of which load, and which products have the same operands, is guessed by a simulation with random registers (iverilog), and only these are related.
+  A wrong guess can't make a wrong circuit pass: a load without a port gets any answer, and a product without a partner any value. Of 104 edits of printed units, some with and some without the shortcuts, none was accepted that the exhaustive check refuses.
   The corpus's other 408 units use floating point, and were not checked. It covers the unit and the wrapper with `circuit`, `core` and `ported`, not
   floating point's wrapper. It rejects the output of the printer before its error with products was fixed. Large products can take
   too long: then it says so.
@@ -1782,7 +1784,8 @@ can't tell from the text which is which, and would have to make merged loads twi
   addresses are multiples of 8; the CPU gets one answer for each request, and none before it; nothing comes out of the reset. The signals of the CPU's side are free, and the memory's, but
   that it answers only what it has taken, with OKAY. `ursa_axi_valid`: no request to the memory depends on a READY of the same cycle. Not in it: the poller, floating point's wrapper, and a memory that reports an error.
   The same rules are checked on the printed Verilog ([axi.sh](../ursa/tests/axi.sh)), with memory errors: 113 of the 114 wrappers of the unit tests are proved by ABC for runs of any length, and one
-  (`ursa_bytes`, with every option) was not decided in 15 minutes. Wrappers with a seeded error in `wrE` fail within five cycles.
+  (`ursa_bytes`, with every option) was not decided in 15 minutes. So are 1,337 of the 1,338 designs of the corpus without floating point (2026-12-28); for base64's test, the largest, the
+  tools failed. Wrappers with a seeded error in `wrE` fail within five cycles.
 - `board.ml`: `circuit` replaces the instances of `ext_N` by ports; `core` does so for
   the unit, `ported` for the wrapper and the poller; `top` has the header of the module and the lists of
   connections: which signal is on which code. They are meant to be `inputs_of`, `net_cycle`, `poll_pins` and `wrapper_gets`. An output's answer is 0.

@@ -5,9 +5,9 @@ usage: netlist_corpus.py OUT.jsonl [-j N] [-t SECONDS] [--only PROGRAM,...] [--f
   Compiles every source file of the corpus with all of its functions in hardware, and checks each unit, each
   wrapper and the wires between them with ../hwgen/check_verilog.py.  One line of OUT for each design; designs that are there already
   are not checked again.  The circuits are made in DIR, and are not made again if they are there: use one DIR
-  for one compiler and one set of flags.  Each process gets GB of memory at most.  Exit status 1 if one differs.
+  for one compiler and one set of flags.  Each tool gets GB of memory at most, and yosys four times SECONDS for each step.  Exit status 1 if one differs.
   env: CCOMP, STDLIB, URSA_HWGEN, URSA_CORPORA as for fuzz/fuzz.py; yosys and yosys-abc in PATH."""
-import argparse, concurrent.futures as cf, contextlib, glob, hashlib, json, os, re, resource, subprocess, sys, tempfile, time
+import argparse, concurrent.futures as cf, contextlib, glob, hashlib, json, os, re, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE + "/fuzz", HERE + "/../hwgen"]
@@ -35,7 +35,8 @@ def digest(design, top):
 def one(job, limit):
     h, prog, name, design, top = job; t = time.time()
     try: why = check_verilog.check(design, top, limit) if design else check_verilog.check_top(top)
-    except subprocess.TimeoutExpired: why = "not decided in %d s" % limit
+    except subprocess.TimeoutExpired: why = "not decided: yosys takes longer than %d s" % check_verilog.YOSYS_LIMIT
+    except check_verilog.TooBig: why = "not decided: more than %.0f GB" % (check_verilog.MEM / 2 ** 30)
     except Exception as e: why = "ERROR: %s" % str(e)[-300:]
     if why and re.search("bad_alloc|out of memory|Cannot allocate|MemoryError", why): why = "not decided: out of memory"
     return {"id": h, "program": prog, "design": name, "result": "same" if why is None else why[:400], "s": round(time.time() - t, 1)}
@@ -44,7 +45,7 @@ def main():
     a = argparse.ArgumentParser(); a.add_argument("out"); a.add_argument("-j", type=int, default=4); a.add_argument("-t", type=int, default=60)
     a.add_argument("--only", default=""); a.add_argument("--flags", default=FLAGS)
     a.add_argument("--work"); a.add_argument("--mem", type=float, default=0); a = a.parse_args()
-    if a.mem: resource.setrlimit(resource.RLIMIT_AS, (int(a.mem * 2 ** 30),) * 2)
+    check_verilog.MEM = int(a.mem * 2 ** 30); check_verilog.YOSYS_LIMIT = 4 * a.t
     done = {json.loads(l)["id"] for l in open(a.out)} if os.path.exists(a.out) else set()
     only, seen, jobs, bad = [o for o in a.only.split(",") if o], set(), [], 0
     with contextlib.nullcontext(a.work) if a.work else tempfile.TemporaryDirectory(prefix="ursa-net-") as tmp, cf.ThreadPoolExecutor(a.j) as ex, open(a.out, "a") as out:

@@ -183,7 +183,7 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 | 12-27 | Stricter test bus; all 137 wrapper faults that can go wrong are caught | [2399de44](https://github.com/CharlesAverill/ursa-major/commit/2399de4477c4873a812e762927e3b466fbb76404), [f7f5e482](https://github.com/CharlesAverill/ursa-major/commit/f7f5e4829b5534ee1208a1caeb553adfb601816c) |
 | 12-27 | Unchanged kernels with the generated wrapper: Bambu takes 2.7 to 4.5 times less time | [49958e1d](https://github.com/CharlesAverill/ursa-major/commit/49958e1d86dbcb5b764b943a40ebf9ecf9f28505) |
 | 12-27 | The wrapper keeps the rules of AXI4-Lite: proved (`ursa_axi`) | [abc522af](https://github.com/CharlesAverill/ursa-major/commit/abc522afe55ac6567b33304eaedc5dad616848d7) |
-| 12-28 | Printed Verilog checked over the whole corpus: 2,655 of 2,676 modules the same, 21 undecided | [5f53e7bb](https://github.com/CharlesAverill/ursa-major/commit/5f53e7bb) |
+| 12-28 | Printed Verilog checked over the whole corpus: 2,670 of 2,676 modules the same, 6 undecided | [5f53e7bb](https://github.com/CharlesAverill/ursa-major/commit/5f53e7bb) |
 | 12-28 | Infinite runs with the poller on the netlists (`ursa_polling_net_runs`); each wire between the circuits checked | [3ca46ee1](https://github.com/CharlesAverill/ursa-major/commit/3ca46ee1) |
 
 ## Open now
