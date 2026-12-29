@@ -445,4 +445,58 @@ Proof.
   - apply (ahead_other i s h q A); congruence.
 Qed.
 
+(** It asks until there is nothing left to ask for. *)
+Definition dry (s: sys) (h: hregs) : Prop := h_ak h <> 0%nat -> h_arv h = false -> words (before (h_ak h)) 0 (v_reqs (view (s_u _ s))) = nil.
+
+Theorem dry_step i s h q: ahead s h q -> dry s h -> in_ok i -> ix (c_idx (s_c _ s)) -> dry (step (via i s h) s) (hnext i s h).
+Proof.
+  intros A DR I X AK' V'.
+  assert (KEEP: ce s = false -> we (via i s h) s = false -> view (s_u _ (step (via i s h) s)) = view (s_u _ s)) by (intros C W; apply view_kept; [exact (in_ok_via i s h I) | exact X | exact C | exact W]).
+  destruct (Nat.eq_dec (h_ak h) 0) as [E|E].
+  - destruct (ah_rest _ _ _ A E) as (HV & HC & _). destruct (state_eq (r_fsm (s_r _ s)) READ) as [F|F].
+    + assert (C: ce s = false) by (apply ce_not_idle; congruence).
+      assert (W: we (via i s h) s = false) by (unfold UrsaAdapterFsm.we, wr; rewrite F; destruct (i_wr _); reflexivity).
+      rewrite (KEEP C W). revert AK' V'. unfold hnext. destruct (h_load i s h); [|cbn [h_ak]; rewrite C, E; congruence].
+      destruct (first_need _ _ _) as [[[k n] a]|]; cbn [h_ak h_arv]; [discriminate|]. intros _ _. apply words_all. lia.
+    + destruct (hnext_rest i s h E HV HC F) as (_ & _ & K & _). congruence.
+  - destruct (ah_busy _ _ _ A E) as [F P]. destruct (ce s) eqn:C.
+    + (* nothing was left *)
+      assert (HV: h_arv h = false).
+      { destruct (ah_queue _ _ _ A) as (q' & _ & _ & EQ). specialize (EQ E). pose proof C as C'. unfold UrsaAdapterFsm.ce in C'. rewrite !andb_true_iff in C'. destruct C' as [[[F' ND] _] _].
+        assert (F0: r_fsm (s_r _ s) = IDLE) by (unfold isst in F'; destruct (state_eq _ _); [assumption | discriminate]).
+        unfold wants_words in EQ. rewrite F0 in EQ. unfold UrsaAdapterFsm.needed in ND. destruct (first_need _ _ _) eqn:FN; [discriminate|]. rewrite (words_none _ _ _ FN) in EQ.
+        apply app_eq_nil in EQ as [_ EQ]. unfold asks in EQ. destruct (h_arv h); [destruct (h_sec h); discriminate | reflexivity]. }
+      exfalso. apply AK'. unfold hnext. rewrite C. replace (h_load i s h) with false; [reflexivity|]. unfold h_load, h_take. rewrite HV. apply Nat.eqb_neq in E. rewrite E. cbn. rewrite andb_false_r. reflexivity.
+    + assert (W: we (via i s h) s = false).
+      { unfold UrsaAdapterFsm.we, wr. cbn [via i_wr]. apply Nat.eqb_neq in E. rewrite E, andb_false_r. destruct F as [->| ->]; reflexivity. }
+      rewrite (KEEP eq_refl W). revert AK' V'. unfold hnext. destruct (h_load i s h) eqn:LD.
+      * destruct (first_need _ _ _) as [[[k n] a]|]; cbn [h_ak h_arv]; [discriminate|]. intros _ _. apply words_all. lia.
+      * cbn [h_ak h_arv]. rewrite C. exact DR.
+Qed.
+
+(** While the wrapper waits until it can ask, the circuit asks for a word; and
+    keeps asking for it until the memory takes it. *)
+Lemma waits_word s h q: ahead s h q -> dry s h -> r_fsm (s_r _ s) = READ -> r_arv (s_r _ s) = true -> h_ak h <> 0%nat -> h_cnt h = 0%nat -> h_arv h = true.
+Proof.
+  intros A DR F V E C. destruct (ah_queue _ _ _ A) as (q' & _ & L & EQ). specialize (EQ E). rewrite C in L. destruct q'; [|discriminate].
+  destruct (h_arv h) eqn:HV; [reflexivity|]. exfalso. unfold asks, wants_words in EQ. rewrite HV, (DR E HV), F, V in EQ. discriminate.
+Qed.
+
+(** A cycle in which it waits and goes on waiting. *)
+Lemma waits_cycle i s h q: ahead s h q -> dry s h -> r_fsm (s_r _ s) = READ -> r_arv (s_r _ s) = true -> r_arv (s_r _ (step (via i s h) s)) = true ->
+  h_arv (hnext i s h) = true /\ h_ak (hnext i s h) <> 0%nat /\ (h_ak h <> 0%nat -> h_arv h = true /\ hword (hnext i s h) = hword h).
+Proof.
+  intros A DR F V V'. pose proof (ah_fsm _ _ _ A) as AF. rewrite F in AF. destruct AF as (FC & _ & [[_ SR]|[X _]] & _); [|congruence].
+  assert (RD: h_ready i h = false).
+  { cbn [UrsaAdapterFsm.step s_r] in V'. unfold regs_next in V'. rewrite F in V'. unfold rvalid in V'. rewrite SR, andb_false_r in V'. cbn [r_arv via i_arready] in V'. destruct (h_ready i h); [discriminate | reflexivity]. }
+  unfold h_ready in RD. apply orb_false_elim in RD as [C T]. apply negb_false_iff, Nat.eqb_eq in C.
+  assert (CE: ce s = false) by (apply ce_not_idle; congruence).
+  destruct (Nat.eq_dec (h_ak h) 0) as [E|E].
+  - destruct (ah_rest _ _ _ A E) as (HV & _ & G). rewrite F in G. destruct G as (_ & _ & G).
+    unfold hnext, h_load. rewrite T, F, E, HV. cbn [andb orb negb Nat.eqb]. change (isst READ READ) with true. cbn [andb].
+    rewrite <- (first_agree _ 0 (before (r_cur (s_r _ s))) (before 0)) by exact G. rewrite FC. cbn [h_arv h_ak]. split; [reflexivity|]. split; [discriminate | congruence].
+  - pose proof (waits_word _ _ _ A DR F V E C) as HV. unfold hnext, h_load, h_more. rewrite T. apply Nat.eqb_neq in E. rewrite E. cbn [andb orb negb]. rewrite andb_false_r, CE.
+    cbn [h_arv h_ak]. apply Nat.eqb_neq in E. rewrite orb_false_r. auto.
+Qed.
+
 End MACHINE.

@@ -98,7 +98,8 @@ Hypothesis AOK: ahead_ok codes = true.
 Record together (a: aheaddev) (S: wsys) (f: front) (h: hregs) : Prop := {
   tg_stands: stands hold kd single (alone a) S f;
   tg_ahead: ahead U vw S h (snd a);
-  tg_holds: ah_holds codes h (snd (fst a))
+  tg_holds: ah_holds codes h (snd (fst a));
+  tg_dry: dry U vw S h
 }.
 
 (** The queue is short. *)
@@ -257,7 +258,7 @@ Theorem ahead_cycle_ok x a S f h: windows x -> together a S f h ->
   net_cycle hold kd single y (alone a) (s_m U S) = (alone (fst r), snd r) /\
   ahead_awready x a (s_m U S) = s_awready hold kd single y (alone a) (s_m U S) /\
   snd r = s_m U (step (in_of y f) S) /\
-  exists f' h', together (fst r) (step (in_of y f) S) f' h'.
+  exists f', together (fst r) (step (in_of y f) S) f' (hnext U vw (in_of x f) S h).
 Proof.
   intros WX TG r y. assert (WY: windows y) by exact WX.
   pose proof (net_cycle_ok hold kd single OK ROK NF WOK SOK y (alone a) S f WY (tg_stands _ _ _ _ TG)) as [ST' M'].
@@ -266,6 +267,9 @@ Proof.
   assert (AH: ahead U vw T (hnext U vw i0 S h) (qnext U i0 S h (snd a))).
   { unfold T, y. rewrite (via_ok x a S f h WX TG). destruct (held_krel _ _ _ _ _ _ (sd_held _ _ _ _ _ _ (tg_stands _ _ _ _ TG))) as (st & _ & _ & CR & _).
     apply (ahead_step U uc vw stores hold (fun w z v u => idle_uview kd OK ROK NF w z v u)); [exact (tg_ahead _ _ _ _ TG) | split; apply WX | exact (proj2 (cr_idx _ _ _ CR))]. }
+  assert (DY: dry U vw T (hnext U vw i0 S h)).
+  { unfold T, y. rewrite (via_ok x a S f h WX TG). destruct (held_krel _ _ _ _ _ _ (sd_held _ _ _ _ _ _ (tg_stands _ _ _ _ TG))) as (st & _ & _ & CR & _).
+    apply (dry_step U uc vw stores hold (fun w z v u => idle_uview kd OK ROK NF w z v u) i0 S h (snd a)); [exact (tg_ahead _ _ _ _ TG) | exact (tg_dry _ _ _ _ TG) | split; apply WX | exact (proj2 (cr_idx _ _ _ CR))]. }
   assert (HO: ah_holds codes (hnext U vw i0 S h) (snd (fst (fst r)))).
   { pose proof (hstep_hnext x a S f h TG) as HH. fold i0 in HH. rewrite <- HH. clear HH. pose proof (pins_ok x a S f h WX TG) as P. pose proof (proj1 (ahead_net_ok codes AOK (the_pins x a S f h) h (snd (fst a)) (pins_fit_ok x a S f h WX TG) (count_small _ _ _ (tg_ahead _ _ _ _ TG)) (tg_holds _ _ _ _ TG))) as HS.
     unfold r, ahead_cycle_of. rewrite P. destruct a as [[[[u e] b] eh] q]. exact HS. }
@@ -286,7 +290,7 @@ Proof.
   split; [exact NC|]. split; [|split].
   - unfold ahead_awready, s_awready. rewrite IN. destruct a as [[[[u e] b] eh] q]. cbn [alone fst snd] in *. subst u. reflexivity.
   - rewrite NC in M'. exact M'.
-  - rewrite NC in ST'. cbn [fst] in ST'. eexists. exists (hnext U vw i0 S h). constructor; [exact ST' | rewrite QN; exact AH | exact HO].
+  - rewrite NC in ST'. cbn [fst] in ST'. exists (front_next (wr U (in_of y f) S) (c_reading (s_c U S)) (pins_of kd y (fst (fst (alone a)))) f). constructor; [exact ST' | rewrite QN; exact AH | exact HO | exact DY].
 Qed.
 
 End UNIT.
