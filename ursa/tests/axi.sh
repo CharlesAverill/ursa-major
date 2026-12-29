@@ -4,6 +4,7 @@
 #
 # usage: axi.sh [prog.c | NAME_top.v ...]     needs sby in PATH; skipped without it
 #   env: CCOMP, STDLIB, URSA_HWGEN (default: _build/default/dist); FLAGS (-fhw-fast); LIMIT, seconds per wrapper (900)
+#   WB2AXIP: a clone of github.com/ZipCPU/wb2axip; then its AXI4-Lite properties are checked, which are not ours, in place of axi.sv
 # Units with floating point are left out: their arithmetic unit is not in the file.
 set -u
 for v in CCOMP STDLIB URSA_HWGEN; do
@@ -26,9 +27,13 @@ esac
 for v in "$@"; do
   m=$(sed -n 's/^module \([A-Za-z0-9_]*_top\).*/\1/p' "$v" | tail -1); d=$work/run-$m; rm -rf "$d"; mkdir "$d"
   if grep -q ursa_fpu "$v"; then echo "$m: floating point, left out"; continue; fi
-  cp "$v" "$d/top.v"; cp "$here/axi.sv" "$d"
-  printf '%s\n' "[options]" "mode prove" "timeout ${LIMIT:-900}" "[engines]" "abc pdr" "[script]" "read_verilog -sv top.v" \
-    "read_verilog -formal -sv -DTOP=$m axi.sv" "prep -flatten -top axi" "[files]" top.v axi.sv >"$d/r.sby"
+  cp "$v" "$d/top.v"; cp "$here/axi.sv" "$d"; more=
+  if [ -n "${WB2AXIP:-}" ]; then
+    cp "$here/axi_zipcpu.sv" "$d/axi.sv"; cp "$WB2AXIP/bench/formal/faxil_slave.v" "$WB2AXIP/bench/formal/faxil_master.v" "$d" || exit 1
+    more="read_verilog -formal -sv faxil_slave.v faxil_master.v"
+  fi
+  printf '%s\n' "[options]" "mode prove" "timeout ${LIMIT:-900}" "[engines]" "abc pdr" "[script]" "read_verilog -sv top.v" "$more" \
+    "read_verilog -formal -sv -DTOP=$m axi.sv" "prep -flatten -top axi" "[files]" top.v axi.sv ${more:+faxil_slave.v faxil_master.v} >"$d/r.sby"
   (cd "$d" && sby -f r.sby) >"$d/log" 2>&1
   case $(grep -o 'DONE ([A-Z]*' "$d/log") in
     *PASS) echo "$m: keeps the rules" ;;

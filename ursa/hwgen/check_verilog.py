@@ -289,30 +289,34 @@ def prove(t, text, n, timeout, pcs, last, todo):
               "opt_clean; write_json %s/flat.json" % (t, t, t))
     if p.returncode: return "yosys could not read it\n" + (p.stdout + p.stderr)[-2000:], None
     # a big circuit in parts, some of the outputs at a time: yosys needs a lot of memory for single gates
-    m = text.count("\n") // PART + 1; todo = list(range(n)) if todo is None else todo; parts = [todo[k::m] for k in range(min(m, len(todo)))]
-    products = free_products(t, n, pcs, parts); why, left = None, []
-    for k, part in enumerate(parts):
-        r = decide(t, "read_json %s/free.json; read_verilog -sv %s/top%d.v; hierarchy -check -top top; proc; flatten; opt -full; opt_clean" % (t, t, k), timeout)
-        o = None if r is None else still_open(t)
-        if r is None or o == []: continue
-        why = why or r; left += [part[i] for i in (range(len(part)) if o is None else o)]
+    left = list(range(n)) if todo is None else todo
+    for keep in (False, True):          # products with a constant are free at first; then they stay, as additions
+        m = text.count("\n") // PART + 1; parts = [left[k::m] for k in range(min(m, len(left)))]
+        products, constants = free_products(t, n, pcs, parts, keep); why, left = None, []
+        for k, part in enumerate(parts):
+            r = decide(t, "read_json %s/free.json; read_verilog -sv %s/top%d.v; hierarchy -check -top top; proc; flatten; opt -full; opt_clean" % (t, t, k), timeout)
+            o = None if r is None else still_open(t, timeout)
+            if r is None or o == []: continue
+            why = why or r; left += [part[i] for i in (range(len(part)) if o is None else o)]
+        if why is None or not constants: break
     if why is None or not products or not last: return why, left
     # with products as unknowns they differ: that can be because of the products
-    m = json.load(open(t + "/flat.json")); w = m["modules"]["chk"]["ports"]["wrong"]; w["bits"] = [w["bits"][i] for i in todo]
+    m = json.load(open(t + "/flat.json")); w = m["modules"]["chk"]["ports"]["wrong"]; w["bits"] = [w["bits"][i] for i in left]
     m["modules"]["chk"]["netnames"].pop("wrong", None); json.dump(m, open(t + "/some.json", "w"))
     r = decide(t, "read_json %s/some.json; opt_clean" % t, timeout)
     return r if r is None or r == "DIFFERENT" else r + ", and different if products of different operands are", left
 
-def free_products(t, n, pcs, parts):
+def free_products(t, n, pcs, parts, keep):
     """Takes the multipliers out of flat.json: free.json, where each product is an input, and top0.v, top1.v..
     for some of the n outputs each,
     which says that products of the same operands are the same.  A product of w bits depends on the
     low w bits of its operands only.  If there are many, it says so only of those that have the same operands
-    in a simulation, which is sound: the others can be anything.  Returns how many there were."""
+    in a simulation, which is sound: the others can be anything.  Returns how many there were, and if some
+    have a constant operand; with keep, those stay."""
     j = json.load(open(t + "/flat.json")); m = j["modules"]["chk"]; ports, ms = m["ports"], []
-    # a product with a constant is a few additions, and stays
     constant = lambda x: any(all(isinstance(b, str) for b in x["connections"][q]) for q in "AB")
-    for name in [c for c, x in m["cells"].items() if x["type"] == "$mul" and not constant(x)]:
+    constants = any(x["type"] == "$mul" and constant(x) for x in m["cells"].values())
+    for name in [c for c, x in m["cells"].items() if x["type"] == "$mul" and not (keep and constant(x))]:
         x = m["cells"].pop(name); k = len(ms); num = lambda q: int(x["parameters"][q], 2); w = num("Y_WIDTH")
         for q in "AB":
             b = x["connections"][q]; fill = b[-1] if num("A_SIGNED") and num("B_SIGNED") else "0"
@@ -334,7 +338,7 @@ def free_products(t, n, pcs, parts):
     for k, part in enumerate(parts):
         bits = "{%s}" % ", ".join("wrong[%d]" % i for i in reversed(part))
         open(t + "/top%d.v" % k, "w").write("\n".join([v[0] % (len(part) - 1)] + v[1:] + ["  wire same = &{%s};" % ", ".join(same), "  assign bad = %s & {%d{same}};" % (bits, len(part)), "endmodule"]))
-    return len(ms)
+    return len(ms), constants
 
 def alike(t, ports, ms, pcs):
     """pairs of products that have the same operands in each state of a simulation, with the true products"""
@@ -359,9 +363,9 @@ def alike(t, ports, ms, pcs):
         else: first[x] = k
     return found
 
-def still_open(t):
+def still_open(t, timeout):
     """the outputs of the last question that are not found to be 0 quickly; None if there is no answer.  An empty list is a proof."""
-    try: p = tool(["yosys-abc", "-c", "&read %s/m.aig; &fraig -x; &put; write_aiger -s %s/o.aig" % (t, t)], 300)
+    try: p = tool(["yosys-abc", "-c", "&read %s/m.aig; &fraig -x; &put; write_aiger -s %s/o.aig" % (t, t)], min(300, timeout))
     except (subprocess.TimeoutExpired, TooBig): return None
     if p.returncode or not os.path.exists(t + "/o.aig"): return None
     with open(t + "/o.aig", "rb") as f: h = f.readline().split(); return [i for i in range(int(h[3]) + int(h[4])) if int(f.readline().split()[0]) != 0]
