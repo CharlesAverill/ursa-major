@@ -1,3 +1,6 @@
+; KirText.ml: the reader of .kir files that ccomp has, too
+(rule (copy ../ocaml/KirText.ml KirText.ml))
+
 (executable
  (name hwgen)
  (public_name ursa-hwgen)

@@ -102,9 +102,8 @@ let slot_name _d r = Printf.sprintf "x%d" r
 (* ---------- KIR, as the proved definitions have it ----------
 
    The design is read into the KIR syntax extracted with the package
-   builder (ursa/theories-oc/KoikaPackage.v, extracted to Ursa_koika), and
-   printed back: the text must be the one ccomp wrote (PrintKIR), so the
-   reader and ccomp's printer agree on this design. *)
+   builder (ursa/theories-oc/KoikaPackage.v, extracted to Ursa_koika).  What is not
+   in the theorems (names, what an upcall does) is read by [parse_design]. *)
 
 module K = Ursa_koika
 
@@ -126,13 +125,33 @@ let kz_of_z (v: Z.t) : K.z =
 let z_of_kz : K.z -> Z.t = function
   | K.Z0 -> Z.zero | K.Zpos p -> z_of_pos p | K.Zneg p -> Z.neg (z_of_pos p)
 
-let kreg_of = function
-  | S.Atom "cmd" -> K.KRcmd
-  | S.Atom "status" -> K.KRstatus
-  | S.Atom "pc" -> K.KRpc
-  | S.Atom "ret" -> K.KRret
-  | S.List [S.Atom "r"; n] -> K.KRpseudo (pos_of_int (int_of n))
-  | s -> fail "bad register %s" (S.to_string s)
+(* The reader of the designs is that of ccomp (ursa/ocaml/KirText.ml): ccomp
+   has read this file with it, and got its own designs back. *)
+module Reader = KirText.Read (struct
+  type nat = int
+  let nat n = n
+  type positive = K.positive
+  let pos s = match Z.of_string s with v when Z.sign v > 0 -> pos_of_z v | _ -> raise (KirText.Bad ("not positive: " ^ s))
+  type z = K.z
+  let z s = kz_of_z (Z.of_string s)
+  type kreg = K.kreg = KRcmd | KRstatus | KRpc | KRret | KRpseudo of positive | KRext of z * z * z
+  type kunop = K.kunop = KNot | KSExt of nat | KZExt of nat | KSlice of nat * nat
+  type kbinop = K.kbinop =
+    | KAnd | KOr | KXor | KLsl | KLsr | KAsr | KPlus | KMinus | KMul | KMulFull | KConcat | KEq | KNe
+    | KLt of bool | KLe of bool | KGt of bool | KGe of bool
+  type kexpr = K.kexpr =
+    | KEconst of nat * z
+    | KEread of kreg
+    | KEunop of kunop * kexpr
+    | KEbinop of kbinop * kexpr * kexpr
+    | KEmux of kexpr * kexpr * kexpr
+    | KEext of z * kexpr * kexpr
+  type kaction = K.kaction =
+    | KAskip
+    | KAwrite of kreg * kexpr
+    | KAseq of kaction * kaction
+    | KAif of kexpr * kaction * kaction
+end)
 
 let binops = [
   "and", K.KAnd; "or", K.KOr; "xor", K.KXor; "lsl", K.KLsl; "lsr", K.KLsr; "asr", K.KAsr;
@@ -140,30 +159,6 @@ let binops = [
   "concat", K.KConcat; "eq", K.KEq; "ne", K.KNe;
   "lts", K.KLt true; "ltu", K.KLt false; "les", K.KLe true; "leu", K.KLe false;
   "gts", K.KGt true; "gtu", K.KGt false; "ges", K.KGe true; "geu", K.KGe false ]
-
-let rec kexpr_of (s: S.t) : K.kexpr =
-  match s with
-  | S.List [S.Atom "const"; w; v] -> K.KEconst (int_of w, kz_of_z (Z.of_string (atom v)))
-  | S.List [S.Atom "read"; r] -> K.KEread (kreg_of r)
-  | S.List [S.Atom "not"; e] -> K.KEunop (K.KNot, kexpr_of e)
-  | S.List [S.Atom "sext"; w; e] -> K.KEunop (K.KSExt (int_of w), kexpr_of e)
-  | S.List [S.Atom "zext"; w; e] -> K.KEunop (K.KZExt (int_of w), kexpr_of e)
-  | S.List [S.Atom "slice"; o; w; e] -> K.KEunop (K.KSlice (int_of o, int_of w), kexpr_of e)
-  | S.List [S.Atom "mux"; c; a; b] -> K.KEmux (kexpr_of c, kexpr_of a, kexpr_of b)
-  | S.List [S.Atom "ext"; f; a; b] -> K.KEext (kz_of_z (Z.of_string (atom f)), kexpr_of a, kexpr_of b)
-  | S.List [S.Atom op; a; b] ->
-      (match List.assoc_opt op binops with
-       | Some o -> K.KEbinop (o, kexpr_of a, kexpr_of b)
-       | None -> fail "unknown operator %s" op)
-  | s -> fail "bad expression %s" (S.to_string s)
-
-let rec kaction_of (s: S.t) : K.kaction =
-  match s with
-  | S.List [S.Atom "skip"] -> K.KAskip
-  | S.List [S.Atom "write"; r; e] -> K.KAwrite (kreg_of r, kexpr_of e)
-  | S.List [S.Atom "seq"; a; b] -> K.KAseq (kaction_of a, kaction_of b)
-  | S.List [S.Atom "if"; c; a; b] -> K.KAif (kexpr_of c, kaction_of a, kaction_of b)
-  | s -> fail "bad action %s" (S.to_string s)
 
 (* The printer of ursa/ocaml/PrintKIR.ml, on the extracted syntax. *)
 let atomi n = S.Atom (string_of_int n)
@@ -244,17 +239,24 @@ let with_lookups d (rule: K.kaction) : K.kaction =
     | K.KAif (c, a, b) -> K.KAif (ex c, act a, act b) in
   if d.tables = [] then rule else act rule
 
+let kir_designs : (string, (int * Reader.design) list) Hashtbl.t = Hashtbl.create 17
+
 (* [~sim]: for the C++ model, which looks the tables up itself (ext_N) *)
 let kdesign_of ?(sim=false) (d: design) : K.kdesign =
-  let rule = kaction_of d.rule in
+  let k = match Hashtbl.find_opt kir_designs d.name with Some l -> List.assoc d.unit_id l | None -> fail "%s: no design" d.name in
+  let rule = k.Reader.rule in
   if sexp_of_kaction rule <> d.rule then
     fail "%s: the design read does not print back to the text ccomp wrote" d.name;
   let rule = if sim then rule else with_lookups d rule in
-  { K.kd_name = pos_of_int (max 1 d.unit_id); kd_pc_width = d.pcw;
-    kd_regs = List.map pos_of_int d.regs; kd_entry = pos_of_int d.entry; kd_rule = rule;
-    kd_upcalls = List.map pos_of_int d.upcalls;
+  let p = pos_of_int in
+  if (k.Reader.pcwidth, k.Reader.regs, k.Reader.entry, k.Reader.upcalls, k.Reader.port, k.Reader.stores)
+     <> (d.pcw, List.map p d.regs, p d.entry, List.map p d.upcalls, List.map p d.port, List.rev_map (fun (n, z, r, s) -> (p n, z, p r, p s)) d.stores) then
+    fail "%s: the two readers disagree" d.name;
+  { K.kd_name = pos_of_int (max 1 d.unit_id); kd_pc_width = k.Reader.pcwidth;
+    kd_regs = k.Reader.regs; kd_entry = k.Reader.entry; kd_rule = rule;
+    kd_upcalls = k.Reader.upcalls;
     kd_stores = [];   (* the adapter's, not part of the circuit: kd_stores *)
-    kd_port = List.map pos_of_int d.port }
+    kd_port = k.Reader.port }
 
 (* ---------- KIR -> Kôika: the proved conversion ----------
 
@@ -905,6 +907,9 @@ let () =
   let sexps = match Parsexp.Many.parse_string text with
     | Ok l -> l | Error e -> fail "parse error: %s" (Parsexp.Parse_error.message e) in
   let designs = List.map parse_design sexps in
+  let kir = try Reader.designs text with KirText.Bad e -> fail "%s" e in
+  if List.length kir <> List.length designs then fail "the two readers disagree";
+  List.iter2 (fun d k -> Hashtbl.replace kir_designs d.name ((d.unit_id, k) :: Option.value ~default:[] (Hashtbl.find_opt kir_designs d.name))) designs kir;
   if Sys.getenv_opt "URSA_HWGEN_STATS" <> None then
     List.iter (fun d ->
         Printf.eprintf "ursa-hwgen: %s: %d registers\n" d.name (List.length d.regs)) designs;

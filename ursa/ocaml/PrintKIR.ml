@@ -341,6 +341,52 @@ let design oc ((d: kdesign), (f: RTL.coq_function)) =
       | None -> failwith "PrintKIR: a table without its data") (table_codes d.kd_rule);
   fprintf oc " (rule\n %a))\n" action d.kd_rule
 
+(* The file is read back, with the reader that ursa-hwgen has (KirText.ml),
+   and has to give the designs again. *)
+module Reader = KirText.Read (struct
+  type nat = Datatypes.nat
+  let nat = Nat.of_int
+  type positive = BinNums.positive
+  let of_decimal s =
+    let digit z c = if c < '0' || c > '9' then raise (KirText.Bad ("bad number " ^ s)) else Z.add (Z.mul z (Z.of_uint 10)) (Z.of_uint (Char.code c - 48)) in
+    let digits s = if s = "" then raise (KirText.Bad "no number") else String.fold_left digit Z.zero s in
+    if s <> "" && s.[0] = '-' then Z.neg (digits (String.sub s 1 (String.length s - 1))) else digits s
+  let pos s = match of_decimal s with BinNums.Zpos p -> p | _ -> raise (KirText.Bad ("not positive: " ^ s))
+  type z = BinNums.coq_Z
+  let z = of_decimal
+  type kreg = KIR.kreg = KRcmd | KRstatus | KRpc | KRret | KRpseudo of positive | KRext of z * z * z
+  type kunop = KIR.kunop = KNot | KSExt of nat | KZExt of nat | KSlice of nat * nat
+  type kbinop = KIR.kbinop =
+    | KAnd | KOr | KXor | KLsl | KLsr | KAsr | KPlus | KMinus | KMul | KMulFull | KConcat | KEq | KNe
+    | KLt of bool | KLe of bool | KGt of bool | KGe of bool
+  type kexpr = KIR.kexpr =
+    | KEconst of nat * z
+    | KEread of kreg
+    | KEunop of kunop * kexpr
+    | KEbinop of kbinop * kexpr * kexpr
+    | KEmux of kexpr * kexpr * kexpr
+    | KEext of z * kexpr * kexpr
+  type kaction = KIR.kaction =
+    | KAskip
+    | KAwrite of kreg * kexpr
+    | KAseq of kaction * kaction
+    | KAif of kexpr * kaction * kaction
+end)
+
+let check_file filename ds =
+  let ic = open_in_bin filename in
+  let text = really_input_string ic (in_channel_length ic) in
+  close_in ic;
+  let wrong what = failwith (sprintf "PrintKIR: %s does not say what the compiler has: %s" filename what) in
+  let l = try Reader.designs text with KirText.Bad e -> wrong e in
+  if List.length l <> List.length ds then wrong "number of designs";
+  List.iter2 (fun (r: Reader.design) ((d: kdesign), _) ->
+      let same what b = if not b then wrong (extern_atom d.kd_name ^ ", " ^ what) in
+      same "pcwidth" (r.Reader.pcwidth = d.kd_pc_width); same "entry" (r.Reader.entry = d.kd_entry);
+      same "regs" (r.Reader.regs = d.kd_regs); same "upcalls" (r.Reader.upcalls = d.kd_upcalls);
+      same "stores" (r.Reader.stores = List.map (fun (n, ((ch, src), s)) -> (n, Z.to_int (Memdata.size_chunk ch), src, s)) d.kd_stores);
+      same "port" (r.Reader.port = d.kd_port); same "rule" (r.Reader.rule = d.kd_rule)) l ds
+
 let print_designs filename (ds: (kdesign * RTL.coq_function) list) =
   (* URSA_DUMP_RTL=1: the RTL of each hardware function as HWFast gets it
      (after inlining, scheduling, coalescing), next to the .kir *)
@@ -352,4 +398,5 @@ let print_designs filename (ds: (kdesign * RTL.coq_function) list) =
    | _ -> ());
   let oc = open_out filename in
   List.iter (design oc) ds;
-  close_out oc
+  close_out oc;
+  check_file filename ds
