@@ -1798,7 +1798,8 @@ can't tell from the text which is which, and would have to make merged loads twi
   the source that these functions say, from its own list of them. All 1,338 designs of the corpus are right. Of 307 connections changed at random in three designs, one with
   the poller, it refuses 306, and the other one means the same wire. The list is written by hand after the Rocq functions, so the same misreading in both would get past it.
 - That the loads of the unit's text (`q0`, `q1`..) are the list of a `load_order`: port `k` has the size and the address of the `k`-th load
-  of the list, and the list is as said above. That the netlist needs no other answers is plain from the text, which has no other inputs;
+  of the list, and the list is as said above. That the netlist needs no other answers (`enough`) is checked by `check_verilog.py` for each design that it decides: in its circuit from the rule, a load gets the answer of a port with the same size and
+  address, and any answer if there is none, and the next states have to be equal all the same;
   that each port is a load of `gates` is the printer's and the compiler's doing. `ursa-hwgen` checks only the
   sizes: no size is there more often than in `gates`. `check_verilog.py` proves that each port has the address of a load of the rule.
 - In the netlists' semantics, two loads of one cycle with the same size and address get the same answer. In the
