@@ -32,6 +32,18 @@ The check notices errors: six changes of the machine code of a small program (a 
 **What it doesn't say.** It is a test, of these runs, on one of the three CPUs. The value of a load of a `volatile` variable is taken from the machine. Floating-point registers are not compared, only
 what is stored from them. A symbol's address in two halves is compared when it is complete.
 
+## A proof, begun
+
+[riscv-coq](https://github.com/mit-plv/riscv-coq) is a model of RISC-V in Rocq, by MIT. [Instr.v](../ursa/isa/riscv-coq/Instr.v) relates it to CompCert's semantics, instruction by instruction (2026-12-30):
+
+`alu_ok`: if the registers of the two agree and `exec_instr` makes a step, then `execute` of riscv-coq makes one, and the registers agree again. *Agree* means that a word is the number, with its
+sign if it has 32 bits, or the address of the pointer.
+
+It is proved for 36 forms: moves, and 32 and 64-bit add, subtract, and, or, xor, shifts and 32-bit set-less-than. In the assembly of `boot.c` they are 1,066 of 1,586 instructions.
+
+This is **not** yet a proof that a RISC-V processor meets `implements`. Missing: loads and stores, branches, jumps and calls, the pc and how instructions lie in memory, 64-bit comparisons, multiplication, the assembler's
+encoding, and the accesses to units. `sh ursa/isa/riscv-coq/build.sh DIR` checks what there is. It needs clones of riscv-coq and coqutil in DIR.
+
 ## How to run it
 
 ```
