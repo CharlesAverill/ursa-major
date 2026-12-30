@@ -1842,8 +1842,8 @@ gets a word and when a write is done. Nothing else is known of it. There is no C
 - when it has read the word `z` and its view is `pm`, it can be read as each state that the semantics has after the read, whatever `z` is taken for: a number, or
   any address that has these bits.
 
-`P` can have many readings at once. Where the semantics has no step it can do anything. This is the assumption that CompCert's users make about their CPU, but for
-the last point. `exec_same` (§3b) is why that one is fair: two readings of the same bits never ask for different results.
+`P` can have many readings at once. Where the semantics has no step it can do anything. This is close to the assumption that CompCert's users make about their CPU, but for
+the last point, and for return addresses in the first (see below). `exec_same` (§3b) is why that one is fair: two readings of the same bits never ask for different results.
 `bits_cpu_implements`: there is such a processor, built from `bits_after`, so the assumption is not empty. It
 needs `code_apart` and `respects`, as `ursa_main` does; `ursa_processor` itself has neither. `bits_cpu_holds`: it can start.
 
@@ -1889,7 +1889,7 @@ changed; for it this is a memory's bus like any other, and the theorems are for 
   take each word that is asked for at some time, and the clock must not stop while the wrapper waits.
 
 The memory's bus of this theorem takes any number of reads and answers them in the order in which it took them, as AXI4-Lite asks. A read gets what the memory holds when
-it is answered. No store is under way then, since a unit stores only when its loads are done. It is not for `-poll`, and units that make one load at a time do not get the circuit. The printed Verilog of the unit tests with
+it is answered. No store is under way then, since a unit stores only when its loads are done. It is not for `-poll`, and units that make one load at a time do not get the circuit. `ursa_processor_ahead` has `implements` as it is, without the repair of `ursa_processor_real`; the two are not joined yet. The printed Verilog of the unit tests with
 it is compared with these designs by `check_verilog.py`, and `axi.sh` checks the rules of AXI4-Lite on it (`URSA_AHEAD=1`): 46 wrappers keep them for runs of any length, 11 are not decided in 10 minutes, 2 have floating point.
 
 **What it doesn't say.** It has no fair-run existence theorem of its own (`net_run_exists` is for the assembly semantics). It
