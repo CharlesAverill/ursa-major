@@ -1867,6 +1867,15 @@ An infinite run that is fair (`fair_pr`), and in which there is always room, has
 (`pr_follows`). When the CPU is not at a read, no unit is at work and the memory's bus is empty (`at_rest`), so a clock cycle doesn't depend on
 the port's memory (`cycle_apart`). When it is, the two memories are the same. The strategy is in the proof only.
 
+**Return addresses.** (Found on 2026-12-29, by running CompCert's assembly semantics next to RISC-V's official simulator.) The first point of `implements` asks for more than a real CPU can give.
+A return address is a pointer into a function whose offset counts instructions, and compiled code saves it on the stack. Its image is the function's address plus that
+number, and a real CPU has the address of a byte there. This is so on all three CPUs. So no real CPU meets `implements` with `p_view` as its real memory, once a function has saved a return address. Before this was found, this page said that `implements` is what
+CompCert's users assume. It was not.
+
+**`ursa_processor_real`** (`UrsaReturn.v`) repairs it. A processor has a real memory next to its view (`real_memory`), and they may differ in the bytes of saved return addresses. The units
+work on the real one. The conclusions of `ursa_processor` hold up to the first state in which a unit has an access to such a byte open (`touches`). For an infinite run it has to be assumed that there is none. No program
+that means something in C has a reason to do this, but that it can't happen is not proved. `ursa_processor` is not changed: each run of the new system is a run of the old one, with the return addresses written as CompCert has them.
+
 **With `ursa-hwgen -ahead`.** The wrapper makes the loads of a clock cycle one after another. With this option a third circuit
 ([UrsaAhead.v](../ursa/theories-oc/UrsaAhead.v)) sits between it and the memory's bus. It knows all loads of the cycle, since none of them can depend on another
 (`reqs_ok`). It asks for them in the wrapper's order while the memory still works on the first, and gives the wrapper one answer at a time. The wrapper is not
@@ -1944,6 +1953,7 @@ In `ursa/theories-oc/`, checked by `dune build`:
 | `UrsaWrapperWires.v`, `UrsaBoardNet.v` | the netlists of a unit and its wrapper, connected, and the board with them: `net_cycle_ok`, **`ursa_board_net`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaBoardNetEndless.v`, `UrsaBoardNetAny.v` | infinite runs of that board, and every strategy: **`ursa_board_net_runs`**, **`ursa_main`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaProcessor.v` | any processor that implements the assembly semantics, with a memory of its own: **`ursa_processor`**, `bits_cpu_implements` (§6b) | ✅ no admits, axioms checked by the build |
+| `UrsaReturn.v` | a processor whose real memory has return addresses of its own: **`ursa_processor_real`** (§6b) | ✅ no admits, axioms checked by the build |
 | `UrsaAhead.v`, `UrsaAheadFsm.v`, `UrsaAheadNet.v`, `UrsaAheadWires.v`, `UrsaAheadBoard.v` | the circuit of `-ahead`, extracted for `ursa-hwgen`, and the board with it: `ahead_net_ok`, `ahead_cycle_ok`, **`ursa_processor_ahead`** (§6b) | ✅ no admits, axioms checked by the build |
 | `UrsaPoller.v`, `UrsaBoardPollNet.v`, `UrsaBoardPollNetEndless.v` | the poller as a design, extracted for `ursa-hwgen`, and the board with three netlists per unit, for finite and infinite runs: `poller_ok`, **`ursa_board_polling_net`**, **`ursa_polling_net_runs`** (§6a) | ✅ no admits, axioms checked by the build |
 | `UrsaReadings.v`, `UrsaReadInstr.v` (for each CPU), `UrsaReadStep.v`, `UrsaReadCpu.v`, `UrsaAnyDevice.v`, `UrsaBitsBoard.v`, `UrsaAnyStrategy.v` | two readings of the same bits, and every strategy: `exec_same`, `step_same`, `move_same`, `bits_after`, `any_strategy` for any device on bits, `ursa_any_strategy` for the units. `UrsaAnyDeviceEndless.v`, `UrsaAnyStrategyEndless.v`: infinite runs, `any_strategy_endless`, `ursa_any_strategy_endless`, `ursa_any_strategy_fair`. `UrsaDma.v`, `UrsaDmaCopy.v` and `UrsaDmaDriver.v` (`ursa/arch/x86`): a DMA engine and its driver, `dma_any_strategy`; `UrsaDmaExample.v`: one program that meets its hypotheses | ✅ no admits, axioms checked by the build |

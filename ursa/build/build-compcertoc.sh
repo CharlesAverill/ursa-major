@@ -118,6 +118,7 @@ if [ "$arch" != x86 ]; then
   check_axioms ursa_main UrsaBoardNetAny "$work/choice.txt"
   for t in ursa_processor bits_cpu_implements bits_cpu_holds; do check_axioms "$t" UrsaProcessor "$work/choice.txt"; done
   check_axioms ursa_processor_ahead UrsaAheadBoard "$work/choice.txt"
+  check_axioms ursa_processor_real UrsaReturn "$work/choice.txt"
   check_axioms poller_ok UrsaPoller "$work/allowed.txt"
   check_axioms ursa_board_polling_net UrsaBoardPollNet "$work/choice.txt"
   for t in ursa_polling_net_runs ursa_polling_net_ends; do check_axioms "$t" UrsaBoardPollNetEndless "$work/choice.txt"; done
@@ -265,6 +266,7 @@ if [ -f UrsaBoardNet.v ]; then
   check_axioms ursa_main UrsaBoardNetAny "$work/choice-allowed-fast.txt"
   for t in ursa_processor bits_cpu_implements bits_cpu_holds; do check_axioms "$t" UrsaProcessor "$work/choice-allowed-fast.txt"; done
   check_axioms ursa_processor_ahead UrsaAheadBoard "$work/choice-allowed-fast.txt"
+  check_axioms ursa_processor_real UrsaReturn "$work/choice-allowed-fast.txt"
   fast="$fast; the board of netlists checked"
 fi
 # The units run while the CPU polls.
