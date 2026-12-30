@@ -875,3 +875,7 @@ Volatile accesses are events in C, so the CPU makes them. Monocypher uses them t
 What the theorem says beyond the vectors: in every run, the system does what this C program does, under the assumptions in [overview.md](overview.md). It
 does not say that the C is right. Others prove algorithms right, and then need a verified way to hardware:
 [Hardin](https://arxiv.org/abs/2205.11709) writes a part of Monocypher in a subset of Rust for that purpose.
+
+## 13. A boot loader (2026-12-29)
+
+A program for which the proved setting fits: [boot.md](boot.md).

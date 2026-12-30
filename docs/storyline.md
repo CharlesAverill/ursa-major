@@ -185,6 +185,8 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 | 12-27 | The wrapper keeps the rules of AXI4-Lite: proved (`ursa_axi`) | [abc522af](https://github.com/CharlesAverill/ursa-major/commit/abc522afe55ac6567b33304eaedc5dad616848d7) |
 | 12-28 | Printed Verilog checked over the whole corpus: 2,670 of 2,676 modules the same, 6 undecided | [5f53e7bb](https://github.com/CharlesAverill/ursa-major/commit/5f53e7bb) |
 | 12-28 | Infinite runs with the poller on the netlists (`ursa_polling_net_runs`); each wire between the circuits checked | [3ca46ee1](https://github.com/CharlesAverill/ursa-major/commit/3ca46ee1) |
+| 12-29 | Several reads under way at a time, proved (`ursa_processor_ahead`) | [dca84c0a](https://github.com/CharlesAverill/ursa-major/commit/dca84c0a) |
+| 12-29 | A boot loader that checks a post-quantum signature, a case where the proved setting fits ([boot.md](boot.md)) | [47caf2ff](https://github.com/CharlesAverill/ursa-major/commit/47caf2ff) |
 
 ## Open now
 - `goes_through` and the memory-address condition, still open.
