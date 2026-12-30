@@ -5,7 +5,7 @@ From compcert.ursa Require Import UrsaCircuit UrsaLayout.
 Require Import coqutil.Map.Interface.
 Require Import riscv.Utility.Monads riscv.Utility.Utility riscv.Utility.MkMachineWidth riscv.Utility.Words64Naive.
 Require riscv.Platform.Run riscv.Spec.Decode riscv.Spec.Machine riscv.Platform.Minimal riscv.Platform.RiscvMachine.
-Require Import RVP.Words RVP.Real RVP.Mem RVP.Instr RVP.MemInstr RVP.Branch RVP.Step RVP.Call RVP.Frame RVP.Rest.
+Require Import RVP.Words RVP.Real RVP.Mem RVP.Instr RVP.MemInstr RVP.Branch RVP.Step RVP.Call RVP.Frame RVP.Rest RVP.Equal.
 Import riscv.Platform.RiscvMachine riscv.Platform.Minimal.
 
 Section PROGRAM.
@@ -33,6 +33,7 @@ Definition laid_instr (f: function) (fb: Values.block) (o: ptrofs) (i: instructi
   | Pluil rd n => laid_word at_ prog fb o (D.IInstruction (D.Lui (code rd) (Int64.signed (Int64.sign_ext 32 (Int64.shl n (Int64.repr 12))))))
   | Pcvtl2w rd r => laid_word at_ prog fb o (D.I64Instruction (D.Addiw (code rd) (code0 r) 0))
   | Pjal_s _ _ | Pjal_r _ _ | Pj_s _ _ | Pj_r _ _ => laid_call is_code at_ prog sp ge fb o i
+  | Pseqw d a b | Pseql d a b => laid_equal at_ prog fb o d a b true | Psnew d a b | Psnel d a b => laid_equal at_ prog fb o d a b false
   | _ => laid at_ prog f fb (Ptrofs.unsigned o) i end.
 
 (** What is asked of a state of the run: no arithmetic or comparison with a pointer to code, calls go to code, a new frame is below the stack pointer, where there is memory,
@@ -71,6 +72,10 @@ Proof.
     | exec_instr _ _ _ (Pfreeframe _ _) _ _ = _ => assert (U: exists s', @Run.run1 64 _ (@MachineWidth_XLEN 64 _) (OState mach) _ _ _ D.RV64IM s = (Some tt, s') /\ match_states rs' m' s') by (destruct LD as [LD|LD]; [exact (unframe_ok base is_code at_ DATA ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD X) | exact (unframe_add_ok base is_code at_ ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD (fun v => F6 _ _ v eq_refl) X)]); destruct U as (s' & C & M); exists 1%nat, s'; split; [apply one; exact C | exact M]
     | exec_instr _ _ _ (Ploadsymbol _ _ _) _ _ = _ => destruct (symbol_ok base is_code at_ ram prog sp ge f fb o _ _ _ rs m rs' m' s MS PE LD X) as (s' & C & M); exists 2%nat, s'; split; [exact C | exact M]
     | exec_instr _ _ _ (Ploadli _ _) _ _ = _ => destruct (const_ok base is_code at_ ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD X) as (s' & C & M); exists 2%nat, s'; split; [exact C | exact M]
+    | exec_instr _ _ _ (Pseqw ?d ?a ?b) _ _ = _ => exact (equal_ok base is_code at_ DATA ram prog sp ge f fb o (Pseqw d a b) d a b true rs m rs' m' s MS PE eq_refl LD (fun r IN => match IN with end) X)
+    | exec_instr _ _ _ (Psnew ?d ?a ?b) _ _ = _ => exact (equal_ok base is_code at_ DATA ram prog sp ge f fb o (Psnew d a b) d a b false rs m rs' m' s MS PE eq_refl LD (fun r IN => match IN with end) X)
+    | exec_instr _ _ _ (Pseql ?d ?a ?b) _ _ = _ => exact (equal_ok base is_code at_ DATA ram prog sp ge f fb o (Pseql d a b) d a b true rs m rs' m' s MS PE eq_refl LD F2 X)
+    | exec_instr _ _ _ (Psnel ?d ?a ?b) _ _ = _ => exact (equal_ok base is_code at_ DATA ram prog sp ge f fb o (Psnel d a b) d a b false rs m rs' m' s MS PE eq_refl LD F2 X)
     | exec_instr _ _ _ ?i0 _ _ = _ => exists 0%nat, s; split; [reflexivity | exact (silent_ok base is_code at_ ram prog sp ge f fb o i0 rs m rs' m' s MS PE eq_refl LD X)] end.
 Qed.
 

@@ -48,7 +48,7 @@ Definition trans_cmp (i: instruction) : option D.Instruction := match i with
   | Psltiul d a n => Some (D.IInstruction (D.Sltiu (code d) (code0 a) (Int64.signed n)))
   | _ => None end.
 Definition compared (i: instruction) : list ireg0 := match i with
-  | Psltul _ a b | Pbeql a b _ | Pbnel a b _ | Pbltul a b _ | Pbgeul a b _ => a :: b :: nil | Psltiul _ a _ => a :: nil | _ => nil end.
+  | Psltul _ a b | Pbeql a b _ | Pbnel a b _ | Pbltul a b _ | Pbgeul a b _ | Pseql _ a b | Psnel _ a b => a :: b :: nil | Psltiul _ a _ => a :: nil | _ => nil end.
 Definition no_code_c (rs: regset) (i: instruction) : Prop := forall r, In r (compared i) -> data (get0l rs r).
 
 Lemma of_bool_ok b c : b = c -> holds (Val.of_bool b) (if c then @ZToReg _ W 1 else @ZToReg _ W 0).

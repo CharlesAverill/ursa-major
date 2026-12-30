@@ -61,14 +61,18 @@ the code still in its place. This is for all 67 forms above.
 the real image has. A new frame is three cycles, the address of a variable and a constant are two, and a label is none.
 
 **Runs,** `run_ok` ([Program.v](../ursa/isa/riscv-coq/Program.v)): if CompCert's semantics runs instructions of the program from one state to another, then the machine gets from a state that matches the first to one that matches the second,
-in some number of cycles. This is for 80 forms of instructions.
+in some number of cycles. This is for 84 forms of instructions, which are all that the software of the boot loader uses.
 
 What `run_ok` assumes:
 
-- *The assembler and the linker* (`laid_program`): the words in memory decode to the instructions, and the addresses in them are right. This can be checked for a program, and is not checked yet.
+- *The assembler and the linker* (`laid_program`): the words in memory decode to the instructions, and the addresses in them are right. This is checked for a binary, see below.
 - *Each state of the run* (`ok_state`): a new block is below the stack pointer, in memory that the machine has, and apart from the code. There is no arithmetic with pointers to code, and calls go to code. The pointer that a frame has saved is still that of the caller when the
   frame ends. CompCert's semantics loads this pointer, but the instruction that is printed is an addition. In CompCert nothing proves that these are the same, since the last pass (`Asmexpand`) is not verified. The runs on the simulator compare the stack pointer after each step.
 - *No compressed instructions,* which riscv-coq doesn't have. The programs of the simulator runs above have them.
+
+**The layout of a binary,** `check_ok` ([Check.v](../ursa/isa/riscv-coq/Check.v)): a function that looks at the words of a binary and the addresses of its instructions. If it says yes, then `laid_program` holds. The proof uses no axioms.
+Extracted and run on the software of the boot loader ([laid.sh](../ursa/isa/laid.sh)), it says yes for all 1,664 instructions of its 11 functions, in 0.1 seconds. Of 150 binaries with one bit of the code changed at random, it refused all.
+Trusted are the extraction, and the few lines that read the binary and the table of symbols.
 
 This is **not** yet a proof that a RISC-V processor meets `implements`. Missing: multiplication, division and jump tables, built-in functions, floating point, the converse for steps of the machine (it has only one, so little is missing), and the accesses to units, which need devices in the model's memory.
 `sh ursa/isa/riscv-coq/build.sh DIR` checks what there is. It needs clones of riscv-coq and coqutil in DIR.
