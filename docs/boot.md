@@ -46,10 +46,17 @@ The unit, with its wrapper, is compiled with verified options only: `-fhw-fast -
 |---|---|
 | cycles for a hash | 26.15, counted in the printed Verilog, with a memory that answers after 10 cycles, all accesses included |
 | size | 7,729 LUTs and 2,592 flip-flops, 9% of an ECP5-85k |
+| of that, the wrapper | about a fifth: 1,688 of 8,368 LUTs, if yosys keeps the two modules apart |
 | clock | 50.3 MHz, the median of three placements: 47.9, 50.3 and 51.1 MHz (seeds 4, 8 and 2). Seed 1 did not route in 40 minutes, and seed 9 was stopped after 25. Yosys and nextpnr |
 
 The test vector has 3,060 hashes in its chains, and 12 others. Its chains take 1.6 ms in the circuit, and 4.1 ms on one Cortex-A53 core at 1.33 GHz (1,768 cycles for a hash, from the published
 13 cycles per byte of OpenSSL's assembly). That is 2.6 times less.
+
+The memory hardly matters here, since a chain has 8 accesses and up to 255 hashes (2026-12-30, the printed Verilog, all six signatures):
+
+| memory answers after | 2 | 5 | 10 | 20 | 30 | 50 cycles |
+|---|---|---|---|---|---|---|
+| cycles for a hash | 25.6 | 25.8 | 26.2 | 26.8 | 27.4 | 28.7 |
 
 The image has to be hashed too, and that stays in software: a block of 136 bytes needs 17 words from memory, and a circuit that gets them one at a time would take 3.0 to 5.7 µs for it, against
 1.3 µs on the CPU. So what is gained depends on the size of the image:
