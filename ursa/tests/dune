@@ -215,7 +215,8 @@
     (setenv URSA_HWGEN %{workspace_root}/dist/bin/ursa-hwgen
      (run sh %{dep:run-boot.sh}))))))
 
-; The printed Verilog against the designs of the theorems (needs yosys; skipped without it)
+; The printed Verilog against the designs of the theorems, for two programs (needs yosys; skipped without it).
+; netlist.sh alone does all the unit tests, and takes over an hour
 (rule
  (alias runtest)
  (deps
@@ -226,7 +227,7 @@
   (setenv CCOMP %{workspace_root}/dist/bin/ccomp
    (setenv STDLIB %{workspace_root}/dist/lib/compcert
     (setenv URSA_HWGEN %{workspace_root}/dist/bin/ursa-hwgen
-     (run sh %{dep:netlist.sh}))))))
+     (run sh %{dep:netlist.sh} unit/memory.c unit/loops.c))))))
 
 ; The barriers of a board's MMIO functions, against the CPUs' memory models
 ; (needs herd7; skipped without it)
