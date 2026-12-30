@@ -73,6 +73,7 @@ What `run_ok` assumes:
 **The layout of a binary,** `check_ok` ([Check.v](../ursa/isa/riscv-coq/Check.v)): a function that looks at the words of a binary and the addresses of its instructions. If it says yes, then `laid_program` holds. The proof uses no axioms.
 Extracted and run on the software of the boot loader ([laid.sh](../ursa/isa/laid.sh)), it says yes for all 1,664 instructions of its 11 functions, in 0.1 seconds. Of 150 binaries with one bit of the code changed at random, it refused all.
 Trusted are the extraction, and the few lines that read the binary and the table of symbols.
+This same binary, which has no compressed instructions, also ran on the official simulator to the end: 23,323,060 steps, all the same.
 
 This is **not** yet a proof that a RISC-V processor meets `implements`. Missing: multiplication, division and jump tables, built-in functions, floating point, the converse for steps of the machine (it has only one, so little is missing), and the accesses to units, which need devices in the model's memory.
 `sh ursa/isa/riscv-coq/build.sh DIR` checks what there is. It needs clones of riscv-coq and coqutil in DIR.
