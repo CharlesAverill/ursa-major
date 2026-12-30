@@ -92,7 +92,7 @@ Proof.
 Qed.
 
 (** *** The program in the machine's memory: what an assembler and a linker give *)
-Definition laid (f: function) (fb: Values.block) : Prop := forall o i d0 j0, find_instr o (fn_code f) = Some i -> trans_any i d0 = Some j0 ->
+Definition laid (f: function) (fb: Values.block) (o: Z) (i: instruction) : Prop :=
   exists d j z w, trans_any i d = Some j /\ L w = at_ fb (Ptrofs.repr o) /\ prog w = Some z /\ 0 <= z < 2^32 /\ D.decode D.RV64IM z = j /\
     at_ fb (Ptrofs.add (Ptrofs.repr o) Ptrofs.one) = Int64.add (at_ fb (Ptrofs.repr o)) (Int64.repr 4) /\
     forall l pos, target i = Some l -> label_pos l 0 (fn_code f) = Some pos -> Int64.add (at_ fb (Ptrofs.repr o)) (Int64.repr d) = at_ fb (Ptrofs.repr pos) /\ Int64.unsigned (at_ fb (Ptrofs.repr pos)) mod 4 = 0.
@@ -108,14 +108,14 @@ Proof. destruct s; repeat split. Qed.
 Lemma L_inj (a b: word) : L a = L b -> a = b.
 Proof. intros H. apply Zmod.unsigned_inj. rewrite <- !L_unsigned, H. reflexivity. Qed.
 
-Theorem step_ok sp ge f fb o i d0 j0 rs m rs' m' (s: mach) :
-  match_states rs m s -> laid f fb -> rs PC = Vptr fb o -> find_instr (Ptrofs.unsigned o) (fn_code f) = Some i -> trans_any i d0 = Some j0 ->
+Theorem step_ok sp ge f fb o i rs m rs' m' (s: mach) :
+  match_states rs m s -> laid f fb (Ptrofs.unsigned o) i -> rs PC = Vptr fb o ->
   no_code is_code rs i -> no_code_c is_code rs i ->
   exec_instr sp ge f i rs m = Next rs' m' ->
   exists s', cycle s = (Some tt, s') /\ match_states rs' m' s'.
 Proof.
-  intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] LD PCE' FI T0 NC NCC X. rewrite PCE' in PCE. injection PCE as <- <-.
-  destruct (LD _ _ _ _ FI T0) as (d & j & z & w & T & LW & PZ & ZB & DE & N4 & TG). rewrite Ptrofs.repr_unsigned in LW, N4, TG.
+  intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] LD PCE' NC NCC X. rewrite PCE' in PCE. injection PCE as <- <-.
+  destruct LD as (d & j & z & w & T & LW & PZ & ZB & DE & N4 & TG). rewrite Ptrofs.repr_unsigned in LW, N4, TG.
   assert (w = getPc s) by (apply L_inj; congruence). subst w. destruct (CO _ _ PZ) as [LZ XA].
   set (s1 := leak (Some (LeakageOfInstr.fetchInstr (getPc s))) s). destruct (leak_ok i d j s1 T) as (e & LK). set (s2 := leak e s1).
   assert (E2: getNextPc s2 = getNextPc s /\ getPc s2 = getPc s /\ getMem s2 = getMem s /\ getXAddrs s2 = getXAddrs s /\ getRegs s2 = getRegs s) by (unfold s2, s1; destruct s; repeat split).

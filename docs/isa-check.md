@@ -57,13 +57,21 @@ real image has saved numbers with their sign and return addresses as addresses o
 **A clock cycle,** `step_ok` ([Step.v](../ursa/isa/riscv-coq/Step.v)): the machine fetches the word at its pc from its own memory, decodes it and executes it, and is again where CompCert's semantics is: registers, memory, pc, and
 the code still in its place. This is for all 67 forms above.
 
-`step_ok` has the assembler's and the linker's work as a hypothesis (`laid`): the word at each instruction's address decodes to this instruction, the next one is 4 bytes on, and a label is as far away as the branch says. Code is apart from data (`apart`).
-Both can be checked for a program, and are not checked yet. riscv-coq has no compressed instructions, so this is about code for `rv64im`. The programs of the simulator runs above have them.
+**Calls, frames and constants** ([Call.v](../ursa/isa/riscv-coq/Call.v), [Frame.v](../ursa/isa/riscv-coq/Frame.v), [Rest.v](../ursa/isa/riscv-coq/Rest.v)): the return address that a call leaves is the address of a byte, and that is what
+the real image has. A new frame is three cycles, the address of a variable and a constant are two, and a label is none.
 
-About 90% of the lines in the assembly of `boot.c` are instructions of these kinds. Some of them are parts of larger forms, like the one that makes a stack frame.
+**Runs,** `run_ok` ([Program.v](../ursa/isa/riscv-coq/Program.v)): if CompCert's semantics runs instructions of the program from one state to another, then the machine gets from a state that matches the first to one that matches the second,
+in some number of cycles. This is for 80 forms of instructions.
 
-This is **not** yet a proof that a RISC-V processor meets `implements`. Missing: calls and returns, stack frames, the forms that become several instructions (addresses of variables, large constants, jump tables), multiplication, division, and
-the accesses to units. `sh ursa/isa/riscv-coq/build.sh DIR` checks what there is. It needs clones of riscv-coq and coqutil in DIR.
+What `run_ok` assumes:
+
+- *The assembler and the linker* (`laid_program`): the words in memory decode to the instructions, and the addresses in them are right. This can be checked for a program, and is not checked yet.
+- *Each state of the run* (`ok_state`): a new block is below the stack pointer, in memory that the machine has, and apart from the code. There is no arithmetic with pointers to code, and calls go to code. The pointer that a frame has saved is still that of the caller when the
+  frame ends. CompCert's semantics loads this pointer, but the instruction that is printed is an addition. In CompCert nothing proves that these are the same, since the last pass (`Asmexpand`) is not verified. The runs on the simulator compare the stack pointer after each step.
+- *No compressed instructions,* which riscv-coq doesn't have. The programs of the simulator runs above have them.
+
+This is **not** yet a proof that a RISC-V processor meets `implements`. Missing: multiplication, division and jump tables, built-in functions, floating point, the converse for steps of the machine (it has only one, so little is missing), and the accesses to units, which need devices in the model's memory.
+`sh ursa/isa/riscv-coq/build.sh DIR` checks what there is. It needs clones of riscv-coq and coqutil in DIR.
 
 ## How to run it
 
