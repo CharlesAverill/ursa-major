@@ -3,7 +3,7 @@
 ; the Cuttlesim models of their Koika units) -- and must print the same
 ; output and exit with the same status.
 
-(data_only_dirs multi whole foreign)
+(data_only_dirs multi whole foreign boot)
 
 ; Hand-written tests (ursa/tests/unit/*.c)
 (rule
@@ -202,6 +202,18 @@
   %{workspace_root}/dist-riscv64)
  (action
   (run sh %{dep:run-cross.sh} %{workspace_root}/dist-riscv64 riscv64)))
+
+; A boot loader stage that checks a post-quantum signature, with its hash chains in hardware
+(rule
+ (alias runtest)
+ (deps
+  (glob_files boot/*)
+  %{workspace_root}/dist)
+ (action
+  (setenv CCOMP %{workspace_root}/dist/bin/ccomp
+   (setenv STDLIB %{workspace_root}/dist/lib/compcert
+    (setenv URSA_HWGEN %{workspace_root}/dist/bin/ursa-hwgen
+     (run sh %{dep:run-boot.sh}))))))
 
 ; The printed Verilog against the designs of the theorems (needs yosys; skipped without it)
 (rule
