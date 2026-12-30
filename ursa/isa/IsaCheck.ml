@@ -60,7 +60,7 @@ let codeptrs = ref 0 and in_memory = ref false and codeptrs_mem = ref 0
 let stands v w =
   match v with
   | Vundef -> true
-  | Vint n -> incr compared; Int64.logand w 0xFFFFFFFFL = Int64.logand (l64 (Integers.Int.unsigned n)) 0xFFFFFFFFL
+  | Vint n -> incr compared; w = l64 (Integers.Int.signed n)      (* with its sign, in all 64 bits *)
   | Vlong n -> incr compared; w = l64 (Integers.Int64.signed n)
   | Vptr (b, o) when Hashtbl.mem code b && l64 (Integers.Ptrofs.unsigned o) <> 0L ->
       incr compared; incr (if !in_memory then codeptrs_mem else codeptrs);
@@ -68,6 +68,27 @@ let stands v w =
   | Vptr (b, o) -> incr compared;
       (match Hashtbl.find_opt beta b with Some a -> w = Int64.add a (l64 (Integers.Ptrofs.signed o)) | None -> false)
   | Vfloat _ | Vsingle _ -> incr skipped; true
+(* a byte in memory, by the definition of [image] (UrsaFlat.v): a fragment of a value is a byte of its bits, and a number of 32 bits has 32 zeros above.
+   On the machine a register that is saved as a whole has the sign there: counted *)
+let signs = ref 0 and noval = ref 0 and frags = ref 0
+let nat n = let rec go k = function Datatypes.O -> k | Datatypes.S n -> go (k + 1) n in go 0 n
+let byte_ok mv c =
+  match mv with
+  | Memdata.Undef -> incr noval; true
+  | Memdata.Byte b -> c = Z.to_int (Integers.Byte.unsigned b)
+  | Memdata.Fragment (v, q, n) ->
+      let k = 8 * ((match q with Memdata.Q32 -> 4 | Memdata.Q64 -> 8) - 1 - nat n) in      (* the first fragment is the lowest byte's: n counts down *)
+      let at w = Int64.to_int (Int64.logand (Int64.shift_right_logical w k) 0xFFL) in incr frags;
+      (match v with
+       | Vundef -> incr noval; true
+       | Vint n when k >= 32 -> if c = 0 then true else (incr signs; c = at (l64 (Integers.Int.signed n)))
+       | Vint n -> c = at (l64 (Integers.Int.signed n))
+       | Vlong n -> c = at (l64 (Integers.Int64.signed n))
+       | Vptr (b, o) when Hashtbl.mem code b && l64 (Integers.Ptrofs.unsigned o) <> 0L ->
+           if k = 0 then incr codeptrs_mem; let (_, _, a) = Hashtbl.find code b in c = at a.(Z.to_int (Integers.Ptrofs.unsigned o))
+       | Vptr (b, o) -> (match Hashtbl.find_opt beta b with Some a -> c = at (Int64.add a (l64 (Integers.Ptrofs.signed o))) | None -> false)
+       | Vfloat _ | Vsingle _ -> incr skipped; true)
+
 let show v = match v with
   | Vundef -> "undef" | Vint n -> Printf.sprintf "Vint %Ld" (l64 (Integers.Int.signed n)) | Vlong n -> Printf.sprintf "Vlong 0x%Lx" (l64 (Integers.Int64.signed n))
   | Vptr (b, o) -> Printf.sprintf "Vptr (0x%Lx) %Ld" (Option.value (Hashtbl.find_opt beta b) ~default:(-1L)) (l64 (Integers.Ptrofs.signed o)) | _ -> "float"
@@ -217,11 +238,10 @@ let run file =
           | None -> bad "the machine writes at 0x%Lx, which is in no block" ad
           | Some (b, _, _) when vol b -> ()
           | Some (b, s, _) ->
-              let ch = match n with 8 -> AST.Mint64 | 4 -> AST.Mint32 | 2 -> AST.Mint16unsigned | _ -> AST.Mint8unsigned in
               incr words;
-              match Memory.Mem.load ch m' b (Z.of_sint64 (Int64.sub ad s)) with
-              | None -> bad "0x%Lx can't be read in CompCert's memory" ad
-              | Some v -> if not (stands v w) then bad "0x%Lx has 0x%Lx, and CompCert has %s" ad w (show v)) !writes;
+              (match Memory.Mem.loadbytes m' b (Z.of_sint64 (Int64.sub ad s)) (Z.of_sint n) with
+               | None -> bad "0x%Lx can't be read in CompCert's memory" ad
+               | Some l -> List.iteri (fun k mv -> if not (byte_ok mv (Int64.to_int (Int64.logand (Int64.shift_right_logical w (8 * k)) 0xFFL))) then bad "byte %d at 0x%Lx, where the machine writes 0x%Lx, is another one in CompCert's memory" k ad w) l)) !writes;
       in_memory := false;
       rs := rs'; m := m'; incr steps;
       if not alive || (match rs' PC with Vptr _ -> false | _ -> true) then stop := true
@@ -230,13 +250,14 @@ let run file =
     let total = ref 0 and undefined = ref 0 in
     List.iter (fun (b, s, z) ->
         if not (vol b) then for k = 0 to Int64.to_int z - 1 do
-          match Memory.Mem.load AST.Mint8unsigned !m b (Z.of_sint k) with
-          | Some (Vint n) -> incr total;
-              if Char.code (Bytes.get mem (Int64.to_int (Int64.sub s base) + k)) <> Z.to_int (Integers.Int.unsigned n) then bad "at the end, byte 0x%Lx differs" (Int64.add s (Int64.of_int k))
+          match Memory.Mem.loadbytes !m b (Z.of_sint k) (Z.of_sint 1) with
+          | Some [mv] -> let u = !noval in
+              if not (byte_ok mv (Char.code (Bytes.get mem (Int64.to_int (Int64.sub s base) + k)))) then bad "at the end, byte 0x%Lx differs" (Int64.add s (Int64.of_int k));
+              if !noval > u then incr undefined else incr total
           | _ -> incr undefined
         done) !live;
-    Printf.printf "%s: %d steps of CompCert's semantics, %d instructions of the machine\nregisters compared %d times, left out %d; %d writes compared; %d bytes of memory at the end, %d without a number\nreturn addresses: %d times in a register, %d writes to memory; %d volatile accesses\n%d forms of instructions; the result (x10): %Ld\n"
-      (if !stop then "SAME, to the return of main" else "SAME, so far") !steps !instrs !compared !skipped !words !total !undefined !codeptrs !codeptrs_mem !volatile (Hashtbl.length forms) regs.(10)
+    Printf.printf "%s: %d steps of CompCert's semantics, %d instructions of the machine\nregisters compared %d times, left out %d; %d writes compared; %d bytes of memory at the end, %d without a number\nreturn addresses: %d times in a register, %d writes to memory; %d volatile accesses\nbytes above a saved number of 32 bits that are not zero, but its sign: %d\n%d forms of instructions; the result (x10): %Ld\n"
+      (if !stop then "SAME, to the return of main" else "SAME, so far") !steps !instrs !compared !skipped !words !total !undefined !codeptrs !codeptrs_mem !volatile !signs (Hashtbl.length forms) regs.(10)
   with Bad s -> Printf.printf "DIFFERENT after %d steps, %s\n  %s\n" !steps !where s; exit 1)
 
 let () = if Sys.getenv_opt "ISA_RUN" <> None then begin run "ISA_RUN"; exit 0 end

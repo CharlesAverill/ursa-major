@@ -5,7 +5,7 @@ From compcert.ursa Require Import UrsaCircuit.
 Require Import coqutil.Z.BitOps coqutil.Map.Interface.
 Require Import riscv.Utility.Monads riscv.Utility.Utility riscv.Utility.MkMachineWidth riscv.Utility.Words64Naive.
 Require riscv.Spec.Decode riscv.Spec.Machine riscv.Spec.Execute riscv.Platform.Minimal riscv.Platform.RiscvMachine.
-Require Import RVP.Words.
+Require Import RVP.Words RVP.Real.
 Module D := riscv.Spec.Decode.
 Import riscv.Platform.RiscvMachine riscv.Platform.Minimal.
 
@@ -13,6 +13,10 @@ Section INSTR.
 Context {Mem: map.map word Byte.byte} {Regs: map.map D.Register word} {RegsOk: map.ok Regs}.
 Notation mach := (@RiscvMachine.RiscvMachine 64 Regs Mem).
 Variable base: Values.block -> Z.
+(** the blocks of functions, and where a pointer points: for data, the block's address and the offset *)
+Variable is_code: Values.block -> bool.
+Variable at_: Values.block -> ptrofs -> int64.
+Hypothesis DATA: forall b o, is_code b = false -> at_ b o = Int64.repr (base b + Ptrofs.unsigned o).
 
 Definition code (r: ireg) : Z := match r with
   | X1 => 1 | X2 => 2 | X3 => 3 | X4 => 4 | X5 => 5 | X6 => 6 | X7 => 7 | X8 => 8 | X9 => 9 | X10 => 10 | X11 => 11 | X12 => 12 | X13 => 13 | X14 => 14 | X15 => 15 | X16 => 16
@@ -21,10 +25,12 @@ Definition code0 (r: ireg0) : Z := match r with X0 => 0 | X r => code r end.
 Lemma code_range r : 0 < code r < 32. Proof. destruct r; cbn; lia. Qed.
 Lemma code_inj r r' : code r = code r' -> r = r'. Proof. destruct r, r'; cbn; intros; congruence || lia. Qed.
 
-(** The word [w] of a register holds the value [v]: numbers of 32 bits with their sign, pointers as addresses. *)
+(** The word [w] of a register holds the value [v] (Real.v). *)
 Definition holds (v: val) (w: word) : Prop := match v with
-  | Vundef => True | Vint n => L w = sx n | Vlong n => L w = n
-  | Vptr b o => L w = Int64.repr (base b + Ptrofs.unsigned o) | _ => False end.
+  | Vint n => L w = sx n | Vlong n => L w = n | Vptr b o => L w = at_ b o | _ => True end.
+Lemma holds_is v w : holds v w <-> is_word at_ v (L w). Proof. destruct v; cbn; tauto. Qed.
+(** Not a pointer to code: with these there is no arithmetic. *)
+Definition data (v: val) : Prop := match v with Vptr b _ => is_code b = false | _ => True end.
 Definition reg (s: mach) (n: Z) : word := match map.get (getRegs s) n with Some w => w | None => Zmod.zero end.
 Definition agree (rs: regset) (s: mach) : Prop := forall r: ireg, holds (rs (IR r)) (reg s (code r)).
 
@@ -123,8 +129,9 @@ Ltac shift K := match type of K with Int.ltu ?i _ = true => apply Int.ltu_inv in
 
 Lemma add0 w : add w (@ZToReg _ (@MachineWidth_XLEN 64 _) 0) = w.
 Proof. cbn. apply Zmod.unsigned_inj. rewrite Zmod.unsigned_add. change (Zmod.unsigned (Zmod.of_Z 18446744073709551616 0)) with 0. rewrite Z.add_0_r. apply Z.mod_small. exact (ubound w). Qed.
-Lemma ptr_add b o n : Int64.add (Int64.repr (base b + Ptrofs.unsigned o)) n = Int64.repr (base b + Ptrofs.unsigned (Ptrofs.add o (Ptrofs.of_int64 n))).
+Lemma ptr_add b o n : is_code b = false -> Int64.add (at_ b o) n = at_ b (Ptrofs.add o (Ptrofs.of_int64 n)).
 Proof.
+  intros DB. rewrite !DATA by exact DB.
   unfold Int64.add. apply Int64.eqm_samerepr. unfold Ptrofs.add, Ptrofs.of_int64. rewrite !Ptrofs.unsigned_repr_eq. change Ptrofs.modulus with Int64.modulus.
   apply Int64.eqm_trans with (base b + Ptrofs.unsigned o + Int64.unsigned n).
   - apply Int64.eqm_add; [apply Int64.eqm_sym, Int64.eqm_unsigned_repr | apply Int64.eqm_refl].
@@ -151,12 +158,12 @@ Lemma srl32 a x n : L x = sx a -> 0 <= n < 32 -> holds (Vint (Int.shru a (Int.re
 Proof. intros X B. apply s32_holds. rewrite c_srl, (u32_L _ _ X), lo_shru by lia. reflexivity. Qed.
 Lemma sra32 a x n : L x = sx a -> 0 <= n < 32 -> holds (Vint (Int.shr a (Int.repr n))) (s32 (@sra _ W (s32 x) n)).
 Proof. intros X B. apply s32_holds. rewrite c_sra, (s32_L _ _ X), <- sx_shr, lo_sx by lia. reflexivity. Qed.
-Lemma addl_ok v v' x y : holds v x -> holds v' y -> holds (Val.addl v v') (@add _ W x y).
+Lemma addl_ok v v' x y : data v -> data v' -> holds v x -> holds v' y -> holds (Val.addl v v') (@add _ W x y).
 Proof.
-  intros X Y. destruct v, v'; cbn [holds] in X, Y; try contradiction; cbn [Val.addl]; change Archi.ptr64 with true; cbv iota; try exact I; cbn [holds]; rewrite c_add, X, Y.
+  intros DV DV' X Y. destruct v, v'; cbn [holds data] in *; cbn [Val.addl]; change Archi.ptr64 with true; cbv iota; try exact I; cbn [holds]; rewrite c_add, X, Y.
   - reflexivity.
-  - rewrite Int64.add_commut. apply ptr_add.
-  - apply ptr_add.
+  - rewrite Int64.add_commut. apply ptr_add. assumption.
+  - apply ptr_add. assumption.
 Qed.
 
 Lemma lt32 n : Int.ltu n Int.iwordsize = true -> 0 <= Int.unsigned n < 32.
@@ -200,17 +207,17 @@ Proof. intros X Y. destruct v'; cbn [holds] in Y; try contradiction; try (destru
 Lemma rsra' v v' x y : holds v x -> holds v' y -> holds (Val.shrl v v') (@sra _ W x (@regToShamt _ W y)).
 Proof. intros X Y. destruct v'; cbn [holds] in Y; try contradiction; try (destruct v; exact I).
   destruct (Int.ltu i Int64.iwordsize') eqn:K; [| destruct v; cbn [Val.shrl]; rewrite ?K; exact I]. pose proof (lt64 _ K). rewrite (sh6 _ _ Y) by assumption. apply lsra; assumption. Qed.
-Lemma ptr_sub o n b : Int64.sub (Int64.repr (base b + Ptrofs.unsigned o)) n = Int64.repr (base b + Ptrofs.unsigned (Ptrofs.sub o (Ptrofs.of_int64 n))).
-Proof. rewrite Int64.sub_add_opp, ptr_add. do 3 f_equal. rewrite Ptrofs.sub_add_opp. f_equal. symmetry. rewrite <- (Int64.repr_unsigned n) at 1.
+Lemma ptr_sub o n b : is_code b = false -> Int64.sub (at_ b o) n = at_ b (Ptrofs.sub o (Ptrofs.of_int64 n)).
+Proof. intros DB. rewrite Int64.sub_add_opp, ptr_add by exact DB. f_equal. rewrite Ptrofs.sub_add_opp. f_equal. symmetry. rewrite <- (Int64.repr_unsigned n) at 1.
   unfold Ptrofs.neg, Ptrofs.of_int64, Int64.neg. apply Ptrofs.eqm_samerepr. change Ptrofs.eqm with Int64.eqm. rewrite Int64.repr_unsigned.
   apply Int64.eqm_trans with (- Int64.unsigned n); [apply Int64.eqm_neg; change Ptrofs.repr with (fun z => Ptrofs.repr z); rewrite Ptrofs.unsigned_repr_eq; apply Zbits.eqmod_sym, Zbits.eqmod_mod; reflexivity | apply Int64.eqm_unsigned_repr].
 Qed.
-Lemma subl_ok v v' x y : holds v x -> holds v' y -> holds (Val.subl v v') (@sub _ W x y).
+Lemma subl_ok v v' x y : data v -> data v' -> holds v x -> holds v' y -> holds (Val.subl v v') (@sub _ W x y).
 Proof.
-  intros X Y. destruct v, v'; cbn [holds] in X, Y; try contradiction; cbn [Val.subl]; change Archi.ptr64 with true; cbn [negb]; cbv iota; try exact I; try (destruct (eq_block _ _); [subst|exact I]); cbn [holds]; rewrite c_sub, X, Y.
+  intros DV DV' X Y. destruct v, v'; cbn [holds data] in *; cbn [Val.subl]; change Archi.ptr64 with true; cbn [negb]; cbv iota; try exact I; try (destruct (eq_block _ _); [subst|exact I]); cbn [holds]; rewrite c_sub, X, Y.
   - reflexivity.
-  - apply ptr_sub.
-  - unfold Int64.sub, Ptrofs.to_int64, Ptrofs.sub. apply Int64.eqm_samerepr. rewrite !Int64.unsigned_repr_eq, Ptrofs.unsigned_repr_eq. change Ptrofs.modulus with Int64.modulus.
+  - apply ptr_sub. assumption.
+  - rewrite !DATA by assumption. unfold Int64.sub, Ptrofs.to_int64, Ptrofs.sub. apply Int64.eqm_samerepr. rewrite !Int64.unsigned_repr_eq, Ptrofs.unsigned_repr_eq. change Ptrofs.modulus with Int64.modulus.
     match goal with |- context [base ?b] => set (z := base b) end. apply Int64.eqm_sym. eapply Int64.eqm_trans; [apply Int64.eqm_sym, Zbits.eqmod_mod; reflexivity|].
     apply Int64.eqm_sym. eapply Int64.eqm_trans; [apply Int64.eqm_sub; apply Int64.eqm_sym, Zbits.eqmod_mod; reflexivity|]. replace (z + Ptrofs.unsigned i - (z + Ptrofs.unsigned i0)) with (Ptrofs.unsigned i - Ptrofs.unsigned i0) by lia. apply Int64.eqm_refl.
 Qed.
@@ -225,18 +232,22 @@ Ltac ops :=
   [ apply of_bool_holds; rewrite ?slt_L, ?ltu_L, ?imm_L; repeat match goal with H: L _ = _ |- _ => rewrite H end; try (match goal with |- context [Int64.repr (Int.signed ?i)] => fold (sx i) end); cbn [Int.cmp Int.cmpu]; rewrite ?sx_lt, ?sx_ltu; reflexivity
   | apply s32_holds; rewrite ?L_add, ?L_sub, ?imm_L; repeat match goal with H: L _ = _ |- _ => rewrite H end; rewrite ?lo_add, ?lo_sub, ?lo_repr, ?lo_sx, ?Int.repr_signed; reflexivity
   | cbn [holds]; unfold add, and, or, xor; cbn [MachineWidth_XLEN]; rewrite ?L_add, ?L_and, ?L_or, ?L_xor, ?imm_L; repeat match goal with H: L _ = _ |- _ => rewrite H end;
-    rewrite ?repr_s; try (match goal with |- context [Int64.repr (Int.signed ?i)] => fold (sx i) end); rewrite ?sx_and, ?sx_or, ?sx_xor, <- ?ptr_add; try reflexivity; try (rewrite Int64.add_commut, <- ptr_add; reflexivity) ].
+    rewrite ?repr_s; try (match goal with |- context [Int64.repr (Int.signed ?i)] => fold (sx i) end); rewrite ?sx_and, ?sx_or, ?sx_xor; reflexivity ].
 
 Ltac abst := repeat match goal with
     | |- context [reg0 ?s ?r] => let w := fresh "w" in set (w := reg0 s r) in *; clearbody w
     | |- context [get0w ?rs ?r] => let v := fresh "v" in set (v := get0w rs r) in *; clearbody v
     | |- context [get0l ?rs ?r] => let v := fresh "v" in set (v := get0l rs r) in *; clearbody v end.
 
+(** The operands of additions and subtractions of 64 bits *)
+Definition added (i: instruction) : list ireg0 := match i with Paddil _ a _ => a :: nil | Paddl _ a b | Psubl _ a b => a :: b :: nil | _ => nil end.
+Definition no_code (rs: regset) (i: instruction) : Prop := forall r, In r (added i) -> data (get0l rs r).
+
 Theorem alu_ok sp ge f i rs m rs' m' s j:
-  agree rs s -> trans i = Some j -> exec_instr sp ge f i rs m = Next rs' m' ->
+  no_code rs i -> agree rs s -> trans i = Some j -> exec_instr sp ge f i rs m = Next rs' m' ->
   exists d w, Execute.execute j s = (Some tt, put (code d) w s) /\ agree rs' (put (code d) w s) /\ m' = m.
 Proof.
-  intros A T X. destruct i; try discriminate T; cbn [trans] in T;
+  intros NC A T X. destruct i; try discriminate T; cbn [trans] in T;
   try (match type of T with (if ?c then _ else _) = _ => destruct c eqn:K; [|discriminate T] end);
   injection T as <-; cbn [exec_instr] in X; injection X as <- <-;
   exists rd; eexists; (split; [
@@ -247,13 +258,16 @@ Proof.
   all: try (pose proof (holds0l rs s rs1 A) as G1; pose proof (holds0l rs s rs2 A) as G2).
   1: { pose proof (A rs0) as H. rewrite add0. exact H. }
   all: try (pose proof (holds0w rs s rs0 A) as H1); try (pose proof (holds0l rs s rs0 A) as G1).
+  all: cbn [added] in NC; unfold no_code in NC; cbn [added In] in NC.
+  all: try (apply addl_ok; [apply NC; auto | first [exact Logic.I | apply NC; auto] | assumption | first [assumption | exact (imm_L _) | (cbn [holds]; rewrite imm_L; apply repr_s)]]).
+  all: try (apply subl_ok; [apply NC; auto | apply NC; auto | assumption | assumption]).
+  all: clear NC.
   all: abst.
-  all: try first [simple apply rsll | simple apply rsrl | simple apply rsra | simple apply rsll' | simple apply rsrl' | simple apply rsra' | simple apply subl_ok]; try assumption.
+  all: try first [simple apply rsll | simple apply rsrl | simple apply rsra | simple apply rsll' | simple apply rsrl' | simple apply rsra']; try assumption.
   all: try (apply lt32 in K). all: try (apply lt64 in K).
   all: try first [simple apply wsll | simple apply wsrl | simple apply wsra | simple apply lsll | simple apply lsrl | simple apply lsra]; try assumption.
   all: try solve [ops].
   all: try shift K.
-  all: try (apply addl_ok; assumption).
   all: destruct v; cbn [holds] in *; try contradiction; try exact I.
   all: try (destruct v0; cbn [holds] in *; try contradiction; try exact I).
   all: try match goal with K: 0 <= Int.unsigned ?i < 32 |- _ => rewrite <- (Int.repr_unsigned i) at 1; cbn [Val.shl Val.shru Val.shr]; rewrite ?Int.repr_unsigned;

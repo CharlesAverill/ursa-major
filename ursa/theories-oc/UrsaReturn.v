@@ -5,9 +5,12 @@
     so its image is the function's address plus this number.  A real processor has the address of a byte in that place.
     (Found by running the semantics next to RISC-V's official simulator.)
 
+    There is a second such place on RISC-V.  A register that holds a number of 32 bits has its sign above, and a function
+    that saves the register writes all 64 bits.  The image has zeros there.
+
     So [p_view] can be the memory of a real processor only up to the bytes of saved return addresses.  Here is the system
     in which the units work on the real memory ([rm]), and a processor knows which bytes hold a return
-    address ([ret]).  [ursa_processor_real]: the conclusions of [ursa_processor] hold for it, up
+    address ([ret], which can be any set: it can have the upper halves of saved numbers as well).  [ursa_processor_real]: the conclusions of [ursa_processor] hold for it, up
     to where a unit has an access to such a byte open ([touches]). *)
 
 Require Import Coqlib Maps Errors AST Integers Floats Values Memory Globalenvs Events.
@@ -31,7 +34,7 @@ Local Open Scope Z_scope.
 
 (** ** The real memory of a processor *)
 
-(** [ret p a]: the byte at [a] is one of a saved return address. *)
+(** [ret p a]: the byte at [a] is one that the view has in another form: of a saved return address, or above a saved number of 32 bits. *)
 Record real_memory (P: processor) : Type := mkreal {
   rm: pstate P -> Z -> Z;
   ret: pstate P -> Z -> bool;
