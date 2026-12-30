@@ -333,6 +333,9 @@ route (`results/2026-12-27-one-port.json`):
   model, in which an access to memory takes the memory's latency only. In the wrapper each access costs 4.5 to 6 cycles more, all counted. Now they are counted in the printed Verilog with its wrapper
   (`ursa-bus`, `results/2026-12-29-bus-latency-2.json`). The cycles of aes, adpcm-enc, fir2dim and iir are still those of the C++ model, and too low in the same way.
 - Ursa's LUTs include the bus wrapper, Bambu's have no bus interface.
+- With `ursa-hwgen -ahead` (`ursa-bus-ahead`) and a memory that answers after 10 cycles (`bambu-ext-10`), Bambu takes 2.6 (matrix1: 12,522 cycles against 14,816), 2.9 (md5: 494 against 1,052) and
+  5.1 times (sha256: 2,236 against 4,561) less time. Without `-ahead` it is 4.9, 4.1 and 6.6. Bambu's clock is that of the table
+  (`results/2026-12-29-ahead-synth.json`, `results/2026-12-29-bambu-latency.json`).
 - Bambu's on-chip matrix1, fir2dim and iir (42 to 452 LUTs, no multiplier)
   are not comparable: nothing reads their results, and synthesis removes the
   computation.

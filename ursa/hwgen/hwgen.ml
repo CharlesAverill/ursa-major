@@ -361,7 +361,7 @@ let bus_unit_verilated buf dir d =
   p "#undef VL_PCH_INCLUDED\n#include \"%s/%s.h\"\n" v v;
   Array.iter (fun f -> if Filename.check_suffix f ".cpp" then p "#include \"%s/%s\"\n" v f)
     (let a = Sys.readdir (Filename.concat dir v) in Array.sort compare a; a);
-  p "namespace %s_ns {\nstruct unit_t {\n  VerilatedContext cx; %s* t; std::uint64_t cycles = 0; unsigned wwait = 0; bool aw = false, w = false;\n" m v;
+  p "namespace %s_ns {\nstruct unit_t {\n  VerilatedContext cx; %s* t; std::uint64_t cycles = 0, words_read = 0, words_written = 0; unsigned wwait = 0; bool aw = false, w = false;\n" m v;
   p {|  std::uint64_t waddr = 0, wdata = 0; unsigned wstrb = 0;
   // the reads that are not answered: the address, and when the answer comes; at most URSA_READS of them (default: 1)
   struct read_t { std::uint64_t a, at; }; std::deque<read_t> reads;
@@ -391,9 +391,10 @@ let bus_unit_verilated buf dir d =
     if (rdone) { t->m_rvalid = 0; t->m_rdata = junk; t->m_rresp = 3; reads.pop_front(); }
     if (bdone) { t->m_bvalid = 0; t->m_bresp = 3; aw = w = false; }
     if (!t->m_rvalid && !reads.empty() && cycles >= reads.front().at) { std::uint64_t x; std::memcpy(&x, (const void*)(std::uintptr_t) reads.front().a, 8); t->m_rdata = x; t->m_rresp = 0; t->m_rvalid = 1; }
+    if (ar) words_read++;
     if (ar) reads.push_back({ra, cycles + 1 + ursa_mem_latency() + ursa_jitter()});
     if (awh) { aw = true; waddr = wa; wwait = ursa_mem_latency() + ursa_jitter(); }
-    if (wh) { if (!ws) bad("a store of no bytes: an access that the program did not make"); w = true; wdata = wd; wstrb = ws; }
+    if (wh) { if (!ws) bad("a store of no bytes: an access that the program did not make"); w = true; wdata = wd; wstrb = ws; words_written++; }
     if (aw && w && !t->m_bvalid && !bdone && !awh && !wh) { if (wwait) wwait--; else {
       for (int i = 0; i < 8; i++) if (wstrb >> i & 1) ((unsigned char*)(std::uintptr_t) waddr)[i] = (unsigned char)(wdata >> (8 * i));
       t->m_bresp = 0; t->m_bvalid = 1; } }
@@ -433,7 +434,7 @@ let bus_unit_verilated buf dir d =
   p "static std::uint64_t %s_read(int idx) { %s_stats.reads++; auto& u = %s_get(); std::uint64_t c0 = u.cycles, v = u.read(idx);\n" m m m;
   (* as ursa/board/ursa_mmio.c: BUSY after -poll or [Board.hold] cycles *)
   p "  while (idx == %d && v == 1) { %s_stats.reads++; v = u.read(idx); }\n" idx_status m;
-  p "  if (idx == %d) { %s_stats.cycles += u.cycles - c0; if (v == 2) %s_stats.upcalls++; }\n" idx_status m m;
+  p "  if (idx == %d) { %s_stats.cycles += u.cycles - c0; %s_stats.mem_loads = u.words_read; %s_stats.mem_stores = u.words_written; if (v == 2) %s_stats.upcalls++; }\n" idx_status m m m m;
   p "  if (ursa_trace()) std::fprintf(stderr, \"[ursa-v] %s read %%d = 0x%%llx (cycle %%llu)\\n\", idx, (unsigned long long) v, (unsigned long long) u.cycles);\n  return v; }\n" d.name;
   p "static void %s_write(int idx, std::uint64_t v) { %s_stats.writes++; if (idx == %d && v == 1) %s_stats.starts++;\n" m m idx_cmd m;
   p "  if (ursa_trace()) std::fprintf(stderr, \"[ursa-v] %s write %%d = 0x%%llx\\n\", idx, (unsigned long long) v);\n  %s_get().write(idx, v); }\n" d.name m;

@@ -1,0 +1,82 @@
+{
+ "date": "2026-12-29",
+ "ncalls": 8,
+ "ursa_mem_latency": "2",
+ "results": [
+  {
+   "kernel": "sha256",
+   "top": "sha256_transform",
+   "tools": {
+    "gcc": {
+     "checksum": 2696030997
+    },
+    "bambu-ext": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 660.0,
+     "fmax_mhz_est": 119.36307859827608,
+     "area_est": 5413,
+     "correct": true
+    },
+    "bambu-ext-10": {
+     "checksum": 2696030997,
+     "calls": 8,
+     "cycles_per_call": 2236.0,
+     "fmax_mhz_est": 119.36307859827608,
+     "area_est": 5413,
+     "correct": true
+    }
+   }
+  },
+  {
+   "kernel": "md5",
+   "top": "md5_transform",
+   "tools": {
+    "gcc": {
+     "checksum": 2210636146
+    },
+    "bambu-ext": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 158.0,
+     "fmax_mhz_est": 100.000000005,
+     "area_est": 17424,
+     "correct": true
+    },
+    "bambu-ext-10": {
+     "checksum": 2210636146,
+     "calls": 8,
+     "cycles_per_call": 494.0,
+     "fmax_mhz_est": 100.000000005,
+     "area_est": 17424,
+     "correct": true
+    }
+   }
+  },
+  {
+   "kernel": "matrix1",
+   "top": "matrix1_main",
+   "tools": {
+    "gcc": {
+     "checksum": 54418664
+    },
+    "bambu-ext": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 4522.0,
+     "fmax_mhz_est": 117.79950524207803,
+     "area_est": 1756,
+     "correct": true
+    },
+    "bambu-ext-10": {
+     "checksum": 54418664,
+     "calls": 8,
+     "cycles_per_call": 12522.0,
+     "fmax_mhz_est": 117.79950524207803,
+     "area_est": 1756,
+     "correct": true
+    }
+   }
+  }
+ ]
+}

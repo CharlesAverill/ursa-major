@@ -502,7 +502,19 @@ proof:
 | `md5_transform` | 3,504 → 2,800 (1.25×) | 6,960 → 4,144 (1.68×) | 15,600 → 7,504 (2.08×) |
 | tiny-AES-c, five functions | 385,560 → 354,206 (1.09×) | 732,008 → 582,998 (1.26×) | 1.60 M → 1.15 M (1.38×) |
 
-The clock rate and the area with it are not measured yet. The wrapper takes about 3 cycles to take in each word. A wrapper that takes one in each cycle was
+**In time, the gain is smaller.** Loads in parallel need four ports, more logic and a slower clock (ECP5-85k, Yosys and nextpnr, median of three seeds, with
+the wrapper; without `-ahead`: one load port):
+
+| | without: cycles, MHz, LUTs | with `-ahead` | time at 2 cycles | time at 10 cycles |
+|---|---|---|---|---|
+| `matrix1` | 15,516, 48.7, 5,789 | 10,016, 42.2, 12,228 | 319 → 238 µs (1.34×) | 663 → 352 µs (1.89×) |
+| `md5_transform` | 946, 41.3, 23,012 | 716, 34.1, 29,088 | 22.9 → 21.0 µs (1.09×) | 43.9 → 30.9 µs (1.42×) |
+| `sha256_transform` | 3,870, 48.5, 8,100 | 2,929, 37.1, 14,313 | 79.8 → 79.0 µs (1.01×) | 158 → 123 µs (1.28×) |
+
+So it pays when memory is slow, for 1.3 to 2.1 times the area. Bambu's circuits, without a bus interface, take 136, 10.6 and 23.9 µs at 10 cycles
+([comparison/README.md](../comparison/README.md)).
+
+The wrapper takes about 3 cycles to take in each word. A wrapper that takes one in each cycle was
 tried and is faster (2.72× for `matrix1` at 10 cycles), but it would need a new proof of the wrapper; this one needs none.
 
 ## Fewer reads of the status (2026-12-23)

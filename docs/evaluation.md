@@ -831,20 +831,25 @@ word, which the test bus did not notice. The test bus does all this now (it
 rejects a store that enables no bytes). It was changed after seeing which
 faults it missed, so the 137 are not an independent sample.
 
-Of the other 239, 91 were tested too: the tests catch 51 (they use larger
-units than the checked one) and 40 pass everything. The remaining 148
-were not tested. The wrapper without a fault passes all 92 runs. (Until 2026-12-29 this said 49 and 42. Those runs were made
-before the test bus rejected stores that enable no bytes. It catches two more.)
-
-**Are the 40 harmless?** (2026-12-29) Each was put next to the right wrapper, on two other units with loads and stores of
+**The other 239** (2026-12-29). The tests ran on 91 of them and catch 51. Each of the remaining 188 was put next to the right wrapper, on two other units with loads and stores of
 different sizes. Both copies make the same calls, each at its own speed, for any timing of the faulty one's bus. What has to be the same: each access to memory, and each answer
-that the driver uses. A status other than 2 and 3 makes the driver ask again, so an early "busy" is no error.
+that the driver uses. A status other than 2 and 3 makes the driver ask again, so an early "busy" is no error. The rules for the surroundings are those of real calls: aligned
+addresses other than 0, all arguments sent, and a bus that keeps an answer until it is taken.
 
-- 39 give no wrong call in the 32 to 39 clock cycles that were checked, which is calls with up to three accesses. On one unit they were also checked for a call that does not end, for over 80 cycles: none.
-- One (70.0) gives a wrong result for an access that is not aligned. CompCert C does not allow these, and with aligned addresses there is no difference in 48 cycles.
+| of the 239 | faults |
+|---|---|
+| caught by the tests | 61 |
+| go wrong, and passed all tests until there was one for it | 1 |
+| no wrong access or answer found in 32 cycles or more, on both units | 177 |
 
-The check finds each of five faults that the tests catch, and the two above. So here the tests missed no fault that can go wrong in a program with defined
-behavior, as far as this check sees. The theorem is for all units and runs of any length.
+The first line has the 51 and 10 more, all that the check finds but one.
+
+**The one that got past the tests** (101.0): the size of some loads gets one too large, so the wrapper reads the next word, too. The data that the unit gets is right, so no output changes. On a
+board the word could lie outside of the program's memory, or in a device. The test bus could not know which reads are wanted. Now `verilog.sh` compares the number of
+accesses with that of the C++ model, on aligned data: 48 reads instead of 32 in `memory.c`. In the proof this fault is excluded by the step from the netlist to the machine
+(`UrsaWrapperNet.wrapper_step`), which has these reads and no others. The statement of `ursa_processor` itself is about events, and says nothing about extra reads.
+
+What it doesn't say: 177 faults are not proved harmless. The check saw some tens of cycles on two units. The theorem is for all units and runs of any length. The wrapper without a fault passes everything.
 
 ## 12. A whole library: Monocypher (2026-12-28)
 

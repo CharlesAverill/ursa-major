@@ -45,6 +45,21 @@ for n in $ahead; do
   # shellcheck disable=SC2086
   for t in "$here"/unit/*.c; do URSA_AHEAD=1 URSA_READS=$n sh "$here/difftest.sh" "$t" $fast || st=1; done
 done
+# Does the wrapper make the accesses to memory that the unit asks for, and no others?  The test bus can't tell from the
+# data.  All addresses are aligned here, so there is one word for each load and store that the C++ model counts.
+echo "== accesses to memory, as many as in the C++ model"
+w=$(mktemp -d); trap 'rm -rf "$w"' EXIT
+for flags in "-fhw-fast" "-fhw-fast -fhw-load-ports=1" "$fast"; do
+  for t in memory loops local sha3log; do
+    [ -f "$here/unit/$t.c" ] || continue
+    for v in model verilog; do
+      # shellcheck disable=SC2086
+      ( [ $v = verilog ] || unset URSA_VERILATOR; cd "$w" && "$CCOMP" -stdlib "$STDLIB" $flags "$here/unit/$t.c" -o p >log 2>&1 && URSA_STATS=$v.json ./p >/dev/null )
+      grep -o '"name": "[^"]*"\|"mem_loads": [0-9]*\|"mem_stores": [0-9]*' "$w/$v.json" >"$w/$v"
+    done
+    if cmp -s "$w/model" "$w/verilog"; then echo "PASS $t accesses [$flags]"; else echo "FAIL $t accesses [$flags]"; diff "$w/model" "$w/verilog" | head -5; st=1; fi
+  done
+done
 [ $# -gt 0 ] || set -- --only crypto/sha256,crypto/aes,dsp/fir2dim,compcert/chomp
 echo "== corpus [$fast]"
 python3 "$here/fuzz/fuzz.py" --mode each -j "${JOBS:-4}" "--hw-flags=$fast" "$@" || st=1
