@@ -1875,6 +1875,11 @@ CompCert's users assume. It was not.
 
 On RISC-V there is a second such place: a saved register with a negative number of 32 bits has its sign in the upper half, and the image has zeros there.
 
+**What the fourth point asks for.** (Changed on 2026-12-30.) After a read, the processor has to be where the semantics is, whatever the word is read as. The memory can be read in several ways, too. Until then the point was about every memory with the same bytes.
+No RISC-V processor is like that. A slot of the stack could be read as a saved register with the number -1 of 32 bits, while its bytes have zeros in the upper half. The semantics then loads -1, and the machine loads 4294967295, which is not negative.
+Units don't make such a memory. While the CPU waits for an answer, the memory changes by one store of a unit at most, and a store writes no saved register. The point now asks for these memories only (`by_unit`). This makes the theorems stronger,
+since they are about more processors. No proof had to change but for the place where a unit's answer comes.
+
 **`ursa_processor_real`** (`UrsaReturn.v`) repairs it. A processor has a real memory next to its view (`real_memory`), and they may differ in a set of bytes that the processor names: those of saved return addresses, and on RISC-V those above saved 32-bit numbers. The units
 work on the real one. The conclusions of `ursa_processor` hold up to the first state in which a unit has an access to such a byte open (`touches`). For an infinite run it has to be assumed that there is none. No program
 that means something in C has a reason to do this, but that it can't happen is not proved. `ursa_processor` is not changed: each run of the new system is a run of the old one, with the return addresses written as CompCert has them.

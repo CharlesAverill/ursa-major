@@ -82,6 +82,13 @@ Definition writes_at (s: cpu) rs m kk b (u j: int) v : Prop :=
 (** It has a step, and there is room for what it allocates. *)
 Definition goes (s: cpu) : Prop := exists t s', move s t s' /\ placed base (cmem s) (cmem s').
 
+(** What a unit can do to the memory while the CPU waits for one answer: nothing, or one store.  Then the CPU gets the answer.
+    (Until 2026-12-30 [im_read] was for every memory [m'] with the same bytes.  No RISC-V processor is like that: a saved register
+    of [m'] can hold a negative number of 32 bits where the bytes have zeros above it, and the machine would load another one.) *)
+Definition by_unit (m m': mem) : Prop := exists a o, cpu_sees base a o m m'.
+Lemma by_unit_shaped m m': by_unit m m' -> shaped m m'.
+Proof. intros (a & o & C). exact (sees_shaped base _ _ _ _ C). Qed.
+
 (** [P] implements the assembly semantics: [R p s] says that the state [p] can
     be read as [s].  A state can have many readings, and what [P] does has to
     fit each of them.  Where the semantics has no step, [P] can do
@@ -100,10 +107,10 @@ Record implements (P: processor) (R: pstate P -> cpu -> Prop) : Prop := {
   im_moves: forall p s, R p s -> goes s -> p_bus P p = None;
   (** it gets the word [z], and the memory [pm], whatever [z] is read as *)
   im_read: forall p s rs m kk b u j z pm p' a m' s', R p s -> asks s rs m kk b u j -> 0 <= z < 2 ^ 64 -> bytes pm -> p_read P p z pm p' ->
-    shaped m m' -> layout base m' -> image base m' pm ->
+    by_unit m m' -> layout base m' -> image base m' pm ->
     Smallstep.after_external L s (asm_ret (mmio_read_sig kk) (decode base kk a z) rs, m') s' -> R p' s';
   im_read_go: forall p s rs m kk b u j z pm m', R p s -> asks s rs m kk b u j -> 0 <= z < 2 ^ 64 -> bytes pm ->
-    shaped m m' -> layout base m' -> image base m' pm -> exists p', p_read P p z pm p';
+    by_unit m m' -> layout base m' -> image base m' pm -> exists p', p_read P p z pm p';
   im_wrote: forall p s rs m kk b u j v p' s', R p s -> writes_at s rs m kk b u j v -> p_wrote P p p' ->
     Smallstep.after_external L s (asm_ret (mmio_write_sig kk) Vundef rs, m) s' -> R p' s';
   im_wrote_go: forall p s rs m kk b u j v, R p s -> writes_at s rs m kk b u j v -> exists p', p_wrote P p p'
@@ -227,7 +234,7 @@ Proof.
     destruct G as (t & s' & MV & _). pose proof (Asm.semantics_determinate asm se) as DT. destruct MV as [S1|q r A2 N2 _ _]; [eapply (sd_at_external_nostep DT); [exact AT1 | exact S1]|].
     rewrite (sd_at_external_determ DT _ _ _ A2 AT1) in N2. exact (N2 MM1).
   - (* a read *)
-    intros p s rs m kk b u j z pm p' a m' s' M A Z BY (kk2 & u2 & j2 & C & ->) SS LA IM AF. rewrite (op_read _ _ _ _ _ _ _ _ M A) in C. injection C as <- _ _.
+    intros p s rs m kk b u j z pm p' a m' s' M A Z BY (kk2 & u2 & j2 & C & ->) SS LA IM AF. apply by_unit_shaped in SS. rewrite (op_read _ _ _ _ _ _ _ _ M A) in C. injection C as <- _ _.
     destruct (cpu_state asm p1 _ _ _ (proj1 A)) as [-> ->]. destruct (after_cpu _ _ _ _ _ _ AF) as (E1 & E2 & E3).
     constructor; cbn [bc_nb bc_mem bc_regs bc_view]; rewrite ?E1, ?E2, ?E3; auto; [exact (me_nb _ _ M) | exact (shaped_trans _ _ _ (shaped_sym _ _ SS) (me_shape _ _ M)) |].
     apply shows_returned; [exact (me_regs _ _ M) | apply enc_low; exact Z].
@@ -512,7 +519,7 @@ Lemma answer_good t1 h u kd x w w' pm': gets_to t1 h -> is_unit designs u -> n_d
   awready kd x w (n_pm (nnow h)) = false -> rvalid kd w = false -> rvalid kd w' = true ->
   exists rs m kk b j a m' s', let nx := mkn asm hold single s' (nupd (n_dev (nnow h)) u (existT _ kd w')) pm' None in
     asks asm p1 (n_cpu (nnow h)) rs m kk b u j /\ net_step base designs asm lib p1 hold single (pn h) (read_label u j (rdata kd w')) (nnow h) E0 nx /\
-    net_placed base asm hold single (nnow h) nx /\ shaped m m' /\ layout base m' /\ image base m' pm' /\ bytes pm' /\ 0 <= rdata kd w' < 2 ^ 64 /\
+    net_placed base asm hold single (nnow h) nx /\ by_unit base m m' /\ layout base m' /\ image base m' pm' /\ bytes pm' /\ 0 <= rdata kd w' < 2 ^ 64 /\
     Smallstep.after_external L (n_cpu (nnow h)) (asm_ret (mmio_read_sig kk) (decode base kk a (rdata kd w')) rs, m') s'.
 Proof.
   intros G IU WU FB NC AW RV RV'. destruct (run_facts _ _ G) as (_ & RW & wh & n & NR & PI & FA & BR).
@@ -531,7 +538,7 @@ Proof.
   pose proof (gets_next _ _ _ _ _ G S1 PL) as G'.
   pose proof (fn_memory _ _ _ _ _ _ _ _ _ _ _ (proj1 (run_facts _ _ G')) eq_refl) as IM. pose proof (run_layout _ _ G') as LA. cbn [UrsaBoardNet.nnow UrsaBoardNet.n_cpu UrsaBoardNet.n_pm nx] in IM, LA.
   change (asm_mem (snd s')) with (cmem s') in IM. rewrite CM in IM, LA.
-  split; [exact A|]. split; [exact S1|]. split; [exact PL|]. split; [exact (sees_shaped base _ _ _ _ SE)|]. split; [exact LA|]. split; [exact IM|]. split; [exact BY'|]. split; [|exact AF'].
+  split; [exact A|]. split; [exact S1|]. split; [exact PL|]. split; [eexists; eexists; exact SE|]. split; [exact LA|]. split; [exact IM|]. split; [exact BY'|]. split; [|exact AF'].
   exact (reg_range (wrap (load_codes kd) (kd_stores kd) hold true true (single kd)) (snd (fst w')) (rg R_rdata)).
 Qed.
 
