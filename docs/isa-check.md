@@ -52,10 +52,18 @@ It is proved for 36 forms: moves, and 32 and 64-bit add, subtract, and, or, xor,
 **Loads and stores,** `mem_instr_ok` ([MemInstr.v](../ursa/isa/riscv-coq/MemInstr.v)): the 14 integer forms, with an offset as a number. If the bytes of the machine are the *real image* of CompCert's memory ([Real.v](../ursa/isa/riscv-coq/Real.v)), they are again after the instruction. The
 real image has saved numbers with their sign and return addresses as addresses of bytes, so it is what a RISC-V machine has. The addresses in use must have memory, and blocks of functions can't be read or written.
 
-Together these are 50 forms. About 90% of the lines in the assembly of `boot.c` (1,434 of 1,586) are such instructions. Some of these lines are parts of larger forms, like the one that makes a stack frame, and those are still to do.
+**Comparisons and branches,** `cmp_ok` and `branch_ok` ([Branch.v](../ursa/isa/riscv-coq/Branch.v)): 4 forms of 64-bit set-less-than, the 12 conditional branches and the jump to a label. Two addresses compare as their pointers do.
 
-This is **not** yet a proof that a RISC-V processor meets `implements`. Missing: branches, jumps and calls, the pc and how instructions lie in memory, 64-bit comparisons, multiplication, the assembler's
-encoding, and the accesses to units. `sh ursa/isa/riscv-coq/build.sh DIR` checks what there is. It needs clones of riscv-coq and coqutil in DIR.
+**A clock cycle,** `step_ok` ([Step.v](../ursa/isa/riscv-coq/Step.v)): the machine fetches the word at its pc from its own memory, decodes it and executes it, and is again where CompCert's semantics is: registers, memory, pc, and
+the code still in its place. This is for all 67 forms above.
+
+`step_ok` has the assembler's and the linker's work as a hypothesis (`laid`): the word at each instruction's address decodes to this instruction, the next one is 4 bytes on, and a label is as far away as the branch says. Code is apart from data (`apart`).
+Both can be checked for a program, and are not checked yet. riscv-coq has no compressed instructions, so this is about code for `rv64im`. The programs of the simulator runs above have them.
+
+About 90% of the lines in the assembly of `boot.c` are instructions of these kinds. Some of them are parts of larger forms, like the one that makes a stack frame.
+
+This is **not** yet a proof that a RISC-V processor meets `implements`. Missing: calls and returns, stack frames, the forms that become several instructions (addresses of variables, large constants, jump tables), multiplication, division, and
+the accesses to units. `sh ursa/isa/riscv-coq/build.sh DIR` checks what there is. It needs clones of riscv-coq and coqutil in DIR.
 
 ## How to run it
 

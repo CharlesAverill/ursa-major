@@ -120,18 +120,40 @@ Proof.
   rewrite U. exact (real_load base at_ m pm ch b _ v NB (mo_image _ _ _ MO) LD).
 Qed.
 
+(** What the program can't write: what is in no block of data that is in use *)
+Definition used (m: mem) (z: Z) : Prop := exists b o, live m b o /\ is_code b = false /\ z = base b + o.
+Definition untouched (m: mem) (s s': mach) : Prop := forall x: word, ~ used m (Zmod.unsigned x) ->
+  map.get (getMem s') x = map.get (getMem s) x /\ (List.In x (getXAddrs s) -> List.In x (getXAddrs s')).
+
+Lemma still_x n : forall (w: word) xs (x: word), Zmod.unsigned w + Z.of_nat n <= 2^64 -> ~ (Zmod.unsigned w <= Zmod.unsigned x < Zmod.unsigned w + Z.of_nat n) ->
+  List.In x xs -> List.In x (invalidateWrittenXAddrs n w xs).
+Proof.
+  induction n as [|n IH]; intros w xs x B N I; [exact I|]. cbn [invalidateWrittenXAddrs]. unfold removeXAddr. apply List.filter_In. split.
+  - destruct n as [|n]; [exact I|]. pose proof (ubound w) as UW. change Int64.modulus with (2^64) in UW.
+    assert (E: Zmod.unsigned (Zmod.add w 1) = Zmod.unsigned w + 1) by (apply (addr_add w 1); lia). apply IH; [rewrite E; lia | rewrite E; lia | exact I].
+  - apply Bool.negb_true_iff. destruct (Zmod.eqb _ _) eqn:E; [|reflexivity]. apply Zmod.eqb_eq in E. exfalso. apply N. rewrite E || rewrite <- E. lia.
+Qed.
+
 Lemma sees_ext mm p q : sees ram mm p -> (forall z, p z = q z) -> sees ram mm q.
 Proof. intros H E a X. destruct (H a X) as (b & G & V). exists b. rewrite <- E. auto. Qed.
 Lemma unique_word v z z' : is_word at_ v z -> z = z' -> is_word at_ v z'. Proof. intros H <-. exact H. Qed.
 
 Lemma store_ok m pm rs (s: mach) a o ch v m' (x: word) n y : ch <> Mfloat32 -> ch <> Mfloat64 -> Z.of_nat n = size_chunk ch -> mem_ok m (getMem s) pm -> agree rs s -> Mem.storev ch m (Val.offset_ptr (rs (IR a)) o) v = Some m' ->
   holds v x -> y mod 256 ^ size_chunk ch = Zmod.unsigned x mod 256 ^ size_chunk ch ->
-  exists mm pm', CM.store_Z (getMem s) (@add _ W (reg s (code a)) (@ZToReg _ W (Ptrofs.signed o))) n y = Some mm /\ mem_ok m' mm pm'.
+  exists mm pm', CM.store_Z (getMem s) (@add _ W (reg s (code a)) (@ZToReg _ W (Ptrofs.signed o))) n y = Some mm /\ mem_ok m' mm pm' /\
+    untouched m s (stored n (@add _ W (reg s (code a)) (@ZToReg _ W (Ptrofs.signed o))) mm s).
 Proof.
   intros N1 N2 SZ MO A ST H Y. destruct (Val.offset_ptr (rs (IR a)) o) as [| | | | |b q] eqn:E; try discriminate ST. cbn [Mem.storev] in ST. destruct (zle _ _) as [_|]; [|discriminate ST]. pose proof (size_chunk_pos ch) as SP.
   destruct (Mem.store_valid_access_3 _ _ _ _ _ _ ST) as [RP _]. destruct (address _ _ _ _ _ _ _ _ _ Writable (size_chunk ch) MO A E ltac:(lia) ltac:(constructor) RP) as (U & R & B).
-  destruct (store_sees ram (getMem s) pm (@add _ W (reg s (code a)) (@ZToReg _ W (Ptrofs.signed o))) n y (mo_sees _ _ _ MO)) as (mm & S1 & S2); [rewrite SZ; exact R | rewrite SZ; exact B|].
-  exists mm. eexists. split; [exact S1|]. rewrite SZ, U in S2.
+  destruct (store_sees ram (getMem s) pm (@add _ W (reg s (code a)) (@ZToReg _ W (Ptrofs.signed o))) n y (mo_sees _ _ _ MO)) as (mm & S1 & S2 & S3); [rewrite SZ; exact R | rewrite SZ; exact B|].
+  assert (UT: untouched m s (stored n (@add _ W (reg s (code a)) (@ZToReg _ W (Ptrofs.signed o))) mm s)).
+  { intros x0 NU. assert (OUT: ~ (base b + Ptrofs.unsigned q <= Zmod.unsigned x0 < base b + Ptrofs.unsigned q + Z.of_nat n)).
+    { intros I. apply NU. exists b, (Zmod.unsigned x0 - base b). assert (PM: Mem.perm m b (Zmod.unsigned x0 - base b) Cur Writable) by (apply RP; lia). split; [red; apply Mem.perm_cur_max; eapply Mem.perm_implies; [exact PM | constructor]|].
+      split; [|lia]. destruct (is_code b) eqn:C; [exfalso; apply (mo_code _ _ _ MO _ (Zmod.unsigned x0 - base b) C); eapply Mem.perm_implies; [exact PM | constructor] | reflexivity]. }
+    split; [replace (getMem (stored _ _ _ _)) with mm by (destruct s; reflexivity); apply S3; rewrite U; exact OUT|].
+    intros I. replace (getXAddrs (stored n (@add _ W (reg s (code a)) (@ZToReg _ W (Ptrofs.signed o))) mm s)) with (invalidateWrittenXAddrs n (@add _ W (reg s (code a)) (@ZToReg _ W (Ptrofs.signed o))) (getXAddrs s)) by (destruct s; reflexivity).
+    apply still_x; [rewrite SZ; exact B | rewrite U; exact OUT | exact I]. }
+  exists mm. eexists. split; [exact S1|]. split; [|exact UT]. rewrite SZ, U in S2.
   apply holds_is in H. pose proof (real_store base at_ m pm ch b _ v m' (L x) N1 N2 (layout_realizes _ _ (mo_layout _ _ _ MO)) (mo_image _ _ _ MO) ST H) as RI. rewrite L_unsigned in RI.
   constructor.
   - eapply sees_ext; [exact S2|]. intros z. instantiate (1 := flat_write pm (base b + Ptrofs.unsigned q) (size_chunk ch) (Zmod.unsigned x)). unfold flat_write.
@@ -165,7 +187,7 @@ Proof. intros P. rewrite Zmod.unsigned_of_Z. apply Z.mod_mod. lia. Qed.
 
 Theorem mem_instr_ok sp ge f i rs m rs' m' (s: mach) pm j :
   agree rs s -> mem_ok m (getMem s) pm -> trans_mem i = Some j -> exec_instr sp ge f i rs m = Next rs' m' ->
-  exists s' pm', Execute.execute j s = (Some tt, s') /\ agree rs' s' /\ mem_ok m' (getMem s') pm' /\ getNextPc s' = getNextPc s.
+  exists s' pm', Execute.execute j s = (Some tt, s') /\ agree rs' s' /\ mem_ok m' (getMem s') pm' /\ getNextPc s' = getNextPc s /\ untouched m s s'.
 Proof.
   intros A MO T X.
   destruct i; try discriminate T; cbn [trans_mem] in T;
@@ -178,16 +200,16 @@ Proof.
     | _ => idtac end.
   1-8: eexists; exists pm; split; [cbn [Execute.execute ExecuteI.execute ExecuteI64.execute]; unfold Bind; cbn [OState_Monad]; rewrite get_reg; cbn [Machine.translate Machine.DefaultRiscvState]; unfold Return; cbn [OState_Monad]; cbv beta iota;
       first [rewrite (do_load1 _ _ _ LZ) | rewrite (do_load2 _ _ _ LZ) | rewrite (do_load4 _ _ _ LZ) | rewrite (do_load8 _ _ _ LZ)]; apply set_reg
-    | split; [apply agree_next; [exact A | apply holds_is; eapply unique_word; [exact H|]; first [exact (x1 z) | exact (x2 z) | exact (x3 z) | exact (x4 z) | exact (x5 z) | exact (x6 z)]] | split; [rewrite mem_put; exact MO | apply npc_put]]].
+    | split; [apply agree_next; [exact A | apply holds_is; eapply unique_word; [exact H|]; first [exact (x1 z) | exact (x2 z) | exact (x3 z) | exact (x4 z) | exact (x5 z) | exact (x6 z)]] | split; [rewrite mem_put; exact MO | split; [apply npc_put | intros x _; destruct s; auto]]]].
   all: match type of Q with Mem.storev ?ch _ _ (_ (IR ?r)) = _ => assert (N1: ch <> Mfloat32) by discriminate; assert (N2: ch <> Mfloat64) by discriminate;
     pose proof (fun n y SZ => store_ok _ _ _ _ _ _ ch _ _ (reg s (code r)) n y N1 N2 SZ MO A Q (A r)) as SO end.
   all: cbn [Execute.execute ExecuteI.execute ExecuteI64.execute]; unfold Bind; cbn [OState_Monad]; rewrite get_reg; cbn [Machine.translate Machine.DefaultRiscvState]; unfold Return; cbn [OState_Monad]; cbv beta iota; rewrite get_reg; cbv beta iota.
   all: match goal with
-    | |- context [Machine.storeByte _ _ ?v] => destruct (SO 1%nat (Zmod.unsigned v) eq_refl) as (mm & pm' & S1 & S2); [|rewrite (do_store1 _ _ _ _ S1)]
-    | |- context [Machine.storeHalf _ _ ?v] => destruct (SO 2%nat (Zmod.unsigned v) eq_refl) as (mm & pm' & S1 & S2); [|rewrite (do_store2 _ _ _ _ S1)]
-    | |- context [Machine.storeWord _ _ ?v] => destruct (SO 4%nat (Zmod.unsigned v) eq_refl) as (mm & pm' & S1 & S2); [|rewrite (do_store4 _ _ _ _ S1)]
-    | |- context [Machine.storeDouble _ _ ?v] => destruct (SO 8%nat (Zmod.unsigned v) eq_refl) as (mm & pm' & S1 & S2); [|rewrite (do_store8 _ _ _ _ S1)] end.
-  all: try (do 2 eexists; split; [reflexivity|]; split; [apply agree_stored; exact A|]; split; [rewrite mem_stored; exact S2 | apply npc_stored]).
+    | |- context [Machine.storeByte _ _ ?v] => destruct (SO 1%nat (Zmod.unsigned v) eq_refl) as (mm & pm' & S1 & S2 & S3); [|rewrite (do_store1 _ _ _ _ S1)]
+    | |- context [Machine.storeHalf _ _ ?v] => destruct (SO 2%nat (Zmod.unsigned v) eq_refl) as (mm & pm' & S1 & S2 & S3); [|rewrite (do_store2 _ _ _ _ S1)]
+    | |- context [Machine.storeWord _ _ ?v] => destruct (SO 4%nat (Zmod.unsigned v) eq_refl) as (mm & pm' & S1 & S2 & S3); [|rewrite (do_store4 _ _ _ _ S1)]
+    | |- context [Machine.storeDouble _ _ ?v] => destruct (SO 8%nat (Zmod.unsigned v) eq_refl) as (mm & pm' & S1 & S2 & S3); [|rewrite (do_store8 _ _ _ _ S1)] end.
+  all: try (do 2 eexists; split; [reflexivity|]; split; [apply agree_stored; exact A|]; split; [rewrite mem_stored; exact S2 | split; [apply npc_stored | exact S3]]).
   1: exact (cut 8 _ eq_refl). 1: exact (cut 16 _ eq_refl). 1-2: exact (cut 32 _ eq_refl). 1-2: exact (cut 64 _ eq_refl).
 Qed.
 End MEMINSTR.

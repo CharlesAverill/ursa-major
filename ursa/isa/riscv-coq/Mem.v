@@ -51,10 +51,15 @@ Proof.
 Qed.
 
 Theorem store_sees mm pm (a: word) n v: sees mm pm -> (forall i, 0 <= i < Z.of_nat n -> ram (Zmod.unsigned a + i)) -> Zmod.unsigned a + Z.of_nat n <= 2^64 ->
-  exists mm', CM.store_Z mm a n v = Some mm' /\ sees mm' (flat_write pm (Zmod.unsigned a) (Z.of_nat n) v).
+  exists mm', CM.store_Z mm a n v = Some mm' /\ sees mm' (flat_write pm (Zmod.unsigned a) (Z.of_nat n) v) /\
+    (forall x: word, ~ (Zmod.unsigned a <= Zmod.unsigned x < Zmod.unsigned a + Z.of_nat n) -> map.get mm' x = map.get mm x).
 Proof.
   intros SE R B. destruct (load_from mm pm a SE n 0) as (bs & E1 & _); [intros i I; apply R; lia | lia |].
-  unfold CM.store_Z, CM.store_bytes. rewrite length_le_split. unfold CM.load_bytes, CM.footprint. rewrite E1. eexists. split; [reflexivity|].
+  unfold CM.store_Z, CM.store_bytes. rewrite length_le_split. unfold CM.load_bytes, CM.footprint. rewrite E1. eexists. split; [reflexivity|]. split.
+  2: { intros x X. unfold CM.unchecked_store_bytes. rewrite map.get_putmany_dec, map.get_of_list_word_at by (exact MemOk || lia).
+    pose proof (ubound a) as UA. pose proof (ubound x) as UX. change Int64.modulus with (2^64) in *.
+    replace (nth_error _ _) with (@None Byte.byte); [reflexivity|]. symmetry. apply nth_error_None. rewrite length_le_split, Zmod.unsigned_sub.
+    destruct (zle (Zmod.unsigned a) (Zmod.unsigned x)); [rewrite Z.mod_small by lia; lia|]. replace ((Zmod.unsigned x - Zmod.unsigned a) mod 2^64) with (Zmod.unsigned x - Zmod.unsigned a + 2^64) by (apply Z.mod_unique with (q := -1); lia). lia. }
   intros x X. unfold CM.unchecked_store_bytes. rewrite map.get_putmany_dec, map.get_of_list_word_at by (exact MemOk || lia). unfold flat_write.
   pose proof (ubound a) as UA. pose proof (ubound x) as UX. change Int64.modulus with (2^64) in *.
   assert (D: Zmod.unsigned (Zmod.sub x a) = if zle (Zmod.unsigned a) (Zmod.unsigned x) then Zmod.unsigned x - Zmod.unsigned a else Zmod.unsigned x - Zmod.unsigned a + 2^64).
