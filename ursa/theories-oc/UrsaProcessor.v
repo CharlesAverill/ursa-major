@@ -79,9 +79,6 @@ Notation move := (move asm lib se).
 Definition writes_at (s: cpu) rs m kk b (u j: int) v : Prop :=
   Smallstep.at_external L s (rs, m) /\ Genv.find_symbol se (mmio_write_ident kk) = Some b /\ rs Asm.PC = Vptr b Ptrofs.zero /\
   asm_args (mmio_write_sig kk) rs m = Vint u :: Vint j :: v :: nil.
-(** The states in which something is asked of the processor.  A processor that can't do all that the semantics can, says so here;
-    the theorems are about its runs up to the first state that is not [fine].  With [fun _ => True] there is none. *)
-Variable fine: cpu -> Prop.
 (** It has a step, and there is room for what it allocates. *)
 Definition goes (s: cpu) : Prop := exists t s', move s t s' /\ placed base (cmem s) (cmem s').
 
@@ -95,28 +92,31 @@ Proof. intros (a & o & C). exact (sees_shaped base _ _ _ _ C). Qed.
 (** [P] implements the assembly semantics: [R p s] says that the state [p] can
     be read as [s].  A state can have many readings, and what [P] does has to
     fit each of them.  Where the semantics has no step, [P] can do
-    anything. *)
-Record implements (P: processor) (R: pstate P -> cpu -> Prop) : Prop := {
+    anything. 
+
+    [fine p s]: something is asked of the processor in [p] when the semantics is in [s].  A processor that can't do all that the semantics can, says so here;
+    the theorems are about its runs up to the first state where this is not so.  With [fun _ _ => True] there is none. *)
+Record implements (P: processor) (fine R: pstate P -> cpu -> Prop) : Prop := {
   im_view: forall p s, R p s -> image base (cmem s) (p_view P p) /\ bytes (p_view P p);
-  im_done: forall p s i r, R p s -> fine s -> finish_asm r i -> Smallstep.final_state L s r -> p_done P p = Some i;
-  im_busy: forall p s, R p s -> fine s -> goes s \/ (exists q, Smallstep.at_external L s q /\ mmio_asm se q) -> p_done P p = None;
+  im_done: forall p s i r, R p s -> fine p s -> finish_asm r i -> Smallstep.final_state L s r -> p_done P p = Some i;
+  im_busy: forall p s, R p s -> fine p s -> goes s \/ (exists q, Smallstep.at_external L s q /\ mmio_asm se q) -> p_done P p = None;
   (** a step *)
-  im_step: forall p s t p', R p s -> fine s -> goes s -> p_step P p t p' ->
+  im_step: forall p s t p', R p s -> fine p s -> goes s -> p_step P p t p' ->
     exists t1 s', move s t1 s' /\ placed base (cmem s) (cmem s') /\ same_trace base se t1 t /\ R p' s';
-  im_go: forall p s, R p s -> fine s -> goes s -> exists t p', p_step P p t p';
+  im_go: forall p s, R p s -> fine p s -> goes s -> exists t p', p_step P p t p';
   (** it is at the access that the semantics is at *)
-  im_reads: forall p s rs m kk b u j, R p s -> fine s -> asks s rs m kk b u j -> p_bus P p = Some (BRead kk u j);
-  im_writes: forall p s rs m kk b u j v, R p s -> fine s -> writes_at s rs m kk b u j v -> exists z, p_bus P p = Some (BWrite kk u j z) /\ 0 <= z < 2 ^ 64 /\ encodes (penc base) v z;
-  im_moves: forall p s, R p s -> fine s -> goes s -> p_bus P p = None;
+  im_reads: forall p s rs m kk b u j, R p s -> fine p s -> asks s rs m kk b u j -> p_bus P p = Some (BRead kk u j);
+  im_writes: forall p s rs m kk b u j v, R p s -> fine p s -> writes_at s rs m kk b u j v -> exists z, p_bus P p = Some (BWrite kk u j z) /\ 0 <= z < 2 ^ 64 /\ encodes (penc base) v z;
+  im_moves: forall p s, R p s -> fine p s -> goes s -> p_bus P p = None;
   (** it gets the word [z], and the memory [pm], whatever [z] is read as *)
-  im_read: forall p s rs m kk b u j z pm p' a m' s', R p s -> fine s -> asks s rs m kk b u j -> 0 <= z < 2 ^ 64 -> bytes pm -> p_read P p z pm p' ->
+  im_read: forall p s rs m kk b u j z pm p' a m' s', R p s -> fine p s -> asks s rs m kk b u j -> 0 <= z < 2 ^ 64 -> bytes pm -> p_read P p z pm p' ->
     by_unit m m' -> layout base m' -> image base m' pm ->
     Smallstep.after_external L s (asm_ret (mmio_read_sig kk) (decode base kk a z) rs, m') s' -> R p' s';
-  im_read_go: forall p s rs m kk b u j z pm m', R p s -> fine s -> asks s rs m kk b u j -> 0 <= z < 2 ^ 64 -> bytes pm ->
+  im_read_go: forall p s rs m kk b u j z pm m', R p s -> fine p s -> asks s rs m kk b u j -> 0 <= z < 2 ^ 64 -> bytes pm ->
     by_unit m m' -> layout base m' -> image base m' pm -> exists p', p_read P p z pm p';
-  im_wrote: forall p s rs m kk b u j v p' s', R p s -> fine s -> writes_at s rs m kk b u j v -> p_wrote P p p' ->
+  im_wrote: forall p s rs m kk b u j v p' s', R p s -> fine p s -> writes_at s rs m kk b u j v -> p_wrote P p p' ->
     Smallstep.after_external L s (asm_ret (mmio_write_sig kk) Vundef rs, m) s' -> R p' s';
-  im_wrote_go: forall p s rs m kk b u j v, R p s -> fine s -> writes_at s rs m kk b u j v -> exists p', p_wrote P p p'
+  im_wrote_go: forall p s rs m kk b u j v, R p s -> fine p s -> writes_at s rs m kk b u j v -> exists p', p_wrote P p p'
 }.
 
 (** ** There are such processors *)
@@ -196,7 +196,7 @@ Proof.
     inv AS. match goal with H: list_forall2 _ (_ :: _ :: nil) _ |- _ => inv H end. same_inj. reflexivity.
 Qed.
 
-Theorem bits_cpu_implements: implements bits_cpu means.
+Theorem bits_cpu_implements fine: implements bits_cpu fine means.
 Proof.
   constructor; cbn [pstate p_view p_bus p_done p_step p_read p_wrote bits_cpu].
   - intros p s M. split; [exact (me_image _ _ M) | exact (me_bytes _ _ M)].
@@ -278,7 +278,7 @@ Variable hold: Z.
 Variable single: kdesign -> bool.
 Variable P: processor.
 Variable R: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop.
-Variable fine: Smallstep.state (Asm.semantics asm) -> Prop.
+Variable fine: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop.
 Let se := Genv.symboltbl (erased p1).
 Notation L := (Asm.semantics asm se).
 Notation cmem := (c_mem asm).
@@ -344,7 +344,7 @@ Definition no_room (y: pr_state) : Prop :=
   exists s, R (pr_cpu y) s /\ exists a n, fst n = s /\ no_space base designs false asm lib p1 a n.
 
 (** The processor is in a state in which nothing is asked of it. *)
-Definition unfit (y: pr_state) : Prop := exists s, R (pr_cpu y) s /\ ~ fine s.
+Definition unfit (y: pr_state) : Prop := exists s, R (pr_cpu y) s /\ ~ fine (pr_cpu y) s.
 Definition stops (y: pr_state) : Prop := no_room y \/ unfit y.
 
 (** The register that the CPU writes is one that the wrapper's port has. *)
@@ -377,7 +377,7 @@ Record pr_faithful (src: Closed.semantics) (t: trace) (y: pr_state) : Prop := {
 
 (** ** It does what the board of netlists does *)
 
-Hypothesis IMP: implements base asm lib p1 fine P R.
+Hypothesis IMP: implements base asm lib p1 P fine R.
 Hypothesis CK: checked designs hold single.
 Variable src: Closed.semantics.
 Variable pi0: bstrategy asm.
@@ -442,16 +442,16 @@ Proof.
 Qed.
 
 (** The register kind of a read is known. *)
-Lemma bus_read p s kk u j: R p s -> fine s -> p_bus P p = Some (BRead kk u j) -> forall rs m kk' b u' j', asks asm p1 s rs m kk' b u' j' -> kk' = kk /\ u' = u /\ j' = j.
+Lemma bus_read p s kk u j: R p s -> fine p s -> p_bus P p = Some (BRead kk u j) -> forall rs m kk' b u' j', asks asm p1 s rs m kk' b u' j' -> kk' = kk /\ u' = u /\ j' = j.
 Proof. intros RP FI BU rs m kk' b u' j' A. pose proof (im_reads _ _ _ _ _ _ _ IMP _ _ _ _ _ _ _ _ RP FI A) as E. rewrite BU in E. injection E as -> -> ->. auto. Qed.
 
-Lemma fit y h: prel y h -> fine (n_cpu (nnow h)) \/ unfit y.
-Proof. intros PR. destruct (classic (fine (n_cpu (nnow h)))) as [F|F]; [auto | right; exists (n_cpu (nnow h)); split; [exact (prl_cpu _ _ PR) | exact F]]. Qed.
+Lemma fit y h: prel y h -> fine (pr_cpu y) (n_cpu (nnow h)) \/ unfit y.
+Proof. intros PR. destruct (classic (fine (pr_cpu y) (n_cpu (nnow h)))) as [F|F]; [auto | right; exists (n_cpu (nnow h)); split; [exact (prl_cpu _ _ PR) | exact F]]. Qed.
 
-Lemma final_done t1 h y i: prel y h -> fine (n_cpu (nnow h)) -> gets_to t1 h -> net_final asm p1 hold single (nnow h) i -> p_done P (pr_cpu y) = Some i.
+Lemma final_done t1 h y i: prel y h -> fine (pr_cpu y) (n_cpu (nnow h)) -> gets_to t1 h -> net_final asm p1 hold single (nnow h) i -> p_done P (pr_cpu y) = Some i.
 Proof. intros PR FI _ (r & F1 & F2). exact (im_done _ _ _ _ _ _ _ IMP _ _ i r (prl_cpu _ _ PR) FI F1 F2). Qed.
 
-Lemma bus_write p s q u j v: R p s -> fine s -> Smallstep.at_external L s q -> access p1 q u j (Some v) -> exists kk z, p_bus P p = Some (BWrite kk u j z).
+Lemma bus_write p s q u j v: R p s -> fine p s -> Smallstep.at_external L s q -> access p1 q u j (Some v) -> exists kk z, p_bus P p = Some (BWrite kk u j z).
 Proof.
   intros RP FI AT AC. inversion AC as [|kk b rs m u' j' v' F PC AR]; subst. destruct (im_writes _ _ _ _ _ _ _ IMP _ _ _ _ _ _ _ _ _ RP FI (conj AT (conj F (conj PC AR)))) as (z & E & _). eauto.
 Qed.
@@ -480,7 +480,7 @@ Proof.
   - right. right. right. left. exists (n_cpu (nnow h)). split; [exact (prl_cpu _ _ PR) | eauto].
 Qed.
 
-Lemma goes_off y s: R (pr_cpu y) s -> fine s -> goes base asm lib p1 s -> p_bus P (pr_cpu y) = None.
+Lemma goes_off y s: R (pr_cpu y) s -> fine (pr_cpu y) s -> goes base asm lib p1 s -> p_bus P (pr_cpu y) = None.
 Proof. exact (im_moves _ _ _ _ _ _ _ IMP _ _). Qed.
 
 (** If the processor has ended, so has the good run. *)
@@ -740,7 +740,7 @@ Proof.
   intros I ST ROOM [F1 F2 F3 F4 F5]. destruct (pr_behind y tr lb I ST ROOM) as (h & tr1 & I1 & S1 & PR & G & T).
   assert (DEV: forall i u, n_dev (nnow (h i)) u = pr_dev (y i) u) by (intros i u; rewrite (prl_dev _ _ (PR i)); reflexivity).
   destruct (NINF h tr1 lb I1 S1) as (beh & BE & RU).
-  { assert (FIT: forall j, fine (n_cpu (nnow (h j)))) by (intros j; destruct (fit _ _ (PR j)) as [FI|NF]; [exact FI | destruct (ROOM j (or_intror NF))]).
+  { assert (FIT: forall j, fine (pr_cpu (y j)) (n_cpu (nnow (h j)))) by (intros j; destruct (fit _ _ (PR j)) as [FI|NF]; [exact FI | destruct (ROOM j (or_intror NF))]).
     constructor.
     - intros i. destruct (F1 i) as (j & LE & X). exists j. split; [exact LE|]. cbv zeta. destruct (G j) as (t1 & Gj). destruct X as [X|[(ND & u & IU & kk & r & BU)|(ND & u & (IU & kk & r & z & BU) & BV & IR)]]; [auto| |].
       + right. left. exists u. split; [exact IU|]. destruct (read_at _ _ _ _ _ _ (PR j) Gj ND BU) as [(rs & m & b & A)|NR]; [eauto 10 | destruct (ROOM j NR)].
@@ -771,7 +771,7 @@ End SYSTEM.
     way, and it had until then.  And in an infinite run that is fair, if there
     is always room, the events are those of a behavior of the source.
     [fine]: the states of the assembly semantics that the processor supports.  It may stop to do what the source does at one that it does not.
-    A processor that supports all has [fun _ => True]. *)
+    A processor that supports all has [fun _ _ => True]. *)
 Theorem ursa_processor opts p asm designs:
   proved (Some opts) -> compile (Some opts) p = OK (asm, designs) ->
   (* ursa-hwgen checks these; units with floating point are left out *)
@@ -782,7 +782,7 @@ Theorem ursa_processor opts p asm designs:
       (* and these, before it prints the wrapper *)
       (forall kd f, In (kd, f) designs -> wrap_ok (load_codes kd) (kd_stores kd) hold true true (single kd) = true /\ (single kd = true -> single_ok kd = true)) ->
       (forall beh, program_behaves src beh -> not_wrong beh) -> 0 < hold ->
-      forall (P: processor) (R: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop) (fine: Smallstep.state (Asm.semantics asm) -> Prop), implements base asm lib p1 fine P R ->
+      forall (P: processor) (R: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop) (fine: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop), implements base asm lib p1 P fine R ->
         let S := pr_system base designs asm p1 hold single P R in
         let good := pr_faithful base designs asm lib p1 hold single P R fine src in
         (forall y0 t y, Closed.initial_state S y0 -> star (Closed.step S) (Closed.globalenv S) y0 t y ->

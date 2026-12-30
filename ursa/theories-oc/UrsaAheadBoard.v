@@ -359,8 +359,8 @@ Qed.
 Section RUNS.
 Variable lib: ident -> option (String.string * signature).
 Notation se := (Genv.symboltbl (erased p1)).
-Variable fine: Smallstep.state (Asm.semantics asm) -> Prop.
-Hypothesis IMP: implements base asm lib p1 fine P R.
+Variable fine: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop.
+Hypothesis IMP: implements base asm lib p1 P fine R.
 Variable src: Closed.semantics.
 Variable pi0: bstrategy asm.
 Notation B := (board base designs asm lib p1 hold pi0).
@@ -393,7 +393,7 @@ Proof.
 Qed.
 
 (** An answer comes only to a CPU that is at a read; and it can take it. *)
-Lemma answer_taken t1 h p W pm u kd x w w' pm': gets t1 h -> prel (mkpr hold single P p W pm) h -> fine (n_cpu (nnow h)) -> is_unit designs u -> W u = existT _ kd w -> fits_bus x ->
+Lemma answer_taken t1 h p W pm u kd x w w' pm': gets t1 h -> prel (mkpr hold single P p W pm) h -> fine p (n_cpu (nnow h)) -> is_unit designs u -> W u = existT _ kd w -> fits_bus x ->
   net_cycle hold kd (single kd) x w pm = (w', pm') -> s_awready hold kd (single kd) x w pm = false -> s_rvalid hold kd (single kd) w = false -> s_rvalid hold kd (single kd) w' = true ->
   exists kk j p', p_bus P p = Some (BRead kk u j) /\ p_read P p (s_rdata hold kd (single kd) w') pm' p'.
 Proof.
@@ -444,7 +444,7 @@ Theorem ursa_processor_ahead opts p asm designs:
       (forall kd f, In (kd, f) designs -> wrap_ok (load_codes kd) (kd_stores kd) hold true true (single kd) = true /\ (single kd = true -> single_ok kd = true)) ->
       (forall kd f, In (kd, f) designs -> asks kd = true -> ahead_ok (load_codes kd) = true) ->
       (forall beh, program_behaves src beh -> not_wrong beh) -> 0 < hold ->
-      forall (P: processor) (R: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop) (fine: Smallstep.state (Asm.semantics asm) -> Prop), implements base asm lib p1 fine P R ->
+      forall (P: processor) (R: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop) (fine: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop), implements base asm lib p1 P fine R ->
         let S := ah_system base designs asm p1 hold single asks P R in
         let good t y := pr_faithful base designs asm lib p1 hold single P R fine src t (shown_as hold single asks P y) /\ (can_clock designs hold single asks P y \/ unfit asm hold single P R fine (shown_as hold single asks P y)) in
         (forall y0 t y, Closed.initial_state S y0 -> star (Closed.step S) (Closed.globalenv S) y0 t y ->

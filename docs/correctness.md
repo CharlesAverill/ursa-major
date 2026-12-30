@@ -1881,8 +1881,8 @@ Units don't make such a memory. While the CPU waits for an answer, the memory ch
 since they are about more processors. No proof had to change but for the place where a unit's answer comes.
 
 **States that a processor doesn't support.** (2026-12-30.) The definition is about all states of the assembly semantics that a processor's state can be, also those that no compiled program gets to, like one that jumps to the middle of a function whose address
-was calculated. A real processor does something else there, since the semantics counts instructions and the processor bytes. So `implements` has a parameter `fine`, the states in which something is asked of the processor. The theorems hold up to
-the first state that is not `fine`, as they do up to the first one without room (`stops`). With `fun _ => True` they say what they said before.
+was calculated. A real processor does something else there, since the semantics counts instructions and the processor bytes. So `implements` has a parameter `fine`, which says in which states of the two something is asked of the processor. The theorems hold up to
+the first state that is not `fine`, as they do up to the first one without room (`stops`). With `fun _ _ => True` they say what they said before.
 
 **`ursa_processor_real`** (`UrsaReturn.v`) repairs it. A processor has a real memory next to its view (`real_memory`), and they may differ in a set of bytes that the processor names: those of saved return addresses, and on RISC-V those above saved 32-bit numbers. The units
 work on the real one. The conclusions of `ursa_processor` hold up to the first state in which a unit has an access to such a byte open (`touches`). For an infinite run it has to be assumed that there is none. No program

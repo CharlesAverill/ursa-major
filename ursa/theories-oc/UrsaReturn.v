@@ -219,8 +219,8 @@ Qed.
 
 Section RUNS.
 Notation se := (Genv.symboltbl (erased p1)).
-Variable fine: Smallstep.state (Asm.semantics asm) -> Prop.
-Hypothesis IMP: implements base asm lib p1 fine P R.
+Variable fine: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop.
+Hypothesis IMP: implements base asm lib p1 P fine R.
 Hypothesis CK: checked designs hold single.
 Variable src: Closed.semantics.
 Variable pi0: bstrategy asm.
@@ -291,7 +291,7 @@ Theorem ursa_processor_real opts p asm designs:
     forall base lib hold single, let src := source_c lib p in let se := Genv.symboltbl (erased p1) in
       (forall kd f, In (kd, f) designs -> wrap_ok (load_codes kd) (kd_stores kd) hold true true (single kd) = true /\ (single kd = true -> single_ok kd = true)) ->
       (forall beh, program_behaves src beh -> not_wrong beh) -> 0 < hold ->
-      forall (P: processor) (R: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop) (fine: Smallstep.state (Asm.semantics asm) -> Prop) (M: real_memory P), implements base asm lib p1 fine P R ->
+      forall (P: processor) (R: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop) (fine: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop) (M: real_memory P), implements base asm lib p1 P fine R ->
         let S := rl_system base designs asm p1 hold single P R M in
         let good t y := exists z, ideal hold single P M y z /\ pr_faithful base designs asm lib p1 hold single P R fine src t z in
         (forall y0 t y, Closed.initial_state S y0 -> star (Closed.step S) (Closed.globalenv S) y0 t y ->
