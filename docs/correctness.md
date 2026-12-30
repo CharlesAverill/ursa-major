@@ -1867,7 +1867,7 @@ An infinite run that is fair (`fair_pr`), and in which there is always room, has
 (`pr_follows`). When the CPU is not at a read, no unit is at work and the memory's bus is empty (`at_rest`), so a clock cycle doesn't depend on
 the port's memory (`cycle_apart`). When it is, the two memories are the same. The strategy is in the proof only.
 
-**Return addresses.** (Found on 2026-12-29, by running CompCert's assembly semantics next to RISC-V's official simulator.) The first point of `implements` asks for more than a real CPU can give.
+**Return addresses.** (Found on 2026-12-29, by running CompCert's assembly semantics next to RISC-V's official simulator: [isa-check.md](isa-check.md).) The first point of `implements` asks for more than a real CPU can give.
 A return address is a pointer into a function whose offset counts instructions, and compiled code saves it on the stack. Its image is the function's address plus that
 number, and a real CPU has the address of a byte there. This is so on all three CPUs. So no real CPU meets `implements` with `p_view` as its real memory, once a function has saved a return address. Before this was found, this page said that `implements` is what
 CompCert's users assume. It was not.

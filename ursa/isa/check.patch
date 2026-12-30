@@ -1,0 +1,48 @@
+--- a/riscV/Asmexpand.ml
++++ b/riscV/Asmexpand.ml
+@@ -810,10 +810,15 @@
+    | FR r -> float_reg_to_dwarf r
+    | _ -> assert false
+ 
++let isa_count = ref 0
+ let expand_function id fn =
+   try
+     set_current_function fn;
+     fixup_function_entry fn.fn_sig;
++    if Sys.getenv_opt "ISA_LABELS" <> None then begin
++      let mark () = emit (Plabel (P.of_int (100_000_000 + !isa_count))); incr isa_count in
++      List.iter (fun i -> mark (); expand_instruction i) fn.fn_code; mark ()
++    end else
+     expand id (* sp= *) 2 preg_to_dwarf expand_instruction fn.fn_code;
+     Errors.OK (get_current_function ())
+   with Error s ->
+--- a/riscV/TargetPrinter.ml
++++ b/riscV/TargetPrinter.ml
+@@ -499,6 +499,8 @@
+          assert false
+ 
+       (* Pseudo-instructions that remain *)
++      | Plabel lbl when P.to_int lbl >= 100_000_000 ->
++         fprintf oc "isa_%d:\n" (P.to_int lbl)
+       | Plabel lbl ->
+          fprintf oc "%a:\n" print_label lbl
+       | Ploadsymbol(rd, id, ofs) ->
+--- a/driver/Driver.ml
++++ b/driver/Driver.ml
+@@ -145,6 +145,7 @@
+                opts csyntax
+            else UrsaCompiler.transf_c_program_hw csyntax) with
+     | Errors.OK (asm, designs) ->
++        (match Sys.getenv_opt "ISA_SAVE" with Some f -> IsaCheck.save asm f | None -> ());
+         begin match Asmexpand.expand_program asm with
+         | Errors.OK asm -> (asm, designs)
+         | Errors.Error msg -> fatal_error (file_loc sourcename) "%a" print_error msg
+--- a/extraction/extraction.v
++++ b/extraction/extraction.v
+@@ -214,4 +214,6 @@
+    Floats.Float.of_bits Floats.Float.to_bits
+    Floats.Float32.of_bits Floats.Float32.to_bits
+    (* Globalenvs.Senv.invert_symbol *)
++   Asm.exec_instr Asm.find_instr Globalenvs.Genv.globalenv Globalenvs.Genv.init_mem Globalenvs.Genv.find_funct_ptr Globalenvs.Genv.find_symbol
++   Memory.Mem.loadbytes Memory.Mem.support Memory.Mem.perm_dec Memory.Mem.storebytes Memdata.decode_val
+    Parser.translation_unit_file.
