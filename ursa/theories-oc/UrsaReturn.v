@@ -219,7 +219,8 @@ Qed.
 
 Section RUNS.
 Notation se := (Genv.symboltbl (erased p1)).
-Hypothesis IMP: implements base asm lib p1 P R.
+Variable fine: Smallstep.state (Asm.semantics asm) -> Prop.
+Hypothesis IMP: implements base asm lib p1 fine P R.
 Hypothesis CK: checked designs hold single.
 Variable src: Closed.semantics.
 Variable pi0: bstrategy asm.
@@ -228,7 +229,7 @@ Hypothesis FIN: forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B)
   faithful_board src base designs asm lib p1 hold pi0 t h /\ backed base designs asm lib p1 pi0 h.
 Notation gets := (gets_to base designs asm lib p1 hold single pi0).
 Notation prel := (prel asm hold single P R).
-Notation full z := (no_room base designs asm lib p1 hold single P R z).
+Notation full z := (stops base designs asm lib p1 hold single P R fine z).
 Notation S1 := (Closed.step rl_system).
 
 (** Where one can't say more: there is no room for a block, or a unit has an access to a return address open. *)
@@ -243,7 +244,7 @@ Proof.
   { intros EH. exists E0, y, (ta ** tb), z, E0, h. split; [apply star_refl|]. split; [eapply star_step; [exact ST1 | exact ST2 | reflexivity]|]. rewrite E0_right. split; [reflexivity|]. split; [exact ID|]. split; [exact EH|]. split; [exact G|]. split; [exact PR | apply same_trace_refl]. }
   destruct (classic (touches y)) as [T|T]; [right; apply STOP; right; exact T|].
   destruct ST1 as (l & ST1). destruct (rl_sim _ _ _ _ _ ST1 ID T) as (z1 & PS & ID1).
-  destruct (pr_follows base designs asm lib p1 hold single P R IMP CK src pi0 FIN _ _ _ _ _ _ G PR PS) as [NR|(t' & b & NS & PL & TR & PR')]; [right; apply STOP; left; exact NR|].
+  destruct (pr_follows base designs asm lib p1 hold single P R fine IMP CK src pi0 FIN _ _ _ _ _ _ G PR PS) as [NR|(t' & b & NS & PL & TR & PR')]; [right; apply STOP; left; exact NR|].
   destruct (IH z1 _ _ ID1 (gets_next base designs asm lib p1 hold single pi0 _ _ _ _ _ G NS PL) PR') as [(z' & t2 & h' & I2 & G' & PR2 & T2)|(tc & x & td & zx & t2 & h' & X & Y & -> & I2 & EH & G' & PR2 & T2)]; rewrite Eapp_assoc in G'.
   - left. exists z', (t' ** t2), h'. split; [exact I2|]. split; [exact G'|]. split; [exact PR2 | exact (same_trace_app _ _ _ _ _ _ TR T2)].
   - right. exists (ta ** tc), x, td, zx, (t' ** t2), h'. split; [eapply star_step; [exists l; exact ST1 | exact X | reflexivity]|]. split; [exact Y|]. rewrite Eapp_assoc. split; [reflexivity|]. split; [exact I2|]. split; [exact EH|]. split; [exact G'|]. split; [exact PR2 | exact (same_trace_app _ _ _ _ _ _ TR T2)].
@@ -290,33 +291,33 @@ Theorem ursa_processor_real opts p asm designs:
     forall base lib hold single, let src := source_c lib p in let se := Genv.symboltbl (erased p1) in
       (forall kd f, In (kd, f) designs -> wrap_ok (load_codes kd) (kd_stores kd) hold true true (single kd) = true /\ (single kd = true -> single_ok kd = true)) ->
       (forall beh, program_behaves src beh -> not_wrong beh) -> 0 < hold ->
-      forall (P: processor) (R: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop) (M: real_memory P), implements base asm lib p1 P R ->
+      forall (P: processor) (R: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop) (fine: Smallstep.state (Asm.semantics asm) -> Prop) (M: real_memory P), implements base asm lib p1 fine P R ->
         let S := rl_system base designs asm p1 hold single P R M in
-        let good t y := exists z, ideal hold single P M y z /\ pr_faithful base designs asm lib p1 hold single P R src t z in
+        let good t y := exists z, ideal hold single P M y z /\ pr_faithful base designs asm lib p1 hold single P R fine src t z in
         (forall y0 t y, Closed.initial_state S y0 -> star (Closed.step S) (Closed.globalenv S) y0 t y ->
            good t y \/ exists t1 y1 t2, star (Closed.step S) (Closed.globalenv S) y0 t1 y1 /\ star (Closed.step S) (Closed.globalenv S) y1 t2 y /\ t = t1 ** t2 /\
-             good t1 y1 /\ ((exists z, ideal hold single P M y1 z /\ no_room base designs asm lib p1 hold single P R z) \/ touches designs hold single P M y1)) /\
+             good t1 y1 /\ ((exists z, ideal hold single P M y1 z /\ stops base designs asm lib p1 hold single P R fine z) \/ touches designs hold single P M y1)) /\
         (forall (y: nat -> pr_state hold single P) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state S (y O) ->
            (forall i, rl_step designs hold single P M (lb i) (y i) (tr i) (y (Datatypes.S i))) ->
-           (forall i z, ideal hold single P M (y i) z -> ~ no_room base designs asm lib p1 hold single P R z) ->
+           (forall i z, ideal hold single P M (y i) z -> ~ stops base designs asm lib p1 hold single P R fine z) ->
            (forall i, ~ touches designs hold single P M (y i)) -> fair_pr designs hold single P y lb ->
            exists beh beh', program_behaves src beh /\ is_run tr beh' /\ same_behavior base se beh beh').
 Proof.
   intros PV T OKS. destruct (ursa_board_runs_backed opts p asm designs PV T OKS) as (p1 & P1 & X). exists p1. split; [exact P1|].
-  intros base lib hold single src se WOK SAFE HOLD P R M IMP. destruct (X base lib hold SAFE HOLD) as (pi0 & FIN & _ & _). cbv zeta in FIN.
+  intros base lib hold single src se WOK SAFE HOLD P R fine M IMP. destruct (X base lib hold SAFE HOLD) as (pi0 & FIN & _ & _). cbv zeta in FIN.
   assert (CK: checked designs hold single) by (intros kd f IN; split; [exact (OKS _ _ IN) | exact (WOK _ _ IN)]).
   split.
-  - intros y0 t y I ST. destruct (rl_start base designs asm p1 hold single P R M y0 I) as (z0 & I' & ID). destruct (pr_start base designs asm lib p1 hold single P R IMP pi0 _ I') as (h & I0 & PR).
+  - intros y0 t y I ST. destruct (rl_start base designs asm p1 hold single P R M y0 I) as (z0 & I' & ID). destruct (pr_start base designs asm lib p1 hold single P R fine IMP pi0 _ I') as (h & I0 & PR).
     assert (G: gets_to base designs asm lib p1 hold single pi0 E0 h) by (exists h; split; [exact I0 | apply star_refl]).
-    destruct (rl_goes base designs asm lib p1 hold single P R M IMP CK src pi0 FIN y0 t y ST z0 E0 h ID G PR) as [(z & t2 & h' & I2 & G' & PR' & T2)|(ta & x & tb & zx & t2 & h' & U & V & E & I2 & EH & G' & PR' & T2)].
-    + left. exists z. split; [exact I2|]. exact (pr_good base designs asm lib p1 hold single P R IMP CK src pi0 FIN _ _ _ _ G' PR' T2).
+    destruct (rl_goes base designs asm lib p1 hold single P R M fine IMP CK src pi0 FIN y0 t y ST z0 E0 h ID G PR) as [(z & t2 & h' & I2 & G' & PR' & T2)|(ta & x & tb & zx & t2 & h' & U & V & E & I2 & EH & G' & PR' & T2)].
+    + left. exists z. split; [exact I2|]. exact (pr_good base designs asm lib p1 hold single P R fine IMP CK src pi0 FIN _ _ _ _ G' PR' T2).
     + right. exists ta, x, tb. split; [exact U|]. split; [exact V|]. split; [exact E|]. split.
-      * exists zx. split; [exact I2|]. exact (pr_good base designs asm lib p1 hold single P R IMP CK src pi0 FIN _ _ _ _ G' PR' T2).
+      * exists zx. split; [exact I2|]. exact (pr_good base designs asm lib p1 hold single P R fine IMP CK src pi0 FIN _ _ _ _ G' PR' T2).
       * destruct EH as [EH|EH]; [left; exists zx; auto | right; exact EH].
   - intros y tr lb I ST ROOM TO FAIR. destruct (rl_start base designs asm p1 hold single P R M _ I) as (z0 & I' & ID).
     destruct (rl_behind designs hold single P M y tr lb z0 ID ST TO) as (z & Z0 & SZ & IZ).
     destruct (ursa_processor opts p asm designs PV T OKS) as (p2 & P2 & Y). rewrite P1 in P2. injection P2 as <-.
-    destruct (Y base lib hold single WOK SAFE HOLD P R IMP) as [_ INF]. cbv zeta in INF.
+    destruct (Y base lib hold single WOK SAFE HOLD P R fine IMP) as [_ INF]. cbv zeta in INF.
     apply (INF z tr lb); [rewrite Z0; exact I' | exact SZ | intros i; exact (ROOM i _ (IZ i)) | exact (fair_ideal designs hold single P M y z lb IZ FAIR)].
 Qed.
 

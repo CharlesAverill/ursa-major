@@ -359,7 +359,8 @@ Qed.
 Section RUNS.
 Variable lib: ident -> option (String.string * signature).
 Notation se := (Genv.symboltbl (erased p1)).
-Hypothesis IMP: implements base asm lib p1 P R.
+Variable fine: Smallstep.state (Asm.semantics asm) -> Prop.
+Hypothesis IMP: implements base asm lib p1 fine P R.
 Variable src: Closed.semantics.
 Variable pi0: bstrategy asm.
 Notation B := (board base designs asm lib p1 hold pi0).
@@ -367,10 +368,11 @@ Hypothesis FIN: forall h0 t h, Closed.initial_state B h0 -> star (Closed.step B)
   faithful_board src base designs asm lib p1 hold pi0 t h /\ backed base designs asm lib p1 pi0 h.
 Notation nnow := (nnow asm hold single).
 Notation n_dev := (n_dev asm hold single).
+Notation n_cpu := (n_cpu asm hold single).
 Notation n_pm := (n_pm asm hold single).
 Notation gets := (gets_to base designs asm lib p1 hold single pi0).
 Notation prel := (prel asm hold single P R).
-Notation full y := (no_room base designs asm lib p1 hold single P R (shown_as y)).
+Notation full y := (stops base designs asm lib p1 hold single P R fine (shown_as y)).
 Notation S1 := (Closed.step ah_system).
 
 (** The good run of the system of [ursa_processor] goes along. *)
@@ -381,7 +383,7 @@ Theorem ah_goes y t y': star S1 tt y t y' -> all_sound y -> forall t1 h, gets t1
 Proof.
   induction 1 as [y|y ta y1 tb y2 t ST1 ST2 IH ->]; intros A t1 h G PR; [split; [exact A|]; left; exists E0, h; rewrite E0_right; split; [exact G|]; split; [exact PR | apply same_trace_refl]|].
   destruct ST1 as (l & ST1). destruct (ah_sim _ _ _ _ A ST1) as [PS A1].
-  destruct (pr_follows base designs asm lib p1 hold single P R IMP CK src pi0 FIN _ _ _ _ _ _ G PR PS) as [NR|(t' & b & NS & PL & T & PR')].
+  destruct (pr_follows base designs asm lib p1 hold single P R fine IMP CK src pi0 FIN _ _ _ _ _ _ G PR PS) as [NR|(t' & b & NS & PL & T & PR')].
   { split.
     - clear - A1 ST2 CK CA. revert A1. induction ST2 as [y|y t1 y1 t2 y2 t (l & S) _ IH _]; intros A; [exact A | exact (IH (proj2 (ah_sim _ _ _ _ A S)))].
     - right. exists E0, y, (ta ** tb), E0, h. split; [apply star_refl|]. split; [eapply star_step; [exists l; exact ST1 | exact ST2 | reflexivity]|]. rewrite E0_right. split; [reflexivity|]. split; [exact NR|]. split; [exact G|]. split; [exact PR | apply same_trace_refl]. }
@@ -391,20 +393,20 @@ Proof.
 Qed.
 
 (** An answer comes only to a CPU that is at a read; and it can take it. *)
-Lemma answer_taken t1 h p W pm u kd x w w' pm': gets t1 h -> prel (mkpr hold single P p W pm) h -> is_unit designs u -> W u = existT _ kd w -> fits_bus x ->
+Lemma answer_taken t1 h p W pm u kd x w w' pm': gets t1 h -> prel (mkpr hold single P p W pm) h -> fine (n_cpu (nnow h)) -> is_unit designs u -> W u = existT _ kd w -> fits_bus x ->
   net_cycle hold kd (single kd) x w pm = (w', pm') -> s_awready hold kd (single kd) x w pm = false -> s_rvalid hold kd (single kd) w = false -> s_rvalid hold kd (single kd) w' = true ->
   exists kk j p', p_bus P p = Some (BRead kk u j) /\ p_read P p (s_rdata hold kd (single kd) w') pm' p'.
 Proof.
-  intros G PR IU WU FB NC AW R0 R1. pose proof PR as [RP ED BY EP]. cbn [pr_cpu pr_dev pr_pm] in *. rewrite <- ED in WU.
+  intros G PR FI IU WU FB NC AW R0 R1. pose proof PR as [RP ED BY EP]. cbn [pr_cpu pr_dev pr_pm] in *. rewrite <- ED in WU.
   assert (E: pm = n_pm (nnow h)).
   { destruct (p_bus P p) as [bo|] eqn:BU; [apply EP; discriminate|]. exfalso.
-    destruct (at_rest base designs asm lib p1 hold single CK src pi0 FIN _ _ _ _ _ G IU WU) as [(rs & m & kk & b & j & X)|E]; [pose proof (im_reads _ _ _ _ _ _ IMP _ _ _ _ _ _ _ _ RP X); congruence|].
+    destruct (at_rest base designs asm lib p1 hold single CK src pi0 FIN _ _ _ _ _ G IU WU) as [(rs & m & kk & b & j & X)|E]; [pose proof (im_reads _ _ _ _ _ _ _ IMP _ _ _ _ _ _ _ _ RP FI X); congruence|].
     destruct (cycle_apart hold single kd x w (n_pm (nnow h)) pm E) as [C1 C2]. rewrite NC in C1. cbn [fst] in C1.
     destruct (answer_good base designs asm lib p1 hold single CK src pi0 FIN _ _ u kd x w w' _ G IU WU FB C1 ltac:(congruence) R0 R1) as (rs & m & kk & b & j & a & m' & s' & X & _).
-    pose proof (im_reads _ _ _ _ _ _ IMP _ _ _ _ _ _ _ _ RP X). congruence. }
+    pose proof (im_reads _ _ _ _ _ _ _ IMP _ _ _ _ _ _ _ _ RP FI X). congruence. }
   subst pm. destruct (answer_good base designs asm lib p1 hold single CK src pi0 FIN _ _ u kd x w w' _ G IU WU FB NC AW R0 R1) as (rs & m & kk & b & j & a & m' & s' & X & _ & _ & SS & LA & IM & BY' & Z & _).
-  destruct (im_read_go _ _ _ _ _ _ IMP _ _ _ _ _ _ _ _ _ _ _ RP X Z BY' SS LA IM) as (p' & PRD).
-  exists kk, j, p'. split; [exact (im_reads _ _ _ _ _ _ IMP _ _ _ _ _ _ _ _ RP X) | exact PRD].
+  destruct (im_read_go _ _ _ _ _ _ _ IMP _ _ _ _ _ _ _ _ _ _ _ RP FI X Z BY' SS LA IM) as (p' & PRD).
+  exists kk, j, p'. split; [exact (im_reads _ _ _ _ _ _ _ IMP _ _ _ _ _ _ _ _ RP FI X) | exact PRD].
 Qed.
 
 (** Each unit can have its next clock cycle, whatever the memory's bus does. *)
@@ -413,13 +415,13 @@ Definition can_clock (y: ah_state) : Prop :=
     let r := a_cycle kd x a (ah_pm y) in
     exists l y', ah_step l y E0 y' /\ ah_dev y' u = existT _ kd (fst r) /\ ah_pm y' = snd r.
 
-Lemma ah_clocks t1 h y: all_sound y -> gets t1 h -> prel (shown_as y) h -> can_clock y.
+Lemma ah_clocks t1 h y: all_sound y -> gets t1 h -> prel (shown_as y) h -> can_clock y \/ unfit asm hold single P R fine (shown_as y).
 Proof.
-  intros A G PR u kd a x IU WU FB ND RD AW r. destruct y as [p W pm]. cbn [ah_cpu ah_dev ah_pm] in *. destruct (a_cycle kd x a pm) as [a' pm'] eqn:NC. subst r. cbn [fst snd].
+  intros A G PR. destruct (fit asm hold single P R fine _ _ PR) as [FI|NF]; [left | right; exact NF]. intros u kd a x IU WU FB ND RD AW r. destruct y as [p W pm]. cbn [ah_cpu ah_dev ah_pm] in *. destruct (a_cycle kd x a pm) as [a' pm'] eqn:NC. subst r. cbn [fst snd].
   assert (UP: forall z, ahupd W u z u = z) by (intros z; unfold ahupd; destruct (Int.eq_dec u u); congruence).
   destruct (a_rvalid kd a' && negb (a_rvalid kd a)) eqn:RI.
   - apply andb_prop in RI as [R1 R0]. apply negb_true_iff in R0. destruct (cycle_sound (mkah p W pm) u kd a x a' pm' A IU WU FB NC) as (N & AE & _). cbn [ah_dev ah_pm] in *.
-    destruct (answer_taken t1 h p (see W) pm u kd _ _ _ _ G PR IU (see_at _ _ _ _ WU) (outside_fits kd x a pm FB) N ltac:(congruence) ltac:(rewrite seen_rvalid; exact R0) ltac:(rewrite seen_rvalid; exact R1)) as (kk & j & p' & BU & RDD).
+    destruct (answer_taken t1 h p (see W) pm u kd _ _ _ _ G PR FI IU (see_at _ _ _ _ WU) (outside_fits kd x a pm FB) N ltac:(congruence) ltac:(rewrite seen_rvalid; exact R0) ltac:(rewrite seen_rvalid; exact R1)) as (kk & j & p' & BU & RDD).
     rewrite seen_rdata in RDD. eexists _, _. split; [eapply ah_answer; eassumption|]. cbn [ah_dev ah_pm]. rewrite UP. auto.
   - eexists _, _. split; [eapply ah_cycle; try eassumption | cbn [ah_dev ah_pm]; rewrite UP; auto].
     intros R1. rewrite R1 in RI. cbn [andb] in RI. apply negb_false_iff in RI. exact RI.
@@ -442,33 +444,33 @@ Theorem ursa_processor_ahead opts p asm designs:
       (forall kd f, In (kd, f) designs -> wrap_ok (load_codes kd) (kd_stores kd) hold true true (single kd) = true /\ (single kd = true -> single_ok kd = true)) ->
       (forall kd f, In (kd, f) designs -> asks kd = true -> ahead_ok (load_codes kd) = true) ->
       (forall beh, program_behaves src beh -> not_wrong beh) -> 0 < hold ->
-      forall (P: processor) (R: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop), implements base asm lib p1 P R ->
+      forall (P: processor) (R: pstate P -> Smallstep.state (Asm.semantics asm) -> Prop) (fine: Smallstep.state (Asm.semantics asm) -> Prop), implements base asm lib p1 fine P R ->
         let S := ah_system base designs asm p1 hold single asks P R in
-        let good t y := pr_faithful base designs asm lib p1 hold single P R src t (shown_as hold single asks P y) /\ can_clock designs hold single asks P y in
+        let good t y := pr_faithful base designs asm lib p1 hold single P R fine src t (shown_as hold single asks P y) /\ (can_clock designs hold single asks P y \/ unfit asm hold single P R fine (shown_as hold single asks P y)) in
         (forall y0 t y, Closed.initial_state S y0 -> star (Closed.step S) (Closed.globalenv S) y0 t y ->
            good t y \/ exists t1 y1 t2, star (Closed.step S) (Closed.globalenv S) y0 t1 y1 /\ star (Closed.step S) (Closed.globalenv S) y1 t2 y /\ t = t1 ** t2 /\
-             good t1 y1 /\ no_room base designs asm lib p1 hold single P R (shown_as hold single asks P y1)) /\
+             good t1 y1 /\ stops base designs asm lib p1 hold single P R fine (shown_as hold single asks P y1)) /\
         (forall (y: nat -> ah_state hold single P) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state S (y O) ->
            (forall i, ah_step designs hold single asks P (lb i) (y i) (tr i) (y (Datatypes.S i))) ->
-           (forall i, ~ no_room base designs asm lib p1 hold single P R (shown_as hold single asks P (y i))) -> fair_ah designs hold single asks P y lb ->
+           (forall i, ~ stops base designs asm lib p1 hold single P R fine (shown_as hold single asks P (y i))) -> fair_ah designs hold single asks P y lb ->
            exists beh beh', program_behaves src beh /\ is_run tr beh' /\ same_behavior base se beh beh').
 Proof.
   intros PV T OKS. destruct (ursa_board_runs_backed opts p asm designs PV T OKS) as (p1 & P1 & X). exists p1. split; [exact P1|].
-  intros base lib hold single asks src se WOK AOK SAFE HOLD P R IMP. destruct (X base lib hold SAFE HOLD) as (pi0 & FIN & INF & _). cbv zeta in FIN, INF.
+  intros base lib hold single asks src se WOK AOK SAFE HOLD P R fine IMP. destruct (X base lib hold SAFE HOLD) as (pi0 & FIN & INF & _). cbv zeta in FIN, INF.
   assert (CK: checked designs hold single) by (intros kd f IN; split; [exact (OKS _ _ IN) | exact (WOK _ _ IN)]).
   split.
-  - intros y0 t y I ST. destruct (ah_start base designs asm p1 hold single asks P R AOK y0 I) as [I' A0]. destruct (pr_start base designs asm lib p1 hold single P R IMP pi0 _ I') as (h & I0 & PR).
+  - intros y0 t y I ST. destruct (ah_start base designs asm p1 hold single asks P R AOK y0 I) as [I' A0]. destruct (pr_start base designs asm lib p1 hold single P R fine IMP pi0 _ I') as (h & I0 & PR).
     assert (G: gets_to base designs asm lib p1 hold single pi0 E0 h) by (exists h; split; [exact I0 | apply star_refl]).
-    destruct (ah_goes base designs asm p1 hold single asks P R CK AOK lib IMP src pi0 FIN y0 t y ST A0 E0 h G PR) as [A [(t2 & h' & G' & PR' & T2)|(ta & z & tb & t2 & h' & U & V & E & NR & G' & PR' & T2)]].
-    + left. split; [exact (pr_good base designs asm lib p1 hold single P R IMP CK src pi0 FIN _ _ _ _ G' PR' T2)|].
-      exact (ah_clocks base designs asm p1 hold single asks P R CK AOK lib IMP src pi0 FIN _ _ y A G' PR').
+    destruct (ah_goes base designs asm p1 hold single asks P R CK AOK lib fine IMP src pi0 FIN y0 t y ST A0 E0 h G PR) as [A [(t2 & h' & G' & PR' & T2)|(ta & z & tb & t2 & h' & U & V & E & NR & G' & PR' & T2)]].
+    + left. split; [exact (pr_good base designs asm lib p1 hold single P R fine IMP CK src pi0 FIN _ _ _ _ G' PR' T2)|].
+      exact (ah_clocks base designs asm p1 hold single asks P R CK AOK lib fine IMP src pi0 FIN _ _ y A G' PR').
     + right. exists ta, z, tb. split; [exact U|]. split; [exact V|]. split; [exact E|]. split; [|exact NR].
-      destruct (ah_goes base designs asm p1 hold single asks P R CK AOK lib IMP src pi0 FIN y0 ta z U A0 E0 h G PR) as [Az _].
-      split; [exact (pr_good base designs asm lib p1 hold single P R IMP CK src pi0 FIN _ _ _ _ G' PR' T2)|].
-      exact (ah_clocks base designs asm p1 hold single asks P R CK AOK lib IMP src pi0 FIN _ _ z Az G' PR').
+      destruct (ah_goes base designs asm p1 hold single asks P R CK AOK lib fine IMP src pi0 FIN y0 ta z U A0 E0 h G PR) as [Az _].
+      split; [exact (pr_good base designs asm lib p1 hold single P R fine IMP CK src pi0 FIN _ _ _ _ G' PR' T2)|].
+      exact (ah_clocks base designs asm p1 hold single asks P R CK AOK lib fine IMP src pi0 FIN _ _ z Az G' PR').
   - intros y tr lb I ST ROOM FAIR. destruct (ah_start base designs asm p1 hold single asks P R AOK _ I) as [I' A0].
     destruct (ursa_processor opts p asm designs PV T OKS) as (p2 & P2 & Y). rewrite P1 in P2. injection P2 as <-.
-    destruct (Y base lib hold single WOK SAFE HOLD P R IMP) as [_ INF']. cbv zeta in INF'.
+    destruct (Y base lib hold single WOK SAFE HOLD P R fine IMP) as [_ INF']. cbv zeta in INF'.
     apply (INF' (fun i => shown_as hold single asks P (y i)) tr lb I'); [|exact ROOM | exact (fair_shown designs hold single asks P CK AOK y tr lb A0 ST FAIR)].
     assert (A: forall i, all_sound designs hold single asks P (y i)) by (induction i as [|i IH]; [exact A0 | exact (proj2 (ah_sim designs hold single asks P CK AOK _ _ _ _ IH (ST i)))]).
     intros i. exact (proj1 (ah_sim designs hold single asks P CK AOK _ _ _ _ (A i) (ST i))).
