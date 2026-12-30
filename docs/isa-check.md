@@ -12,7 +12,7 @@ the assembly program, since CompCert's last pass makes several machine instructi
 
 These are points 1 and 2 of `implements`. Points 3 and 4 are about accesses to units, and are not tested here.
 
-## What came out (2026-12-29, simulator 0.17.1)
+## What came out (2026-12-30, simulator 0.17.1)
 
 **Two things differ in what functions save on the stack.** *Return addresses:* in the semantics a return address is a function and a number of instructions, and on the machine it is the address of a byte. `implements` asked for
 the first in memory, so no real CPU met it. `ursa_processor_real` is the repair ([correctness.md](correctness.md) §6b). The check translates these addresses, and counts them.
@@ -21,14 +21,16 @@ the first in memory, so no real CPU met it. `ursa_processor_real` is the repair 
 number, four bytes differ. `ursa_processor_real` covers this as well, since the two memories may differ in any set of bytes.
 
 This second one was found on 2026-12-30 by the proof below. The first version of this page said that only return addresses differ. The check had compared only the lower half of 32-bit numbers, so it could not see it. It now compares
-all bits of the registers, and memory byte by byte, and counts these cases. The runs in the table are of the first version; they are being repeated.
+all bits of the registers, and memory byte by byte, and counts these cases. All runs in the table are with the new check.
 
 With that, all is the same:
 
 | program | steps | registers compared | writes compared |
 |---|---|---|---|
-| [boot.c](../ursa/isa/boot.c), one signature of the [boot loader](boot.md), all in software | 23,323,060, to the end | 722,922,578 | 921,361 |
-| 31 of the 34 programs of tacle-bench's `kernel` and `sequential` that are one file | 34,044,860; two stop at 12 million instructions of the machine | 1,045,339,925 | 1,511,102 |
+| [boot.c](../ursa/isa/boot.c), one signature of the [boot loader](boot.md), all in software | 23,323,060, to the end | 722,001,531 | 921,361 |
+| 31 of the 34 programs of tacle-bench's `kernel` and `sequential` that are one file | 33,912,193; `md5` and `mpeg2` are cut off after about 6 million | 1,039,860,466 | 1,492,812 |
+
+Saved negative numbers of 32 bits are in one of these programs, with 7,548 bytes in all.
 
 In the other three the semantics stops, which means that the program does something that C leaves undefined. `iir` reads a `volatile` array through an ordinary pointer. `huff_enc` reads through a null pointer that
 it loaded. `epic` stops at a load; we did not find out why. The theorems say nothing about such programs.
