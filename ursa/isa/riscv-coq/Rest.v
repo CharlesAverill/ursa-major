@@ -29,7 +29,7 @@ Notation laid_word := (laid_word at_ prog).
 Lemma put_cycle fb o rs m (s: mach) j rd v : match_states rs m s -> rs PC = Vptr fb o -> laid_word fb o j ->
   (forall s1: mach, exists e, LeakageOfInstr.leakage_of_instr (M := OState mach) (Machine.getRegister (M := OState mach)) j s1 = (Some e, s1)) ->
   (forall s2: mach, agree rs s2 -> exists w, Execute.execute (p := OState mach) j s2 = (Some tt, put (code rd) w s2) /\ holds v w) ->
-  exists s', cycle s = (Some tt, s') /\ match_states (nextinstr (rs # rd <- v)) m s'.
+  exists s', cyc prog s s' /\ match_states (nextinstr (rs # rd <- v)) m s'.
 Proof.
   intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] PCE' (w & z & LW & PZ & ZB & DE & N4) LK EX.
   rewrite PCE' in PCE. injection PCE as <- <-. assert (w = getPc s) by (apply L_inj; congruence). subst w.
@@ -47,7 +47,7 @@ Qed.
 
 (** 64 bits to 32: an addition of zero that extends the sign *)
 Theorem cvtl2w_ok sp ge f fb o rd r rs m rs' m' (s: mach) : match_states rs m s -> rs PC = Vptr fb o -> laid_word fb o (D.I64Instruction (D.Addiw (code rd) (code0 r) 0)) ->
-  exec_instr sp ge f (Pcvtl2w rd r) rs m = Next rs' m' -> exists s', cycle s = (Some tt, s') /\ match_states rs' m' s'.
+  exec_instr sp ge f (Pcvtl2w rd r) rs m = Next rs' m' -> exists s', cyc prog s s' /\ match_states rs' m' s'.
 Proof.
   intros MS PE LD X. cbn [exec_instr] in X. injection X as <- <-. eapply put_cycle; [exact MS | exact PE | exact LD | intros q; eexists; reflexivity|].
   intros s2 A2. eexists. split; [cbn [Execute.execute ExecuteI64.execute]; unfold Bind; cbn [OState_Monad]; rewrite get_reg0; cbv beta iota; apply set_reg|].
@@ -56,7 +56,7 @@ Qed.
 
 Theorem lui_ok sp ge f fb o rd n rs m rs' m' (s: mach) : match_states rs m s -> rs PC = Vptr fb o ->
   laid_word fb o (D.IInstruction (D.Lui (code rd) (Int64.signed (Int64.sign_ext 32 (Int64.shl n (Int64.repr 12)))))) ->
-  exec_instr sp ge f (Pluil rd n) rs m = Next rs' m' -> exists s', cycle s = (Some tt, s') /\ match_states rs' m' s'.
+  exec_instr sp ge f (Pluil rd n) rs m = Next rs' m' -> exists s', cyc prog s s' /\ match_states rs' m' s'.
 Proof.
   intros MS PE LD X. cbn [exec_instr] in X. injection X as <- <-. eapply put_cycle; [exact MS | exact PE | exact LD | intros q; eexists; reflexivity|].
   intros s2 A2. eexists. split; [cbn [Execute.execute ExecuteI.execute]; apply set_reg|]. cbn [Instr.holds]. rewrite imm_L. apply Int64.repr_signed.
@@ -97,7 +97,7 @@ Definition laid_const (fb: Values.block) (o: ptrofs) (rd: ireg) (n: int64) : Pro
 
 Theorem const_ok sp ge f fb o rd n rs m rs' m' (s: mach) :
   match_states rs m s -> rs PC = Vptr fb o -> laid_const fb o rd n -> exec_instr sp ge f (Ploadli rd n) rs m = Next rs' m' ->
-  exists s', cycles 2 s s' /\ match_states rs' m' s'.
+  exists s', cycles prog 2 s s' /\ match_states rs' m' s'.
 Proof.
   intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] PCE' (w & z1 & z2 & hi & low & c & x & y & LW & PZ1 & PZ2 & B1 & B2 & D1 & D2 & N8 & LC & PX & PY & VN) X.
   rewrite PCE' in PCE. injection PCE as <- <-. assert (w = getPc s) by (apply L_inj; congruence). subst w. cbn [exec_instr] in X. injection X as <- <-.

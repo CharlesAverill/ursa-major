@@ -77,8 +77,35 @@ Extracted and run on the software of the boot loader ([laid.sh](../ursa/isa/laid
 Trusted are the extraction, and the few lines that read the binary and the table of symbols.
 This same binary, which has no compressed instructions, also ran on the official simulator to the end: 23,323,060 steps, all the same.
 
-This is **not** yet a proof that a RISC-V processor meets `implements`. Missing: multiplication, division and jump tables, built-in functions, floating point, the converse for steps of the machine (it has only one, so little is missing), and the accesses to units, which need devices in the model's memory.
-`sh ursa/isa/riscv-coq/build.sh DIR` checks what there is. It needs clones of riscv-coq and coqutil in DIR.
+## Next to the circuits
+
+`riscv_runs` ([Riscv.v](../ursa/isa/riscv-coq/Riscv.v), 2026-12-31) is about a C program that is compiled for RISC-V with some functions as circuits. riscv-coq's machine runs the software, one cycle at a time, next to the netlists of the units and their wrappers.
+The units read and write the machine's own memory. The clocks of the machine and of the units go in any order, and the bus answers when it wants.
+
+If the machine returns from `main`, the C program can end with the same number. Until then the machine always has a next cycle, or it is at an access to a unit.
+
+This holds up to the first state at which one of these is so (`stop`, [Follow.v](../ursa/isa/riscv-coq/Follow.v)):
+
+- the program is at an instruction without a proof, or `ok_state` above doesn't hold;
+- a unit has an access to a byte where a function has saved a register;
+- there is no room for a block of memory.
+
+The state is that of the machine, and it is one that the program's own run gets to. That none of these happens is not proved.
+
+The proof doesn't go through `implements`. That definition asks a processor to go along with every way to read a word from a unit, as a number or as a pointer, and a machine has one word. Instead the machine goes along with the one run that the proof of
+`ursa_processor` constructs for the hardware, and that run says how each word was read and what each unit stored.
+
+What is assumed besides `laid_program`, which now is about the software around the units:
+
+- *What an access does* (`back_read`, `back_write` in [Board.v](../ursa/isa/riscv-coq/Board.v)). It is one step here: the function for it returns with the word, the memory is the one behind the units' port, and other registers are as they were. In reality it is a small C function with a load or
+  a store and barriers, and it may change registers that a caller saves.
+- *Where the functions for the accesses are* (`placed_in`): apart from each other and from the program's code.
+- *The start* (`rv_start`): the program is in memory, the machine is at `main`, and the netlists are after a reset.
+
+The theorem says that the results are right, and not that they come: infinite runs are not covered. Nor are multiplication, division, jump tables, built-in functions, floating point, library functions, and the circuit for several reads in flight. The check of the layout ran on the
+boot loader as software, and not yet on the one with circuits.
+
+`sh ursa/isa/riscv-coq/build.sh DIR` checks all of this, in a few minutes. It needs clones of riscv-coq and coqutil in DIR. The axioms are those that the build allows for `ursa_processor`.
 
 ## How to run it
 

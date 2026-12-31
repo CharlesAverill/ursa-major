@@ -64,6 +64,9 @@ Proof.
   cbv beta. rewrite Z1, DE. eapply bind_ok; [exact LK|]. eapply bind_ok; [reflexivity|]. eapply bind_ok; [exact EX|]. reflexivity.
 Qed.
 
+(** A cycle, with an instruction of the program *)
+Definition cyc (s s': mach) : Prop := cycle s = (Some tt, s') /\ prog (getPc s) <> None.
+
 (** All instructions with a proof, as those of riscv-coq *)
 Definition trans_any (i: instruction) (d: Z) : option D.Instruction := match trans i with Some j => Some j | None =>
   match trans_mem i with Some j => Some j | None => match trans_cmp i with Some j => Some j | None => trans_branch i d end end end.
@@ -113,7 +116,7 @@ Theorem step_ok sp ge f fb o i rs m rs' m' (s: mach) :
   match_states rs m s -> laid f fb (Ptrofs.unsigned o) i -> rs PC = Vptr fb o ->
   no_code is_code rs i -> no_code_c is_code rs i ->
   exec_instr sp ge f i rs m = Next rs' m' ->
-  exists s', cycle s = (Some tt, s') /\ match_states rs' m' s'.
+  exists s', cyc s s' /\ match_states rs' m' s'.
 Proof.
   intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] LD PCE' NC NCC X. rewrite PCE' in PCE. injection PCE as <- <-.
   destruct LD as (d & j & z & w & T & LW & PZ & ZB & DE & N4 & TG). rewrite Ptrofs.repr_unsigned in LW, N4, TG.
@@ -127,7 +130,7 @@ Proof.
   assert (MO2: mem_ok base is_code at_ ram m (getMem s2) pm) by (rewrite E2c; exact MO).
   (* it is enough to execute the instruction *)
   enough (EX: exists s3 pm', Execute.execute (p := OState mach) j s2 = (Some tt, s3) /\ agree rs' s3 /\ mem_ok base is_code at_ ram m' (getMem s3) pm' /\ untouched base is_code m s2 s3 /\ apart m' /\ exists fb o, rs' PC = Vptr fb o /\ L (getNextPc s3) = at_ fb o).
-  { destruct EX as (s3 & pm' & EX & A3 & M3 & U3 & AP3 & fb3 & o3 & P3 & N3). exists (ends s3). split; [exact (cycle_ok s s3 j z e LZ XA ZB DE LK EX)|].
+  { destruct EX as (s3 & pm' & EX & A3 & M3 & U3 & AP3 & fb3 & o3 & P3 & N3). exists (ends s3). split; [split; [exact (cycle_ok s s3 j z e LZ XA ZB DE LK EX) | congruence]|].
     assert (C3: code_ok s3) by (apply (code_stays m s2 s3); [intros a z' P; rewrite E2c, E2d; exact (CO a z' P) | exact AP | exact U3]).
     destruct s3. constructor; [exact A3 | exists pm'; exact M3 | exact C3 | exact AP3 | exists fb3, o3; auto | reflexivity]. }
   assert (NP: trans i <> None \/ trans_mem i <> None \/ trans_cmp i <> None -> forall s3: mach, getNextPc s3 = getNextPc s2 -> exists fb o, rs' PC = Vptr fb o /\ L (getNextPc s3) = at_ fb o).

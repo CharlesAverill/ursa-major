@@ -92,7 +92,7 @@ The tests run the generated Verilog with random bus timing and compare programs 
 
 | rule in the theorem | on the board |
 |---|---|
-| the processor does what CompCert's assembly says (`implements`, points 1 and 2; tested for RISC-V against its official simulator, [isa-check.md](isa-check.md)) | the A53, one core, the program not moved to another one |
+| the processor does what CompCert's assembly says (`implements`, points 1 and 2; for RISC-V tested against its official simulator, and proved in part for a model of it, [isa-check.md](isa-check.md)) | the A53, one core, the program not moved to another one |
 | a read or write of a register of a circuit is one transaction, in the program's order (point 3) | the registers are mapped as device memory (nGnRE), 64-bit accesses |
 | when the CPU is at such an access, the circuit sees the CPU's stores | the driver's barrier before the access (`dmb osh`, [ursa_barriers.h](../ursa/board/ursa_barriers.h)), and the circuit's port on HPC or ACP, coherent with the caches (its `AxCACHE` and `AxPROT` set for that) |
 | after it, the CPU sees the circuit's stores | the driver's barrier after the read of the status (`dmb oshld`), and the same port |

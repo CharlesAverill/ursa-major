@@ -81,7 +81,7 @@ Proof. destruct e; eexists; reflexivity. Qed.
 
 Theorem equal_ok sp ge f fb o i d a b e rs m rs' m' (s: mach) :
   match_states rs m s -> rs PC = Vptr fb o -> eq_form i = Some (d, a, b, e) -> laid_equal fb o d a b e -> (forall r, In r (eq_operands i) -> data is_code (get0l rs r)) ->
-  exec_instr sp ge f i rs m = Next rs' m' -> exists n s', cycles n s s' /\ match_states rs' m' s'.
+  exec_instr sp ge f i rs m = Next rs' m' -> exists n s', cycles prog n s s' /\ match_states rs' m' s' /\ n <> 0%nat.
 Proof.
   intros MS PE F LD NC X. assert (RL: realizes base m) by (destruct (ms_mem _ _ _ _ _ _ _ _ MS) as (pm & MO); exact (layout_realizes _ _ (mo_layout _ _ _ _ _ _ _ MO))).
   assert (G0: forall r (q: mach), Machine.getRegister (M := OState mach) (code0 r) q = (Some (reg0 q r), q)) by (intros; apply get_reg0).
@@ -90,7 +90,7 @@ Proof.
     destruct (put_cycle base is_code at_ ram prog fb o rs m s _ d v MS PE LD (leak_last d (code0 a) e)) as (s' & C & M).
     + intros s2 A2. eexists. split; [exact (last_ok s2 d _ e _ (G0 a s2))|]. destruct (eq_value sp ge f i rs m _ _ s2 d a X0 e RL A2 F NC X) as (v2 & E & _ & H).
       assert (v2 = v) by (apply (f_equal (fun q => q (IR d))) in E; unfold nextinstr in E; rewrite !(Pregmap.gso (i := IR d) (j := PC)) in E by discriminate; rewrite !Pregmap.gss in E; congruence). subst v2. exact H.
-    + exists 1%nat, s'. split; [exists s'; split; [exact C | reflexivity] | exact M].
+    + exists 1%nat, s'. split; [exists s'; split; [exact C | reflexivity] | split; [exact M | discriminate]].
   - destruct MS as [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2]. rewrite PE in PCE. injection PCE as <- <-. assert (w = getPc s) by (apply L_inj; congruence). subst w.
     destruct (eq_value sp ge f i rs m rs' m' s d a b e RL A F NC X) as (v & -> & -> & HV).
     destruct (one_cycle prog s z1 _ CO PZ1 B1 D1) as (s1 & EQ & RUN); [intros q; eexists; reflexivity|]. pose proof (agree_eqv base at_ _ _ _ EQ A) as A1. destruct EQ as (E1 & E2 & E3 & E4 & E5).
@@ -111,7 +111,7 @@ Proof.
     pose proof (put_fields (code d) r3 s3) as (I1 & I2 & I3 & I4).
     assert (R4: forall k, reg (ends (put (code d) r3 s3)) k = if Z.eq_dec k (code d) then r3 else reg s3 k) by (intros k; rewrite <- reg_put; pose proof (ends_fields (put (code d) r3 s3)) as (J1 & _); unfold reg; rewrite J1; reflexivity).
     pose proof (ends_fields (put (code d) r3 s3)) as (J1 & J2 & J3 & J4 & J5). set (s4 := ends (put (code d) r3 s3)) in *.
-    exists 2%nat, s4. split; [exists s2; split; [exact RUN|]; exists s4; split; [exact RUN3 | reflexivity]|]. constructor.
+    exists 2%nat, s4. split; [exists s2; split; [exact RUN|]; exists s4; split; [exact RUN3 | reflexivity]|]. split; [|discriminate]. constructor.
     + apply agree_pc'. intros r. rewrite R4. destruct (Z.eq_dec (code r) (code d)) as [E|N]; [apply code_inj in E; subst r; rewrite Pregmap.gss; exact HV|].
       rewrite Pregmap.gso by congruence. rewrite RR, RP. destruct (Z.eq_dec _ _); [congruence | exact (A1 r)].
     + exists pm. rewrite J2, I1, H2, G2, F1, E2. exact MO.

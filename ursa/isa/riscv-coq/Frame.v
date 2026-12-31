@@ -28,7 +28,7 @@ Notation apart := (apart base is_code prog).
 Notation match_states := (match_states base is_code at_ ram prog).
 
 (** [n] cycles *)
-Fixpoint cycles (n: nat) (s s': mach) : Prop := match n with O => s' = s | S n => exists s1, cycle s = (Some tt, s1) /\ cycles n s1 s' end.
+Fixpoint cycles (n: nat) (s s': mach) : Prop := match n with O => s' = s | S n => exists s1, cyc prog s s1 /\ cycles n s1 s' end.
 
 (** The same state, but for what the model records about timing *)
 Definition eqv (s s2: mach) : Prop := getRegs s2 = getRegs s /\ getMem s2 = getMem s /\ getXAddrs s2 = getXAddrs s /\ getPc s2 = getPc s /\ getNextPc s2 = getNextPc s.
@@ -36,10 +36,10 @@ Definition eqv (s s2: mach) : Prop := getRegs s2 = getRegs s /\ getMem s2 = getM
 (** One cycle, from the word at the pc *)
 Lemma one_cycle (s: mach) z j : code_ok s -> prog (getPc s) = Some z -> 0 <= z < 2^32 -> D.decode D.RV64IM z = j ->
   (forall s1: mach, exists e, LeakageOfInstr.leakage_of_instr (M := OState mach) (Machine.getRegister (M := OState mach)) j s1 = (Some e, s1)) ->
-  exists s2, eqv s s2 /\ forall s3, Execute.execute (p := OState mach) j s2 = (Some tt, s3) -> cycle s = (Some tt, ends s3).
+  exists s2, eqv s s2 /\ forall s3, Execute.execute (p := OState mach) j s2 = (Some tt, s3) -> cyc prog s (ends s3).
 Proof.
   intros CO PZ ZB DE LK. destruct (CO _ _ PZ) as [LZ XA]. set (s1 := leak (Some (LeakageOfInstr.fetchInstr (getPc s))) s). destruct (LK s1) as (e & LE).
-  exists (leak e s1). split; [unfold s1; destruct s; repeat split|]. intros s3 EX. exact (cycle_ok s s3 j z e LZ XA ZB DE LE EX).
+  exists (leak e s1). split; [unfold s1; destruct s; repeat split|]. intros s3 EX. split; [exact (cycle_ok s s3 j z e LZ XA ZB DE LE EX) | congruence].
 Qed.
 
 (** *** A new block *)
@@ -82,7 +82,7 @@ Proof. destruct s; repeat split. Qed.
 
 (** An addition of an immediate, as a cycle *)
 Lemma addi_cycle (s: mach) z rd r i : code_ok s -> prog (getPc s) = Some z -> 0 <= z < 2^32 -> D.decode D.RV64IM z = D.IInstruction (D.Addi (code rd) (code r) i) -> getNextPc s = Zmod.add (getPc s) 4 ->
-  exists s', cycle s = (Some tt, s') /\ (forall n, reg s' n = if Z.eq_dec n (code rd) then @add _ W (reg s (code r)) (@ZToReg _ W i) else reg s n) /\ getMem s' = getMem s /\ getXAddrs s' = getXAddrs s /\
+  exists s', cyc prog s s' /\ (forall n, reg s' n = if Z.eq_dec n (code rd) then @add _ W (reg s (code r)) (@ZToReg _ W i) else reg s n) /\ getMem s' = getMem s /\ getXAddrs s' = getXAddrs s /\
     getPc s' = Zmod.add (getPc s) 4 /\ getNextPc s' = Zmod.add (getPc s') 4.
 Proof.
   intros CO PZ ZB DE NX. destruct (one_cycle s z _ CO PZ ZB DE) as (s2 & E & RUN); [intros s1; eexists; reflexivity|]. destruct E as (E1 & E2 & E3 & E4 & E5).
@@ -159,7 +159,7 @@ Definition laid_word (fb: Values.block) (o: ptrofs) (j: D.Instruction) : Prop :=
 
 Theorem unframe_ok sp ge f fb o sz pos rs m rs' m' (s: mach) :
   match_states rs m s -> rs PC = Vptr fb o -> laid_word fb o (D.I64Instruction (D.Ld (code X2) (code X2) (Ptrofs.signed pos))) ->
-  exec_instr sp ge f (Pfreeframe sz pos) rs m = Next rs' m' -> exists s', cycle s = (Some tt, s') /\ match_states rs' m' s'.
+  exec_instr sp ge f (Pfreeframe sz pos) rs m = Next rs' m' -> exists s', cyc prog s s' /\ match_states rs' m' s'.
 Proof.
   intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] PCE' (w & z & LW & PZ & ZB & DE & N4) X.
   rewrite PCE' in PCE. injection PCE as <- <-. assert (w = getPc s) by (apply L_inj; congruence). subst w.
@@ -190,7 +190,7 @@ Qed.
 Theorem unframe_add_ok sp ge f fb o sz pos rs m rs' m' (s: mach) :
   match_states rs m s -> rs PC = Vptr fb o -> laid_word fb o (D.IInstruction (D.Addi (code X2) (code X2) sz)) ->
   (forall v, Mem.loadv Mptr m (Val.offset_ptr (rs (IR X2)) pos) = Some v -> is_word base at_ v (Int64.add (L (reg s (code X2))) (Int64.repr sz))) ->
-  exec_instr sp ge f (Pfreeframe sz pos) rs m = Next rs' m' -> exists s', cycle s = (Some tt, s') /\ match_states rs' m' s'.
+  exec_instr sp ge f (Pfreeframe sz pos) rs m = Next rs' m' -> exists s', cyc prog s s' /\ match_states rs' m' s'.
 Proof.
   intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] PCE' (w & z & LW & PZ & ZB & DE & N4) LINK X.
   rewrite PCE' in PCE. injection PCE as <- <-. assert (w = getPc s) by (apply L_inj; congruence). subst w.
@@ -215,7 +215,7 @@ Definition laid_call (sp: sup) (ge: Genv.symtbl) (fb: Values.block) (o: ptrofs) 
 
 Theorem call_cycle sp ge f fb o i rs m rs' m' live (s: mach) :
   match_states rs m s -> rs PC = Vptr fb o -> laid_call sp ge fb o i -> (forall r, by_reg i = Some r -> exists b q, rs (IR r) = Vptr b q /\ is_code b = true /\ L (reg s (code r)) = at_ b q) ->
-  exec_instr sp ge f i rs m = Next' rs' m' live -> exists s', cycle s = (Some tt, s') /\ match_states rs' m' s'.
+  exec_instr sp ge f i rs m = Next' rs' m' live -> exists s', cyc prog s s' /\ match_states rs' m' s'.
 Proof.
   intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] PCE' (d & j & T & (w & z & LW & PZ & ZB & DE & N4) & SY) RG X.
   rewrite PCE' in PCE. injection PCE as <- <-. assert (w = getPc s) by (apply L_inj; congruence). subst w.

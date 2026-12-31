@@ -48,42 +48,50 @@ Record fair_state (i: instruction) (rs: regset) (m: mem) (s: mach) : Prop := {
   fs_link: forall sz pos v, i = Pfreeframe sz pos -> Mem.loadv Mptr m (Val.offset_ptr (rs (IR X2)) pos) = Some v -> is_word base at_ v (Int64.add (L (reg s (code X2))) (Int64.repr sz))
 }.
 
-Lemma one s s' : @Run.run1 64 _ (@MachineWidth_XLEN 64 _) (OState mach) _ _ _ D.RV64IM s = (Some tt, s') -> cycles 1 s s'.
+Lemma one s s' : cyc prog s s' -> cycles prog 1 s s'.
 Proof. intros H. exists s'. split; [exact H | reflexivity]. Qed.
 
-Theorem instr_ok f fb o i rs m rs' m' live (s: mach) :
+(** The instructions that are none of the machine *)
+Definition quiet (i: instruction) : bool := match i with Plabel _ | Pcfi_rel_offset _ | Pcvtw2l _ => true | _ => false end.
+
+Theorem instr_count f fb o i rs m rs' m' live (s: mach) :
   match_states rs m s -> rs PC = Vptr fb o -> laid_instr f fb o i -> fair_state i rs m s -> exec_instr sp ge f i rs m = Next' rs' m' live ->
-  exists n s', cycles n s s' /\ match_states rs' m' s'.
+  exists n s', cycles prog n s s' /\ match_states rs' m' s' /\ (quiet i = true -> n = 0%nat) /\ (quiet i = false -> n <> 0%nat).
 Proof.
   intros MS PE LD [F1 F2 F3 F4 F5 F6] X.
   assert (LV: (exists r sg, i = Pj_r r sg) \/ live = true).
   { destruct i; cbn [exec_instr] in X; try (right; injection X; congruence); try discriminate X; try (left; do 2 eexists; reflexivity); right;
     unfold exec_load, exec_store, eval_branch, goto_label in X; repeat match type of X with (let (_, _) := ?e in _) = _ => destruct e | match ?e with _ => _ end = _ => destruct e end; try discriminate X; injection X; congruence. }
-  assert (DFL: laid at_ prog f fb (Ptrofs.unsigned o) i -> live = true -> exists n s', cycles n s s' /\ match_states rs' m' s').
-  { intros L ->. destruct (step_ok base is_code at_ DATA ram prog sp ge f fb o i rs m rs' m' s MS L PE F1 F2 X) as (s' & C & M). exists 1%nat, s'. split; [apply one; exact C | exact M]. }
+  assert (DFL: laid at_ prog f fb (Ptrofs.unsigned o) i -> live = true -> quiet i = false -> exists n s', cycles prog n s s' /\ match_states rs' m' s' /\ (quiet i = true -> n = 0%nat) /\ (quiet i = false -> n <> 0%nat)).
+  { intros L -> QF. destruct (step_ok base is_code at_ DATA ram prog sp ge f fb o i rs m rs' m' s MS L PE F1 F2 X) as (s' & C & M). exists 1%nat, s'. split; [apply one; exact C | split; [exact M | split; [cbn [quiet]; congruence | discriminate]]]. }
   destruct i; cbn [laid_instr] in LD;
-  try (apply DFL; [exact LD | destruct LV as [(r1 & sg1 & E)|E]; [discriminate E | exact E]]);
-  try (destruct (call_cycle base is_code at_ CODE4 ram prog sp ge f fb o _ rs m rs' m' live s MS PE LD F3 X) as (s' & C & M); exists 1%nat, s'; split; [apply one; exact C | exact M]);
+  try (apply DFL; [exact LD | destruct LV as [(r1 & sg1 & E)|E]; [discriminate E | exact E] | reflexivity]);
+  try (destruct (call_cycle base is_code at_ CODE4 ram prog sp ge f fb o _ rs m rs' m' live s MS PE LD F3 X) as (s' & C & M); exists 1%nat, s'; split; [apply one; exact C | split; [exact M | split; [cbn [quiet]; congruence | discriminate]]]);
   (destruct LV as [(r1 & sg1 & E)|E]; [discriminate E | subst live]).
   all: match type of X with
-    | exec_instr _ _ _ (Pluil _ _) _ _ = _ => destruct (lui_ok base is_code at_ ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD X) as (s' & C & M); exists 1%nat, s'; split; [apply one; exact C | exact M]
-    | exec_instr _ _ _ (Pcvtl2w _ _) _ _ = _ => destruct (cvtl2w_ok base is_code at_ ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD X) as (s' & C & M); exists 1%nat, s'; split; [apply one; exact C | exact M]
-    | exec_instr _ _ _ (Pcvtw2l _) _ _ = _ => exists 0%nat, s; split; [reflexivity | exact (cvtw2l_ok base is_code at_ ram prog sp ge f fb o _ rs m rs' m' s MS PE LD X)]
-    | exec_instr _ _ _ (Pallocframe _ _) _ _ = _ => destruct (frame_ok base is_code at_ DATA ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD F4 (fun m1 stk => F5 _ _ m1 stk eq_refl) X) as (s' & C & M); exists 3%nat, s'; split; [exact C | exact M]
-    | exec_instr _ _ _ (Pfreeframe _ _) _ _ = _ => assert (U: exists s', @Run.run1 64 _ (@MachineWidth_XLEN 64 _) (OState mach) _ _ _ D.RV64IM s = (Some tt, s') /\ match_states rs' m' s') by (destruct LD as [LD|LD]; [exact (unframe_ok base is_code at_ DATA ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD X) | exact (unframe_add_ok base is_code at_ ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD (fun v => F6 _ _ v eq_refl) X)]); destruct U as (s' & C & M); exists 1%nat, s'; split; [apply one; exact C | exact M]
-    | exec_instr _ _ _ (Ploadsymbol _ _ _) _ _ = _ => destruct (symbol_ok base is_code at_ ram prog sp ge f fb o _ _ _ rs m rs' m' s MS PE LD X) as (s' & C & M); exists 2%nat, s'; split; [exact C | exact M]
-    | exec_instr _ _ _ (Ploadli _ _) _ _ = _ => destruct (const_ok base is_code at_ ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD X) as (s' & C & M); exists 2%nat, s'; split; [exact C | exact M]
-    | exec_instr _ _ _ (Pseqw ?d ?a ?b) _ _ = _ => exact (equal_ok base is_code at_ DATA ram prog sp ge f fb o (Pseqw d a b) d a b true rs m rs' m' s MS PE eq_refl LD (fun r IN => match IN with end) X)
-    | exec_instr _ _ _ (Psnew ?d ?a ?b) _ _ = _ => exact (equal_ok base is_code at_ DATA ram prog sp ge f fb o (Psnew d a b) d a b false rs m rs' m' s MS PE eq_refl LD (fun r IN => match IN with end) X)
-    | exec_instr _ _ _ (Pseql ?d ?a ?b) _ _ = _ => exact (equal_ok base is_code at_ DATA ram prog sp ge f fb o (Pseql d a b) d a b true rs m rs' m' s MS PE eq_refl LD F2 X)
-    | exec_instr _ _ _ (Psnel ?d ?a ?b) _ _ = _ => exact (equal_ok base is_code at_ DATA ram prog sp ge f fb o (Psnel d a b) d a b false rs m rs' m' s MS PE eq_refl LD F2 X)
-    | exec_instr _ _ _ ?i0 _ _ = _ => exists 0%nat, s; split; [reflexivity | exact (silent_ok base is_code at_ ram prog sp ge f fb o i0 rs m rs' m' s MS PE eq_refl LD X)] end.
+    | exec_instr _ _ _ (Pluil _ _) _ _ = _ => destruct (lui_ok base is_code at_ ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD X) as (s' & C & M); exists 1%nat, s'; split; [apply one; exact C | split; [exact M | split; [cbn [quiet]; congruence | discriminate]]]
+    | exec_instr _ _ _ (Pcvtl2w _ _) _ _ = _ => destruct (cvtl2w_ok base is_code at_ ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD X) as (s' & C & M); exists 1%nat, s'; split; [apply one; exact C | split; [exact M | split; [cbn [quiet]; congruence | discriminate]]]
+    | exec_instr _ _ _ (Pcvtw2l _) _ _ = _ => exists 0%nat, s; split; [reflexivity | split; [exact (cvtw2l_ok base is_code at_ ram prog sp ge f fb o _ rs m rs' m' s MS PE LD X) | split; [reflexivity | cbn [quiet]; discriminate]]]
+    | exec_instr _ _ _ (Pallocframe _ _) _ _ = _ => destruct (frame_ok base is_code at_ DATA ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD F4 (fun m1 stk => F5 _ _ m1 stk eq_refl) X) as (s' & C & M); exists 3%nat, s'; split; [exact C | split; [exact M | split; [cbn [quiet]; congruence | discriminate]]]
+    | exec_instr _ _ _ (Pfreeframe _ _) _ _ = _ => assert (U: exists s', cyc prog s s' /\ match_states rs' m' s') by (destruct LD as [LD|LD]; [exact (unframe_ok base is_code at_ DATA ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD X) | exact (unframe_add_ok base is_code at_ ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD (fun v => F6 _ _ v eq_refl) X)]); destruct U as (s' & C & M); exists 1%nat, s'; split; [apply one; exact C | split; [exact M | split; [cbn [quiet]; congruence | discriminate]]]
+    | exec_instr _ _ _ (Ploadsymbol _ _ _) _ _ = _ => destruct (symbol_ok base is_code at_ ram prog sp ge f fb o _ _ _ rs m rs' m' s MS PE LD X) as (s' & C & M); exists 2%nat, s'; split; [exact C | split; [exact M | split; [cbn [quiet]; congruence | discriminate]]]
+    | exec_instr _ _ _ (Ploadli _ _) _ _ = _ => destruct (const_ok base is_code at_ ram prog sp ge f fb o _ _ rs m rs' m' s MS PE LD X) as (s' & C & M); exists 2%nat, s'; split; [exact C | split; [exact M | split; [cbn [quiet]; congruence | discriminate]]]
+    | exec_instr _ _ _ (Pseqw ?d ?a ?b) _ _ = _ => destruct (equal_ok base is_code at_ DATA ram prog sp ge f fb o (Pseqw d a b) d a b true rs m rs' m' s MS PE eq_refl LD (fun r IN => match IN with end) X) as (n & s' & C & M & N0); exists n, s'; split; [exact C | split; [exact M | split; [cbn [quiet]; discriminate | intros _; exact N0]]]
+    | exec_instr _ _ _ (Psnew ?d ?a ?b) _ _ = _ => destruct (equal_ok base is_code at_ DATA ram prog sp ge f fb o (Psnew d a b) d a b false rs m rs' m' s MS PE eq_refl LD (fun r IN => match IN with end) X) as (n & s' & C & M & N0); exists n, s'; split; [exact C | split; [exact M | split; [cbn [quiet]; discriminate | intros _; exact N0]]]
+    | exec_instr _ _ _ (Pseql ?d ?a ?b) _ _ = _ => destruct (equal_ok base is_code at_ DATA ram prog sp ge f fb o (Pseql d a b) d a b true rs m rs' m' s MS PE eq_refl LD F2 X) as (n & s' & C & M & N0); exists n, s'; split; [exact C | split; [exact M | split; [cbn [quiet]; discriminate | intros _; exact N0]]]
+    | exec_instr _ _ _ (Psnel ?d ?a ?b) _ _ = _ => destruct (equal_ok base is_code at_ DATA ram prog sp ge f fb o (Psnel d a b) d a b false rs m rs' m' s MS PE eq_refl LD F2 X) as (n & s' & C & M & N0); exists n, s'; split; [exact C | split; [exact M | split; [cbn [quiet]; discriminate | intros _; exact N0]]]
+    | exec_instr _ _ _ ?i0 _ _ = _ => exists 0%nat, s; split; [reflexivity | split; [exact (silent_ok base is_code at_ ram prog sp ge f fb o i0 rs m rs' m' s MS PE eq_refl LD X) | split; [reflexivity | cbn [quiet]; discriminate]]] end.
 Qed.
+
+Corollary instr_ok f fb o i rs m rs' m' live (s: mach) :
+  match_states rs m s -> rs PC = Vptr fb o -> laid_instr f fb o i -> fair_state i rs m s -> exec_instr sp ge f i rs m = Next' rs' m' live ->
+  exists n s', cycles prog n s s' /\ match_states rs' m' s'.
+Proof. intros MS PE LD FS X. destruct (instr_count f fb o i rs m rs' m' live s MS PE LD FS X) as (n & s' & C & M & _). eauto. Qed.
 
 (** *** Runs *)
 Definition laid_program : Prop := forall fb f o i, Genv.find_funct_ptr ge fb = Some (Internal f) -> find_instr (Ptrofs.unsigned o) (fn_code f) = Some i -> laid_instr f fb o i.
 
-Lemma cycles_app a b : forall s s1 s2: mach, cycles a s s1 -> cycles b s1 s2 -> cycles (a + b) s s2.
+Lemma cycles_app a b : forall s s1 s2: mach, cycles prog a s s1 -> cycles prog b s1 s2 -> cycles prog (a + b) s s2.
 Proof. induction a as [|a IH]; intros s s1 s2 H G; cbn [cycles Nat.add] in *; [subst; exact G | destruct H as (q & Q1 & Q2); exists q; split; [exact Q1 | exact (IH _ _ _ Q2 G)]]. Qed.
 
 (** Instructions of the program, one after another, by CompCert's semantics. [ok] is what is asked of each state. *)
@@ -102,7 +110,7 @@ Definition ok_state (i: instruction) (rs: regset) (m: mem) : Prop :=
   (forall sz pos v, i = Pfreeframe sz pos -> Mem.loadv Mptr m (Val.offset_ptr (rs (IR X2)) pos) = Some v ->
     exists b q b' q', rs (IR X2) = Vptr b q /\ is_code b = false /\ v = Vptr b' q' /\ is_code b' = false /\ base b' + Ptrofs.unsigned q' = base b + Ptrofs.unsigned q + sz).
 
-Theorem run_ok rs m rs' m' : ~ calc -> laid_program -> run ok_state rs m rs' m' -> forall s: mach, match_states rs m s -> exists n s', cycles n s s' /\ match_states rs' m' s'.
+Theorem run_ok rs m rs' m' : ~ calc -> laid_program -> run ok_state rs m rs' m' -> forall s: mach, match_states rs m s -> exists n s', cycles prog n s s' /\ match_states rs' m' s'.
 Proof.
   intros NOC LP R. induction R as [rs m|rs m fb f o i rs1 m1 live rs2 m2 PE FF FI (K1 & K2 & K3 & K4 & K5 & K6) X R IH]; intros s MS; [exists 0%nat, s; split; [reflexivity | exact MS]|].
   assert (FS: fair_state i rs m s).
