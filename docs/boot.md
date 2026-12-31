@@ -76,7 +76,7 @@ and a memory that answers in the next cycle, always, which is the best case for 
 | cycles for the check of the test vector | chains | for a hash | the rest | all |
 |---|---|---|---|---|
 | C, gcc -O2 | 97,536,986 | 31,874 | 441,010 | 97,977,996 |
-| the hash in [Stoffelen's assembly](https://github.com/Ko-/riscvcrypto) | 46,909,011 | 15,329 | 441,049 | 47,350,060 |
+| the hash in [Stoffelen's assembly](https://github.com/Ko-/riscvcrypto) | 46,891,088 | 15,323 | 441,046 | 47,332,134 |
 | chains in the circuit | about 80,000 | 26.15 | 441,000 | about 525,000 |
 
 So the circuit takes 90 times fewer cycles for the whole check than the best software here. The last row is put together: the circuit's cycles are from its own simulation, and about 4,000 cycles for its 26 calls (60 instructions and 9.4 accesses of 10 cycles each) are an estimate. It is not one system that ran, and can't be with this core:
