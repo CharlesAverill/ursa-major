@@ -128,3 +128,7 @@ Proof.
   destruct (Int.eq a b) eqn:E; [apply Int.same_if_eq in E; subst; apply Int64.eq_true|]. apply Int64.eq_false. intros H.
   apply (f_equal lo) in H. rewrite !lo_sx in H. subst. rewrite Int.eq_true in E. discriminate.
 Qed.
+Lemma L_mul x y : L (Zmod.mul x y) = Int64.mul (L x) (L y).
+Proof. unfold L at 1. rewrite Zmod.unsigned_mul, L_mod. unfold Int64.mul. rewrite !L_unsigned. reflexivity. Qed.
+Lemma lo_mul a b : lo (Int64.mul a b) = Int.mul (lo a) (lo b).
+Proof. unfold Int64.mul. rewrite lo_repr. apply lo_eqm. apply Int.eqm_mult; apply lo_u. Qed.

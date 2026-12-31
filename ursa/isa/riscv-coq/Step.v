@@ -75,7 +75,7 @@ Lemma leak_ok i d j (s: mach) : trans_any i d = Some j -> exists e, LeakageOfIns
 Proof.
   intros T. unfold trans_any in T. destruct i; cbn [trans trans_mem trans_cmp trans_branch] in T;
   repeat match type of T with context [match ?o with Ofsimm _ => _ | Ofslow _ _ => _ end] => destruct o | context [if ?c then _ else _] => destruct c end; try discriminate T; injection T as <-;
-  cbn [LeakageOfInstr.leakage_of_instr LeakageOfInstr.instr_leakage LeakageOfInstr.leakage_of_instr_I LeakageOfInstr.leakage_of_instr_I64].
+  cbn [LeakageOfInstr.leakage_of_instr LeakageOfInstr.instr_leakage LeakageOfInstr.leakage_of_instr_I LeakageOfInstr.leakage_of_instr_I64 LeakageOfInstr.leakage_of_instr_M LeakageOfInstr.leakage_of_instr_M64].
   all: try (eexists; reflexivity).
   all: eexists; unfold LeakageOfInstr.leakage_of_instr, LeakageOfInstr.instr_leakage, LeakageOfInstr.leakage_of_instr_I, LeakageOfInstr.leakage_of_instr_I64, Bind; cbn [OState_Monad];
     rewrite ?get_reg, ?get_reg0; cbv beta iota; rewrite ?get_reg0; reflexivity.

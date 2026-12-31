@@ -93,6 +93,8 @@ Definition trans (i: instruction) : option D.Instruction := match i with
   | Psrll d a b => Some (D.IInstruction (D.Srl (code d) (code0 a) (code0 b)))
   | Psral d a b => Some (D.IInstruction (D.Sra (code d) (code0 a) (code0 b)))
   | Psubl d a b => Some (D.IInstruction (D.Sub (code d) (code0 a) (code0 b)))
+  | Pmulw d a b => Some (D.M64Instruction (D.Mulw (code d) (code0 a) (code0 b)))
+  | Pmull d a b => Some (D.MInstruction (D.Mul (code d) (code0 a) (code0 b)))
   | _ => None end.
 
 Lemma holds0w rs s a : agree rs s -> holds (get0w rs a) (reg0 s a).
@@ -151,6 +153,12 @@ Lemma c_sub x y : L (@sub _ W x y) = Int64.sub (L x) (L y). Proof. exact (L_sub 
 Lemma c_sll x n : 0 <= n < 64 -> L (@sll _ W x n) = Int64.shl (L x) (Int64.repr n). Proof. exact (L_sll x n). Qed.
 Lemma c_srl x n : 0 <= n < 64 -> L (@srl _ W x n) = Int64.shru (L x) (Int64.repr n). Proof. exact (L_srl x n). Qed.
 Lemma c_sra x n : 0 <= n < 64 -> L (@sra _ W x n) = Int64.shr (L x) (Int64.repr n). Proof. exact (L_sra x n). Qed.
+Lemma mul32 v v' x y : holds v x -> holds v' y -> holds (Val.mul v v') (s32 (@mul _ W x y)).
+Proof.
+  intros X Y. destruct v, v'; try exact I. cbn [holds] in X, Y. cbn [Val.mul]. apply s32_holds. change (L (@mul _ W x y)) with (L (Zmod.mul x y)). rewrite L_mul, X, Y, lo_mul, !lo_sx. reflexivity.
+Qed.
+Lemma mul64 v v' x y : holds v x -> holds v' y -> holds (Val.mull v v') (@mul _ W x y).
+Proof. intros X Y. destruct v, v'; try exact I. cbn [holds] in X, Y. cbn [Val.mull holds]. change (L (@mul _ W x y)) with (L (Zmod.mul x y)). rewrite L_mul, X, Y. reflexivity. Qed.
 Lemma add32 a b x y : L x = sx a -> L y = sx b -> holds (Vint (Int.add a b)) (s32 (@add _ W x y)).
 Proof. intros X Y. apply s32_holds. rewrite c_add, X, Y, lo_add, !lo_sx. reflexivity. Qed.
 Lemma sub32 a b x y : L x = sx a -> L y = sx b -> holds (Vint (Int.sub a b)) (s32 (@sub _ W x y)).
@@ -254,7 +262,7 @@ Proof.
   try (match type of T with (if ?c then _ else _) = _ => destruct c eqn:K; [|discriminate T] end);
   injection T as <-; cbn [exec_instr] in X; injection X as <- <-;
   exists rd; eexists; (split; [
-    cbn [Execute.execute ExecuteI.execute ExecuteI64.execute]; unfold Bind; cbn [OState_Monad];
+    cbn [Execute.execute ExecuteI.execute ExecuteI64.execute ExecuteM.execute ExecuteM64.execute]; unfold Bind; cbn [OState_Monad];
     rewrite ?get_reg0, ?get_reg; rewrite ?get_reg0; apply set_reg
   | split; [apply agree_next; [exact A|] | reflexivity]]).
   all: try (pose proof (holds0w rs s rs1 A) as H1; pose proof (holds0w rs s rs2 A) as H2).
@@ -266,6 +274,7 @@ Proof.
   all: try (apply subl_ok; [apply NC; auto | apply NC; auto | assumption | assumption]).
   all: clear NC.
   all: abst.
+  all: try first [simple apply mul32; assumption | simple apply mul64; assumption].
   all: try first [simple apply rsll | simple apply rsrl | simple apply rsra | simple apply rsll' | simple apply rsrl' | simple apply rsra']; try assumption.
   all: try (apply lt32 in K). all: try (apply lt64 in K).
   all: try first [simple apply wsll | simple apply wsrl | simple apply wsra | simple apply lsll | simple apply lsrl | simple apply lsra]; try assumption.

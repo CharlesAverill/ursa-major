@@ -1,10 +1,23 @@
 --- a/driver/IsaCheck.ml
 +++ b/driver/IsaCheck.ml
-@@ -122,10 +122,11 @@
+@@ -122,10 +122,24 @@
    | BA_addptr (a, b) -> Val.addl (arg se rs m a) (arg se rs m b)
    | _ -> bad "an argument of a built-in that the check does not know"
  
 +let loaded = ref 0
++(* the conditions of run_ok (riscv-coq/Program.v, ok_state) on the state before an instruction: arithmetic and comparisons of 64 bits have no pointer to code, and a register that is called has one.
++   The rest is checked with the comparison: the stack pointer of a new frame, and after its end *)
++let unmet = ref 0 and returns = ref 0
++let conditions ins (rs: regset) =
++  let isc v = match v with Vptr (b, _) -> Hashtbl.mem code b | _ -> false in
++  let r0 a = match a with X0 -> Vlong Integers.Int64.zero | X r -> rs (IR r) in
++  let no l = if List.exists (fun a -> isc (r0 a)) l then incr unmet in
++  match ins with
++  | Paddil (_, a, _) -> no [a] | Paddl (_, a, b) | Psubl (_, a, b) -> no [a; b]
++  | Psltul (_, a, b) | Pbeql (a, b, _) | Pbnel (a, b, _) | Pbltul (a, b, _) | Pbgeul (a, b, _) | Pseql (_, a, b) | Psnel (_, a, b) -> no [a; b] | Psltiul (_, a, _) -> no [a]
++  | Pj_r (r, _) when (match rs (IR r) with Vlong z -> Integers.Int64.eq z Integers.Int64.zero | _ -> false) -> incr returns
++  | Pjal_r (r, _) | Pj_r (r, _) -> if not (isc (rs (IR r))) then incr unmet
++  | _ -> ()
  let run file =
    let ic = open_in_bin (Sys.getenv file) in
    let (p, names : Asm.program * (AST.ident * string) list) = Marshal.from_channel ic in close_in ic;
@@ -13,7 +26,7 @@
    let syms = Hashtbl.create 9973 in
    (let ic = open_in (Sys.getenv "ISA_SYMS") in
     try while true do Scanf.sscanf (input_line ic) "%s %s %s" (fun a _ s -> Hashtbl.replace syms s (hex ("0x" ^ a))) done with End_of_file -> close_in ic);
-@@ -146,6 +147,20 @@
+@@ -146,6 +160,20 @@
                                                       match Hashtbl.find_opt syms s with Some a -> a | None -> bad "no label %s" s) in
            k := !k + Array.length c + 1; Hashtbl.replace code b (f, c, a)
        | _ -> ()) p.AST.prog_defs;
@@ -34,3 +47,19 @@
    let main = match Globalenvs.Genv.find_symbol se p.AST.prog_main with Some b -> b | None -> bad "no main" in
    (* the caller's frame, of no size: the stack pointer at the start *)
    let m0, caller = Memory.Mem.alloc m0 Z.zero Z.zero in
+@@ -171,6 +199,7 @@
+       if a.(i) <> !pc then bad "the machine is not there";
+       Hashtbl.replace forms form (1 + Option.value (Hashtbl.find_opt forms form) ~default:0);
+       let special = match ins with Ploadsymbol_high _ -> true | _ -> false in
++      conditions ins !rs;
+       let rs', m', alive = match ins with
+         | Pbuiltin (ef, args, res) ->
+             let vs = List.map (arg se !rs !m) args in
+@@ -256,6 +285,7 @@
+               if !noval > u then incr undefined else incr total
+           | _ -> incr undefined
+         done) !live;
++    Printf.printf "states where a condition of run_ok is not met: %d; returns to address 0: %d\n" !unmet !returns;
+     Printf.printf "%s: %d steps of CompCert's semantics, %d instructions of the machine\nregisters compared %d times, left out %d; %d writes compared; %d bytes of memory at the end, %d without a number\nreturn addresses: %d times in a register, %d writes to memory; %d volatile accesses\nbytes above a saved number of 32 bits that are not zero, but its sign: %d\n%d forms of instructions; the result (x10): %Ld\n"
+       (if !stop then "SAME, to the return of main" else "SAME, so far") !steps !instrs !compared !skipped !words !total !undefined !codeptrs !codeptrs_mem !volatile !signs (Hashtbl.length forms) regs.(10)
+   with Bad s -> Printf.printf "DIFFERENT after %d steps, %s\n  %s\n" !steps !where s; exit 1)

@@ -70,6 +70,10 @@ The image has to be hashed too, and that stays in software: a block of 136 bytes
 
 These are estimates. The CPU's time is computed and not measured, the clock is that of a Lattice FPGA, and the CPU is that of another chip.
 
+**Next to a small core on the same FPGA** the difference is larger (2026-12-31). RISC-V's official simulator counts 22,800,298 instructions for one check of the test vector, compiled by CompCert, and 22,651,342 of them (99.3%) are in the chains: 7,402 for a hash.
+The circuit needs 26.15 cycles for a hash, 80,019 for the 3,060. With the rest of the program and 26 calls of the circuit that is about 233,000 cycles. A core that does an instruction in each cycle, with a memory that never makes it wait, and has the circuit's clock, would need 98 times as long for the software.
+With code for the hash that is twice as good as CompCert's it would be 48 times. This is computed, too: from instructions of the simulator, cycles of the printed Verilog, and 60 instructions and 9.4 accesses of 10 cycles for each call.
+
 ## Limits
 
 - Nothing ran on a board.

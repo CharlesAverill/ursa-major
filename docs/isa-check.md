@@ -61,7 +61,7 @@ the code still in its place. This is for all 67 forms above.
 the real image has. A new frame is three cycles, the address of a variable and a constant are two, and a label is none.
 
 **Runs,** `run_ok` ([Program.v](../ursa/isa/riscv-coq/Program.v)): if CompCert's semantics runs instructions of the program from one state to another, then the machine gets from a state that matches the first to one that matches the second,
-in some number of cycles. This is for 84 forms of instructions, which are all that the software of the boot loader uses.
+in some number of cycles. This is for 86 forms of instructions, which are all that the software of the boot loader uses.
 
 Next to circuits a pointer to code can have a second form: a word from a unit that is read as one is the function's address and a number, and not the address of a byte. The proofs allow both forms, and `run_ok` is for software alone, where the second doesn't occur (`calc`).
 
@@ -76,6 +76,16 @@ What `run_ok` assumes:
 Extracted and run on the software of the boot loader ([laid.sh](../ursa/isa/laid.sh)), it says yes for all 1,664 instructions of its 11 functions, in 0.1 seconds. Of 150 binaries with one bit of the code changed at random, it refused all.
 Trusted are the extraction, and the few lines that read the binary and the table of symbols.
 This same binary, which has no compressed instructions, also ran on the official simulator to the end: 23,323,060 steps, all the same.
+
+## How far the conditions hold
+
+With the check of `build.sh` (MIT and RVP set) the comparison with the official simulator also tests the conditions of `ok_state` at each state (2026-12-31). For the boot loader's software and the 31 programs of tacle-bench that run without undefined behavior, at up to 3 million instructions each, none fails.
+(One condition is about the return from `main`: here `main` returns to the start code, and in the theorem to address 0.)
+
+What is missing is proofs for instructions. Of the 28,637 instructions in the boot loader and the 34 programs, 87% have one. Three programs have it for every instruction: the boot loader's software, `bsort` and `jfdctint`. Most of the others need built-in functions
+(a `volatile` access is one), loads with an address in two halves, or floating point.
+
+This is about software. The same test next to circuits is not done.
 
 ## Next to the circuits
 
@@ -102,7 +112,7 @@ What is assumed besides `laid_program`, which now is about the software around t
 - *Where the functions for the accesses are* (`placed_in`): apart from each other and from the program's code.
 - *The start* (`rv_start`): the program is in memory, the machine is at `main`, and the netlists are after a reset.
 
-The theorem says that the results are right, and not that they come: infinite runs are not covered. Nor are multiplication, division, jump tables, built-in functions, floating point, library functions, and the circuit for several reads in flight. The check of the layout ran on the
+The theorem says that the results are right, and not that they come: infinite runs are not covered. Nor are division, jump tables, built-in functions, floating point, library functions, and the circuit for several reads in flight. The check of the layout ran on the
 boot loader as software, and not yet on the one with circuits.
 
 `sh ursa/isa/riscv-coq/build.sh DIR` checks all of this, in a few minutes. It needs clones of riscv-coq and coqutil in DIR. The axioms are those that the build allows for `ursa_processor`.
