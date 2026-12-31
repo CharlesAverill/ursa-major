@@ -51,13 +51,17 @@ Definition at_wr (mc: mach) (kk: mmio_kind) (u j: int) (z: Z) : Prop := entry (m
   z = match kk with MK_i32 => Int.unsigned (lo (L (reg mc 12))) | _ => Int64.unsigned (L (reg mc 12)) end.
 Definition at_access (mc: mach) : Prop := exists kk, entry (mmio_read_ident kk) mc \/ entry (mmio_write_ident kk) mc.
 
-(** What the function does: it returns with the word [z] in the result's register, and the memory is that behind the port.  The other registers and the code are as before. *)
+(** What the function does: it returns with the word [z] in the result's register, and the memory is that behind the port.  The code is as before, and so are the registers
+    that a C function keeps for its caller: the stack pointer and s0 to s11.  Of the others nothing is said. *)
+Definition keeps (r: ireg) : bool := match r with X2 | X8 | X9 | X18 | X19 | X20 | X21 | X22 | X23 | X24 | X25 | X26 | X27 => true | _ => false end.
+Lemma undef_ireg rs (r: ireg) : undef_caller_save_regs rs (IR r) = if keeps r then rs (IR r) else Vundef.
+Proof. destruct r; reflexivity. Qed.
 Definition result (kk: mmio_kind) (z: Z) (w: word) : Prop := match kk with MK_i32 => L w = sx (Int.repr z) | MK_i64 => L w = Int64.repr z | _ => False end.
 Record back (mc mc': mach) : Prop := {
   bk_pc: getPc mc' = reg mc 1; bk_next: getNextPc mc' = Zmod.add (getPc mc') 4; bk_code: code_ok prog mc -> code_ok prog mc' }.
 Definition back_read (mc: mach) kk (z: Z) (pm: Z -> Z) (mc': mach) : Prop := back mc mc' /\ sees ram (getMem mc') pm /\
-  result kk z (reg mc' 10) /\ forall r: ireg, r <> X10 -> reg mc' (code r) = reg mc (code r).
-Definition back_write (mc mc': mach) : Prop := back mc mc' /\ getMem mc' = getMem mc /\ forall r: ireg, reg mc' (code r) = reg mc (code r).
+  result kk z (reg mc' 10) /\ forall r: ireg, keeps r = true -> reg mc' (code r) = reg mc (code r).
+Definition back_write (mc mc': mach) : Prop := back mc mc' /\ getMem mc' = getMem mc /\ forall r: ireg, keeps r = true -> reg mc' (code r) = reg mc (code r).
 
 (** *** The system *)
 Record rv : Type := mkrv { rv_cpu: mach; rv_dev: ndev; rv_pm: Z -> Z }.

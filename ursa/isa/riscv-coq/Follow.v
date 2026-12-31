@@ -440,8 +440,8 @@ Proof.
   destruct SU as [(fb & f & o & i & PCE2 & FF & _)|[(fb & f & o & i & PCE2 & FF & _)|(k0 & b0 & fb & f & o & KK & AC & PCE2 & EXX & IS & WD & RR & A1 & FF & FI)]].
   1-2: exfalso; destruct EX as (bx & xi & xs & PCX & EX); rewrite PCX in PCE2; injection PCE2 as <- <-; congruence.
   set (z := s_rdata hold kd (single kd) w') in *. set (val := decode base kk a z) in *.
-  assert (RET: forall q, asm_ret (mmio_read_sig kk) val rs q = Pregmap.set PC (rs (IR X1)) (Pregmap.set (IR X10) val rs) q) by (destruct KI as [->| ->]; reflexivity).
-  assert (L1: l = true) by (rewrite RET in IS2; rewrite !Pregmap.gso in IS2 by discriminate; congruence). subst l.
+  assert (RET: forall q, asm_ret (mmio_read_sig kk) val rs q = Pregmap.set PC (rs (IR X1)) (Pregmap.set (IR X10) val (undef_caller_save_regs rs)) q) by (destruct KI as [->| ->]; reflexivity).
+  assert (L1: l = true) by (rewrite RET in IS2; rewrite !Pregmap.gso in IS2 by discriminate; rewrite undef_ireg in IS2; cbn [keeps] in IS2; congruence). subst l.
   assert (HV: Instr.holds base at_ val (reg mc' 10)).
   { unfold val. destruct KI as [->| ->]; cbn [decode result] in *; [exact RES|]. destruct a as [ba|]; cbn [UrsaDecode.word holds]; [right; split; [exact CALC|] | exact RES].
     rewrite RES. rewrite Ptrofs.unsigned_repr_eq. change Ptrofs.modulus with Int64.modulus. apply Int64.eqm_samerepr. apply Int64.eqm_trans with (base ba + (z - base ba)); [replace (base ba + (z - base ba)) with z by lia; apply Int64.eqm_refl|].
@@ -449,7 +449,7 @@ Proof.
   destruct (by_unit_shaped base _ _ BU) as [SP1 SP2].
   assert (MS': match_states (asm_ret (mmio_read_sig kk) val rs) m' mc').
   { constructor.
-    - intros r. rewrite RET. rewrite Pregmap.gso by discriminate. destruct (ireg_eq r X10) as [->|N]; [rewrite Pregmap.gss; exact HV|]. rewrite Pregmap.gso by congruence. rewrite (REST r N). exact (ms_regs _ _ _ _ _ _ _ _ MS r).
+    - intros r. rewrite RET. rewrite Pregmap.gso by discriminate. destruct (ireg_eq r X10) as [->|N]; [rewrite Pregmap.gss; exact HV|]. rewrite Pregmap.gso by congruence. rewrite undef_ireg. destruct (keeps r) eqn:KE; [|exact I]. rewrite (REST r KE). exact (ms_regs _ _ _ _ _ _ _ _ MS r).
     - exists pm'. exact (shape_mem _ _ _ _ MO (conj SP1 SP2) LA _ _ SE' RI').
     - exact (bk_code _ _ _ BK (ms_code _ _ _ _ _ _ _ _ MS)).
     - intros ad zz P. destruct (ms_apart _ _ _ _ _ _ _ _ MS ad zz P) as [BB NU]. split; [exact BB|]. intros i I (b1 & o2 & LV & C & E1). apply (NU i I). exists b1, o2. split; [apply SP2; exact LV | auto].
@@ -484,8 +484,8 @@ Proof.
   assert (GO: forall v2 l, asm_args (mmio_write_sig kk) rs m = Vint u :: Vint j :: v2 :: nil -> v2 = rs (IR X12) -> Smallstep.after_external (Smallstep.activate (Asm.semantics asm) se) (state rs m) (asm_ret (mmio_write_sig kk) Vundef rs, m) (nb, Asm.State (asm_ret (mmio_write_sig kk) Vundef rs) m l) ->
     exists h', gets t1 h' /\ (near (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') t1 h' \/ stop (mkrv hold single mc W pm) h' \/ stop (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') h')).
   { intros v2 l AR V2 AF. destruct (after_state _ _ _ _ _ AF) as (l' & ES & IS2). injection ES as <-.
-    assert (RET: forall q, asm_ret (mmio_write_sig kk) Vundef rs q = Pregmap.set PC (rs (IR X1)) (Pregmap.set (IR X10) Vundef rs) q) by (destruct KK as [->| ->]; reflexivity).
-    assert (L1: l = true) by (rewrite RET in IS2; rewrite !Pregmap.gso in IS2 by discriminate; congruence). subst l.
+    assert (RET: forall q, asm_ret (mmio_write_sig kk) Vundef rs q = Pregmap.set PC (rs (IR X1)) (Pregmap.set (IR X10) Vundef (undef_caller_save_regs rs)) q) by (destruct KK as [->| ->]; reflexivity).
+    assert (L1: l = true) by (rewrite RET in IS2; rewrite !Pregmap.gso in IS2 by discriminate; rewrite undef_ireg in IS2; cbn [keeps] in IS2; congruence). subst l.
     assert (BYN: bytes (patch (sv m) v pm')) by (apply patch_bytes; assumption).
     pose proof (ms_mem _ _ _ _ _ _ _ _ MS) as (pr & MO). pose proof (layout_realizes _ _ (mo_layout _ _ _ _ _ _ _ MO)) as RL.
     set (nx := mkn (state (asm_ret (mmio_write_sig kk) Vundef rs) m) (nupd W u (existT _ kd w')) (patch (sv m) v pm') o1).
@@ -494,7 +494,7 @@ Proof.
     pose proof (gets_next base designs asm lib p1 hold single pi0 _ _ _ _ nx G ltac:(rewrite NH; exact S1) ltac:(unfold net_placed; rewrite NH; apply placed_refl)) as G1. rewrite E0_right in G1.
     assert (MS': match_states (asm_ret (mmio_write_sig kk) Vundef rs) m mc').
     { constructor.
-      - intros r. rewrite RET. rewrite Pregmap.gso by discriminate. destruct (ireg_eq r X10) as [->|N]; [rewrite Pregmap.gss; exact I|]. rewrite Pregmap.gso by congruence. rewrite (REST r). exact (AA r).
+      - intros r. rewrite RET. rewrite Pregmap.gso by discriminate. destruct (ireg_eq r X10) as [->|N]; [rewrite Pregmap.gss; exact I|]. rewrite Pregmap.gso by congruence. rewrite undef_ireg. destruct (keeps r) eqn:KE; [|exact I]. rewrite (REST r KE). exact (AA r).
       - exists pr. rewrite ME. exact MO.
       - exact (bk_code _ _ _ BK (ms_code _ _ _ _ _ _ _ _ MS)).
       - exact (ms_apart _ _ _ _ _ _ _ _ MS).
