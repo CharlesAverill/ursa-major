@@ -9,6 +9,7 @@ Require Import RVP.Words RVP.Real RVP.Mem RVP.Instr RVP.MemInstr RVP.Branch RVP.
 Import riscv.Platform.RiscvMachine riscv.Platform.Minimal.
 
 Section EQUAL.
+Context {FO: forms}.
 Context {Mem: map.map word Byte.byte} {MemOk: map.ok Mem} {Regs: map.map D.Register word} {RegsOk: map.ok Regs}.
 Notation mach := (@RiscvMachine.RiscvMachine 64 Regs Mem).
 Variable base: Values.block -> Z.
@@ -17,8 +18,8 @@ Variable at_: Values.block -> ptrofs -> int64.
 Hypothesis DATA: forall b o, is_code b = false -> at_ b o = Int64.repr (base b + Ptrofs.unsigned o).
 Variable ram: Z -> Prop.
 Variable prog: word -> option Z.
-Notation agree := (agree at_).
-Notation holds := (holds at_).
+Notation agree := (agree base at_).
+Notation holds := (holds base at_).
 Notation W := (@MachineWidth_XLEN 64 _).
 Notation cycle := (@Run.run1 64 _ W (OState mach) _ _ _ D.RV64IM).
 Notation match_states := (match_states base is_code at_ ram prog).
@@ -54,12 +55,12 @@ Lemma eq_value sp ge f i rs m rs' m' (s: mach) d a b e : realizes base m -> agre
     holds v (let c := Int64.eq (L (reg0 s a)) (L (reg0 s b)) in if (if e then c else negb c) then @ZToReg _ W 1 else @ZToReg _ W 0).
 Proof.
   intros RL A F NC X. destruct i; try discriminate F; cbn [eq_form] in F; injection F as -> -> -> <-; cbn [exec_instr] in X; injection X as <- <-; eexists; (split; [reflexivity|]; split; [reflexivity|]); cbv zeta; cbn [eq_operands In] in NC.
-  - pose proof (holds0w at_ rs s a A) as H1. pose proof (holds0w at_ rs s b A) as H2. unfold Val.cmpu, Val.of_optbool. destruct (Val.cmpu_bool _ _ _ _) as [c|] eqn:C; [|exact I].
-    rewrite <- eq_L. rewrite (beqw at_ m _ _ _ _ c H1 H2 C). destruct c; reflexivity.
-  - pose proof (holds0w at_ rs s a A) as H1. pose proof (holds0w at_ rs s b A) as H2. unfold Val.cmpu, Val.of_optbool. destruct (Val.cmpu_bool _ _ _ _) as [c|] eqn:C; [|exact I].
-    rewrite <- eq_L. rewrite (bnew at_ m _ _ _ _ c H1 H2 C). destruct c; reflexivity.
-  - apply (optb at_). intros c C. rewrite <- eq_L. symmetry. eapply (beql base is_code at_ DATA m); [exact RL | | | apply holds0l; exact A | apply holds0l; exact A | exact C]; apply NC; auto.
-  - apply (optb at_). intros c C. rewrite <- eq_L. symmetry. eapply (bnel base is_code at_ DATA m); [exact RL | | | apply holds0l; exact A | apply holds0l; exact A | exact C]; apply NC; auto.
+  - pose proof (holds0w base at_ rs s a A) as H1. pose proof (holds0w base at_ rs s b A) as H2. unfold Val.cmpu, Val.of_optbool. destruct (Val.cmpu_bool _ _ _ _) as [c|] eqn:C; [|exact I].
+    rewrite <- eq_L. rewrite (beqw base at_ m _ _ _ _ c H1 H2 C). destruct c; reflexivity.
+  - pose proof (holds0w base at_ rs s a A) as H1. pose proof (holds0w base at_ rs s b A) as H2. unfold Val.cmpu, Val.of_optbool. destruct (Val.cmpu_bool _ _ _ _) as [c|] eqn:C; [|exact I].
+    rewrite <- eq_L. rewrite (bnew base at_ m _ _ _ _ c H1 H2 C). destruct c; reflexivity.
+  - apply (optb base at_). intros c C. rewrite <- eq_L. symmetry. eapply (beql base is_code at_ DATA m); [exact RL | | | apply holds0l; exact A | apply holds0l; exact A | exact C]; apply NC; auto.
+  - apply (optb base at_). intros c C. rewrite <- eq_L. symmetry. eapply (bnel base is_code at_ DATA m); [exact RL | | | apply holds0l; exact A | apply holds0l; exact A | exact C]; apply NC; auto.
 Qed.
 
 Definition laid_equal (fb: Values.block) (o: ptrofs) (d: ireg) (a b: ireg0) (e: bool) : Prop :=
@@ -92,7 +93,7 @@ Proof.
     + exists 1%nat, s'. split; [exists s'; split; [exact C | reflexivity] | exact M].
   - destruct MS as [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2]. rewrite PE in PCE. injection PCE as <- <-. assert (w = getPc s) by (apply L_inj; congruence). subst w.
     destruct (eq_value sp ge f i rs m rs' m' s d a b e RL A F NC X) as (v & -> & -> & HV).
-    destruct (one_cycle prog s z1 _ CO PZ1 B1 D1) as (s1 & EQ & RUN); [intros q; eexists; reflexivity|]. pose proof (agree_eqv at_ _ _ _ EQ A) as A1. destruct EQ as (E1 & E2 & E3 & E4 & E5).
+    destruct (one_cycle prog s z1 _ CO PZ1 B1 D1) as (s1 & EQ & RUN); [intros q; eexists; reflexivity|]. pose proof (agree_eqv base at_ _ _ _ EQ A) as A1. destruct EQ as (E1 & E2 & E3 & E4 & E5).
     assert (R1: forall r, reg0 s1 r = reg0 s r) by (intros [|r]; [reflexivity | unfold reg0, reg; rewrite E1; reflexivity]).
     set (nw := Zmod.xor (reg0 s a) (reg0 s b)).
     assert (EX: Execute.execute (p := OState mach) (D.IInstruction (D.Xor (code d) (code0 a) (code0 b))) s1 = (Some tt, put (code d) nw s1)).
@@ -106,7 +107,7 @@ Proof.
     destruct EQ3 as (H1 & H2 & H3 & H4 & H5). assert (RR: forall k, reg s3 k = reg s2 k) by (intros k; unfold reg; rewrite H1; reflexivity).
     pose proof (last_ok s3 d (code d) e _ (get_reg d s3)) as EX3. cbv zeta in EX3, HV.
     assert (XW: Int64.eq (L (reg s3 (code d))) Int64.zero = Int64.eq (L (reg0 s a)) (L (reg0 s b))) by (rewrite RR, RP; destruct (Z.eq_dec _ _); [apply xor_zero | congruence]).
-    rewrite XW in EX3. match type of HV with Instr.holds _ _ ?q => set (r3 := q) in EX3, HV end. specialize (RUN3 _ EX3).
+    rewrite XW in EX3. match type of HV with Instr.holds _ _ _ ?q => set (r3 := q) in EX3, HV end. specialize (RUN3 _ EX3).
     pose proof (put_fields (code d) r3 s3) as (I1 & I2 & I3 & I4).
     assert (R4: forall k, reg (ends (put (code d) r3 s3)) k = if Z.eq_dec k (code d) then r3 else reg s3 k) by (intros k; rewrite <- reg_put; pose proof (ends_fields (put (code d) r3 s3)) as (J1 & _); unfold reg; rewrite J1; reflexivity).
     pose proof (ends_fields (put (code d) r3 s3)) as (J1 & J2 & J3 & J4 & J5). set (s4 := ends (put (code d) r3 s3)) in *.

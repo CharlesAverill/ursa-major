@@ -9,14 +9,16 @@ Require Import RVP.Words RVP.Real RVP.Mem RVP.Instr RVP.MemInstr RVP.Branch RVP.
 Import riscv.Platform.RiscvMachine riscv.Platform.Minimal.
 
 Section CALL.
+Context {FO: forms}.
 Context {Mem: map.map word Byte.byte} {MemOk: map.ok Mem} {Regs: map.map D.Register word} {RegsOk: map.ok Regs}.
 Notation mach := (@RiscvMachine.RiscvMachine 64 Regs Mem).
+Variable base: Values.block -> Z.
 Variable is_code: Values.block -> bool.
 Variable at_: Values.block -> ptrofs -> int64.
 (** code is at multiples of 4 *)
 Hypothesis CODE4: forall b o, is_code b = true -> Int64.unsigned (at_ b o) mod 4 = 0.
-Notation agree := (agree at_).
-Notation holds := (holds at_).
+Notation agree := (agree base at_).
+Notation holds := (holds base at_).
 Notation W := (@MachineWidth_XLEN 64 _).
 
 Definition trans_call (i: instruction) (d: Z) : option D.Instruction := match i with
@@ -54,7 +56,7 @@ Theorem call_ok sp ge f i rs m rs' m' live (s: mach) d j fb o :
   (** the next instruction is 4 bytes on; the function is [d] bytes away; a register that is called has a pointer to code *)
   at_ fb (Ptrofs.add o Ptrofs.one) = Int64.add (at_ fb o) (Int64.repr 4) ->
   (forall id, called i = Some id -> exists b, Genv.symbol_address ge id Ptrofs.zero = Vptr b Ptrofs.zero /\ is_code b = true /\ Int64.add (at_ fb o) (Int64.repr d) = at_ b Ptrofs.zero) ->
-  (forall r, by_reg i = Some r -> exists b q, rs (IR r) = Vptr b q /\ is_code b = true) ->
+  (forall r, by_reg i = Some r -> exists b q, rs (IR r) = Vptr b q /\ is_code b = true /\ L (reg s (code r)) = at_ b q) ->
   exec_instr sp ge f i rs m = Next' rs' m' live ->
   exists s', Execute.execute (p := OState mach) j s = (Some tt, s') /\ agree rs' s' /\ (exists b q, rs' PC = Vptr b q /\ L (getNextPc s') = at_ b q) /\ getMem s' = getMem s /\ getXAddrs s' = getXAddrs s /\ m' = m.
 Proof.
@@ -63,14 +65,14 @@ Proof.
   assert (SETPC: forall w (s0: mach), Machine.setPC (M := OState mach) w s0 = (Some tt, jump w s0)) by reflexivity.
   assert (S0: forall w (s0: mach), Machine.setRegister (M := OState mach) 0 w s0 = (Some tt, s0)) by reflexivity.
   assert (S1: forall w (s0: mach), Machine.setRegister (M := OState mach) 1 w s0 = (Some tt, put 1 w s0)) by (intros; exact (set_reg X1 _ _)).
-  assert (RT: holds (Val.offset_ptr (rs PC) Ptrofs.one) (@add _ W (getPc s) (@ZToReg _ W 4))) by (rewrite PE; cbn [Val.offset_ptr Instr.holds]; rewrite c_add, imm_L, P1; symmetry; exact N4).
+  assert (RT: holds (Val.offset_ptr (rs PC) Ptrofs.one) (@add _ W (getPc s) (@ZToReg _ W 4))) by (rewrite PE; cbn [Val.offset_ptr Instr.holds]; left; rewrite c_add, imm_L, P1; symmetry; exact N4).
   destruct i; try discriminate T; cbn [trans_call] in T; injection T as <-; cbn [exec_instr] in X; cbn [called by_reg] in *.
   all: cbn [Execute.execute ExecuteI.execute]; unfold Bind; cbn [OState_Monad]; rewrite ?get_reg; cbv beta iota; rewrite GP; cbv beta iota zeta.
   - destruct (SY _ eq_refl) as (b & SE & CB & TA). assert (LW: L (@add _ W (getPc s) (@ZToReg _ W d)) = at_ b Ptrofs.zero) by (rewrite c_add, imm_L, P1; exact TA).
     rewrite (aligned (@add _ W (getPc s) (@ZToReg _ W d))) by (rewrite <- L_unsigned, LW; apply CODE4; exact CB). rewrite S0; cbv beta iota; rewrite SETPC. injection X as <- <- <-. eexists. split; [reflexivity|].
     split; [apply agree_jump; apply agree_undef; apply agree_set; [exact A | discriminate]|]. split; [|destruct s; auto].
     exists b, Ptrofs.zero. split; [rewrite Pregmap.gso by discriminate; rewrite Pregmap.gss; exact SE | destruct s; exact LW].
-  - destruct (RG _ eq_refl) as (b & q & RE & CB). pose proof (A r) as AR. rewrite RE in AR. cbn [Instr.holds] in AR.
+  - destruct (RG _ eq_refl) as (b & q & RE & CB & AR).
     assert (AL: Zmod.unsigned (reg s (code r)) mod 4 = 0) by (rewrite <- L_unsigned, AR; apply CODE4; exact CB).
     rewrite (even_target _ AL), (aligned _ AL). rewrite S0; cbv beta iota; rewrite SETPC. eexists. split; [reflexivity|].
     assert (RM: rs' = Pregmap.set PC (rs (IR r)) rs /\ m' = m) by (destruct (ireg_eq r X1); [destruct (inner_sp _ _); [|discriminate X]|]; injection X as <- <- <-; auto). destruct RM as [-> ->].
@@ -80,7 +82,7 @@ Proof.
     rewrite (aligned (@add _ W (getPc s) (@ZToReg _ W d))) by (rewrite <- L_unsigned, LW; apply CODE4; exact CB). rewrite S1; cbv beta iota; rewrite SETPC. injection X as <- <- <-. eexists. split; [reflexivity|].
     split; [apply agree_jump; apply (agree_put _ _ X1); [apply agree_set; [exact A | discriminate] | exact RT]|]. split; [|destruct s; auto].
     exists b, Ptrofs.zero. split; [rewrite Pregmap.gso by discriminate; rewrite Pregmap.gss; exact SE | destruct s; exact LW].
-  - destruct (RG _ eq_refl) as (b & q & RE & CB). pose proof (A r) as AR. rewrite RE in AR. cbn [Instr.holds] in AR.
+  - destruct (RG _ eq_refl) as (b & q & RE & CB & AR).
     assert (AL: Zmod.unsigned (reg s (code r)) mod 4 = 0) by (rewrite <- L_unsigned, AR; apply CODE4; exact CB).
     rewrite (even_target _ AL), (aligned _ AL). rewrite S1; cbv beta iota; rewrite SETPC. injection X as <- <- <-. eexists. split; [reflexivity|].
     split; [apply agree_jump; apply (agree_put _ _ X1); [apply agree_set; [exact A | discriminate] | exact RT]|]. split; [|destruct s; auto].

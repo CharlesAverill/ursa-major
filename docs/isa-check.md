@@ -63,6 +63,8 @@ the real image has. A new frame is three cycles, the address of a variable and a
 **Runs,** `run_ok` ([Program.v](../ursa/isa/riscv-coq/Program.v)): if CompCert's semantics runs instructions of the program from one state to another, then the machine gets from a state that matches the first to one that matches the second,
 in some number of cycles. This is for 84 forms of instructions, which are all that the software of the boot loader uses.
 
+Next to circuits a pointer to code can have a second form: a word from a unit that is read as one is the function's address and a number, and not the address of a byte. The proofs allow both forms, and `run_ok` is for software alone, where the second doesn't occur (`calc`).
+
 What `run_ok` assumes:
 
 - *The assembler and the linker* (`laid_program`): the words in memory decode to the instructions, and the addresses in them are right. This is checked for a binary, see below.

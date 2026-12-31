@@ -1,6 +1,6 @@
 (** Calls and stack frames, as cycles of the machine *)
 From Stdlib Require Import ZArith Lia Zmod Bits List.
-From compcert Require Import Coqlib Zbits Integers Values AST Memory Globalenvs Asm.
+From compcert Require Import Coqlib Zbits Integers Values AST Memory Memdata Globalenvs Asm.
 From compcert.ursa Require Import UrsaCircuit UrsaFlat UrsaLayout.
 Require Import coqutil.Z.BitOps coqutil.Map.Interface.
 Require Import riscv.Utility.Monads riscv.Utility.Utility riscv.Utility.MkMachineWidth riscv.Utility.Words64Naive.
@@ -9,6 +9,7 @@ Require Import RVP.Words RVP.Real RVP.Mem RVP.Instr RVP.MemInstr RVP.Branch RVP.
 Import riscv.Platform.RiscvMachine riscv.Platform.Minimal.
 
 Section FRAME.
+Context {FO: forms}.
 Context {Mem: map.map word Byte.byte} {MemOk: map.ok Mem} {Regs: map.map D.Register word} {RegsOk: map.ok Regs}.
 Notation mach := (@RiscvMachine.RiscvMachine 64 Regs Mem).
 Variable base: Values.block -> Z.
@@ -18,7 +19,7 @@ Hypothesis DATA: forall b o, is_code b = false -> at_ b o = Int64.repr (base b +
 Hypothesis CODE4: forall b o, is_code b = true -> Int64.unsigned (at_ b o) mod 4 = 0.
 Variable ram: Z -> Prop.
 Variable prog: word -> option Z.
-Notation agree := (agree at_).
+Notation agree := (agree base at_).
 Notation W := (@MachineWidth_XLEN 64 _).
 Notation cycle := (@Run.run1 64 _ W (OState mach) _ _ _ D.RV64IM).
 Notation mem_ok := (mem_ok base is_code at_ ram).
@@ -47,10 +48,15 @@ Lemma mem_ok_alloc m mm pm sz m1 stk : mem_ok m mm pm -> Mem.alloc m 0 sz = (m1,
 Proof.
   intros MO AL OLD LA RM. assert (FR: is_code stk = false) by (destruct (is_code stk) eqn:C; [exfalso; exact (Mem.fresh_block_alloc _ _ _ _ _ AL (OLD _ C)) | reflexivity]).
   constructor; [exact (mo_sees _ _ _ _ _ _ _ MO) | | exact LA | exact RM |].
-  - intros b o mv LB. destruct (eq_block b stk) as [->|N].
-    + rewrite (Mem.loadbytes_alloc_same _ _ _ _ _ AL _ _ _ mv LB) by (left; reflexivity). exact I.
-    + apply (mo_image _ _ _ _ _ _ _ MO). rewrite <- (Mem.loadbytes_alloc_unchanged _ _ _ _ _ AL) ; [exact LB|].
-      eapply Mem.perm_valid_block. eapply (Mem.perm_alloc_4 _ _ _ _ _ AL); [apply (Mem.loadbytes_range_perm _ _ _ _ _ LB o); lia | exact N].
+  - assert (OLDL: forall b o n vl, 0 < n -> b <> stk -> Mem.loadbytes m1 b o n = Some vl -> Mem.loadbytes m b o n = Some vl).
+    { intros b o n vl N NE LB. rewrite <- (Mem.loadbytes_alloc_unchanged _ _ _ _ _ AL); [exact LB|]. eapply Mem.perm_valid_block. eapply (Mem.perm_alloc_4 _ _ _ _ _ AL); [apply (Mem.loadbytes_range_perm _ _ _ _ _ LB o); lia | exact NE]. }
+    constructor.
+    + intros b o x LB. destruct (eq_block b stk) as [->|N].
+      * pose proof (Mem.loadbytes_alloc_same _ _ _ _ _ AL _ _ _ _ LB (or_introl eq_refl)) as X. discriminate X.
+      * apply (ri_byte _ _ _ _ (mo_image _ _ _ _ _ _ _ MO)). apply OLDL; [lia | exact N | exact LB].
+    + intros b o q v LB. destruct (eq_block b stk) as [->|N].
+      * assert (IN: In (Fragment v q (size_quantity_nat q - 1)) (inj_value q v)) by (destruct q; left; reflexivity). pose proof (Mem.loadbytes_alloc_same _ _ _ _ _ AL _ _ _ _ LB IN) as X. discriminate X.
+      * apply (ri_saved _ _ _ _ (mo_image _ _ _ _ _ _ _ MO)). apply OLDL; [destruct q; cbn; lia | exact N | exact LB].
   - intros b o C P. apply (mo_code _ _ _ _ _ _ _ MO b o C). eapply (Mem.perm_alloc_4 _ _ _ _ _ AL); [exact P | congruence].
 Qed.
 
@@ -59,7 +65,7 @@ Proof.
   intros MO F. unfold free' in F. destruct (zlt lo hi); [|injection F as <-; exact MO].
   assert (P3: forall b1 o k p, Mem.perm m1 b1 o k p -> Mem.perm m b1 o k p) by (intros b1 o k p; exact (Mem.perm_free_3 _ _ _ _ _ F _ _ _ _)).
   constructor; [exact (mo_sees _ _ _ _ _ _ _ MO) | | | |].
-  - intros b1 o mv LB. apply (mo_image _ _ _ _ _ _ _ MO). exact (Mem.loadbytes_free_2 _ _ _ _ _ F _ _ _ _ LB).
+  - constructor; [intros b1 o x LB; apply (ri_byte _ _ _ _ (mo_image _ _ _ _ _ _ _ MO)); exact (Mem.loadbytes_free_2 _ _ _ _ _ F _ _ _ _ LB) | intros b1 o q v LB; apply (ri_saved _ _ _ _ (mo_image _ _ _ _ _ _ _ MO)); exact (Mem.loadbytes_free_2 _ _ _ _ _ F _ _ _ _ LB)].
   - destruct (mo_layout _ _ _ _ _ _ _ MO) as [G1 G2]. constructor; [intros b1 o V; apply G1; exact (P3 _ _ _ _ V) | intros b1 o1 b2 o2 N V1 V2; apply (G2 _ _ _ _ N); [exact (P3 _ _ _ _ V1) | exact (P3 _ _ _ _ V2)]].
   - intros b1 o V. apply (mo_ram _ _ _ _ _ _ _ MO). exact (P3 _ _ _ _ V).
   - intros b1 o C P. exact (mo_code _ _ _ _ _ _ _ MO _ _ C (P3 _ _ _ _ P)).
@@ -115,7 +121,7 @@ Proof.
   set (rs1 := (rs # X30 <- (rs X2)) # X2 <- (Vptr stk Ptrofs.zero)).
   assert (A2: agree rs1 s2).
   { intros r. rewrite R2. destruct (Z.eq_dec (code r) (code X2)) as [E|N].
-    - apply code_inj in E. subst r. unfold rs1. rewrite Pregmap.gss. cbn [holds]. rewrite R1. destruct (Z.eq_dec (code X2) (code X30)) as [E|_]; [discriminate E|]. rewrite DATA by exact FR.
+    - apply code_inj in E. subst r. unfold rs1. rewrite Pregmap.gss. cbn [holds]. left. rewrite R1. destruct (Z.eq_dec (code X2) (code X30)) as [E|_]; [discriminate E|]. rewrite DATA by exact FR.
       change (code X2) with 2. rewrite c_add, imm_L. unfold L. rewrite BS, Ptrofs.unsigned_zero. unfold Int64.add. apply Int64.eqm_samerepr.
       replace (Zmod.unsigned (reg s 2) - sz + 0) with (Zmod.unsigned (reg s 2) + - sz) by lia. apply Int64.eqm_add; apply Int64.eqm_sym, Int64.eqm_unsigned_repr || idtac.
     - unfold rs1. rewrite Pregmap.gso by congruence. rewrite R1. destruct (Z.eq_dec (code r) (code X30)) as [E|N'].
@@ -123,7 +129,7 @@ Proof.
       + rewrite Pregmap.gso by congruence. apply A. }
   assert (A3: agree rs1 s3) by exact (agree_eqv _ _ _ EQ A2). destruct EQ as (E1 & E2 & E3 & E4 & E5).
   assert (MM: mem_ok m1 (getMem s3) pm) by (rewrite E2, M2, M1; exact (mem_ok_alloc _ _ _ _ _ _ MO AL OLD LA RM)).
-  assert (V: holds at_ (rs X2) (reg s3 (code X30))) by (pose proof (A3 X30) as V; unfold rs1 in V; rewrite Pregmap.gso in V by discriminate; rewrite Pregmap.gss in V; exact V).
+  assert (V: holds base at_ (rs X2) (reg s3 (code X30))) by (pose proof (A3 X30) as V; unfold rs1 in V; rewrite Pregmap.gso in V by discriminate; rewrite Pregmap.gss in V; exact V).
   assert (ST1: Mem.storev Mint64 m1 (Val.offset_ptr (rs1 (IR X2)) pos) (rs X2) = Some m2) by (unfold rs1; rewrite Pregmap.gss; exact ST).
   assert (NM1: Mint64 <> Mfloat32) by discriminate. assert (NM2: Mint64 <> Mfloat64) by discriminate.
   destruct (store_ok base is_code at_ DATA ram m1 pm rs1 s3 X2 pos Mint64 (rs X2) m2 (reg s3 (code X30)) 8%nat (Zmod.unsigned (@regToInt64 _ W (reg s3 (code X30)))) NM1 NM2 eq_refl MM A3 ST1 V (cut 64 _ eq_refl)) as (mm & pm' & S1 & S2 & S3).
@@ -171,7 +177,7 @@ Proof.
   constructor.
   - intros r. unfold nextinstr. rewrite Pregmap.gso by discriminate. change (reg (ends s3) (code r)) with (reg (ends s3) (code r)). assert (RQ: reg (ends s3) (code r) = reg s3 (code r)) by (unfold reg; rewrite G1; reflexivity). rewrite RQ.
     destruct (ireg_eq r X31) as [->|N]; [rewrite Pregmap.gss; exact I|]. rewrite Pregmap.gso by congruence.
-    apply (agree_put at_ rs s2 X2 v nw A2). apply holds_is. eapply unique_word; [exact VQ | exact (x6 q)].
+    apply (agree_put base at_ rs s2 X2 v nw A2). apply holds_is. eapply unique_word; [exact VQ | exact (x6 q)].
   - exists pm. rewrite G2, F1, E2. exact (mem_ok_free _ _ _ _ _ _ _ MO FF).
   - intros a z' P. rewrite G2, G3, F1, F2, E2, E3. exact (CO a z' P).
   - intros a z' P. destruct (AP a z' P) as [B NU]. split; [exact B|]. intros k K (b1 & o1 & LV & C & E). apply (NU k K). exists b1, o1. split; [|auto].
@@ -183,7 +189,7 @@ Qed.
 (** What the compiler prints is an addition.  It is the same if the saved pointer is where the frame ends. *)
 Theorem unframe_add_ok sp ge f fb o sz pos rs m rs' m' (s: mach) :
   match_states rs m s -> rs PC = Vptr fb o -> laid_word fb o (D.IInstruction (D.Addi (code X2) (code X2) sz)) ->
-  (forall v, Mem.loadv Mptr m (Val.offset_ptr (rs (IR X2)) pos) = Some v -> is_word at_ v (Int64.add (L (reg s (code X2))) (Int64.repr sz))) ->
+  (forall v, Mem.loadv Mptr m (Val.offset_ptr (rs (IR X2)) pos) = Some v -> is_word base at_ v (Int64.add (L (reg s (code X2))) (Int64.repr sz))) ->
   exec_instr sp ge f (Pfreeframe sz pos) rs m = Next rs' m' -> exists s', cycle s = (Some tt, s') /\ match_states rs' m' s'.
 Proof.
   intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] PCE' (w & z & LW & PZ & ZB & DE & N4) LINK X.
@@ -208,7 +214,7 @@ Definition laid_call (sp: sup) (ge: Genv.symtbl) (fb: Values.block) (o: ptrofs) 
   forall id, called i = Some id -> exists b, Genv.symbol_address ge id Ptrofs.zero = Vptr b Ptrofs.zero /\ is_code b = true /\ Int64.add (at_ fb o) (Int64.repr d) = at_ b Ptrofs.zero.
 
 Theorem call_cycle sp ge f fb o i rs m rs' m' live (s: mach) :
-  match_states rs m s -> rs PC = Vptr fb o -> laid_call sp ge fb o i -> (forall r, by_reg i = Some r -> exists b q, rs (IR r) = Vptr b q /\ is_code b = true) ->
+  match_states rs m s -> rs PC = Vptr fb o -> laid_call sp ge fb o i -> (forall r, by_reg i = Some r -> exists b q, rs (IR r) = Vptr b q /\ is_code b = true /\ L (reg s (code r)) = at_ b q) ->
   exec_instr sp ge f i rs m = Next' rs' m' live -> exists s', cycle s = (Some tt, s') /\ match_states rs' m' s'.
 Proof.
   intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] PCE' (d & j & T & (w & z & LW & PZ & ZB & DE & N4) & SY) RG X.
@@ -216,7 +222,8 @@ Proof.
   destruct (one_cycle s z _ CO PZ ZB DE) as (s2 & EQ & RUN).
   { intros q. destruct i; try discriminate T; cbn [trans_call] in T; injection T as <-; eexists; unfold LeakageOfInstr.leakage_of_instr, LeakageOfInstr.instr_leakage, LeakageOfInstr.leakage_of_instr_I, Bind; cbn [OState_Monad]; rewrite ?get_reg; reflexivity. }
   pose proof (agree_eqv _ _ _ EQ A) as A2. destruct EQ as (E1 & E2 & E3 & E4 & E5). rewrite <- E4 in P1.
-  destruct (call_ok is_code at_ CODE4 sp ge f i rs m rs' m' live s2 d j fb o A2 PCE' P1 T N4 SY RG X) as (s3 & EX & A3 & P3 & M3 & X3 & ->).
+  assert (RG2: forall r, by_reg i = Some r -> exists b q, rs (IR r) = Vptr b q /\ is_code b = true /\ L (reg s2 (code r)) = at_ b q) by (intros r BR; unfold reg; rewrite E1; exact (RG r BR)).
+  destruct (call_ok base is_code at_ CODE4 sp ge f i rs m rs' m' live s2 d j fb o A2 PCE' P1 T N4 SY RG2 X) as (s3 & EX & A3 & P3 & M3 & X3 & ->).
   exists (ends s3). split; [exact (RUN _ EX)|]. pose proof (ends_fields s3) as (G1 & G2 & G3 & G4 & G5). constructor.
   - intros r. unfold reg. rewrite G1. exact (A3 r).
   - exists pm. rewrite G2, M3, E2. exact MO.
@@ -260,7 +267,7 @@ Proof.
   - apply agree_pc'. intros r. rewrite R3. assert (R2: forall n, reg (ends s2) n = if Z.eq_dec n (code rd) then nw else reg s1 n) by (intros n; rewrite <- reg_put; unfold reg; rewrite G1; reflexivity). rewrite !R2.
     destruct (Z.eq_dec (code r) (code rd)) as [E|N].
     + apply code_inj in E. subst r. rewrite Pregmap.gss. destruct (Z.eq_dec (code rd) (code rd)) as [_|]; [|congruence]. destruct (Genv.symbol_address ge id ofs) eqn:SA; try (unfold Genv.symbol_address in SA; destruct (Genv.find_symbol _ _); discriminate SA); [exact I|].
-      cbn [holds]. rewrite c_add. unfold nw. rewrite c_add, !imm_L, E4, P1. rewrite (Int64.add_commut (Int64.repr hi)). exact (AD _ _ eq_refl).
+      cbn [holds]. left. rewrite c_add. unfold nw. rewrite c_add, !imm_L, E4, P1. rewrite (Int64.add_commut (Int64.repr hi)). exact (AD _ _ eq_refl).
     + rewrite Pregmap.gso by congruence. exact (A1 r).
   - exists pm. rewrite M3, G2, F1, E2. exact MO.
   - intros a z P. rewrite M3, XA3, G2, G3, F1, F2, E2, E3. exact (CO a z P).

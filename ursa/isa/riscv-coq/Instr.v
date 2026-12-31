@@ -10,6 +10,7 @@ Module D := riscv.Spec.Decode.
 Import riscv.Platform.RiscvMachine riscv.Platform.Minimal.
 
 Section INSTR.
+Context {FO: forms}.
 Context {Mem: map.map word Byte.byte} {Regs: map.map D.Register word} {RegsOk: map.ok Regs}.
 Notation mach := (@RiscvMachine.RiscvMachine 64 Regs Mem).
 Variable base: Values.block -> Z.
@@ -27,10 +28,12 @@ Lemma code_inj r r' : code r = code r' -> r = r'. Proof. destruct r, r'; cbn; in
 
 (** The word [w] of a register holds the value [v] (Real.v). *)
 Definition holds (v: val) (w: word) : Prop := match v with
-  | Vint n => L w = sx n | Vlong n => L w = n | Vptr b o => L w = at_ b o | _ => True end.
-Lemma holds_is v w : holds v w <-> is_word at_ v (L w). Proof. destruct v; cbn; tauto. Qed.
+  | Vint n => L w = sx n | Vlong n => L w = n | Vptr b o => L w = at_ b o \/ calc /\ L w = Int64.repr (base b + Ptrofs.unsigned o) | _ => True end.
+Lemma holds_is v w : holds v w <-> is_word base at_ v (L w). Proof. destruct v; cbn; tauto. Qed.
 (** Not a pointer to code: with these there is no arithmetic. *)
 Definition data (v: val) : Prop := match v with Vptr b _ => is_code b = false | _ => True end.
+Lemma one_form b o w : is_code b = false -> holds (Vptr b o) w -> L w = at_ b o.
+Proof. intros D [H|[_ H]]; [exact H | rewrite DATA by exact D; exact H]. Qed.
 Definition reg (s: mach) (n: Z) : word := match map.get (getRegs s) n with Some w => w | None => Zmod.zero end.
 Definition agree (rs: regset) (s: mach) : Prop := forall r: ireg, holds (rs (IR r)) (reg s (code r)).
 
@@ -160,10 +163,10 @@ Lemma sra32 a x n : L x = sx a -> 0 <= n < 32 -> holds (Vint (Int.shr a (Int.rep
 Proof. intros X B. apply s32_holds. rewrite c_sra, (s32_L _ _ X), <- sx_shr, lo_sx by lia. reflexivity. Qed.
 Lemma addl_ok v v' x y : data v -> data v' -> holds v x -> holds v' y -> holds (Val.addl v v') (@add _ W x y).
 Proof.
-  intros DV DV' X Y. destruct v, v'; cbn [holds data] in *; cbn [Val.addl]; change Archi.ptr64 with true; cbv iota; try exact I; cbn [holds]; rewrite c_add, X, Y.
+  intros DV DV' X Y. destruct v, v'; cbn [data] in *; try (apply (one_form _ _ _ DV) in X); try (apply (one_form _ _ _ DV') in Y); cbn [holds] in X, Y |- *; cbn [Val.addl]; change Archi.ptr64 with true; cbv iota; try exact I; cbn [holds]; rewrite c_add, X, Y.
   - reflexivity.
-  - rewrite Int64.add_commut. apply ptr_add. assumption.
-  - apply ptr_add. assumption.
+  - left. rewrite Int64.add_commut. apply ptr_add. assumption.
+  - left. apply ptr_add. assumption.
 Qed.
 
 Lemma lt32 n : Int.ltu n Int.iwordsize = true -> 0 <= Int.unsigned n < 32.
@@ -214,9 +217,9 @@ Proof. intros DB. rewrite Int64.sub_add_opp, ptr_add by exact DB. f_equal. rewri
 Qed.
 Lemma subl_ok v v' x y : data v -> data v' -> holds v x -> holds v' y -> holds (Val.subl v v') (@sub _ W x y).
 Proof.
-  intros DV DV' X Y. destruct v, v'; cbn [holds data] in *; cbn [Val.subl]; change Archi.ptr64 with true; cbn [negb]; cbv iota; try exact I; try (destruct (eq_block _ _); [subst|exact I]); cbn [holds]; rewrite c_sub, X, Y.
+  intros DV DV' X Y. destruct v, v'; cbn [data] in *; try (apply (one_form _ _ _ DV) in X); try (apply (one_form _ _ _ DV') in Y); cbn [holds] in X, Y |- *; cbn [Val.subl]; change Archi.ptr64 with true; cbn [negb]; cbv iota; try exact I; try (destruct (eq_block _ _); [subst|exact I]); cbn [holds]; rewrite c_sub, X, Y.
   - reflexivity.
-  - apply ptr_sub. assumption.
+  - left. apply ptr_sub. assumption.
   - rewrite !DATA by assumption. unfold Int64.sub, Ptrofs.to_int64, Ptrofs.sub. apply Int64.eqm_samerepr. rewrite !Int64.unsigned_repr_eq, Ptrofs.unsigned_repr_eq. change Ptrofs.modulus with Int64.modulus.
     match goal with |- context [base ?b] => set (z := base b) end. apply Int64.eqm_sym. eapply Int64.eqm_trans; [apply Int64.eqm_sym, Zbits.eqmod_mod; reflexivity|].
     apply Int64.eqm_sym. eapply Int64.eqm_trans; [apply Int64.eqm_sub; apply Int64.eqm_sym, Zbits.eqmod_mod; reflexivity|]. replace (z + Ptrofs.unsigned i - (z + Ptrofs.unsigned i0)) with (Ptrofs.unsigned i - Ptrofs.unsigned i0) by lia. apply Int64.eqm_refl.

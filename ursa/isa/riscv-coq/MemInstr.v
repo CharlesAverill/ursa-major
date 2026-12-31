@@ -35,6 +35,7 @@ Lemma ext_64 z : L (Zmod.of_Z (2^64) (Zmod.signed (Zmod.of_Z (2^64) z))) = Int64
 Proof. rewrite Zmod.of_Z_signed. apply L_of_Z. Qed.
 
 Section MEMINSTR.
+Context {FO: forms}.
 Context {Mem: map.map word Byte.byte} {MemOk: map.ok Mem} {Regs: map.map D.Register word} {RegsOk: map.ok Regs}.
 Notation mach := (@RiscvMachine.RiscvMachine 64 Regs Mem).
 Variable base: Values.block -> Z.
@@ -42,8 +43,8 @@ Variable is_code: Values.block -> bool.
 Variable at_: Values.block -> ptrofs -> int64.
 Hypothesis DATA: forall b o, is_code b = false -> at_ b o = Int64.repr (base b + Ptrofs.unsigned o).
 Variable ram: Z -> Prop.
-Notation agree := (agree at_).
-Notation holds := (holds at_).
+Notation agree := (agree base at_).
+Notation holds := (holds base at_).
 Notation W := (@MachineWidth_XLEN 64 _).
 
 (** The machine's memory is that of the program. *)
@@ -73,9 +74,10 @@ Lemma address m mm pm rs (s: mach) a o b q p n: mem_ok m mm pm -> agree rs s -> 
   let w := @add _ W (reg s (code a)) (@ZToReg _ W (Ptrofs.signed o)) in
   Zmod.unsigned w = base b + Ptrofs.unsigned q /\ (forall i, 0 <= i < n -> ram (Zmod.unsigned w + i)) /\ Zmod.unsigned w + n <= 2^64.
 Proof.
-  intros MO A E N P R w. pose proof (A a) as H. destruct (rs (IR a)) as [| | | | |b0 q0]; try discriminate E. cbn [Val.offset_ptr] in E. injection E as -> <-. cbn [Instr.holds] in H.
+  intros MO A E N P R w. pose proof (A a) as H. destruct (rs (IR a)) as [| | | | |b0 q0]; try discriminate E. cbn [Val.offset_ptr] in E. injection E as -> <-. 
   assert (RD: Mem.perm m b (Ptrofs.unsigned (Ptrofs.add q0 o)) Cur Readable) by (eapply Mem.perm_implies; [apply R; lia | exact P]).
   assert (NC: is_code b = false) by (destruct (is_code b) eqn:C; [exfalso; exact (mo_code _ _ _ MO _ _ C RD) | reflexivity]).
+  apply (one_form base is_code at_ DATA _ _ _ NC) in H.
   assert (LV: forall i, 0 <= i < n -> live m b (Ptrofs.unsigned (Ptrofs.add q0 o) + i)).
   { intros i I. red. apply Mem.perm_cur_max. eapply Mem.perm_implies; [apply R; lia | constructor]. }
   assert (LW: L w = Int64.repr (base b + Ptrofs.unsigned (Ptrofs.add q0 o))).
@@ -112,7 +114,7 @@ Proof. exact (do_store 8 w v s mm). Qed.
 
 (** A load of [ch] by [a + o]: the machine has the bytes, and extended they are the value *)
 Lemma load_ok m pm rs (s: mach) a o ch v : ch <> Mbool -> mem_ok m (getMem s) pm -> agree rs s -> Mem.loadv ch m (Val.offset_ptr (rs (IR a)) o) = Some v ->
-  exists z, CM.load_Z (getMem s) (@add _ W (reg s (code a)) (@ZToReg _ W (Ptrofs.signed o))) (Z.to_nat (size_chunk ch)) = Some z /\ is_word at_ v (ext ch z).
+  exists z, CM.load_Z (getMem s) (@add _ W (reg s (code a)) (@ZToReg _ W (Ptrofs.signed o))) (Z.to_nat (size_chunk ch)) = Some z /\ is_word base at_ v (ext ch z).
 Proof.
   intros NB MO A LD. destruct (Val.offset_ptr (rs (IR a)) o) as [| | | | |b q] eqn:E; try discriminate LD. cbn [Mem.loadv] in LD. destruct (zle _ _) as [_|]; [|discriminate LD]. pose proof (size_chunk_pos ch) as SP.
   destruct (Mem.load_valid_access _ _ _ _ _ LD) as [RP _]. destruct (address _ _ _ _ _ _ _ _ _ _ (size_chunk ch) MO A E ltac:(lia) (perm_refl _) RP) as (U & R & B).
@@ -136,7 +138,7 @@ Qed.
 
 Lemma sees_ext mm p q : sees ram mm p -> (forall z, p z = q z) -> sees ram mm q.
 Proof. intros H E a X. destruct (H a X) as (b & G & V). exists b. rewrite <- E. auto. Qed.
-Lemma unique_word v z z' : is_word at_ v z -> z = z' -> is_word at_ v z'. Proof. intros H <-. exact H. Qed.
+Lemma unique_word v z z' : is_word base at_ v z -> z = z' -> is_word base at_ v z'. Proof. intros H <-. exact H. Qed.
 
 Lemma store_ok m pm rs (s: mach) a o ch v m' (x: word) n y : ch <> Mfloat32 -> ch <> Mfloat64 -> Z.of_nat n = size_chunk ch -> mem_ok m (getMem s) pm -> agree rs s -> Mem.storev ch m (Val.offset_ptr (rs (IR a)) o) v = Some m' ->
   holds v x -> y mod 256 ^ size_chunk ch = Zmod.unsigned x mod 256 ^ size_chunk ch ->

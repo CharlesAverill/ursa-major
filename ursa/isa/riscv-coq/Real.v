@@ -9,51 +9,47 @@ Require Import RVP.Words.
 Import ListNotations.
 Local Transparent Archi.ptr64.
 
+(** Can there be pointers to code that were calculated, or came from a unit?  In software alone there are none. *)
+Class forms : Type := mkforms { calc: Prop }.
+
 Section REAL.
+Context {FO: forms}.
 Variable base: Values.block -> Z.
 (** where a pointer points *)
 Variable at_: Values.block -> ptrofs -> int64.
 
-(** The word of a register that holds [v]; none for a floating-point number, which this file does not follow. *)
-Definition word_of (v: val) : option int64 := match v with
-  | Vint n => Some (sx n) | Vlong n => Some n | Vptr b o => Some (at_ b o) | _ => None end.
-Definition is_word (v: val) (z: int64) : Prop := match word_of v with Some w => z = w | None => True end.
+(** The word of a register that holds [v]; anything for a floating-point number, which this file does not follow.
+    A pointer to code has two words: a return address is the address of a byte ([at_]), and what is calculated, or comes from a unit, is
+    the function's address and a number.  For data they are the same. *)
+Definition is_word (v: val) (z: int64) : Prop := match v with
+  | Vint n => z = sx n | Vlong n => z = n | Vptr b o => z = at_ b o \/ calc /\ z = Int64.repr (base b + Ptrofs.unsigned o) | _ => True end.
 
-Definition rbyte (mv: memval) (c: Z) : Prop := match mv with
-  | Undef => True | Byte b => c = Byte.unsigned b
-  | Fragment v q n => match word_of v with None => True | Some z => c = (Int64.unsigned z / 256 ^ (Z.of_nat (size_quantity_nat q) - 1 - Z.of_nat n)) mod 256 end end.
-Definition real_image (m: mem) (pm: Z -> Z) : Prop := forall b o mv, Mem.loadbytes m b o 1 = Some [mv] -> rbyte mv (pm (base b + o)).
-Fixpoint rmatch (vl: list memval) (pm: Z -> Z) (a: Z) : Prop := match vl with [] => True | mv :: vl => rbyte mv (pm a) /\ rmatch vl pm (a + 1) end.
+(** The bytes [pm] of the machine are what is in [m]: bytes, and values that are saved as a whole. *)
+Record real_image (m: mem) (pm: Z -> Z) : Prop := {
+  ri_byte: forall b o x, Mem.loadbytes m b o 1 = Some [Byte x] -> pm (base b + o) = Byte.unsigned x;
+  ri_saved: forall b o q v, Mem.loadbytes m b o (Z.of_nat (size_quantity_nat q)) = Some (inj_value q v) ->
+    exists z, is_word v z /\ flat pm (base b + o) (size_quantity_nat q) = Int64.unsigned z mod 256 ^ Z.of_nat (size_quantity_nat q)
+}.
 
-Lemma real_bytes m pm b vl: real_image m pm -> forall o, Mem.loadbytes m b o (Z.of_nat (length vl)) = Some vl -> rmatch vl pm (base b + o).
+Lemma real_bytes m pm b vl: real_image m pm -> forall o bl, Mem.loadbytes m b o (Z.of_nat (length vl)) = Some vl -> proj_bytes vl = Some bl -> flat pm (base b + o) (length vl) = int_of_bytes bl.
 Proof.
-  intros I. induction vl as [|mv vl IH]; intros o LB; [exact Logic.I|]. cbn [length] in LB. rewrite Nat2Z.inj_succ in LB.
+  intros I. induction vl as [|mv vl IH]; intros o bl LB PB; cbn in PB; [injection PB as <-; reflexivity|].
+  destruct mv as [|x|]; try discriminate PB. destruct (proj_bytes vl) as [bl'|] eqn:P; [|discriminate PB]. injection PB as <-. cbn [length] in LB. rewrite Nat2Z.inj_succ in LB.
   replace (Z.succ (Z.of_nat (length vl))) with (1 + Z.of_nat (length vl)) in LB by lia.
   destruct (Mem.loadbytes_split _ _ _ _ _ _ LB) as (l1 & l2 & L1 & L2 & E); [lia | lia |].
-  pose proof (Mem.loadbytes_length _ _ _ _ _ L1) as N1. destruct l1 as [|x [|]]; try discriminate N1. cbn in E. injection E as -> ->.
-  split; [exact (I _ _ _ L1)|]. replace (base b + o + 1) with (base b + (o + 1)) by lia. exact (IH _ L2).
+  pose proof (Mem.loadbytes_length _ _ _ _ _ L1) as N1. destruct l1 as [|x' [|]]; try discriminate N1. cbn in E. injection E as <- <-.
+  cbn [length flat int_of_bytes]. rewrite (ri_byte _ _ I _ _ _ L1). rewrite <- (IH (o + 1) bl' L2 eq_refl). replace (base b + o + 1) with (base b + (o + 1)) by lia. lia.
 Qed.
 
-Lemma real_flat_bytes pm vl: forall bl a, proj_bytes vl = Some bl -> rmatch vl pm a -> flat pm a (length vl) = int_of_bytes bl.
+Lemma check_inj v q n : forall vl, check_value n v q vl = true -> vl = inj_value_rec n v q.
 Proof.
-  induction vl as [|mv vl IH]; intros bl a PB M; cbn in PB; [inv PB; reflexivity|].
-  destruct mv as [|x|]; try discriminate. destruct (proj_bytes vl) as [bl'|] eqn:P; [|discriminate]. inv PB.
-  destruct M as [M1 M2]. cbn in M1. cbn [length flat int_of_bytes]. rewrite M1, (IH bl' _ eq_refl M2). lia.
+  induction n as [|n IH]; intros vl C; cbn in C; [destruct vl; [reflexivity | discriminate C]|]. destruct vl as [|[| |v' q' m] vl]; try discriminate C.
+  apply andb_prop in C. destruct C as [C C4]. apply andb_prop in C. destruct C as [C C3]. apply andb_prop in C. destruct C as [C1 C2].
+  destruct (Val.eq v v'); [|discriminate]. destruct (quantity_eq q q'); [|discriminate]. apply Nat.eqb_eq in C3. subst. cbn. f_equal. exact (IH _ C4).
 Qed.
-
-Lemma real_flat_fragments pm v z q n: word_of v = Some z -> forall vl a, (n <= size_quantity_nat q)%nat -> check_value n v q vl = true -> rmatch vl pm a ->
-  length vl = n /\ flat pm a n = (Int64.unsigned z / 256 ^ (Z.of_nat (size_quantity_nat q) - Z.of_nat n)) mod 256 ^ Z.of_nat n.
+Lemma proj_inj q vl v : proj_value q vl = v -> v <> Vundef -> vl = inj_value q v.
 Proof.
-  intros W. induction n as [|n IH]; intros vl a LE CK M.
-  - destruct vl; [|discriminate]. split; [reflexivity|]. cbn. rewrite Z.mod_1_r. reflexivity.
-  - cbn [check_value] in CK. destruct vl as [|mv vl]; [discriminate|]. destruct mv as [| |v' q' n']; try discriminate.
-    apply andb_prop in CK. destruct CK as [CK C4]. apply andb_prop in CK. destruct CK as [CK C3]. apply andb_prop in CK. destruct CK as [C1 C2].
-    destruct (Val.eq v v'); [|discriminate]. destruct (quantity_eq q q'); [|discriminate]. apply Nat.eqb_eq in C3. subst v' q' n'. destruct M as [M1 M2]. cbn [rbyte] in M1. rewrite W in M1.
-    destruct (IH vl (a + 1) ltac:(lia) C4 M2) as [LN F]. split; [cbn; congruence|].
-    cbn [flat]. rewrite M1, F. rewrite !Nat2Z.inj_succ. set (N := Z.of_nat n) in *. set (Q := Z.of_nat (size_quantity_nat q)) in *. assert (0 <= N) by (unfold N; lia). assert (Z.succ N <= Q) by (unfold N, Q; lia).
-    replace (Q - 1 - N) with (Q - Z.succ N) by lia. replace (Q - N) with ((Q - Z.succ N) + 1) by lia.
-    rewrite (Z.pow_add_r 256 (Q - Z.succ N) 1) by lia. rewrite <- Z.div_div by (try apply Z.pow_nonzero; lia). change (256 ^ 1) with 256.
-    replace (256 ^ Z.succ N) with (256 * 256 ^ N) by (rewrite Z.pow_succ_r by lia; reflexivity). rewrite mod_mul by (try apply pow256_pos; lia). reflexivity.
+  intros P N. unfold proj_value in P. destruct vl as [|[| |v' q' n] vl]; try congruence. destruct (check_value _ _ _ _) eqn:C; [|congruence]. subst v'. exact (check_inj _ _ _ _ C).
 Qed.
 
 (** *** Loads *)
@@ -62,56 +58,79 @@ Definition ext (ch: memory_chunk) (z: Z) : int64 := match ch with
   | Mint16signed => sx (Int.sign_ext 16 (Int.repr z)) | Mint16unsigned => sx (Int.zero_ext 16 (Int.repr z))
   | Mint32 | Many32 | Mfloat32 => sx (Int.repr z) | _ => Int64.repr z end.
 
-Lemma frag_word pm q vl a z: rmatch vl pm a -> word_of (proj_value q vl) = Some z -> length vl = size_quantity_nat q /\ flat pm a (length vl) = Int64.unsigned z mod 256 ^ Z.of_nat (size_quantity_nat q).
-Proof.
-  intros M W. unfold proj_value in W. destruct vl as [|[| |v q' n] vl]; try discriminate W. destruct (check_value _ _ _ _) eqn:CK; [|discriminate W].
-  destruct (real_flat_fragments pm v z q _ W _ a (Nat.le_refl _) CK M) as [LN F]. split; [exact LN|]. rewrite LN, F, Z.sub_diag. change (256 ^ 0) with 1. rewrite Z.div_1_r. reflexivity.
-Qed.
+Lemma sx_back i : sx (Int.repr (Int64.unsigned (sx i) mod Int.modulus)) = sx i.
+Proof. f_equal. rewrite <- Int.unsigned_repr_eq, Int.repr_unsigned. exact (lo_sx i). Qed.
 
 Theorem real_load m pm ch b o v: ch <> Mbool -> real_image m pm -> Mem.load ch m b o = Some v -> is_word v (ext ch (flat pm (base b + o) (Z.to_nat (size_chunk ch)))).
 Proof.
-  intros NB IM LD. destruct (Mem.load_loadbytes _ _ _ _ _ LD) as (vl & LB & E). pose proof (size_chunk_pos ch).
-  assert (LN: length vl = Z.to_nat (size_chunk ch)) by exact (Mem.loadbytes_length _ _ _ _ _ LB).
-  assert (M: rmatch vl pm (base b + o)) by (apply (real_bytes m); [exact IM|]; rewrite LN, Z2Nat.id by lia; exact LB).
-  rewrite <- LN. subst v. unfold is_word, decode_val. destruct (proj_bytes vl) as [bl|] eqn:PB.
-  - rewrite (real_flat_bytes _ _ _ _ PB M). change (decode_int bl) with (int_of_bytes (rev_if_be bl)). change (rev_if_be bl) with bl. destruct ch; try congruence; cbn; try exact Logic.I; try reflexivity.
-    all: try congruence. all: try (exfalso; congruence).
-  - destruct ch; try congruence; try exact Logic.I; change Archi.ptr64 with true; cbv iota.
-    all: match goal with |- context [proj_value ?q ?l] => let z := fresh "z" in let W := fresh "W" in let F := fresh "F" in destruct (word_of (proj_value q l)) as [z|] eqn:W; [match goal with M: rmatch l _ _ |- _ => destruct (frag_word _ q l _ z M W) as [_ F] end; rewrite F|]; destruct (proj_value q l) as [| | | | |]; cbn in *; try discriminate W; try exact Logic.I; try (injection W as <-) end.
-   all: cbn [ext].
-    all: try (change (256 ^ 8) with Int64.modulus; rewrite <- Int64.unsigned_repr_eq, !Int64.repr_unsigned; reflexivity).
-  change 4294967296 with Int.modulus. f_equal. rewrite <- Int.unsigned_repr_eq, Int.repr_unsigned. exact (lo_sx i).
+  intros NB IM LD. destruct (Mem.load_loadbytes _ _ _ _ _ LD) as (vl & LB & E). pose proof (size_chunk_pos ch) as SP.
+  assert (LN: length vl = Z.to_nat (size_chunk ch)) by exact (Mem.loadbytes_length _ _ _ _ _ LB). subst v. unfold decode_val. destruct (proj_bytes vl) as [bl|] eqn:PB.
+  - rewrite <- LN. rewrite (real_bytes m pm b vl IM o bl) by (try assumption; rewrite LN, Z2Nat.id by lia; exact LB).
+    change (decode_int bl) with (int_of_bytes (rev_if_be bl)). change (rev_if_be bl) with bl. destruct ch; try congruence; cbn; try exact Logic.I; reflexivity.
+  - assert (SV: forall q w, proj_value q vl = w -> w <> Vundef -> Z.to_nat (size_chunk ch) = size_quantity_nat q ->
+      exists z, is_word w z /\ flat pm (base b + o) (Z.to_nat (size_chunk ch)) = Int64.unsigned z mod 256 ^ Z.of_nat (size_quantity_nat q)).
+    { intros q w P N SZ. rewrite SZ. apply (ri_saved _ _ IM). rewrite <- (proj_inj _ _ _ P N), <- SZ, Z2Nat.id by lia. exact LB. }
+    assert (F64: forall z, Int64.repr (Int64.unsigned z mod 256 ^ 8) = z) by (intros z; change (256 ^ 8) with Int64.modulus; rewrite <- Int64.unsigned_repr_eq, !Int64.repr_unsigned; reflexivity).
+    destruct ch; try congruence; try exact Logic.I; change Archi.ptr64 with true; cbv iota.
+    + destruct (proj_value Q64 vl) as [|n|n|f|f|b1 o1] eqn:P; try exact Logic.I; destruct (SV Q64 _ P ltac:(discriminate) eq_refl) as (z & W & F); change (Z.of_nat (size_quantity_nat Q64)) with 8 in F; cbn [ext Val.load_result]; rewrite F, F64; exact W.
+    + destruct (proj_value Q32 vl) as [|n|n|f|f|b1 o1] eqn:P; try exact Logic.I. destruct (SV Q32 _ P ltac:(discriminate) eq_refl) as (z & W & F). change (256 ^ Z.of_nat (size_quantity_nat Q32)) with Int.modulus in F. cbn [ext Val.load_result]. rewrite F. cbn in W. subst z. exact (sx_back n).
+    + destruct (proj_value Q64 vl) as [|n|n|f|f|b1 o1] eqn:P; try exact Logic.I; destruct (SV Q64 _ P ltac:(discriminate) eq_refl) as (z & W & F); change (Z.of_nat (size_quantity_nat Q64)) with 8 in F; cbn [ext Val.load_result]; rewrite F, F64; exact W.
 Qed.
 
 (** *** Stores, but of the floating-point instructions *)
-Theorem real_storebytes m b o vl m' pm pm': realizes base m -> real_image m pm -> Mem.storebytes m b o vl = Some m' ->
-  (forall z, ~ (base b + o <= z < base b + o + Z.of_nat (length vl)) -> pm' z = pm z) -> rmatch vl pm' (base b + o) -> real_image m' pm'.
+Lemma inj_nth v q n : forall k mv, nth_error (inj_value_rec n v q) k = Some mv -> mv = Fragment v q (n - 1 - k) /\ (k < n)%nat.
+Proof. induction n as [|n IH]; intros k mv N; [destruct k; discriminate N|]. destruct k as [|k]; cbn in N; [injection N as <-; split; [f_equal; lia | lia]|]. destruct (IH _ _ N) as [-> L]. split; [f_equal; lia | lia]. Qed.
+Lemma inj_nth_some v q n : forall k, (k < n)%nat -> nth_error (inj_value_rec n v q) k = Some (Fragment v q (n - 1 - k)).
+Proof. induction n as [|n IH]; intros k L; [lia|]. destruct k as [|k]; cbn; [do 2 f_equal; lia|]. rewrite IH by lia. do 2 f_equal; lia. Qed.
+Lemma inj_len v q n : length (inj_value_rec n v q) = n. Proof. induction n; cbn; congruence. Qed.
+
+(** The bytes [vl] go to [b, o].  They have no fragments, or are one saved value. *)
+Theorem real_storebytes m b o vl m' pm pm': (0 < length vl)%nat -> realizes base m -> real_image m pm -> Mem.storebytes m b o vl = Some m' ->
+  (forall z, ~ (base b + o <= z < base b + o + Z.of_nat (length vl)) -> pm' z = pm z) ->
+  (forall k x, nth_error vl k = Some (Byte x) -> pm' (base b + o + Z.of_nat k) = Byte.unsigned x) ->
+  ((forall k v q n, nth_error vl k <> Some (Fragment v q n)) \/
+   exists q v, vl = inj_value q v /\ exists z, is_word v z /\ flat pm' (base b + o) (size_quantity_nat q) = Int64.unsigned z mod 256 ^ Z.of_nat (size_quantity_nat q)) ->
+  real_image m' pm'.
 Proof.
-  intros REAL IM ST OUT IN b' o' mv LD.
-  assert (RN: forall vl a k mv, rmatch vl pm' a -> nth_error vl k = Some mv -> rbyte mv (pm' (a + Z.of_nat k))).
-  { clear. induction vl as [|x vl IH]; intros a k mv M N; [destruct k; discriminate|]. destruct M as [M1 M2]. destruct k as [|k]; cbn [nth_error] in N.
-    - injection N as <-. rewrite Z.add_0_r. exact M1.
-    - rewrite Nat2Z.inj_succ. replace (a + Z.succ (Z.of_nat k)) with (a + 1 + Z.of_nat k) by lia. exact (IH _ _ _ M2 N). }
-  destruct (eq_block b' b) as [->|NE].
-  - destruct (zle o o'); [destruct (zlt o' (o + Z.of_nat (length vl)))|].
-    + pose proof (Mem.loadbytes_storebytes_same _ _ _ _ _ ST) as SM. destruct (loadbytes_nth _ _ _ _ _ (o' - o) SM) as (mv' & L' & N); [lia|].
-      replace (o + (o' - o)) with o' in L' by lia. rewrite LD in L'. injection L' as <-. pose proof (RN _ _ _ _ IN N) as B. rewrite Z2Nat.id in B by lia.
-      replace (base b + o + (o' - o)) with (base b + o') in B by lia. exact B.
-    + rewrite (Mem.loadbytes_storebytes_other _ _ _ _ _ ST) in LD by lia. rewrite OUT by lia. exact (IM _ _ _ LD).
-    + rewrite (Mem.loadbytes_storebytes_other _ _ _ _ _ ST) in LD by lia. rewrite OUT by lia. exact (IM _ _ _ LD).
-  - rewrite (Mem.loadbytes_storebytes_other _ _ _ _ _ ST) in LD by (auto; lia). rewrite OUT; [exact (IM _ _ _ LD)|]. intros R.
-    assert (V1: Mem.valid_pointer m b' o' = true) by (apply Mem.valid_pointer_nonempty_perm; apply Mem.perm_implies with Readable; [apply (Mem.loadbytes_range_perm _ _ _ _ _ LD); lia | constructor]).
+  intros LP REAL IM ST OUT INB INS.
+  (* the address of a byte that is in another place is not written *)
+  assert (AP: forall b' o', (b' <> b \/ ~ (o <= o' < o + Z.of_nat (length vl))) -> Mem.perm m' b' o' Cur Readable -> pm' (base b' + o') = pm (base b' + o')).
+  { intros b' o' H P. apply OUT. intros R. destruct (eq_block b' b) as [->|NE]; [destruct H as [H|H]; [congruence | apply H; lia]|].
+    assert (V1: Mem.valid_pointer m b' o' = true) by (apply Mem.valid_pointer_nonempty_perm; apply Mem.perm_implies with Readable; [exact (Mem.perm_storebytes_2 _ _ _ _ _ ST _ _ _ _ P) | constructor]).
     assert (V2: Mem.valid_pointer m b (base b' + o' - base b) = true) by (apply Mem.valid_pointer_nonempty_perm; apply Mem.perm_implies with Writable; [apply (Mem.storebytes_range_perm _ _ _ _ _ ST); lia | constructor]).
-    apply (real_disjoint _ _ REAL b' o' b _ NE V1 V2). lia.
+    apply (real_disjoint _ _ REAL b' o' b _ NE V1 V2). lia. }
+  assert (OT: forall b' o' n, (b' <> b \/ o' + n <= o \/ o + Z.of_nat (length vl) <= o') -> 0 <= n -> Mem.loadbytes m' b' o' n = Mem.loadbytes m b' o' n).
+  { intros b' o' n H N. apply (Mem.loadbytes_storebytes_other _ _ _ _ _ ST); [lia | destruct H as [H|[H|H]]; auto]. }
+  assert (IN: forall o' mv, o <= o' < o + Z.of_nat (length vl) -> Mem.loadbytes m' b o' 1 = Some [mv] -> nth_error vl (Z.to_nat (o' - o)) = Some mv).
+  { intros o' mv R LD. pose proof (Mem.loadbytes_storebytes_same _ _ _ _ _ ST) as SM. destruct (loadbytes_nth _ _ _ _ _ (o' - o) SM) as (mv' & L' & N); [lia|].
+    replace (o + (o' - o)) with o' in L' by lia. rewrite LD in L'. injection L' as <-. exact N. }
+  constructor.
+  - intros b' o' x LD. assert (P: Mem.perm m' b' o' Cur Readable) by (apply (Mem.loadbytes_range_perm _ _ _ _ _ LD); lia).
+    destruct (eq_block b' b) as [->|NE]; [destruct (zle o o'); [destruct (zlt o' (o + Z.of_nat (length vl)))|]|].
+    + pose proof (INB _ _ (IN o' _ ltac:(lia) LD)) as H. rewrite Z2Nat.id in H by lia. replace (base b + o + (o' - o)) with (base b + o') in H by lia. exact H.
+    + rewrite AP by (try exact P; right; lia). apply (ri_byte _ _ IM). rewrite <- OT by lia. exact LD.
+    + rewrite AP by (try exact P; right; lia). apply (ri_byte _ _ IM). rewrite <- OT by lia. exact LD.
+    + rewrite AP by (try exact P; left; exact NE). apply (ri_byte _ _ IM). rewrite <- OT by (try lia; left; exact NE). exact LD.
+  - intros b' o' q v LD. set (n := size_quantity_nat q) in *. assert (NP: (0 < n)%nat) by (unfold n; destruct q; cbn; lia).
+    assert (RP: forall i, 0 <= i < Z.of_nat n -> Mem.perm m' b' (o' + i) Cur Readable) by (intros i I; apply (Mem.loadbytes_range_perm _ _ _ _ _ LD); lia).
+    assert (DISJ: b' <> b \/ o' + Z.of_nat n <= o \/ o + Z.of_nat (length vl) <= o' -> exists z, is_word v z /\ flat pm' (base b' + o') n = Int64.unsigned z mod 256 ^ Z.of_nat n).
+    { intros H. rewrite (flat_ext pm' pm n (base b' + o') (base b' + o')).
+      - apply (ri_saved _ _ IM). fold n. rewrite <- OT by (try exact H; lia). exact LD.
+      - intros i I. replace (base b' + o' + i) with (base b' + (o' + i)) by lia. apply AP; [destruct H as [H|H]; [left; exact H | right; lia] | exact (RP i I)]. }
+    destruct (eq_block b' b) as [->|NE]; [|apply DISJ; left; exact NE].
+    destruct (zle (o' + Z.of_nat n) o) as [|G1]; [apply DISJ; auto|]. destruct (zle (o + Z.of_nat (length vl)) o') as [|G2]; [apply DISJ; auto|].
+    (* they meet: a byte in both *)
+    set (x := Z.max o o'). assert (X1: o <= x < o + Z.of_nat (length vl) /\ o' <= x < o' + Z.of_nat n) by (unfold x; lia).
+    destruct (loadbytes_nth _ _ _ _ _ (x - o') LD) as (mv & L1 & N1); [lia|]. replace (o' + (x - o')) with x in L1 by lia.
+    pose proof (IN x mv ltac:(lia) L1) as N2. destruct (inj_nth _ _ _ _ _ N1) as [-> K1]. destruct INS as [NF|(q0 & v0 & -> & W)]; [exfalso; exact (NF _ _ _ _ N2)|].
+    destruct (inj_nth _ _ _ _ _ N2) as [E K2]. injection E as <- <- E. unfold inj_value in *. rewrite inj_len in *. fold n in E, K2, W |- *. assert (o' = o) as -> by lia. exact W.
 Qed.
 
-(** Bytes that are no fragments, and the same bytes from another number *)
-Lemma plain vl pm a: Forall (fun mv => match mv with Fragment _ _ _ => False | _ => True end) vl -> bytes_match base vl pm a -> rmatch vl pm a.
-Proof. revert a. induction vl as [|mv vl IH]; intros a F M; [exact Logic.I|]. inv F. destruct M as [M1 M2]. split; [destruct mv; [exact Logic.I | exact M1 | contradiction] | auto]. Qed.
-Lemma rmatch_ext vl p q a: rmatch vl p a -> (forall z, a <= z < a + Z.of_nat (length vl) -> p z = q z) -> rmatch vl q a.
+Lemma sx_low n k: 0 <= k <= 4 -> Int64.unsigned (sx n) mod 256 ^ k = Int.unsigned n mod 256 ^ k.
 Proof.
-  revert a. induction vl as [|mv vl IH]; intros a M E; [exact Logic.I|]. destruct M as [M1 M2]. cbn [length] in E. rewrite Nat2Z.inj_succ in E.
-  split; [rewrite <- E by lia; exact M1 | apply IH; [exact M2 | intros z B; apply E; lia]].
+  intros B. assert (E: Int64.unsigned (sx n) mod Int.modulus = Int.unsigned n) by (rewrite <- Int.unsigned_repr_eq; f_equal; exact (lo_sx n)).
+  rewrite <- E. symmetry. change Int.modulus with (256 ^ 4). replace 4 with (k + (4 - k)) by lia. rewrite Z.pow_add_r by lia. rewrite mod_mul by (apply pow256_pos; lia).
+  rewrite Z.mul_comm, Z_mod_plus_full. apply Z.mod_mod. apply Z.pow_nonzero; lia.
 Qed.
 Lemma digit x y n i: 0 <= i < n -> x mod 256 ^ n = y mod 256 ^ n -> (x / 256 ^ i) mod 256 = (y / 256 ^ i) mod 256.
 Proof.
@@ -121,42 +140,55 @@ Proof.
     rewrite (Z.div_small (u mod 256 ^ i)), Z.add_0_r by (apply Z.mod_pos_bound, pow256_pos; lia). rewrite mod_mul by (try apply pow256_pos; lia). rewrite Z.mul_comm, Z_mod_plus_full, Z.mod_mod by lia. reflexivity. }
   rewrite (X x), (X y), E. reflexivity.
 Qed.
-Lemma whole v z q pm a: word_of v = Some z -> forall n k, (n <= size_quantity_nat q)%nat -> k = Z.of_nat (size_quantity_nat q) - Z.of_nat n ->
-  rmatch (inj_value_rec n v q) (flat_write pm a (Z.of_nat (size_quantity_nat q)) (Int64.unsigned z)) (a + k).
+(** the bytes that are written, as a number *)
+Lemma flat_written pm a x n : flat (flat_write pm a (Z.of_nat n) x) a n = x mod 256 ^ Z.of_nat n.
 Proof.
-  intros W. induction n as [|n IH]; intros k LE K; [exact Logic.I|]. rewrite Nat2Z.inj_succ in K. cbn [inj_value_rec rmatch]. split.
-  - cbn [rbyte]. rewrite W. unfold flat_write. destruct (zle a (a + k)); [|lia]. destruct (zlt (a + k) _); [|lia]. cbn. do 2 f_equal. f_equal. lia.
-  - replace (a + k + 1) with (a + (k + 1)) by lia. apply IH; lia.
+  assert (G: forall k j, (j + k = n)%nat -> flat (flat_write pm a (Z.of_nat n) x) (a + Z.of_nat j) k = (x / 256 ^ Z.of_nat j) mod 256 ^ Z.of_nat k).
+  { induction k as [|k IH]; intros j J; [cbn; rewrite Z.mod_1_r; reflexivity|]. cbn [flat]. replace (a + Z.of_nat j + 1) with (a + Z.of_nat (S j)) by lia. rewrite IH by lia.
+    unfold flat_write. destruct (zle a (a + Z.of_nat j)); [|lia]. destruct (zlt (a + Z.of_nat j) (a + Z.of_nat n)); [|lia]. cbn [andb proj_sumbool]. replace (a + Z.of_nat j - a) with (Z.of_nat j) by lia.
+    rewrite !Nat2Z.inj_succ. replace (Z.succ (Z.of_nat j)) with (Z.of_nat j + 1) by lia. rewrite Z.pow_add_r by lia. change (256 ^ 1) with 256. rewrite <- Z.div_div by (try apply Z.pow_nonzero; lia).
+    rewrite Z.pow_succ_r by lia. rewrite mod_mul by (try apply pow256_pos; lia). reflexivity. }
+  pose proof (G n O eq_refl) as H. cbn [Z.of_nat] in H. rewrite Z.add_0_r in H. change (256 ^ 0) with 1 in H. rewrite Z.div_1_r in H. exact H.
 Qed.
-Lemma sx_low n k: 0 <= k <= 4 -> Int64.unsigned (sx n) mod 256 ^ k = Int.unsigned n mod 256 ^ k.
+Lemma int_bytes_nth n : forall x k b, nth_error (bytes_of_int n x) k = Some b -> Byte.unsigned b = (x / 256 ^ Z.of_nat k) mod 256 /\ (k < n)%nat.
 Proof.
-  intros B. assert (E: Int64.unsigned (sx n) mod Int.modulus = Int.unsigned n) by (rewrite <- Int.unsigned_repr_eq; f_equal; exact (lo_sx n)).
-  rewrite <- E. symmetry. change Int.modulus with (256 ^ 4). replace 4 with (k + (4 - k)) by lia. rewrite Z.pow_add_r by lia. rewrite mod_mul by (apply pow256_pos; lia).
-  rewrite Z.mul_comm, Z_mod_plus_full. apply Z.mod_mod. apply Z.pow_nonzero; lia.
+  induction n as [|n IH]; intros x k b N; [destruct k; discriminate N|]. cbn [bytes_of_int] in N. destruct k as [|k]; cbn [nth_error] in N.
+  - injection N as <-. change (256 ^ Z.of_nat 0) with 1. rewrite Z.div_1_r. split; [apply Byte.unsigned_repr_eq | lia].
+  - destruct (IH _ _ _ N) as [E L]. split; [|lia]. rewrite E, Nat2Z.inj_succ, Z.pow_succ_r by lia. rewrite Z.div_div by (try apply pow256_pos; lia). reflexivity.
+Qed.
+
+Lemma bytes_nth l : forall j mv, nth_error (inj_bytes l) j = Some mv -> exists c, mv = Byte c /\ nth_error l j = Some c.
+Proof. induction l as [|c l IH]; intros j mv N; [destruct j; discriminate N|]. destruct j as [|j]; cbn in N; [injection N as <-; exists c; auto | exact (IH _ _ N)]. Qed.
+Lemma undef_nth n : forall j mv, nth_error (repeat Undef n) j = Some mv -> mv = Undef.
+Proof. induction n as [|n IH]; intros j mv N; [destruct j; discriminate N|]. destruct j as [|j]; cbn in N; [congruence | exact (IH _ _ N)]. Qed.
+
+(** What a store writes: [k] bytes of a number, nothing that is known, or a value as a whole *)
+Lemma encoded ch v z : ch <> Mfloat32 -> ch <> Mfloat64 -> is_word v z ->
+  (exists k x, encode_val ch v = inj_bytes (bytes_of_int k x) /\ size_chunk ch = Z.of_nat k /\ x mod 256 ^ Z.of_nat k = Int64.unsigned z mod 256 ^ Z.of_nat k) \/
+  (exists k, encode_val ch v = repeat Undef k) \/ exists q, encode_val ch v = inj_value q v /\ size_chunk ch = Z.of_nat (size_quantity_nat q).
+Proof.
+  intros NS NF W. destruct v as [|n|n|f|f|b1 o1]; cbn [is_word] in W; destruct ch; cbn [encode_val]; change Archi.ptr64 with true; cbv iota; try congruence;
+  first [ right; left; eexists; reflexivity | right; right; exists Q64; split; reflexivity | right; right; exists Q32; split; reflexivity
+        | left; exists 1%nat, (Int.unsigned n); split; [reflexivity|]; split; [reflexivity|]; subst z; symmetry; apply (sx_low n 1); lia
+        | left; exists 2%nat, (Int.unsigned n); split; [reflexivity|]; split; [reflexivity|]; subst z; symmetry; apply (sx_low n 2); lia
+        | left; exists 4%nat, (Int.unsigned n); split; [reflexivity|]; split; [reflexivity|]; subst z; symmetry; apply (sx_low n 4); lia
+        | left; exists 8%nat, (Int64.unsigned n); split; [reflexivity|]; split; [reflexivity|]; subst z; reflexivity ].
 Qed.
 
 Theorem real_store m pm ch b o v m' z: ch <> Mfloat32 -> ch <> Mfloat64 -> realizes base m -> real_image m pm -> Mem.store ch m b o v = Some m' -> is_word v z ->
   real_image m' (flat_write pm (base b + o) (size_chunk ch) (Int64.unsigned z)).
 Proof.
-  intros NS NF REAL IM ST W. apply Mem.store_storebytes in ST. eapply real_storebytes; [exact REAL | exact IM | exact ST | |].
-  - intros x OUT. rewrite encode_val_length, <- size_chunk_conv in OUT. unfold flat_write. destruct (zle (base b + o) x); [|reflexivity]. destruct (zlt x (base b + o + size_chunk ch)); [lia | reflexivity].
-  - set (a := base b + o). clearbody a. clear - W base NS NF. pose proof (match_encode base pm a ch v) as ME.
-    assert (PL: forall l, Forall (fun mv => match mv with Fragment _ _ _ => False | _ => True end) (inj_bytes l)) by (induction l; constructor; [exact Logic.I | assumption]).
-    assert (UN: forall n, Forall (fun mv => match mv with Fragment _ _ _ => False | _ => True end) (repeat Undef n)) by (induction n; constructor; [exact Logic.I | assumption]).
-    assert (US: forall n q, rmatch (repeat Undef n) q a) by (intros n q; apply plain; [apply UN | apply match_undef]).
-    assert (NW: forall q n k p, word_of v = None -> rmatch (inj_value_rec n v q) p k) by (intros q n k p NO; revert k; induction n; intros k; cbn; [exact Logic.I | split; [rewrite NO; exact Logic.I | apply IHn]]).
-    assert (WH: forall q w, word_of v = Some w -> z = w -> rmatch (inj_value q v) (flat_write pm a (Z.of_nat (size_quantity_nat q)) (Int64.unsigned z)) a).
-    { intros q w Wd ->. unfold inj_value. pose proof (whole v w q pm a Wd (size_quantity_nat q) 0 (Nat.le_refl _) ltac:(lia)) as X. rewrite Z.add_0_r in X. exact X. }
-    unfold is_word in W.
-    destruct v as [|n|n|f|f|bl ofs]; cbn [word_of] in *.
-    + destruct ch; first [apply US | apply NW; reflexivity].
-    + assert (SM: forall k l, 0 <= k <= 4 -> Z.of_nat (length (inj_bytes l)) = k -> bytes_match base (inj_bytes l) (flat_write pm a k (Int.unsigned n)) a -> rmatch (inj_bytes l) (flat_write pm a k (Int64.unsigned z)) a).
-      { intros k l K LN X. eapply rmatch_ext; [apply plain; [apply PL | exact X]|]. intros y Y. rewrite LN in Y. unfold flat_write. destruct (zle a y); [|reflexivity]. destruct (zlt y (a + k)); [|reflexivity]. cbn.
-        apply digit with k; [lia|]. rewrite W. symmetry. apply sx_low. exact K. }
-      destruct ch; cbn [encode_val size_chunk] in *; try apply US; try (exact (WH Q32 _ eq_refl W)); try (exact (WH Q64 _ eq_refl W)); (apply SM; [lia | reflexivity | exact ME]).
-    + subst z. destruct ch; cbn [encode_val size_chunk] in *; try apply US; try (exact (WH Q32 _ eq_refl eq_refl)); try (exact (WH Q64 _ eq_refl eq_refl)). apply plain; [apply PL | exact ME].
-    + destruct ch; cbn [encode_val size_chunk] in *; first [apply US | apply NW; reflexivity | congruence].
-    + destruct ch; cbn [encode_val size_chunk] in *; first [apply US | apply NW; reflexivity | congruence].
-    + destruct ch; cbn [encode_val size_chunk] in *; change Archi.ptr64 with true in *; cbv iota in *; try apply US; try (exact (WH Q32 _ eq_refl W)); try (exact (WH Q64 _ eq_refl W)).
+  intros NS NF REAL IM ST W. apply Mem.store_storebytes in ST. assert (LN: length (encode_val ch v) = Z.to_nat (size_chunk ch)) by exact (encode_val_length ch v). pose proof (size_chunk_pos ch) as SP.
+  eapply real_storebytes; [rewrite LN; lia | exact REAL | exact IM | exact ST | | |].
+  - intros x OUT. rewrite LN, Z2Nat.id in OUT by lia. unfold flat_write. destruct (zle (base b + o) x); [|reflexivity]. destruct (zlt x (base b + o + size_chunk ch)); [lia | reflexivity].
+  - intros j c N. destruct (encoded ch v z NS NF W) as [(k & x & E & K & M)|[(k & E)|(q & E & K)]]; rewrite E in N.
+    + destruct (bytes_nth _ _ _ N) as (c' & EC & N'). injection EC as <-. destruct (int_bytes_nth _ _ _ _ N') as [U L]. unfold flat_write. rewrite K.
+      destruct (zle _ _); [|lia]. destruct (zlt _ _); [|lia]. cbn [andb proj_sumbool]. replace (base b + o + Z.of_nat j - (base b + o)) with (Z.of_nat j) by lia. rewrite U. symmetry. apply digit with (Z.of_nat k); [lia | exact M].
+    + apply undef_nth in N. discriminate N.
+    + destruct (inj_nth _ _ _ _ _ N) as [H _]. discriminate H.
+  - destruct (encoded ch v z NS NF W) as [(k & x & E & K & M)|[(k & E)|(q & E & K)]]; rewrite E.
+    + left. intros j v0 q n N. destruct (bytes_nth _ _ _ N) as (c' & EC & _). discriminate EC.
+    + left. intros j v0 q n N. apply undef_nth in N. discriminate N.
+    + right. exists q, v. split; [reflexivity|]. exists z. split; [exact W|]. rewrite K. apply flat_written.
 Qed.
 End REAL.

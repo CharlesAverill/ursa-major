@@ -9,6 +9,7 @@ Require Import RVP.Words RVP.Real RVP.Mem RVP.Instr RVP.MemInstr RVP.Branch.
 Import riscv.Platform.RiscvMachine riscv.Platform.Minimal.
 
 Section STEP.
+Context {FO: forms}.
 Context {Mem: map.map word Byte.byte} {MemOk: map.ok Mem} {Regs: map.map D.Register word} {RegsOk: map.ok Regs}.
 Notation mach := (@RiscvMachine.RiscvMachine 64 Regs Mem).
 Variable base: Values.block -> Z.
@@ -18,7 +19,7 @@ Hypothesis DATA: forall b o, is_code b = false -> at_ b o = Int64.repr (base b +
 Variable ram: Z -> Prop.
 (** the words of the program's code, by address *)
 Variable prog: word -> option Z.
-Notation agree := (agree at_).
+Notation agree := (agree base at_).
 Notation W := (@MachineWidth_XLEN 64 _).
 Notation cycle := (@Run.run1 64 _ W (OState mach) _ _ _ D.RV64IM).
 

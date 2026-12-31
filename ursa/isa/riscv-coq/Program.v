@@ -9,6 +9,7 @@ Require Import RVP.Words RVP.Real RVP.Mem RVP.Instr RVP.MemInstr RVP.Branch RVP.
 Import riscv.Platform.RiscvMachine riscv.Platform.Minimal.
 
 Section PROGRAM.
+Context {FO: forms}.
 Context {Mem: map.map word Byte.byte} {MemOk: map.ok Mem} {Regs: map.map D.Register word} {RegsOk: map.ok Regs}.
 Notation mach := (@RiscvMachine.RiscvMachine 64 Regs Mem).
 Variable base: Values.block -> Z.
@@ -40,11 +41,11 @@ Definition laid_instr (f: function) (fb: Values.block) (o: ptrofs) (i: instructi
     and the pointer saved in a frame is where the frame ends. *)
 Record fair_state (i: instruction) (rs: regset) (m: mem) (s: mach) : Prop := {
   fs_alu: no_code is_code rs i; fs_cmp: no_code_c is_code rs i;
-  fs_call: forall r, by_reg i = Some r -> exists b q, rs (IR r) = Vptr b q /\ is_code b = true;
+  fs_call: forall r, by_reg i = Some r -> exists b q, rs (IR r) = Vptr b q /\ is_code b = true /\ L (reg s (code r)) = at_ b q;
   fs_old: forall b, is_code b = true -> Mem.valid_block m b;
   fs_frame: forall sz pos m1 stk, i = Pallocframe sz pos -> Mem.alloc m 0 sz = (m1, stk) ->
     layout base m1 /\ (forall b o, live m1 b o -> ram (base b + o)) /\ apart base is_code prog m1 /\ base stk = Zmod.unsigned (reg s 2) - sz;
-  fs_link: forall sz pos v, i = Pfreeframe sz pos -> Mem.loadv Mptr m (Val.offset_ptr (rs (IR X2)) pos) = Some v -> is_word at_ v (Int64.add (L (reg s (code X2))) (Int64.repr sz))
+  fs_link: forall sz pos v, i = Pfreeframe sz pos -> Mem.loadv Mptr m (Val.offset_ptr (rs (IR X2)) pos) = Some v -> is_word base at_ v (Int64.add (L (reg s (code X2))) (Int64.repr sz))
 }.
 
 Lemma one s s' : @Run.run1 64 _ (@MachineWidth_XLEN 64 _) (OState mach) _ _ _ D.RV64IM s = (Some tt, s') -> cycles 1 s s'.
@@ -101,15 +102,16 @@ Definition ok_state (i: instruction) (rs: regset) (m: mem) : Prop :=
   (forall sz pos v, i = Pfreeframe sz pos -> Mem.loadv Mptr m (Val.offset_ptr (rs (IR X2)) pos) = Some v ->
     exists b q b' q', rs (IR X2) = Vptr b q /\ is_code b = false /\ v = Vptr b' q' /\ is_code b' = false /\ base b' + Ptrofs.unsigned q' = base b + Ptrofs.unsigned q + sz).
 
-Theorem run_ok rs m rs' m' : laid_program -> run ok_state rs m rs' m' -> forall s: mach, match_states rs m s -> exists n s', cycles n s s' /\ match_states rs' m' s'.
+Theorem run_ok rs m rs' m' : ~ calc -> laid_program -> run ok_state rs m rs' m' -> forall s: mach, match_states rs m s -> exists n s', cycles n s s' /\ match_states rs' m' s'.
 Proof.
-  intros LP R. induction R as [rs m|rs m fb f o i rs1 m1 live rs2 m2 PE FF FI (K1 & K2 & K3 & K4 & K5 & K6) X R IH]; intros s MS; [exists 0%nat, s; split; [reflexivity | exact MS]|].
+  intros NOC LP R. induction R as [rs m|rs m fb f o i rs1 m1 live rs2 m2 PE FF FI (K1 & K2 & K3 & K4 & K5 & K6) X R IH]; intros s MS; [exists 0%nat, s; split; [reflexivity | exact MS]|].
   assert (FS: fair_state i rs m s).
   { constructor; auto.
-    2: { intros sz pos v E LD. destruct (K6 _ _ _ E LD) as (b & q & b' & q' & SQ & NC & -> & NC' & EQ). pose proof (ms_regs _ _ _ _ _ _ _ _ MS X2) as H. rewrite SQ in H. cbn [holds] in H.
-      unfold is_word. cbn [word_of]. rewrite H, !DATA, EQ by assumption. unfold Int64.add. apply Int64.eqm_samerepr. apply Int64.eqm_add; apply Int64.eqm_sym, Int64.eqm_unsigned_repr. }
+    { intros r BR. destruct (K3 r BR) as (b & q & RE & CB). exists b, q. split; [exact RE|]. split; [exact CB|]. pose proof (ms_regs _ _ _ _ _ _ _ _ MS r) as H. rewrite RE in H. destruct H as [H|[H _]]; [exact H | contradiction]. }
+    2: { intros sz pos v E LD. destruct (K6 _ _ _ E LD) as (b & q & b' & q' & SQ & NC & -> & NC' & EQ). pose proof (ms_regs _ _ _ _ _ _ _ _ MS X2) as H. rewrite SQ in H. apply (one_form base is_code at_ DATA _ _ _ NC) in H.
+      left. rewrite H, !DATA, EQ by assumption. unfold Int64.add. apply Int64.eqm_samerepr. apply Int64.eqm_add; apply Int64.eqm_sym, Int64.eqm_unsigned_repr. }
     intros sz pos m3 stk E AL. destruct (K5 _ _ _ _ E AL) as (L1 & L2 & L3 & b & q & SQ & NC & RG & BS). split; [exact L1|]. split; [exact L2|]. split; [exact L3|].
-    pose proof (ms_regs _ _ _ _ _ _ _ _ MS X2) as H. rewrite SQ in H. cbn [holds] in H. rewrite DATA in H by exact NC. change (code X2) with 2 in H. rewrite <- L_unsigned, H, Int64.unsigned_repr_eq. rewrite Z.mod_small by exact RG. exact BS. }
+    pose proof (ms_regs _ _ _ _ _ _ _ _ MS X2) as H. rewrite SQ in H. apply (one_form base is_code at_ DATA _ _ _ NC) in H. rewrite DATA in H by exact NC. change (code X2) with 2 in H. rewrite <- L_unsigned, H, Int64.unsigned_repr_eq. rewrite Z.mod_small by exact RG. exact BS. }
   destruct (instr_ok f fb o i rs m rs1 m1 live s MS PE (LP _ _ _ _ FF FI) FS X) as (n1 & s1 & C1 & M1). destruct (IH s1 M1) as (n2 & s2 & C2 & M2).
   exists (n1 + n2)%nat, s2. split; [exact (cycles_app _ _ _ _ _ C1 C2) | exact M2].
 Qed.

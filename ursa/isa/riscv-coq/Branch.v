@@ -9,14 +9,15 @@ Require Import RVP.Words RVP.Real RVP.Instr.
 Import riscv.Platform.RiscvMachine riscv.Platform.Minimal.
 
 Section BRANCH.
+Context {FO: forms}.
 Context {Mem: map.map word Byte.byte} {Regs: map.map D.Register word} {RegsOk: map.ok Regs}.
 Notation mach := (@RiscvMachine.RiscvMachine 64 Regs Mem).
 Variable base: Values.block -> Z.
 Variable is_code: Values.block -> bool.
 Variable at_: Values.block -> ptrofs -> int64.
 Hypothesis DATA: forall b o, is_code b = false -> at_ b o = Int64.repr (base b + Ptrofs.unsigned o).
-Notation agree := (agree at_).
-Notation holds := (holds at_).
+Notation agree := (agree base at_).
+Notation holds := (holds base at_).
 Notation data := (data is_code).
 Notation W := (@MachineWidth_XLEN 64 _).
 
@@ -34,7 +35,7 @@ Lemma cmplu_word m c v v' x y b : realizes base m -> data v -> data v' -> holds 
 Proof.
   intros RL DV DV' X Y C.
   assert (E: forall v x, data v -> holds v x -> (exists n, v = Vlong n) \/ (exists b o, v = Vptr b o) -> encodes (penc base) v (Zmod.unsigned x)).
-  { intros u w D H [[n ->]|(b0 & o & ->)]; cbn [Instr.holds encodes] in *; [rewrite <- H; symmetry; apply L_unsigned|]. unfold penc. rewrite <- L_unsigned, H, DATA by exact D. apply Int64.unsigned_repr_eq. }
+  { intros u w D H [[n ->]|(b0 & o & ->)]; cbn [encodes]; [cbn [Instr.holds] in H; rewrite <- H; symmetry; apply L_unsigned|]. apply (one_form base is_code at_ DATA _ _ _ D) in H. unfold penc. rewrite <- L_unsigned, H, DATA by exact D. apply Int64.unsigned_repr_eq. }
   assert (K: ((exists n, v = Vlong n) \/ (exists b o, v = Vptr b o)) /\ ((exists n, v' = Vlong n) \/ (exists b o, v' = Vptr b o))) by (destruct v, v'; try discriminate C; split; first [left; eexists; reflexivity | right; do 2 eexists; reflexivity]).
   destruct K as [K1 K2]. rewrite (cmplu_words base m c v v' _ _ b RL (E _ _ DV X K1) (E _ _ DV' Y K2) C). unfold Int64.cmpu, Int64.eq, Int64.ltu. rewrite !L_unsigned. destruct c; cbn;
     repeat match goal with |- context [zeq ?a ?b] => destruct (zeq a b) | |- context [zlt ?a ?b] => destruct (zlt a b) end; repeat match goal with |- context [Z.eqb ?a ?b] => destruct (Z.eqb_spec a b) | |- context [Z.ltb ?a ?b] => destruct (Z.ltb_spec a b) | |- context [Z.leb ?a ?b] => destruct (Z.leb_spec a b) end; cbn; auto; lia.

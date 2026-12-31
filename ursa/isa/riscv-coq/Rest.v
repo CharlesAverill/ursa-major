@@ -9,6 +9,7 @@ Require Import RVP.Words RVP.Real RVP.Mem RVP.Instr RVP.MemInstr RVP.Branch RVP.
 Import riscv.Platform.RiscvMachine riscv.Platform.Minimal.
 
 Section REST.
+Context {FO: forms}.
 Context {Mem: map.map word Byte.byte} {MemOk: map.ok Mem} {Regs: map.map D.Register word} {RegsOk: map.ok Regs}.
 Notation mach := (@RiscvMachine.RiscvMachine 64 Regs Mem).
 Variable base: Values.block -> Z.
@@ -16,8 +17,8 @@ Variable is_code: Values.block -> bool.
 Variable at_: Values.block -> ptrofs -> int64.
 Variable ram: Z -> Prop.
 Variable prog: word -> option Z.
-Notation agree := (agree at_).
-Notation holds := (holds at_).
+Notation agree := (agree base at_).
+Notation holds := (holds base at_).
 Notation W := (@MachineWidth_XLEN 64 _).
 Notation cycle := (@Run.run1 64 _ W (OState mach) _ _ _ D.RV64IM).
 Notation code_ok := (code_ok prog).
@@ -32,9 +33,9 @@ Lemma put_cycle fb o rs m (s: mach) j rd v : match_states rs m s -> rs PC = Vptr
 Proof.
   intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] PCE' (w & z & LW & PZ & ZB & DE & N4) LK EX.
   rewrite PCE' in PCE. injection PCE as <- <-. assert (w = getPc s) by (apply L_inj; congruence). subst w.
-  destruct (one_cycle prog s z _ CO PZ ZB DE LK) as (s2 & EQ & RUN). pose proof (agree_eqv at_ _ _ _ EQ A) as A2. destruct EQ as (E1 & E2 & E3 & E4 & E5).
+  destruct (one_cycle prog s z _ CO PZ ZB DE LK) as (s2 & EQ & RUN). pose proof (agree_eqv base at_ _ _ _ EQ A) as A2. destruct EQ as (E1 & E2 & E3 & E4 & E5).
   destruct (EX s2 A2) as (nw & X & H). exists (ends (put (code rd) nw s2)). split; [exact (RUN _ X)|].
-  pose proof (put_fields (code rd) nw s2) as (F1 & F2 & F3 & F4). pose proof (agree_put at_ rs s2 rd v nw A2 H) as A3. set (s3 := put _ _ s2) in *. pose proof (ends_fields s3) as (G1 & G2 & G3 & G4 & G5).
+  pose proof (put_fields (code rd) nw s2) as (F1 & F2 & F3 & F4). pose proof (agree_put base at_ rs s2 rd v nw A2 H) as A3. set (s3 := put _ _ s2) in *. pose proof (ends_fields s3) as (G1 & G2 & G3 & G4 & G5).
   constructor.
   - apply agree_pc'. intros r. unfold reg. rewrite G1. exact (A3 r).
   - exists pm. rewrite G2, F1, E2. exact MO.
@@ -50,7 +51,7 @@ Theorem cvtl2w_ok sp ge f fb o rd r rs m rs' m' (s: mach) : match_states rs m s 
 Proof.
   intros MS PE LD X. cbn [exec_instr] in X. injection X as <- <-. eapply put_cycle; [exact MS | exact PE | exact LD | intros q; eexists; reflexivity|].
   intros s2 A2. eexists. split; [cbn [Execute.execute ExecuteI64.execute]; unfold Bind; cbn [OState_Monad]; rewrite get_reg0; cbv beta iota; apply set_reg|].
-  rewrite add0. pose proof (holds0w at_ rs s2 r A2) as H. destruct (get0w rs r); try exact I. cbn [Val.loword]. apply s32_holds. cbn [Instr.holds] in H. rewrite H. unfold lo, Int64.loword. reflexivity.
+  rewrite add0. pose proof (holds0w base at_ rs s2 r A2) as H. destruct (get0w rs r); try exact I. cbn [Val.loword]. apply s32_holds. cbn [Instr.holds] in H. rewrite H. unfold lo, Int64.loword. reflexivity.
 Qed.
 
 Theorem lui_ok sp ge f fb o rd n rs m rs' m' (s: mach) : match_states rs m s -> rs PC = Vptr fb o ->
@@ -100,7 +101,7 @@ Theorem const_ok sp ge f fb o rd n rs m rs' m' (s: mach) :
 Proof.
   intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] PCE' (w & z1 & z2 & hi & low & c & x & y & LW & PZ1 & PZ2 & B1 & B2 & D1 & D2 & N8 & LC & PX & PY & VN) X.
   rewrite PCE' in PCE. injection PCE as <- <-. assert (w = getPc s) by (apply L_inj; congruence). subst w. cbn [exec_instr] in X. injection X as <- <-.
-  destruct (one_cycle prog s z1 _ CO PZ1 B1 D1) as (s1 & EQ & RUN); [intros q; eexists; reflexivity|]. pose proof (agree_eqv at_ _ _ _ EQ A) as A1. destruct EQ as (E1 & E2 & E3 & E4 & E5).
+  destruct (one_cycle prog s z1 _ CO PZ1 B1 D1) as (s1 & EQ & RUN); [intros q; eexists; reflexivity|]. pose proof (agree_eqv base at_ _ _ _ EQ A) as A1. destruct EQ as (E1 & E2 & E3 & E4 & E5).
   set (nw := @add _ W (@ZToReg _ W hi) (getPc s1)).
   assert (EX: Execute.execute (p := OState mach) (D.IInstruction (D.Auipc (code rd) hi)) s1 = (Some tt, put (code rd) nw s1)).
   { cbn [Execute.execute ExecuteI.execute]. unfold Bind. cbn [OState_Monad]. assert (GP: forall s0: mach, Machine.getPC (M := OState mach) s0 = (Some (getPc s0), s0)) by reflexivity. rewrite GP. cbv beta iota. apply set_reg. }
