@@ -99,6 +99,8 @@ The compiler's own code loaded saved registers 61,733 times in these runs, and a
 The units read and write the machine's own memory. The clocks of the machine and of the units go in any order, and the bus answers when it wants.
 
 If the machine returns from `main`, the C program can end with the same number. Until then the machine always has a next cycle, or it is at an access to a unit.
+If the machine runs for ever, the C program can run for ever, too (2026-12-31). This is for fair runs (`rv_fair`, [Follow.v](../ursa/isa/riscv-coq/Follow.v)): again and again the CPU has a cycle if it is not at a read of a unit, a read is accepted, no write waits for the response to the last one,
+a wrapper that has accepted a read has a clock cycle, and the memory's bus has done what a wrapper wants. So a program that can only end doesn't hang in a fair run. That each start has a fair run is proved for the main theorem's system, and not for this one.
 
 This holds up to the first state at which one of these is so (`stop`, [Follow.v](../ursa/isa/riscv-coq/Follow.v)):
 
@@ -119,7 +121,7 @@ What is assumed besides `laid_program`, which now is about the software around t
 - *Where the functions for the accesses are* (`placed_in`): apart from each other and from the program's code.
 - *The start* (`rv_start`): the program is in memory, the machine is at `main`, and the netlists are after a reset.
 
-The theorem says that the results are right, and not that they come: infinite runs are not covered. Nor are division, jump tables, built-in functions, floating point, library functions, and the circuit for several reads in flight.
+Not covered are division, jump tables, built-in functions, floating point, library functions, and the circuit for several reads in flight.
 
 `sh ursa/isa/riscv-coq/build.sh DIR` checks all of this, in a few minutes. It needs clones of riscv-coq and coqutil in DIR. The axioms are those that the build allows for `ursa_processor`.
 

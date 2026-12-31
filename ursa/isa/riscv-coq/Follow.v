@@ -2,12 +2,12 @@
 From Stdlib Require Import ZArith Lia Zmod Bits List Classical ClassicalEpsilon.
 From compcert Require Import Coqlib Integers Values AST Memory Globalenvs Events Asm.
 From compcert.ursa Require UrsaTheorem.
-From compcert.ursa Require Import KIR RTLtoKIRproof HWStub UrsaClosed UrsaCircuit UrsaFlat UrsaAdapterData UrsaAdapterFsm UrsaLayout UrsaWords UrsaDecode UrsaKAsm UrsaRuns UrsaBoard UrsaAdapterUnit UrsaWrapperNet UrsaWrapperWires UrsaBoardNet UrsaProcessor UrsaReturn UrsaCloseInit UrsaCloseCC.
+From compcert.ursa Require Import KIR RTLtoKIRproof HWStub UrsaClosed UrsaCircuit UrsaFlat UrsaAdapterData UrsaAdapterFsm UrsaLayout UrsaWords UrsaDecode UrsaKAsm UrsaRuns UrsaBoard UrsaAdapterUnit UrsaWrapperNet UrsaWrapperWires UrsaBoardNet UrsaProcessor UrsaReturn UrsaCloseInit UrsaCloseCC UrsaBoardEndless UrsaBoardNetEndless.
 Require Smallstep ClosedSmallstep Clight RTL.
 Require Import coqutil.Map.Interface.
 Require Import riscv.Utility.Monads riscv.Utility.Utility riscv.Utility.MkMachineWidth riscv.Utility.Words64Naive.
 Require riscv.Platform.Run riscv.Spec.Decode riscv.Spec.Machine riscv.Platform.Minimal riscv.Platform.RiscvMachine.
-Require Import RVP.Words RVP.Real RVP.Mem RVP.Instr RVP.MemInstr RVP.Branch RVP.Step RVP.Call RVP.Frame RVP.Rest RVP.Equal RVP.Program RVP.View RVP.Board.
+Require Import RVP.Words RVP.Real RVP.Mem RVP.Instr RVP.MemInstr RVP.Branch RVP.Step RVP.Call RVP.Frame RVP.Rest RVP.Equal RVP.Program RVP.View RVP.Board RVP.Stitch.
 Import riscv.Platform.RiscvMachine riscv.Platform.Minimal.
 Import ClosedSmallstep.
 Require Import ClosedBehaviors.
@@ -84,17 +84,17 @@ Definition supported (rs: regset) (m: mem) (mc: mach) : Prop :=
 (** The abstract memory, for the machine's bytes [r] *)
 Definition views (m: mem) (r npm: Z -> Z) : Prop := exists v, bytes v /\ npm = patch (sv m) v r.
 
-(** Where the machine is: in the [k]th cycle of an instruction; or at an access; or before the last instruction. *)
-Inductive phase (rs: regset) (m: mem) (mc0 mc: mach) (pm npm: Z -> Z) : Prop :=
+(** Where the machine is: in the [k]th cycle of an instruction; or at an access; or before the last instruction.  And how many cycles there are to the next step of the run *)
+Inductive phase (rs: regset) (m: mem) (mc0 mc: mach) (pm npm: Z -> Z) : nat -> Prop :=
   | ph_run fb f o i rs1 m1 n k mc1 : rs PC = Vptr fb o -> Genv.find_funct_ptr ge fb = Some (Internal f) -> find_instr (Ptrofs.unsigned o) (fn_code f) = Some i ->
-      exec_instr nb ge f i rs m = Next rs1 m1 -> placed base m m1 -> cycles n mc0 mc1 -> match_states rs1 m1 mc1 -> (k < n)%nat -> cycles k mc0 mc -> phase rs m mc0 mc pm npm
-  | ph_last fb f o sg : mc = mc0 -> rs PC = Vptr fb o -> Genv.find_funct_ptr ge fb = Some (Internal f) -> find_instr (Ptrofs.unsigned o) (fn_code f) = Some (Pj_r X1 sg) -> rs (IR X1) = Vnullptr -> inner_sp nb (rs (IR X2)) = Some false -> prog (getPc mc) <> None -> phase rs m mc0 mc pm npm
+      exec_instr nb ge f i rs m = Next rs1 m1 -> placed base m m1 -> cycles n mc0 mc1 -> match_states rs1 m1 mc1 -> (k < n)%nat -> cycles k mc0 mc -> phase rs m mc0 mc pm npm (n - k)
+  | ph_last fb f o sg : mc = mc0 -> rs PC = Vptr fb o -> Genv.find_funct_ptr ge fb = Some (Internal f) -> find_instr (Ptrofs.unsigned o) (fn_code f) = Some (Pj_r X1 sg) -> rs (IR X1) = Vnullptr -> inner_sp nb (rs (IR X2)) = Some false -> prog (getPc mc) <> None -> phase rs m mc0 mc pm npm 1
   | ph_acc r0 : mc = mc0 -> supported rs m mc0 -> at_access mc0 -> (exists b id sg, rs PC = Vptr b Ptrofs.zero /\ Genv.find_funct_ptr ge b = Some (External (EF_external id sg))) ->
-      real_image base at_ m r0 -> sees ram (getMem mc0) r0 -> views m pm npm -> (forall a, sv m a = true -> pm a = r0 a) -> phase rs m mc0 mc pm npm.
+      real_image base at_ m r0 -> sees ram (getMem mc0) r0 -> views m pm npm -> (forall a, sv m a = true -> pm a = r0 a) -> phase rs m mc0 mc pm npm 0.
 
-Record near (y: rv hold single) (t1: trace) (h: nhist asm hold single) : Prop := {
+Record near (d: nat) (y: rv hold single) (t1: trace) (h: nhist asm hold single) : Prop := {
   ne_gets: gets t1 h; ne_dev: n_dev (nnow h) = rv_dev _ _ y; ne_bytes: bytes (rv_pm _ _ y);
-  ne_cpu: exists rs m mc0, n_cpu (nnow h) = state rs m /\ match_states rs m mc0 /\ phase rs m mc0 (rv_cpu _ _ y) (rv_pm _ _ y) (n_pm (nnow h))
+  ne_cpu: exists rs m mc0, n_cpu (nnow h) = state rs m /\ match_states rs m mc0 /\ phase rs m mc0 (rv_cpu _ _ y) (rv_pm _ _ y) (n_pm (nnow h)) d
 }.
 
 (** The program has ended. *)
@@ -140,14 +140,23 @@ Qed.
 Lemma asm_steps s t s' : Smallstep.step (Smallstep.activate (Asm.semantics asm) se) (Smallstep.globalenv (Smallstep.activate (Asm.semantics asm) se)) s t s' -> Asm.step (fst s) ge (snd s) t (snd s') /\ fst s' = fst s.
 Proof. destruct s as [n1 a1], s' as [n2 a2]. intros H. exact H. Qed.
 
+(** Steps of the run, all of the CPU *)
+Notation goes := (fun l h h' => net_run_step base designs asm lib p1 hold single (on_nets base designs asm lib p1 hold single pi0) l h E0 h').
+Inductive cpus : nhist asm hold single -> nhist asm hold single -> Prop :=
+  | cp_none h : cpus h h
+  | cp_step l h h1 h2 : cpu_moves l -> goes l h h1 -> cpus h1 h2 -> cpus h h2.
+Definition cpus1 h h' : Prop := exists l h1, cpu_moves l /\ goes l h h1 /\ cpus h1 h'.
+Lemma cpu_label : cpu_moves Cpu. Proof. intros u E. discriminate E. Qed.
+
 (** The step of the semantics that an instruction is *)
 Lemma run_on t1 h rs m W npm o1 fb f o i rs1 m1 npm1 : gets t1 h -> nnow h = mkn (state rs m) W npm o1 -> rs PC = Vptr fb o -> Genv.find_funct_ptr ge fb = Some (Internal f) -> find_instr (Ptrofs.unsigned o) (fn_code f) = Some i ->
-  exec_instr nb ge f i rs m = Next rs1 m1 -> placed base m m1 -> image base m1 npm1 -> bytes npm1 -> exists h', gets t1 h' /\ nnow h' = mkn (state rs1 m1) W npm1 o1.
+  exec_instr nb ge f i rs m = Next rs1 m1 -> placed base m m1 -> image base m1 npm1 -> bytes npm1 -> exists h', (gets t1 h' /\ goes Cpu h h') /\ nnow h' = mkn (state rs1 m1) W npm1 o1.
 Proof.
-  intros G NH PCE FF FI X PL IM BY. eexists. split.
+  intros G NH PCE FF FI X PL IM BY. eexists. split; [split|].
   - rewrite <- (E0_right t1). eapply (gets_next base designs asm lib p1 hold single pi0 _ _ Cpu E0 (mkn (state rs1 m1) W npm1 o1) G).
     + rewrite NH. apply n_prog; [|exact IM | exact BY]. split; [|reflexivity]. eapply exec_step_internal; eassumption.
     + unfold net_placed. rewrite NH. exact PL.
+  - constructor; [rewrite NH; apply n_prog; [|exact IM | exact BY]; split; [|reflexivity]; eapply exec_step_internal; eassumption | unfold net_placed; rewrite NH; exact PL].
   - reflexivity.
 Qed.
 
@@ -201,35 +210,35 @@ Qed.
 (** From a state of the run in which the machine is at the same place, to one from which the machine has a cycle to do, or that is an access *)
 Lemma settle : forall n t1 h rs m W npm o1 mc pm, gets t1 h -> nnow h = mkn (state rs m) W npm o1 -> match_states rs m mc -> bytes pm -> ready rs m mc pm npm ->
   (forall fb f o, rs PC = Vptr fb o -> Genv.find_funct_ptr ge fb = Some (Internal f) -> (Z.to_nat (Z.of_nat (length (fn_code f)) - Ptrofs.unsigned o) <= n)%nat) ->
-  exists h', gets t1 h' /\ (near (mkrv hold single mc W pm) t1 h' \/ stop (mkrv hold single mc W pm) h').
+  exists h' d, gets t1 h' /\ cpus h h' /\ (near d (mkrv hold single mc W pm) t1 h' \/ stop (mkrv hold single mc W pm) h').
 Proof.
   induction n as [|n IH]; intros t1 h rs m W npm o1 mc pm G NH MS SY MT BD.
-  all: destruct (classic (supported rs m mc)) as [SU|NS]; [|exists h; split; [exact G | right; split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | left; exact NS]]]].
+  all: destruct (classic (supported rs m mc)) as [SU|NS]; [|exists h, 0%nat; split; [exact G|]; split; [apply cp_none | right; split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | left; exact NS]]]].
   all: destruct SU as [(fb & f & o & i & PCE & FF & FI & FS & LIVE)|[(fb & f & o & sg & PCE & FF & FI & R1 & IS)|(kk & b & fb & f & o & KK & AC & PCE & (xi & xs & EX) & IS & WD & R1 & A1 & FF & FI)]].
   (* the end *)
-  2,5: exists h; split; [exact G|]; left; constructor; [exact G | rewrite NH; reflexivity | exact SY |]; exists rs, m, mc; rewrite NH; split; [reflexivity|]; split; [exact MS|]; eapply ph_last; [reflexivity | exact PCE | exact FF | exact FI | exact R1 | exact IS | exact (last_pc _ _ _ _ _ _ _ MS PCE FF FI)].
+  2,5: exists h, 1%nat; split; [exact G|]; split; [apply cp_none|]; left; constructor; [exact G | rewrite NH; reflexivity | exact SY |]; exists rs, m, mc; rewrite NH; split; [reflexivity|]; split; [exact MS|]; eapply ph_last; [reflexivity | exact PCE | exact FF | exact FI | exact R1 | exact IS | exact (last_pc _ _ _ _ _ _ _ MS PCE FF FI)].
   (* an access *)
-  2,4: exists h; split; [exact G|]; left; destruct MT as [(fbx & ox & fx & PX & FX)|(r0 & RI & S0 & VW & A0)]; [exfalso; rewrite PCE in PX; injection PX as <- <-; congruence|]; assert (AT: at_access mc) by (exists kk; pose proof (entry_pc _ _ _ _ MS PCE) as EP; destruct AC as [AC|AC]; [left | right]; exists b; auto);
+  2,4: exists h, 0%nat; split; [exact G|]; split; [apply cp_none|]; left; destruct MT as [(fbx & ox & fx & PX & FX)|(r0 & RI & S0 & VW & A0)]; [exfalso; rewrite PCE in PX; injection PX as <- <-; congruence|]; assert (AT: at_access mc) by (exists kk; pose proof (entry_pc _ _ _ _ MS PCE) as EP; destruct AC as [AC|AC]; [left | right]; exists b; auto);
     constructor; [exact G | rewrite NH; reflexivity | exact SY |]; exists rs, m, mc; rewrite NH; split; [reflexivity|]; split; [exact MS|]; cbn [rv_cpu rv_pm UrsaBoardNet.n_pm]; rewrite <- (A0 AT);
     apply ph_acc with (r0 := r0); [reflexivity | right; right; exists kk, b, fb, f, o; repeat (split; [eassumption || eauto|]); assumption | exact AT | eauto | exact RI | exact S0 | exact VW | reflexivity].
   (* an instruction *)
-  all: pose proof (LP _ _ _ _ FF FI) as LD; destruct (run_can _ _ _ _ _ _ _ _ _ _ _ G NH PCE FF FI LD) as [ST|(rs1 & m1 & l & X & PL)]; [exists h; split; [exact G|]; right; split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | auto]]|]; rewrite (LIVE _ _ _ X) in X;
+  all: pose proof (LP _ _ _ _ FF FI) as LD; destruct (run_can _ _ _ _ _ _ _ _ _ _ _ G NH PCE FF FI LD) as [ST|(rs1 & m1 & l & X & PL)]; [exists h, 0%nat; split; [exact G|]; split; [apply cp_none|]; right; split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | auto]]|]; rewrite (LIVE _ _ _ X) in X;
     destruct (instr_count base is_code at_ DATA CODE4 ram prog nb ge f fb o i rs m rs1 m1 true mc MS PCE LD FS X) as (n1 & mc1 & C & MS1 & QT & QF); destruct (quiet i) eqn:QI.
-  2,4: exists h; split; [exact G|]; left; constructor; [exact G | rewrite NH; reflexivity | exact SY |]; exists rs, m, mc; rewrite NH; split; [reflexivity|]; split; [exact MS|];
+  2,4: exists h, (n1 - 0)%nat; split; [exact G|]; split; [apply cp_none|]; left; constructor; [exact G | rewrite NH; reflexivity | exact SY |]; exists rs, m, mc; rewrite NH; split; [reflexivity|]; split; [exact MS|];
     eapply ph_run with (k := 0%nat); try eassumption; [specialize (QF eq_refl); lia | reflexivity].
   (* that is none of the machine: the next one *)
   - exfalso. specialize (BD _ _ _ PCE FF). pose proof (find_range _ _ _ FI). lia.
   - rewrite (QT eq_refl) in C. cbn in C. subst mc1.
     assert (Q: m1 = m /\ rs1 PC = Vptr fb (Ptrofs.add o Ptrofs.one)).
     { destruct i; try discriminate QI; cbn [exec_instr] in X; injection X as <- <-; (split; [reflexivity|]); unfold nextinstr; rewrite Pregmap.gss; rewrite ?Pregmap.gso by discriminate; rewrite PCE; reflexivity. }
-    destruct Q as [-> PC1]. destruct (some_image _ _ _ MS) as (npm1 & BY & IM). destruct (run_on _ _ _ _ _ _ _ _ _ _ _ _ _ npm1 G NH PCE FF FI X PL IM BY) as (h1 & G1 & NH1).
-    apply (IH t1 h1 rs1 m W npm1 o1 mc pm G1 NH1 MS1 SY ltac:(left; exists fb, (Ptrofs.add o Ptrofs.one), f; auto)). intros fb' f' o' E FF'. rewrite PC1 in E. injection E as <- <-. rewrite FF in FF'. injection FF' as <-. specialize (BD _ _ _ PCE FF). pose proof (find_range _ _ _ FI) as FR.
+    destruct Q as [-> PC1]. destruct (some_image _ _ _ MS) as (npm1 & BY & IM). destruct (run_on _ _ _ _ _ _ _ _ _ _ _ _ _ npm1 G NH PCE FF FI X PL IM BY) as (h1 & (G1 & ST1) & NH1).
+    destruct (IH t1 h1 rs1 m W npm1 o1 mc pm G1 NH1 MS1 SY ltac:(left; exists fb, (Ptrofs.add o Ptrofs.one), f; auto)) as (h2 & d & G2 & CP & END); [|exists h2, d; split; [exact G2|]; split; [exact (cp_step _ _ _ _ cpu_label ST1 CP) | exact END]]. intros fb' f' o' E FF'. rewrite PC1 in E. injection E as <- <-. rewrite FF in FF'. injection FF' as <-. specialize (BD _ _ _ PCE FF). pose proof (find_range _ _ _ FI) as FR.
     unfold Ptrofs.add. change (Ptrofs.unsigned Ptrofs.one) with 1. destruct (zlt (Ptrofs.unsigned o + 1) Ptrofs.modulus); [rewrite Ptrofs.unsigned_repr_eq, Z.mod_small by (pose proof (Ptrofs.unsigned_range o); lia); lia|].
     pose proof (SHORT _ _ FF). lia.
 Qed.
 
 Lemma settled t1 h rs m W npm o1 mc pm : gets t1 h -> nnow h = mkn (state rs m) W npm o1 -> match_states rs m mc -> bytes pm -> ready rs m mc pm npm ->
-  exists h', gets t1 h' /\ (near (mkrv hold single mc W pm) t1 h' \/ stop (mkrv hold single mc W pm) h').
+  exists h' d, gets t1 h' /\ cpus h h' /\ (near d (mkrv hold single mc W pm) t1 h' \/ stop (mkrv hold single mc W pm) h').
 Proof.
   intros G NH MS SY MT. destruct (ms_pc _ _ _ _ _ _ _ _ MS) as (fb & o & PCE & _).
   destruct (Genv.find_funct_ptr ge fb) as [[f|ef]|] eqn:FF.
@@ -262,33 +271,42 @@ Proof.
   - split; [destruct s2; exact H1 | intros r; destruct s2; exact (A2 r)].
 Qed.
 
-Theorem follow_run y y' t1 h : near y t1 h -> rv_step designs p1 hold single at_ ram prog Cpu y y' -> ~ at_access (rv_cpu _ _ y) ->
-  exists h', gets t1 h' /\ (near y' t1 h' \/ over y' t1 h' \/ stop y' h').
+Theorem follow_run d y y' t1 h : near d y t1 h -> rv_step designs p1 hold single at_ ram prog Cpu y y' -> ~ at_access (rv_cpu _ _ y) ->
+  exists h' d', gets t1 h' /\ ((h' = h /\ (0 < d' < d)%nat) \/ cpus1 h h') /\ (near d' y' t1 h' \/ over y' t1 h' \/ stop y' h').
 Proof.
   intros [G DV BP (rs & m & mc0 & NC & MS & PH)] ST NA. remember Cpu as l eqn:LL. destruct ST as [mc mc' W pm pm' _ _ RUN SY|mc W pm u kd w x w' pm' _ _ _ _ _ _ _|mc mc' W pm u kd w x w' pm' kk j AR _ _ _ _ _ _ _ _ _|mc mc' W pm u kd w x w' pm' kk j z AW _ _ _ _ _ _ _ _ _]; cbn [rv_cpu rv_dev rv_pm] in *;
     [| discriminate LL | exfalso; apply NA; destruct AR as [AR _]; exists kk; left; exact AR | exfalso; apply NA; destruct AW as [AW _]; exists kk; right; exact AW].
   destruct PH as [fb f o i rs1 m1 n k mc1 PCE FF FI X PL C1 MS1 LT C2|fb f o sg -> PCE FF FI R1 IS _|r0 -> _ AT _ _]; [| |contradiction].
   2: { (* the last one *)
     destruct (last_cycle _ _ _ _ _ MS PCE (last_word _ _ _ _ FF FI) R1) as (mc2 & [RUN2 _] & PZ & AG). rewrite RUN in RUN2. injection RUN2 as <-. destruct (nnow h) as [s1 W1 pn0 o1] eqn:NH. cbn [UrsaBoardNet.n_cpu UrsaBoardNet.n_dev] in *. subst s1 W1.
-    destruct (some_image _ _ _ MS) as (npm1 & BY & IM). exists (NThen asm hold single h Cpu E0 (mkn (nb, Asm.State (Pregmap.set PC (rs (IR X1)) rs) m false) W npm1 o1)).
-    assert (G1: gets t1 (NThen asm hold single h Cpu E0 (mkn (nb, Asm.State (Pregmap.set PC (rs (IR X1)) rs) m false) W npm1 o1))).
-    { rewrite <- (E0_right t1). apply (gets_next base designs asm lib p1 hold single pi0 _ _ Cpu E0 _ G); [rewrite NH; apply n_prog; [|exact IM | exact BY] | unfold net_placed; rewrite NH; apply placed_refl].
-      split; [|reflexivity]. eapply exec_step_internal; [exact PCE | exact FF | exact FI|]. cbn [exec_instr]. destruct (ireg_eq X1 X1) as [_|N]; [|congruence]. rewrite IS. reflexivity. }
-    split; [exact G1|]. right. left. constructor; [exact G1 | reflexivity | exact (proj1 SY)|]. eexists _, m. split; [reflexivity|]. split; [rewrite Pregmap.gss; exact R1|]. split; [exact PZ|]. apply agree_set; [exact AG | discriminate]. }
+    destruct (some_image _ _ _ MS) as (npm1 & BY & IM). exists (NThen asm hold single h Cpu E0 (mkn (nb, Asm.State (Pregmap.set PC (rs (IR X1)) rs) m false) W npm1 o1)), 0%nat.
+    set (nx := mkn (nb, Asm.State (Pregmap.set PC (rs (IR X1)) rs) m false) W npm1 o1).
+    assert (S0: net_step base designs asm lib p1 hold single (on_nets base designs asm lib p1 hold single pi0 h) Cpu (nnow h) E0 nx).
+    { rewrite NH. apply n_prog; [|exact IM | exact BY]. split; [|reflexivity]. eapply exec_step_internal; [exact PCE | exact FF | exact FI|]. cbn [exec_instr]. destruct (ireg_eq X1 X1) as [_|N]; [|congruence]. rewrite IS. reflexivity. }
+    assert (P0: net_placed base asm hold single (nnow h) nx) by (unfold net_placed; rewrite NH; apply placed_refl).
+    assert (G1: gets t1 (NThen asm hold single h Cpu E0 nx)) by (rewrite <- (E0_right t1); exact (gets_next base designs asm lib p1 hold single pi0 _ _ Cpu E0 _ G S0 P0)).
+    assert (S1: goes Cpu h (NThen asm hold single h Cpu E0 nx)) by (constructor; assumption).
+    split; [exact G1|]. split; [right; exists Cpu; eexists; split; [exact cpu_label|]; split; [exact S1 | apply cp_none]|]. right. left. constructor; [exact G1 | reflexivity | exact (proj1 SY)|]. eexists _, m. split; [reflexivity|]. split; [rewrite Pregmap.gss; exact R1|]. split; [exact PZ|]. apply agree_set; [exact AG | discriminate]. }
   destruct (cycles_split k n mc0 mc1 mc LT C1 C2) as (mc2 & [RUN2 _] & C3 & C4). rewrite RUN in RUN2. injection RUN2 as <-.
   destruct (Nat.eq_dec (S k) n) as [E|NE].
   - (* the instruction is done *)
     replace (n - S k)%nat with 0%nat in C4 by lia. cbn in C4. subst mc1. destruct (meets_exists _ _ _ _ MS1 SY) as (npm & MT & IM & BY).
     destruct (nnow h) as [s1 W1 pn0 o1] eqn:NH. cbn [UrsaBoardNet.n_cpu UrsaBoardNet.n_dev] in *. subst s1 W1.
-    destruct (run_on _ _ _ _ _ _ _ _ _ _ _ _ _ npm G NH PCE FF FI X PL IM BY) as (h1 & G1 & NH1). destruct (settled _ _ _ _ _ _ _ _ _ G1 NH1 MS1 (proj1 SY) (or_intror MT)) as (h2 & G2 & [N|T]); exists h2; auto.
-  - exists h. split; [exact G|]. left. constructor; [exact G | exact DV | exact (proj1 SY) |]. exists rs, m, mc0. split; [exact NC|]. split; [exact MS|]. eapply ph_run with (k := S k); [exact PCE | exact FF | exact FI | exact X | exact PL | exact C1 | exact MS1 | lia | exact C3].
+    destruct (run_on _ _ _ _ _ _ _ _ _ _ _ _ _ npm G NH PCE FF FI X PL IM BY) as (h1 & (G1 & ST1) & NH1). destruct (settled _ _ _ _ _ _ _ _ _ G1 NH1 MS1 (proj1 SY) (or_intror MT)) as (h2 & d2 & G2 & CP & [N|T]); exists h2, d2; (split; [exact G2|]; split; [right; exists Cpu, h1; split; [exact cpu_label | split; [exact ST1 | exact CP]] | auto]).
+  - exists h, (n - S k)%nat. split; [exact G|]. split; [left; split; [reflexivity | lia]|]. left. constructor; [exact G | exact DV | exact (proj1 SY) |]. exists rs, m, mc0. split; [exact NC|]. split; [exact MS|]. eapply ph_run with (k := S k); [exact PCE | exact FF | exact FI | exact X | exact PL | exact C1 | exact MS1 | lia | exact C3].
 Qed.
 
 (** *** At an access *)
-Lemma access_phase rs m mc0 mc pm npm : phase rs m mc0 mc pm npm -> at_access mc -> exists r0, mc = mc0 /\ supported rs m mc0 /\ (exists b id sg, rs PC = Vptr b Ptrofs.zero /\ Genv.find_funct_ptr ge b = Some (External (EF_external id sg))) /\
+Lemma access_phase rs m mc0 mc pm npm d : phase rs m mc0 mc pm npm d -> at_access mc -> exists r0, mc = mc0 /\ supported rs m mc0 /\ (exists b id sg, rs PC = Vptr b Ptrofs.zero /\ Genv.find_funct_ptr ge b = Some (External (EF_external id sg))) /\
   real_image base at_ m r0 /\ sees ram (getMem mc0) r0 /\ views m pm npm /\ (forall a, sv m a = true -> pm a = r0 a).
 Proof.
   intros [fb f o i rs1 m1 n k mc1 PCE FF FI X PL C1 MS1 LT C2|fb f o sg _ _ _ _ _ _ PR|r0 E SU _ EX RI S0 VW SM] AT; [| exfalso; apply PR; exact (AWAY _ AT) | exists r0; auto 10].
+  exfalso. destruct (cycles_split k n mc0 mc1 mc LT C1 C2) as (mc2 & [_ PR] & _). apply PR. exact (AWAY _ AT).
+Qed.
+
+Lemma access_none rs m mc0 mc pm npm d : phase rs m mc0 mc pm npm d -> at_access mc -> d = 0%nat.
+Proof.
+  intros [fb f o i rs1 m1 n k mc1 PCE FF FI X PL C1 MS1 LT C2|fb f o sg _ _ _ _ _ _ PR|r0 E SU _ EX RI S0 VW SM] AT; [| exfalso; apply PR; exact (AWAY _ AT) | reflexivity].
   exfalso. destruct (cycles_split k n mc0 mc1 mc LT C1 C2) as (mc2 & [_ PR] & _). apply PR. exact (AWAY _ AT).
 Qed.
 
@@ -344,24 +362,24 @@ Proof.
 Qed.
 
 (** *** A cycle of a unit and its wrapper *)
-Theorem follow_clock t1 h mc W pm u kd w x w' pm' : near (mkrv hold single mc W pm) t1 h ->
+Theorem follow_clock d t1 h mc W pm u kd w x w' pm' : near d (mkrv hold single mc W pm) t1 h ->
   is_unit designs u -> W u = existT _ kd w -> fits_bus x -> net_cycle hold kd (single kd) x w pm = (w', pm') -> rv_wires p1 at_ mc u x -> s_awready hold kd (single kd) x w pm = false ->
   (s_rvalid hold kd (single kd) w' = true -> s_rvalid hold kd (single kd) w = true) ->
-  exists h', gets t1 h' /\ (near (mkrv hold single mc (nupd W u (existT _ kd w')) pm') t1 h' \/ stop (mkrv hold single mc W pm) h').
+  exists h', gets t1 h' /\ (goes (Clock u) h h' /\ near d (mkrv hold single mc (nupd W u (existT _ kd w')) pm') t1 h' \/ stop (mkrv hold single mc W pm) h').
 Proof.
   intros [G DV BP (rs & m & mc0 & NC & MS & PH)] IU WU FB NCY WI AW RV. cbn [rv_cpu rv_dev rv_pm] in *. destruct (nnow h) as [s1 W1 pn0 o1] eqn:NH. cbn [UrsaBoardNet.n_cpu UrsaBoardNet.n_dev UrsaBoardNet.n_pm] in *. subst s1 W1.
   assert (BP': bytes pm') by (pose proof (pm_bytes kd x w pm BP) as X; rewrite NCY in X; exact X).
   (* it is enough to have the same cycle with the abstract memory *)
-  assert (GO: forall pn1, net_cycle hold kd (single kd) x w pn0 = (w', pn1) -> s_awready hold kd (single kd) x w pn0 = false -> reads_if_asked asm p1 (state rs m) u x -> phase rs m mc0 mc pm' pn1 ->
-    exists h', gets t1 h' /\ (near (mkrv hold single mc (nupd W u (existT _ kd w')) pm') t1 h' \/ stop (mkrv hold single mc W pm) h')).
+  assert (GO: forall pn1, net_cycle hold kd (single kd) x w pn0 = (w', pn1) -> s_awready hold kd (single kd) x w pn0 = false -> reads_if_asked asm p1 (state rs m) u x -> phase rs m mc0 mc pm' pn1 d ->
+    exists h', gets t1 h' /\ (goes (Clock u) h h' /\ near d (mkrv hold single mc (nupd W u (existT _ kd w')) pm') t1 h' \/ stop (mkrv hold single mc W pm) h')).
   { intros pn1 NC1 AW1 RIA PH1. eexists. split; [rewrite <- (E0_right t1); eapply (gets_next base designs asm lib p1 hold single pi0 _ _ (Clock u) E0 _ G)|].
     - rewrite NH. eapply n_cycle; [exact IU | exact WU | exact FB | exact NC1 | exact RIA | exact AW1 | exact RV].
     - unfold net_placed. rewrite NH. apply placed_refl.
-    - left. constructor; [| reflexivity | exact BP' |].
+    - left. split; [constructor; [rewrite NH; eapply n_cycle; [exact IU | exact WU | exact FB | exact NC1 | exact RIA | exact AW1 | exact RV] | unfold net_placed; rewrite NH; apply placed_refl]|]. constructor; [| reflexivity | exact BP' |].
       + rewrite <- (E0_right t1). eapply (gets_next base designs asm lib p1 hold single pi0 _ _ (Clock u) E0 _ G); [rewrite NH; eapply n_cycle; [exact IU | exact WU | exact FB | exact NC1 | exact RIA | exact AW1 | exact RV] | unfold net_placed; rewrite NH; apply placed_refl].
       + exists rs, m, mc0. split; [reflexivity|]. split; [exact MS | exact PH1]. }
   destruct (classic (at_access mc)) as [AT|NA].
-  - destruct (access_phase _ _ _ _ _ _ PH AT) as (r0 & -> & SU & EX & RI & S0 & (v & BV & E) & SM).
+  - pose proof (access_none _ _ _ _ _ _ _ PH AT) as ->. destruct (access_phase _ _ _ _ _ _ _ PH AT) as (r0 & -> & SU & EX & RI & S0 & (v & BV & E) & SM).
     destruct (classic (touching m h)) as [TO|NT]; [exists h; split; [exact G | right; split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | auto]]]|].
     assert (CL: bus_clear (sv m) (snd w)) by (apply NNPP; intros N; apply NT; left; exists u, kd, w; rewrite NH; auto).
     destruct (cycle_patch hold kd (single kd) x w (sv m) v pm CL) as [CP AP]. rewrite NCY in CP. cbn [fst snd] in CP. rewrite E in *. rewrite AW in AP.
@@ -413,19 +431,19 @@ Proof.
   - exfalso. match goal with A2: Smallstep.at_external _ _ ?q, F2: Genv.find_symbol _ (mmio_write_ident _) = Some ?bb, P2: _ PC = Vptr ?bb _ |- _ => pose proof (at_only _ _ _ A2) as E; injection E as -> ->; destruct A as (_ & FS & PC2 & _); rewrite PC2 in P2; injection P2 as <-; exact (RW _ _ (Genv.find_symbol_injective _ _ _ FS F2)) end.
 Qed.
 
-Theorem follow_answer t1 h mc W pm u kd w x w' pm' kk j mc' : near (mkrv hold single mc W pm) t1 h ->
+Theorem follow_answer d t1 h mc W pm u kd w x w' pm' kk j mc' : near d (mkrv hold single mc W pm) t1 h ->
   at_rd p1 at_ mc kk u j -> is_unit designs u -> W u = existT _ kd w -> fits_bus x -> net_cycle hold kd (single kd) x w pm = (w', pm') -> s_awready hold kd (single kd) x w pm = false ->
   s_rvalid hold kd (single kd) w = false -> s_rvalid hold kd (single kd) w' = true -> back_read ram prog mc kk (s_rdata hold kd (single kd) w') pm' mc' ->
-  exists h', gets t1 h' /\ (near (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') t1 h' \/ stop (mkrv hold single mc W pm) h' \/ stop (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') h').
+  exists h' d', gets t1 h' /\ (cpus1 h h' /\ near d' (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') t1 h' \/ stop (mkrv hold single mc W pm) h' \/ stop (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') h').
 Proof.
   intros [G DV BP (rs & m & mc0 & NC & MS & PH)] AR IU WU FB NCY AW R0 R1 (BK & SE' & RES & REST). cbn [rv_cpu rv_dev rv_pm] in *. destruct (nnow h) as [s1 W1 pn0 o1] eqn:NH. cbn [UrsaBoardNet.n_cpu UrsaBoardNet.n_dev UrsaBoardNet.n_pm] in *. subst s1 W1.
   assert (BP': bytes pm') by (pose proof (pm_bytes kd x w pm BP) as X; rewrite NCY in X; exact X).
   assert (AT: at_access mc) by (exists kk; left; exact (proj1 AR)).
-  destruct (access_phase _ _ _ _ _ _ PH AT) as (r0 & -> & SU & EX & RI & S0 & (v & BV & E) & SM).
-  destruct (classic (touching m h)) as [TO|NT]; [exists h; split; [exact G | right; left; split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | auto]]]|].
+  destruct (access_phase _ _ _ _ _ _ _ PH AT) as (r0 & -> & SU & EX & RI & S0 & (v & BV & E) & SM).
+  destruct (classic (touching m h)) as [TO|NT]; [exists h, 0%nat; split; [exact G | right; left; split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | auto]]]|].
   assert (CL: bus_clear (sv m) (snd w)) by (apply NNPP; intros N; apply NT; left; exists u, kd, w; rewrite NH; auto).
   destruct (cycle_patch hold kd (single kd) x w (sv m) v pm CL) as [CP AP]. rewrite NCY in CP. cbn [fst snd] in CP. rewrite AW in AP. rewrite <- E in CP, AP.
-  destruct (is_asking _ _ _ _ _ _ _ _ _ _ _ G NH MS SU EX AR) as [ST|(b & A & _)]; [exists h; split; [exact G | right; left; split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | auto]]]|].
+  destruct (is_asking _ _ _ _ _ _ _ _ _ _ _ G NH MS SU EX AR) as [ST|(b & A & _)]; [exists h, 0%nat; split; [exact G | right; left; split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | auto]]]|].
   destruct (answer_good base designs asm lib p1 hold single CK src pi0 FIN _ _ u kd x w w' _ G IU ltac:(rewrite NH; exact WU) FB ltac:(rewrite NH; exact CP) ltac:(rewrite NH; exact AP) R0 R1) as (rs2 & m2 & k2 & b2 & j2 & a & m' & s' & A2 & S1 & PL & BU & LA & IM & BY' & RZ & AF).
   cbv zeta in S1, PL. rewrite NH in A2, S1, PL, AF. cbn [UrsaBoardNet.n_cpu UrsaBoardNet.n_dev] in *.
   assert (KI: kk = MK_i32 \/ kk = MK_i64) by (destruct kk; cbn in RES; auto; contradiction).
@@ -456,19 +474,19 @@ Proof.
     - exists fb, o. split; [rewrite RET; rewrite Pregmap.gss; exact RR | rewrite (bk_pc _ _ _ BK); exact A1].
     - exact (bk_next _ _ _ BK). }
   pose proof (gets_next base designs asm lib p1 hold single pi0 _ _ _ _ _ G ltac:(rewrite NH; exact S1) ltac:(rewrite NH; exact PL)) as G1. rewrite E0_right in G1. rewrite ES in G1.
-  destruct (settled _ _ _ _ _ _ _ _ _ G1 eq_refl MS' BP' ltac:(left; exists fb, o, f; split; [rewrite RET; rewrite Pregmap.gss; exact RR | exact FF])) as (h2 & G2 & [N|T]); exists h2; auto.
+  destruct (settled _ _ _ _ _ _ _ _ _ G1 eq_refl MS' BP' ltac:(left; exists fb, o, f; split; [rewrite RET; rewrite Pregmap.gss; exact RR | exact FF])) as (h2 & d2 & G2 & CPS & [N|T]); exists h2, d2; [|auto]. split; [exact G2|]. left. split; [|exact N]. exists (read_label u j (s_rdata hold kd (single kd) w')); eexists; split; [unfold read_label; destruct (_ && _); intros v9 E9; discriminate E9|]. split; [|exact CPS]. rewrite <- ES. constructor; [rewrite NH; exact S1 | rewrite NH; exact PL].
 Qed.
 
 (** *** A write *)
-Theorem follow_write t1 h mc W pm u kd w x w' pm' kk j z mc' : near (mkrv hold single mc W pm) t1 h ->
+Theorem follow_write d t1 h mc W pm u kd w x w' pm' kk j z mc' : near d (mkrv hold single mc W pm) t1 h ->
   at_wr p1 at_ mc kk u j z -> is_unit designs u -> W u = existT _ kd w -> fits_bus x -> net_cycle hold kd (single kd) x w pm = (w', pm') -> x_awidx x = Int.unsigned j -> x_wdata x = z -> x_arvalid x = false -> s_awready hold kd (single kd) x w pm = true ->
-  back_write prog mc mc' -> exists h', gets t1 h' /\ (near (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') t1 h' \/ stop (mkrv hold single mc W pm) h' \/ stop (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') h').
+  back_write prog mc mc' -> exists h' d', gets t1 h' /\ (cpus1 h h' /\ near d' (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') t1 h' \/ stop (mkrv hold single mc W pm) h' \/ stop (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') h').
 Proof.
   intros [G DV BP (rs & m & mc0 & NC & MS & PH)] ((b' & FS & EP) & U & J & ZE) IU WU FB NCY XI XD XA AW (BK & ME & REST). cbn [rv_cpu rv_dev rv_pm] in *. destruct (nnow h) as [s1 W1 pn0 o1] eqn:NH. cbn [UrsaBoardNet.n_cpu UrsaBoardNet.n_dev UrsaBoardNet.n_pm] in *. subst s1 W1.
   assert (BP': bytes pm') by (pose proof (pm_bytes kd x w pm BP) as X; rewrite NCY in X; exact X).
   assert (AT: at_access mc) by (exists kk; right; exists b'; auto).
-  destruct (access_phase _ _ _ _ _ _ PH AT) as (r0 & -> & SU & (bx & xi & xs & PCE & EX) & RI & S0 & (v & BV & E) & SM). rename mc0 into mc.
-  destruct (classic (touching m h)) as [TO|NT]; [exists h; split; [exact G | right; left; split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | auto]]]|].
+  destruct (access_phase _ _ _ _ _ _ _ PH AT) as (r0 & -> & SU & (bx & xi & xs & PCE & EX) & RI & S0 & (v & BV & E) & SM). rename mc0 into mc.
+  destruct (classic (touching m h)) as [TO|NT]; [exists h, 0%nat; split; [exact G | right; left; split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | auto]]]|].
   assert (CL: bus_clear (sv m) (snd w)) by (apply NNPP; intros N; apply NT; left; exists u, kd, w; rewrite NH; auto).
   destruct (cycle_patch hold kd (single kd) x w (sv m) v pm CL) as [CP AP]. rewrite NCY in CP. cbn [fst snd] in CP. rewrite AW in AP. rewrite <- E in CP, AP.
   destruct SU as [(fb & f & o & i & PCE2 & FF & _)|[(fb & f & o & i & PCE2 & FF & _)|(k0 & b0 & fb & f & o & KK & AC & PCE2 & EXX & IS & WD & RR & A1 & FF & FI)]]; [exfalso; rewrite PCE in PCE2; injection PCE2 as <- <-; congruence | exfalso; rewrite PCE in PCE2; injection PCE2 as <- <-; congruence|].
@@ -482,7 +500,7 @@ Proof.
   assert (AS: forall u2 j2 v2, asm_args (mmio_write_sig kk) rs m = Vint u2 :: Vint j2 :: v2 :: nil -> u2 = u /\ j2 = j /\ v2 = rs (IR X12)).
   { intros u2 j2 v2 AR. rewrite AG in AR. injection AR as A10 A11 A12. split; [rewrite <- U; symmetry; exact (holds_int _ _ X10 _ AA A10)|]. split; [rewrite <- J; symmetry; exact (holds_int _ _ X11 _ AA A11) | congruence]. }
   assert (GO: forall v2 l, asm_args (mmio_write_sig kk) rs m = Vint u :: Vint j :: v2 :: nil -> v2 = rs (IR X12) -> Smallstep.after_external (Smallstep.activate (Asm.semantics asm) se) (state rs m) (asm_ret (mmio_write_sig kk) Vundef rs, m) (nb, Asm.State (asm_ret (mmio_write_sig kk) Vundef rs) m l) ->
-    exists h', gets t1 h' /\ (near (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') t1 h' \/ stop (mkrv hold single mc W pm) h' \/ stop (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') h')).
+    exists h' d', gets t1 h' /\ (cpus1 h h' /\ near d' (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') t1 h' \/ stop (mkrv hold single mc W pm) h' \/ stop (mkrv hold single mc' (nupd W u (existT _ kd w')) pm') h')).
   { intros v2 l AR V2 AF. destruct (after_state _ _ _ _ _ AF) as (l' & ES & IS2). injection ES as <-.
     assert (RET: forall q, asm_ret (mmio_write_sig kk) Vundef rs q = Pregmap.set PC (rs (IR X1)) (Pregmap.set (IR X10) Vundef (undef_caller_save_regs rs)) q) by (destruct KK as [->| ->]; reflexivity).
     assert (L1: l = true) by (rewrite RET in IS2; rewrite !Pregmap.gso in IS2 by discriminate; rewrite undef_ireg in IS2; cbn [keeps] in IS2; congruence). subst l.
@@ -500,7 +518,7 @@ Proof.
       - exact (ms_apart _ _ _ _ _ _ _ _ MS).
       - exists fb, o. split; [rewrite RET; rewrite Pregmap.gss; exact RR | rewrite (bk_pc _ _ _ BK); exact A1].
       - exact (bk_next _ _ _ BK). }
-    destruct (settled _ _ _ _ _ _ _ _ _ G1 eq_refl MS' BP' ltac:(left; exists fb, o, f; split; [rewrite RET; rewrite Pregmap.gss; exact RR | exact FF])) as (h2 & G2 & [N|T]); exists h2; auto. }
+    destruct (settled _ _ _ _ _ _ _ _ _ G1 eq_refl MS' BP' ltac:(left; exists fb, o, f; split; [rewrite RET; rewrite Pregmap.gss; exact RR | exact FF])) as (h2 & d2 & G2 & CPS & [N|T]); exists h2, d2; [|auto]. split; [exact G2|]. left. split; [|exact N]. exists Cpu; eexists; split; [exact cpu_label|]. split; [|exact CPS]. constructor; [rewrite NH; exact S1 | unfold net_placed; rewrite NH; apply placed_refl]. }
   destruct (run_facts base designs asm lib p1 hold single CK src pi0 FIN _ _ G) as (FN & _ & wh & n & NR & _). pose proof (Asm.semantics_determinate asm se) as DT.
   destruct (fn_cpu _ _ _ _ _ _ _ _ _ _ _ FN) as [(i0 & r & _ & F)|[(t' & b1 & S1 & PL)|[(rs2 & m2 & k2 & bb & u2 & j2 & A & IU2)|[(q & u2 & j2 & v2 & kd2 & w2 & AT2 & ACC & _ & WU2 & BV2)|NS]]]].
   - intros q u0 j0 v0 AT2 ACC. rewrite NH in AT2. rewrite (at_only _ _ _ AT2) in ACC. inversion ACC as [|k2 bb r2 m2 u2 i2 v2 FS2 PC2 AR2]; subst. rewrite PCE in PC2. injection PC2 as <-.
@@ -519,7 +537,7 @@ Proof.
     rewrite NH in WU2, NR. cbn [UrsaBoardNet.n_dev] in WU2. rewrite WU in WU2. pose proof (f_equal (@projT1 _ _) WU2) as K. cbn [projT1] in K. subst kd2. apply Eqdep.EqdepTheory.inj_pair2 in WU2. subst w2.
     destruct (net_one designs hold single CK _ _ _ _ _ _ _ _ _ (nr_dev _ _ _ _ _ _ NR) IU WU FB CP) as (wb & fr & _ & _ & _ & _ & _ & W0 & _ & V0 & _). cbv zeta in W0. cbn [UrsaBoardNet.n_pm] in W0.
     rewrite AP in W0. unfold wr, in_of in W0. cbn [i_wr] in W0. rewrite <- V0, BV2 in W0. rewrite andb_false_r in W0. discriminate W0.
-  - exists h. split; [exact G|]. right. left. split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | auto]].
+  - exists h, 0%nat. split; [exact G|]. right. left. split; [rewrite NH; reflexivity | left; exists rs, m; rewrite NH; split; [reflexivity|]; split; [exact MS | auto]].
 Qed.
 
 (** *** After the end *)
@@ -564,21 +582,21 @@ Qed.
 Inductive rv_star : rv hold single -> rv hold single -> Prop :=
   | rs_end y : rv_star y y | rs_step l y y1 y2 : rv_step designs p1 hold single at_ ram prog l y y1 -> rv_star y1 y2 -> rv_star y y2.
 
-Definition along (y: rv hold single) (h: nhist asm hold single) : Prop := near y E0 h \/ over y E0 h.
+Definition along (y: rv hold single) (h: nhist asm hold single) : Prop := (exists d, near d y E0 h) \/ over y E0 h.
 Theorem rv_follow y y' : rv_star y y' -> forall h, along y h -> (exists h', along y' h') \/ exists y1 h1, rv_star y y1 /\ rv_star y1 y' /\ gets E0 h1 /\ stop y1 h1.
 Proof.
   induction 1 as [y|l y y1 y2 ST SS IH]; intros h AL; [left; eauto|].
   assert (N: exists h', gets E0 h' /\ (along y1 h' \/ stop y h' \/ stop y1 h')).
-  { destruct AL as [NE|OV].
+  { destruct AL as [[d0 NE]|OV].
     - destruct (classic (at_access (rv_cpu _ _ y))) as [AT|NA].
       + destruct ST as [mc mc' W pm pm' NAC _ RUN SY|mc W pm u kd w x w' pm' IU WU FB NCY WI AW RV|mc mc' W pm u kd w x w' pm' kk j AR IU WU FB NCY WI AW R0 R1 BK|mc mc' W pm u kd w x w' pm' kk j z AR IU WU FB NCY XI XD XA AW BK]; [contradiction | | |].
-        * destruct (follow_clock _ _ _ _ _ _ _ _ _ _ _ NE IU WU FB NCY WI AW RV) as (h' & G & [N|T]); exists h'; unfold along; auto.
-        * destruct (follow_answer _ _ _ _ _ _ _ _ _ _ _ _ _ _ NE AR IU WU FB NCY AW R0 R1 BK) as (h' & G & [N|[T|T]]); exists h'; unfold along; auto.
-        * destruct (follow_write _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ NE AR IU WU FB NCY XI XD XA AW BK) as (h' & G & [N|[T|T]]); exists h'; unfold along; auto.
+        * destruct (follow_clock _ _ _ _ _ _ _ _ _ _ _ _ NE IU WU FB NCY WI AW RV) as (h' & G & [[_ N]|T]); exists h'; unfold along; eauto 6.
+        * destruct (follow_answer _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ NE AR IU WU FB NCY AW R0 R1 BK) as (h' & d' & G & [[_ N]|[T|T]]); exists h'; unfold along; eauto 6.
+        * destruct (follow_write _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ NE AR IU WU FB NCY XI XD XA AW BK) as (h' & d' & G & [[_ N]|[T|T]]); exists h'; unfold along; eauto 6.
       + destruct l as [|u|u].
-        * destruct (follow_run _ _ _ _ NE ST NA) as (h' & G & [N|[N|T]]); exists h'; unfold along; auto.
+        * destruct (follow_run _ _ _ _ _ NE ST NA) as (h' & d' & G & _ & [N|[N|T]]); exists h'; unfold along; eauto 6.
         * inversion ST; subst; [|exfalso; apply NA; match goal with A: at_rd _ _ _ ?kk _ _ |- _ => exists kk; left; exact (proj1 A) end].
-          destruct (follow_clock _ _ _ _ _ _ _ _ _ _ _ NE ltac:(eassumption) ltac:(eassumption) ltac:(eassumption) ltac:(eassumption) ltac:(eassumption) ltac:(eassumption) ltac:(eassumption)) as (h' & G & [N|T]); exists h'; unfold along; auto.
+          destruct (follow_clock _ _ _ _ _ _ _ _ _ _ _ _ NE ltac:(eassumption) ltac:(eassumption) ltac:(eassumption) ltac:(eassumption) ltac:(eassumption) ltac:(eassumption) ltac:(eassumption)) as (h' & G & [[_ N]|T]); exists h'; unfold along; eauto 6.
         * inversion ST; subst. exfalso; apply NA; match goal with A: at_rd _ _ _ ?kk _ _ |- _ => exists kk; left; exact (proj1 A) end.
     - pose proof (ov_cpu _ _ _ OV) as (rs & m & _ & _ & PZ & _). destruct (ZERO _ PZ) as [_ NA].
       destruct ST as [mc mc' W pm pm' NAC NZ RUN SY|mc W pm u kd w x w' pm' IU WU FB NCY WI AW RV|mc mc' W pm u kd w x w' pm' kk j AR IU WU FB NCY WI AW R0 R1 BK|mc mc' W pm u kd w x w' pm' kk j z AR IU WU FB NCY XI XD XA AW BK]; cbn [rv_cpu] in *.
@@ -588,5 +606,164 @@ Proof.
       + exfalso. apply NA. exists kk. right. exact (proj1 AR). }
   destruct N as (h' & G & [N|[T|T]]); [| right; exists y, h'; split; [apply rs_end|]; split; [eapply rs_step; [exact ST | exact SS]|]; auto | right; exists y1, h'; split; [eapply rs_step; [exact ST | apply rs_end]|]; auto].
   destruct (IH _ N) as [X|(y3 & h3 & S1 & S2 & G3 & T3)]; [left; exact X | right; exists y3, h3; split; [eapply rs_step; eassumption | auto]].
+Qed.
+(** *** Runs that do not end *)
+Notation bv kd w := (s_bvalid hold kd (single kd) w).
+Definition reads_ (y: rv hold single) (u: int) : Prop := is_unit designs u /\ exists kk j, at_rd p1 at_ (rv_cpu _ _ y) kk u j.
+Definition writes_ (y: rv hold single) (u: int) : Prop := is_unit designs u /\ exists kk j z, at_wr p1 at_ (rv_cpu _ _ y) kk u j z.
+(** As [fair_pr] (UrsaProcessor.v), for this machine.  Again and again: the CPU has a cycle, if it is not at a read; no write waits for the response to the last one;
+    a read is accepted; a wrapper that has accepted one has a clock cycle; and the memory's bus has done what a wrapper wants. *)
+Record rv_fair (y: nat -> rv hold single) (lb: nat -> label) : Prop := {
+  rf_cpu: often (fun i => cpu_moves (lb i) \/ exists u, reads_ (y i) u);
+  rf_response: forall u, often (fun i => writes_ (y i) u -> s_bvalid _ _ _ (projT2 (rv_dev _ _ (y i) u)) = false);
+  rf_ask: forall u, often (fun i => reads_ (y i) u -> net_pending _ _ _ (projT2 (rv_dev _ _ (y i) u)));
+  rf_clock: forall u, is_unit designs u -> often (fun i => net_pending _ _ _ (projT2 (rv_dev _ _ (y i) u)) -> lb i = Clock u \/ cpu_moves (lb i));
+  rf_bus: forall u c, is_unit designs u -> often (fun i => net_wants _ _ _ (projT2 (rv_dev _ _ (y i) u)) <> Some c)
+}.
+
+Lemma cpus_path h h' : cpus h h' -> exists n (f: nat -> nhist asm hold single) (l: nat -> label), f 0%nat = h /\ f n = h' /\ forall k, (k < n)%nat -> goes (l k) (f k) (f (S k)) /\ cpu_moves (l k).
+Proof.
+  induction 1 as [h|l0 h h1 h2 ML G C (n & f & l & F0 & FN & ST)]; [exists 0%nat, (fun _ => h), (fun _ => Cpu); repeat split; intros; lia|].
+  exists (S n), (fun k => match k with O => h | S k => f k end), (fun k => match k with O => l0 | S k => l k end). split; [reflexivity|]. split; [exact FN|].
+  intros [|k] K; [rewrite F0; auto | apply ST; lia].
+Qed.
+
+(** What a step of the machine is in the run *)
+Definition piece (l: label) h h' : Prop := exists l1 h1, (l1 = l \/ cpu_moves l /\ cpu_moves l1) /\ goes l1 h h1 /\ cpus h1 h'.
+Lemma read_moves u j z : cpu_moves (read_label u j z). Proof. unfold read_label. destruct (_ && _); intros v9 E9; discriminate E9. Qed.
+Lemma one_follows l y y1 d h : near d y E0 h -> rv_step designs p1 hold single at_ ram prog l y y1 -> (forall h', gets E0 h' -> ~ stop y h' /\ ~ stop y1 h') -> (forall h', ~ over y1 E0 h') ->
+  exists h' d', near d' y1 E0 h' /\ (h' = h /\ (0 < d' < d)%nat /\ cpu_moves l \/ piece l h h' /\ (cpu_moves l \/ d' = d)).
+Proof.
+  intros NE ST NS NO. destruct (classic (at_access (rv_cpu _ _ y))) as [AT|NA].
+  - destruct ST as [mc mc' W pm pm' NAC _ RUN SY|mc W pm u kd w x w' pm' IU WU FB NCY WI AW RV|mc mc' W pm u kd w x w' pm' kk j AR IU WU FB NCY WI AW R0 R1 BK|mc mc' W pm u kd w x w' pm' kk j z AR IU WU FB NCY XI XD XA AW BK]; [contradiction | | |].
+    + destruct (follow_clock _ _ _ _ _ _ _ _ _ _ _ _ NE IU WU FB NCY WI AW RV) as (h' & G & [[GO N]|T]); [|destruct (proj1 (NS _ G) T)]. exists h', d. split; [exact N|]. right. split; [|auto]. exists (Clock u), h'. split; [auto|]. split; [exact GO | apply cp_none].
+    + destruct (follow_answer _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ NE AR IU WU FB NCY AW R0 R1 BK) as (h' & d' & G & [[(l1 & h1 & M1 & GO & CPS) N]|[T|T]]); [|destruct (proj1 (NS _ G) T) | destruct (proj2 (NS _ G) T)].
+      exists h', d'. split; [exact N|]. right. split; [|left; apply read_moves]. exists l1, h1. split; [right; split; [apply read_moves | exact M1] | auto].
+    + destruct (follow_write _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ NE AR IU WU FB NCY XI XD XA AW BK) as (h' & d' & G & [[(l1 & h1 & M1 & GO & CPS) N]|[T|T]]); [|destruct (proj1 (NS _ G) T) | destruct (proj2 (NS _ G) T)].
+      exists h', d'. split; [exact N|]. right. split; [|left; exact cpu_label]. exists l1, h1. split; [right; split; [exact cpu_label | exact M1] | auto].
+  - destruct l as [|u|u].
+    + destruct (follow_run _ _ _ _ _ NE ST NA) as (h' & d' & G & P & [N|[N|T]]); [|destruct (NO _ N) | destruct (proj2 (NS _ G) T)]. exists h', d'. split; [exact N|].
+      destruct P as [[E D]|(l1 & h1 & M1 & GO & CPS)]; [left; split; [exact E|]; split; [exact D | exact cpu_label] | right; split; [|left; exact cpu_label]; exists l1, h1; split; [right; split; [exact cpu_label | exact M1] | auto]].
+    + inversion ST; subst; [|exfalso; apply NA; match goal with A: at_rd _ _ _ ?kk _ _ |- _ => exists kk; left; exact (proj1 A) end].
+      destruct (follow_clock _ _ _ _ _ _ _ _ _ _ _ _ NE ltac:(eassumption) ltac:(eassumption) ltac:(eassumption) ltac:(eassumption) ltac:(eassumption) ltac:(eassumption) ltac:(eassumption)) as (h' & G & [[GO N]|T]); [|destruct (proj1 (NS _ G) T)].
+      exists h', d. split; [exact N|]. right. split; [|auto]. exists (Clock u), h'. split; [auto|]. split; [exact GO | apply cp_none].
+    + inversion ST; subst. exfalso; apply NA; match goal with A: at_rd _ _ _ ?kk _ _ |- _ => exists kk; left; exact (proj1 A) end.
+Qed.
+
+(** The run is at an access where the machine is. *)
+Lemma asks_at d y h u : near d y E0 h -> net_asks designs asm p1 hold single (nnow h) u -> reads_ y u.
+Proof.
+  intros [G DV BP (rs & m & mc0 & NC & MS & PH)] (IU & r2 & m2 & kk & b & j & (AT & FS & PC2 & AR)). split; [exact IU|]. rewrite NC in AT. pose proof (at_only _ _ _ AT) as E. injection E as -> ->.
+  assert (EXT: forall fb f o, rs PC = Vptr fb o -> Genv.find_funct_ptr ge fb = Some (Internal f) -> False).
+  { intros fb f o PCE FF. inversion AT as [r3 m3 id sg FX]; subst. rewrite PCE in FX. cbn in FX. destruct (Ptrofs.eq_dec o Ptrofs.zero); [|discriminate FX]. change (Genv.find_funct_ptr ge fb = Some (External (EF_external id sg))) in FX. congruence. }
+  destruct PH as [fb f o i rs1 m1 n k mc1 PCE FF FI X PL C1 MS1 LT C2|fb f o sg _ PCE FF _ _ _ _|r0 E SU ATM EX RI S0 VW SM]; [destruct (EXT _ _ _ PCE FF) | destruct (EXT _ _ _ PCE FF)|]. rewrite E.
+  destruct SU as [(fb & f & o & i & PCE2 & FF & _)|[(fb & f & o & i & PCE2 & FF & _)|(k0 & b0 & fb & f & o & KK & AC & PCE2 & _)]]; [destruct (EXT _ _ _ PCE2 FF) | destruct (EXT _ _ _ PCE2 FF)|].
+  rewrite PC2 in PCE2. injection PCE2 as <-. assert (kk = k0) as -> by (destruct AC as [AC|AC]; [apply RINJ; exact (Genv.find_symbol_injective _ _ _ FS AC) | destruct (RW _ _ (Genv.find_symbol_injective _ _ _ FS AC))]).
+  pose proof (args_regs false k0 rs m KK) as AG. cbv zeta iota in AG. rewrite AG in AR. injection AR as A10 A11. pose proof (ms_regs _ _ _ _ _ _ _ _ MS) as AA.
+  exists k0, j. split; [exists b; split; [exact FS | exact (entry_pc _ _ _ _ MS PC2)]|]. split; [exact (holds_int _ _ X10 _ AA A10) | exact (holds_int _ _ X11 _ AA A11)].
+Qed.
+Lemma writes_at_ d y h u : near d y E0 h -> net_writes designs asm p1 hold single (nnow h) u -> writes_ y u.
+Proof.
+  intros [G DV BP (rs & m & mc0 & NC & MS & PH)] (IU & q & j & v & AT & AC). split; [exact IU|]. rewrite NC in AT. pose proof (at_only _ _ _ AT) as E. subst q. inversion AC as [|kk b r2 m2 u2 i2 v2 FS PC2 AR]; subst.
+  assert (EXT: forall fb f o, rs PC = Vptr fb o -> Genv.find_funct_ptr ge fb = Some (Internal f) -> False).
+  { intros fb f o PCE FF. inversion AT as [r3 m3 id sg FX]; subst. rewrite PCE in FX. cbn in FX. destruct (Ptrofs.eq_dec o Ptrofs.zero); [|discriminate FX]. change (Genv.find_funct_ptr ge fb = Some (External (EF_external id sg))) in FX. congruence. }
+  destruct PH as [fb f o i rs1 m1 n k mc1 PCE FF FI X PL C1 MS1 LT C2|fb f o sg _ PCE FF _ _ _ _|r0 E SU ATM EX RI S0 VW SM]; [destruct (EXT _ _ _ PCE FF) | destruct (EXT _ _ _ PCE FF)|]. rewrite E.
+  destruct SU as [(fb & f & o & i & PCE2 & FF & _)|[(fb & f & o & i & PCE2 & FF & _)|(k0 & b0 & fb & f & o & KK & AC2 & PCE2 & _)]]; [destruct (EXT _ _ _ PCE2 FF) | destruct (EXT _ _ _ PCE2 FF)|].
+  rewrite PC2 in PCE2. injection PCE2 as <-. assert (kk = k0) as -> by (destruct AC2 as [A|A]; [destruct (RW _ _ (Genv.find_symbol_injective _ _ _ A FS)) | apply WINJ; exact (Genv.find_symbol_injective _ _ _ FS A)]).
+  pose proof (args_regs true k0 rs m KK) as AG. cbv zeta iota in AG. rewrite AG in AR. injection AR as A10 A11 _. pose proof (ms_regs _ _ _ _ _ _ _ _ MS) as AA.
+  exists k0, j. eexists. split; [exists b; split; [exact FS | exact (entry_pc _ _ _ _ MS PC2)]|]. split; [exact (holds_int _ _ X10 _ AA A10)|]. split; [exact (holds_int _ _ X11 _ AA A11) | reflexivity].
+Qed.
+Lemma at_asks d y h u : near d y E0 h -> ~ stop y h -> reads_ y u -> net_asks designs asm p1 hold single (nnow h) u.
+Proof.
+  intros [G DV BP (rs & m & mc0 & NC & MS & PH)] NS (IU & kk & j & AR). split; [exact IU|]. assert (AT: at_access (rv_cpu _ _ y)) by (exists kk; left; exact (proj1 AR)).
+  destruct (access_phase _ _ _ _ _ _ _ PH AT) as (r0 & E & SU & EX & _). subst mc0. destruct (nnow h) as [s1 W1 pn0 o1] eqn:NH. cbn [UrsaBoardNet.n_cpu UrsaBoardNet.n_dev] in *. subst s1.
+  destruct (is_asking _ _ _ _ _ _ _ _ _ _ _ G NH MS SU EX AR) as [ST|(b & A & _)]; [|exists rs, m, kk, b, j; exact A].
+  exfalso. apply NS. split; [rewrite NH; exact DV|]. left. exists rs, m. rewrite NH. split; [reflexivity|]. split; [exact MS | auto].
+Qed.
+
+(** When main has returned the machine has no more cycles. *)
+Lemma zero_stays l y y1 : rv_step designs p1 hold single at_ ram prog l y y1 -> L (getPc (rv_cpu _ _ y)) = Int64.zero -> ~ cpu_moves l /\ rv_cpu _ _ y1 = rv_cpu _ _ y.
+Proof.
+  intros ST Z0. destruct (ZERO _ Z0) as [_ NA]. destruct ST as [mc mc' W pm pm' _ NZ RUN SY|mc W pm u kd w x w' pm' IU WU FB NCY WI AW RV|mc mc' W pm u kd w x w' pm' kk j AR IU WU FB NCY WI AW R0 R1 BK|mc mc' W pm u kd w x w' pm' kk j z AR IU WU FB NCY XI XD XA AW BK]; cbn [rv_cpu] in *.
+  - contradiction.
+  - split; [intros M; exact (M u eq_refl) | reflexivity].
+  - exfalso. apply NA. exists kk. left. exact (proj1 AR).
+  - exfalso. apply NA. exists kk. right. exact (proj1 AR).
+Qed.
+
+Hypothesis NINF: forall (h: nat -> nhist asm hold single) (tr: nat -> trace) (lb: nat -> label), Closed.initial_state (net_board base designs asm lib p1 hold single (on_nets base designs asm lib p1 hold single pi0)) (h O) ->
+  (forall i, net_run_step base designs asm lib p1 hold single (on_nets base designs asm lib p1 hold single pi0) (lb i) (h i) (tr i) (h (Datatypes.S i))) -> fair_net designs asm p1 hold single h lb -> exists beh, program_behaves src beh /\ is_run tr beh.
+
+Theorem rv_forever (y: nat -> rv hold single) lb h0 h1 d1 : Closed.initial_state (net_board base designs asm lib p1 hold single (on_nets base designs asm lib p1 hold single pi0)) h0 -> cpus h0 h1 -> near d1 (y O) E0 h1 ->
+  (forall i, rv_step designs p1 hold single at_ ram prog (lb i) (y i) (y (S i))) -> (forall i h, gets E0 h -> ~ stop (y i) h) -> rv_fair y lb -> program_behaves src (Diverges E0).
+Proof.
+  intros I0 C0 N0 ST NS [F1 F2 F3 F4 F5].
+  assert (NZ: forall i, L (getPc (rv_cpu _ _ (y i))) <> Int64.zero).
+  { intros i Z0. assert (ALL: forall k, L (getPc (rv_cpu _ _ (y (i + k)%nat))) = Int64.zero).
+    { induction k as [|k IH]; [rewrite Nat.add_0_r; exact Z0|]. rewrite Nat.add_succ_r. rewrite (proj2 (zero_stays _ _ _ (ST _) IH)). exact IH. }
+    destruct (F1 i) as (j & LE & X). specialize (ALL (j - i)%nat). replace (i + (j - i))%nat with j in ALL by lia. destruct X as [M|(u & _ & kk & r & A)]; [exact (proj1 (zero_stays _ _ _ (ST _) ALL) M)|].
+    destruct (ZERO _ ALL) as [_ NA]. apply NA. exists kk. left. exact (proj1 A). }
+  assert (NEXT: forall i (s: nhist asm hold single * nat), near (snd s) (y i) E0 (fst s) -> exists s': nhist asm hold single * nat, near (snd s') (y (S i)) E0 (fst s') /\
+    (fst s' = fst s /\ (0 < snd s' < snd s)%nat /\ cpu_moves (lb i) \/ piece (lb i) (fst s) (fst s') /\ (cpu_moves (lb i) \/ snd s' = snd s))).
+  { intros i [h d] N. destruct (one_follows _ _ _ _ _ N (ST i)) as (h' & d' & N' & P); [intros h' G; split; apply NS; exact G | intros h' [_ _ _ (rs & m & _ & _ & PZ & _)]; exact (NZ _ PZ)|]. exists (h', d'). auto. }
+  set (nx := fun i (s: {s: nhist asm hold single * nat | near (snd s) (y i) E0 (fst s)}) => constructive_indefinite_description _ (NEXT i (proj1_sig s) (proj2_sig s))).
+  set (hs := fix f i : {s: nhist asm hold single * nat | near (snd s) (y i) E0 (fst s)} := match i with O => exist _ (h1, d1) N0 | S i => exist _ (proj1_sig (nx i (f i))) (proj1 (proj2_sig (nx i (f i)))) end).
+  set (H := fun i => fst (proj1_sig (hs i))). set (D := fun i => snd (proj1_sig (hs i))).
+  assert (NR: forall i, near (D i) (y i) E0 (H i)) by (intros i; exact (proj2_sig (hs i))).
+  assert (PC: forall i, H (S i) = H i /\ (0 < D (S i) < D i)%nat /\ cpu_moves (lb i) \/ piece (lb i) (H i) (H (S i)) /\ (cpu_moves (lb i) \/ D (S i) = D i)) by (intros i; exact (proj2 (proj2_sig (nx i (hs i))))).
+  assert (NSH: forall i, ~ stop (y i) (H i)) by (intros i; apply NS; exact (ne_gets _ _ _ _ (NR i))).
+  (* no instruction goes on for ever *)
+  assert (DONE: forall N i, (0 < D i <= N)%nat -> exists j, (i <= j)%nat /\ piece (lb j) (H j) (H (S j)) /\ cpu_moves (lb j)).
+  { intros N i BD. apply NNPP. intros NO.
+    assert (LESS: forall k, (0 < D (i + k)%nat <= D i)%nat).
+    { induction k as [|k IH]; [rewrite Nat.add_0_r; lia|]. rewrite Nat.add_succ_r. destruct (PC (i + k)%nat) as [(_ & B1 & _)|(P & [M|E])]; [lia | | rewrite E; exact IH]. exfalso. apply NO. exists (i + k)%nat. split; [lia | auto]. }
+    revert i BD NO LESS. induction N as [|N IH]; intros i BD NO LESS; [lia|]. destruct (F1 i) as (j & LE & X). pose proof (LESS (j - i)%nat) as LJ. replace (i + (j - i))%nat with j in LJ by lia.
+    assert (M: cpu_moves (lb j)).
+    { destruct X as [M|(u & _ & kk & r & A)]; [exact M|]. exfalso. destruct (NR j) as [_ _ _ (rs & m & mc0 & _ & _ & PH)]. rewrite (access_none _ _ _ _ _ _ _ PH ltac:(exists kk; left; exact (proj1 A))) in LJ. lia. }
+    destruct (PC j) as [(_ & B1 & _)|(P & _)]; [|apply NO; exists j; auto].
+    assert (NO2: ~ exists j0, (S j <= j0)%nat /\ piece (lb j0) (H j0) (H (S j0)) /\ cpu_moves (lb j0)) by (intros (j0 & L0 & Q); apply NO; exists j0; split; [lia | exact Q]).
+    apply (IH (S j)); [lia | exact NO2|]. induction k as [|k IHk]; [rewrite Nat.add_0_r; lia|]. rewrite Nat.add_succ_r. destruct (PC (S j + k)%nat) as [(_ & B2 & _)|(P & [M2|E])]; [lia | | rewrite E; exact IHk]. exfalso. apply NO2. exists (S j + k)%nat. split; [lia | auto]. }
+  assert (GOON: forall i, exists j, (i <= j)%nat /\ piece (lb j) (H j) (H (S j)) /\ (cpu_moves (lb j) \/ exists u, reads_ (y j) u)).
+  { intros i. destruct (F1 i) as (j & LE & X). destruct (PC j) as [(_ & B1 & M)|(P & _)]; [|exists j; auto]. destruct (DONE (D j) j ltac:(lia)) as (j2 & L2 & P & M2). exists j2. split; [lia | auto]. }
+  (* the pieces, after that of the start *)
+  destruct (cpus_path _ _ C0) as (n0 & f0 & l0 & FA & FB & FC).
+  assert (PATH: forall i, exists x: nat * (nat -> nhist asm hold single) * (nat -> label), let '(n, f, l) := x in f 0%nat = H i /\ f n = H (S i) /\ (forall k, (k < n)%nat -> goes (l k) (f k) (f (S k))) /\
+    (piece (lb i) (H i) (H (S i)) -> (0 < n)%nat /\ (l 0%nat = lb i \/ cpu_moves (lb i) /\ cpu_moves (l 0%nat)))).
+  { intros i. destruct (classic (piece (lb i) (H i) (H (S i)))) as [P|NP].
+    - pose proof P as (l1 & h2 & LL & GO & CPS). destruct (cpus_path _ _ CPS) as (n & f & l & A0 & AN & AS).
+      exists (S n, fun k => match k with O => H i | S k => f k end, fun k => match k with O => l1 | S k => l k end). split; [reflexivity|]. split; [exact AN|]. split; [intros [|k] K; [rewrite A0; exact GO | apply AS; lia]|]. intros _. split; [lia | exact LL].
+    - destruct (PC i) as [(E & _)|(P & _)]; [|contradiction]. exists (0%nat, fun _ => H i, fun _ => Cpu). split; [reflexivity|]. split; [symmetry; exact E|]. split; [intros k K; lia | contradiction]. }
+  set (pt := fun i => proj1_sig (constructive_indefinite_description _ (PATH i))).
+  assert (PT: forall i, let '(n, f, l) := pt i in f 0%nat = H i /\ f n = H (S i) /\ (forall k, (k < n)%nat -> goes (l k) (f k) (f (S k))) /\
+    (piece (lb i) (H i) (H (S i)) -> (0 < n)%nat /\ (l 0%nat = lb i \/ cpu_moves (lb i) /\ cpu_moves (l 0%nat)))) by (intros i; exact (proj2_sig (constructive_indefinite_description _ (PATH i)))).
+  set (HH := fun i => match i with O => h0 | S i => H i end). set (n := fun i => match i with O => n0 | S i => fst (fst (pt i)) end).
+  set (f := fun i => match i with O => f0 | S i => snd (fst (pt i)) end). set (l := fun i => match i with O => l0 | S i => snd (pt i) end).
+  destruct (stitched _ _ (fun a b c => goes a b c) HH n f l) as (b & a & BS & BH & BL & FAR).
+  { intros [|i]; [exact FA|]. pose proof (PT i) as Q. cbn. destruct (pt i) as [[? ?] ?]. apply Q. }
+  { intros [|i]; [exact FB|]. pose proof (PT i) as Q. cbn. destruct (pt i) as [[? ?] ?]. apply Q. }
+  { intros [|i] k K; [apply FC; exact K|]. pose proof (PT i) as Q. cbn in *. destruct (pt i) as [[? ?] ?]. apply Q. exact K. }
+  { intros i. destruct (GOON i) as (j & LE & P & _). exists (S j). split; [lia|]. pose proof (PT j) as Q. cbn. destruct (pt j) as [[? ?] ?]. apply Q. exact P. }
+  assert (LAB: forall i, piece (lb i) (H i) (H (S i)) -> a (start n (S i)) = lb i \/ cpu_moves (lb i) /\ cpu_moves (a (start n (S i)))).
+  { intros i P. pose proof (PT i) as Q. pose proof (BL (S i) 0%nat) as X. rewrite Nat.add_0_r in X. unfold n at 1, l in X. destruct (pt i) as [[n1 f1] l1]. cbn [fst snd] in X. destruct Q as (_ & _ & _ & Q). destruct (Q P) as [Q1 Q2]. rewrite (X Q1). exact Q2. }
+  assert (AT: forall i, b (start n (S i)) = H i) by (intros i; exact (BH (S i))).
+  assert (LATE: forall N, exists i, forall j, (i <= j)%nat -> (N <= start n (S j))%nat).
+  { intros N. destruct (FAR N) as (i & LE). exists i. intros j LJ. pose proof (start_mono n i (S j) ltac:(lia)). lia. }
+  assert (DEV: forall i u, n_dev (nnow (H i)) u = rv_dev _ _ (y i) u) by (intros i u; rewrite (ne_dev _ _ _ _ (NR i)); reflexivity).
+  destruct (NINF b (fun _ => E0) a) as (beh & PB & RU).
+  { specialize (BH 0%nat). cbn in BH. rewrite BH. exact I0. }
+  { exact BS. }
+  { constructor.
+    - intros N. destruct (LATE N) as (i0 & LT). destruct (GOON i0) as (i & LE & P & X). exists (start n (S i)). split; [apply LT; exact LE|]. cbv zeta. rewrite AT. destruct X as [M|(u & R)].
+      + left. destruct (LAB i P) as [E|[_ M2]]; [rewrite E; exact M | exact M2].
+      + right. left. exists u. exact (at_asks _ _ _ _ (NR i) (NSH i) R).
+    - intros u N. destruct (LATE N) as (i0 & LT). destruct (F2 u i0) as (i & LE & X). exists (start n (S i)). split; [apply LT; exact LE|]. cbv zeta. rewrite AT. intros W. unfold dev_bvalid. rewrite DEV. exact (X (writes_at_ _ _ _ _ (NR i) W)).
+    - intros u N. destruct (LATE N) as (i0 & LT). destruct (F3 u i0) as (i & LE & X). exists (start n (S i)). split; [apply LT; exact LE|]. cbv zeta. rewrite AT. intros W. unfold dev_pending. rewrite DEV. exact (X (asks_at _ _ _ _ (NR i) W)).
+    - intros u IU N. destruct (LATE N) as (i0 & LT). destruct (F4 u IU i0) as (i & LE & X). destruct (PC i) as [(_ & B1 & _)|(P & _)].
+      + destruct (DONE (D i) i ltac:(lia)) as (i2 & L2 & P & M2). exists (start n (S i2)). split; [apply LT; lia|]. intros _. right. destruct (LAB i2 P) as [E|[_ M3]]; [rewrite E; exact M2 | exact M3].
+      + exists (start n (S i)). split; [apply LT; exact LE|]. rewrite AT. unfold dev_pending. rewrite DEV. intros W. destruct (LAB i P) as [E|[_ M3]]; [rewrite E; exact (X W) | auto].
+    - intros u c IU N. destruct (LATE N) as (i0 & LT). destruct (F5 u c IU i0) as (i & LE & X). exists (start n (S i)). split; [apply LT; exact LE|]. rewrite AT. unfold dev_wants. rewrite DEV. exact X. }
+  destruct beh as [t r|t|T|t]; cbn in RU; try contradiction.
+  - destruct RU as (i & -> & _). rewrite (seg_silent (fun _ => E0) i 0%nat) in PB by reflexivity. exact PB.
+  - destruct RU as [RU _]. destruct (RU 0%nat) as (j & _ & X). congruence.
 Qed.
 End FOLLOW.

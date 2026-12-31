@@ -9,7 +9,7 @@ here=$(cd "$(dirname "$0")" && pwd); root=$(cd "$here/../../.." && pwd); d=$(cd 
 # KEEP=DIR2: leave the compiled files there, for ../build.sh
 if [ -n "${KEEP:-}" ]; then mkdir -p "$KEEP"; w=$(cd "$KEEP" && pwd); else w=$(mktemp -d); trap 'rm -rf "$w"' EXIT; fi; cp "$here"/*.v "$w"; printf 'Require Import RVP.Program RVP.Check.\nPrint Assumptions run_ok.\nPrint Assumptions check_ok.\n' >"$w/Ax.v"; printf 'Require Import RVP.Riscv.\nPrint Assumptions riscv_runs.\n' >"$w/Ax2.v"
 cd "$t"; a=$(grep -v '^-arg\|\.v$' _CoqProject | tr '\n' ' ')
-for f in Words Real Instr Mem MemInstr Branch Step Call Frame Rest Equal Program Check Ax View Board Follow Riscv Ax2; do
+for f in Words Real Instr Mem MemInstr Branch Step Call Frame Rest Equal Program Check Ax View Board Stitch Follow Riscv Ax2; do
   # shellcheck disable=SC2086
   rocq c -q $a -R "$d/riscv-coq/src/riscv" riscv -Q "$d/coqutil/src/coqutil" coqutil -Q "$w" RVP -w -all "$w/$f.v" >"$w/$f.out" 2>&1 || { cat "$w/$f.out"; exit 1; }
 done
