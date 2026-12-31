@@ -64,7 +64,7 @@ Notation cycles := (cycles prog).
 Notation at_access := (at_access p1 at_).
 Notation synced := (synced p1 at_ ram).
 Notation state rs m := (nb, Asm.State rs m true).
-Notation sv := (View.sv base).
+Notation sv := (View.sv base at_).
 
 (** The word that the machine writes at an access of this kind *)
 Definition wdata (kk: mmio_kind) (mc: mach) : Z := match kk with MK_i32 => Int.unsigned (lo (L (reg mc 12))) | _ => Int64.unsigned (L (reg mc 12)) end.
@@ -133,7 +133,7 @@ Proof.
   assert (X: exists r0, bytes r0 /\ sees ram (getMem mc) r0 /\ (at_access mc -> r0 = pm)).
   { destruct (classic (at_access mc)) as [A|A]; [exists pm; auto|]. exists (fun a => pr a mod 256). split; [intros a; apply Z.mod_pos_bound; lia|]. split; [|contradiction].
     intros a HR. destruct (mo_sees _ _ _ _ _ _ _ MO a HR) as (b & G & E). exists b. split; [exact G|]. pose proof (coqutil.Byte.byte.unsigned_range b). rewrite <- E. symmetry. apply Z.mod_small. lia. }
-  destruct X as (r0 & B0 & S0 & A0). pose proof (mem_real _ _ _ _ MO S0) as RI. destruct (view_exists base at_ m r0 RL RI) as (v & BV & IM).
+  destruct X as (r0 & B0 & S0 & A0). pose proof (mem_real _ _ _ _ MO S0) as RI. destruct (view_exists base at_ m r0 B0 RL RI) as (v & BV & IM).
   exists (patch (sv m) v r0). split; [exists r0; split; [exact RI|]; split; [exact S0|]; split; [exists v; auto | exact A0]|]. split; [exact IM | apply patch_bytes; assumption].
 Qed.
 

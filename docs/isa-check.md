@@ -99,7 +99,8 @@ If the machine returns from `main`, the C program can end with the same number. 
 This holds up to the first state at which one of these is so (`stop`, [Follow.v](../ursa/isa/riscv-coq/Follow.v)):
 
 - the program is at an instruction without a proof, or `ok_state` above doesn't hold;
-- a unit has an access to a byte where a function has saved a register;
+- a unit has an access to a byte where a function has saved a register: a return address, or a number of 32 bits in 64. 64-bit numbers and pointers to data don't count, since the machine has them as the theorem's memory does
+  (`plain` in [View.v](../ursa/isa/riscv-coq/View.v)). Until 2026-12-31 every pointer in memory did, and this page did not say so: the theorem stopped at the first pointer that a circuit loaded;
 - there is no room for a block of memory.
 
 The state is that of the machine, and it is one that the program's own run gets to. That none of these happens is not proved.
