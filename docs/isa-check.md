@@ -84,8 +84,8 @@ This same binary, which has no compressed instructions, also ran on the official
 With the check of `build.sh` (MIT and RVP set) the comparison with the official simulator also tests the conditions of `ok_state` at each state (2026-12-31). For the boot loader's software, all 23,323,060 steps of it, and 32 of the 34 programs of tacle-bench, up to 3 million instructions each, none fails. The other two, `iir` and `huff_enc`, stop at undefined behavior before that.
 (One condition is about the return from `main`: here `main` returns to the start code, and in the theorem to address 0.)
 
-What is missing is proofs for instructions. Of the 28,637 instructions in the boot loader and the 34 programs, 87% have one. Three programs have it for every instruction: the boot loader's software, `bsort` and `jfdctint`. Most of the others need built-in functions
-(a `volatile` access is one), loads with an address in two halves, or floating point.
+What is missing is proofs for instructions. Of the 28,638 instructions in the boot loader and the 34 programs, compiled with `-fpic`, 94% have one (without it, 87%: then CompCert splits the address of a global variable into two halves, which has no proof). Five programs have it for every instruction: the boot loader's software, `bsort`, `jfdctint`, `bitonic` and `md5`.
+Nine more need only built-in functions (a `volatile` access is one). The rest is mostly floating point.
 
 This is about software. The same test next to circuits is not done.
 

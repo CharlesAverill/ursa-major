@@ -95,13 +95,14 @@ Definition laid_const (fb: Values.block) (o: ptrofs) (rd: ireg) (n: int64) : Pro
   (** the constant, in two halves *)
   L c = Int64.add (Int64.add (at_ fb o) (Int64.repr hi)) (Int64.repr low) /\ prog c = Some x /\ prog (Zmod.add c 4) = Some y /\ Int64.repr (Z.lor x (Z.shiftl y 32)) = n.
 
-Theorem const_ok sp ge f fb o rd n rs m rs' m' (s: mach) :
-  match_states rs m s -> rs PC = Vptr fb o -> laid_const fb o rd n -> exec_instr sp ge f (Ploadli rd n) rs m = Next rs' m' ->
-  exists s', cycles prog 2 s s' /\ match_states rs' m' s'.
+(** [rd] gets a value [v] that the word can stand for; [rs0]: the other registers, or less of them. *)
+Lemma const_put fb o rd n rs m (s: mach) v (rs0: regset) :
+  match_states rs m s -> rs PC = Vptr fb o -> laid_const fb o rd n -> (forall w, L w = n -> Instr.holds base at_ v w) -> (forall q: mach, agree rs q -> agree rs0 q) -> rs0 PC = rs PC ->
+  exists s', cycles prog 2 s s' /\ match_states (nextinstr (rs0 # rd <- v)) m s'.
 Proof.
-  intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] PCE' (w & z1 & z2 & hi & low & c & x & y & LW & PZ1 & PZ2 & B1 & B2 & D1 & D2 & N8 & LC & PX & PY & VN) X.
-  rewrite PCE' in PCE. injection PCE as <- <-. assert (w = getPc s) by (apply L_inj; congruence). subst w. cbn [exec_instr] in X. injection X as <- <-.
-  destruct (one_cycle prog s z1 _ CO PZ1 B1 D1) as (s1 & EQ & RUN); [intros q; eexists; reflexivity|]. pose proof (agree_eqv base at_ _ _ _ EQ A) as A1. destruct EQ as (E1 & E2 & E3 & E4 & E5).
+  intros [A (pm & MO) CO AP (fb' & o' & PCE & P1) P2] PCE' (w & z1 & z2 & hi & low & c & x & y & LW & PZ1 & PZ2 & B1 & B2 & D1 & D2 & N8 & LC & PX & PY & VN) HV RS0 PC0.
+  rewrite PCE' in PCE. injection PCE as <- <-. assert (w = getPc s) by (apply L_inj; congruence). subst w.
+  destruct (one_cycle prog s z1 _ CO PZ1 B1 D1) as (s1 & EQ & RUN); [intros q; eexists; reflexivity|]. pose proof (RS0 _ (agree_eqv base at_ _ _ _ EQ A)) as A1. destruct EQ as (E1 & E2 & E3 & E4 & E5).
   set (nw := @add _ W (@ZToReg _ W hi) (getPc s1)).
   assert (EX: Execute.execute (p := OState mach) (D.IInstruction (D.Auipc (code rd) hi)) s1 = (Some tt, put (code rd) nw s1)).
   { cbn [Execute.execute ExecuteI.execute]. unfold Bind. cbn [OState_Monad]. assert (GP: forall s0: mach, Machine.getPC (M := OState mach) s0 = (Some (getPc s0), s0)) by reflexivity. rewrite GP. cbv beta iota. apply set_reg. }
@@ -123,12 +124,31 @@ Proof.
   exists (ends s4). split; [exists s2; split; [exact RUN|]; exists (ends s4); split; [exact RUN3 | reflexivity]|]. constructor.
   - apply agree_pc'. intros r. assert (R4: reg (ends s4) (code r) = if Z.eq_dec (code r) (code rd) then @int64ToReg _ W (Zmod.of_Z (2^64) q) else reg s3 (code r)) by (rewrite <- reg_put; unfold reg; rewrite J1; reflexivity). rewrite R4.
     destruct (Z.eq_dec (code r) (code rd)) as [E|N].
-    + apply code_inj in E. subst r. rewrite Pregmap.gss. cbn [Instr.holds]. rewrite <- x6. exact VN.
-    + rewrite Pregmap.gso by congruence. rewrite RR, RO by exact N. destruct (ireg_eq r X31) as [->|N']; [rewrite Pregmap.gss; exact I | rewrite Pregmap.gso by congruence; exact (A1 r)].
+    + apply code_inj in E. subst r. rewrite Pregmap.gss. apply HV. rewrite <- x6. exact VN.
+    + rewrite Pregmap.gso by congruence. rewrite RR, RO by exact N. exact (A1 r).
   - exists pm. rewrite J2, I1, H2, G2, F1, E2. exact MO.
   - intros a z P. rewrite J2, J3, I1, I2. exact (CO3 a z P).
   - exact AP.
-  - exists fb, (Ptrofs.add o Ptrofs.one). split; [unfold nextinstr; rewrite Pregmap.gss; rewrite !Pregmap.gso by discriminate; rewrite PCE'; reflexivity|]. rewrite J4, I4, H5, G5, <- G4, PCq, !L_add, P1, N8, Int64.add_assoc. reflexivity.
+  - exists fb, (Ptrofs.add o Ptrofs.one). split; [unfold nextinstr; rewrite Pregmap.gss; rewrite !Pregmap.gso by discriminate; rewrite PC0, PCE'; reflexivity|]. rewrite J4, I4, H5, G5, <- G4, PCq, !L_add, P1, N8, Int64.add_assoc. reflexivity.
   - rewrite J4, J5. reflexivity.
+Qed.
+
+Theorem const_ok sp ge f fb o rd n rs m rs' m' (s: mach) :
+  match_states rs m s -> rs PC = Vptr fb o -> laid_const fb o rd n -> exec_instr sp ge f (Ploadli rd n) rs m = Next rs' m' ->
+  exists s', cycles prog 2 s s' /\ match_states rs' m' s'.
+Proof.
+  intros MS PE LD X. cbn [exec_instr] in X. injection X as <- <-. apply (const_put fb o rd n rs m s (Vlong n) (rs # X31 <- Vundef) MS PE LD); [intros w E; exact E | | reflexivity].
+  intros q A r. destruct (ireg_eq r X31) as [->|N']; [rewrite Pregmap.gss; exact I | rewrite Pregmap.gso by congruence; exact (A r)].
+Qed.
+
+(** The address of a symbol, from the linker's table (-fpic) *)
+Definition laid_got (ge: Genv.symtbl) (fb: Values.block) (o: ptrofs) (rd: ireg) (id: ident) (ofs: ptrofs) : Prop :=
+  exists n, laid_const fb o rd n /\ forall b q, Genv.symbol_address ge id ofs = Vptr b q -> n = at_ b q.
+Theorem got_ok sp ge f fb o rd id ofs rs m rs' m' (s: mach) :
+  match_states rs m s -> rs PC = Vptr fb o -> laid_got ge fb o rd id ofs -> exec_instr sp ge f (Ploadsymbol rd id ofs) rs m = Next rs' m' ->
+  exists s', cycles prog 2 s s' /\ match_states rs' m' s'.
+Proof.
+  intros MS PE (n & LD & AD) X. cbn [exec_instr] in X. injection X as <- <-. apply (const_put fb o rd n rs m s _ rs MS PE LD); [|auto|reflexivity].
+  intros w E. destruct (Genv.symbol_address ge id ofs) eqn:SA; try (unfold Genv.symbol_address in SA; destruct (Genv.find_symbol _ _); discriminate SA); [exact I|]. cbn [Instr.holds]. left. rewrite E. exact (AD _ _ eq_refl).
 Qed.
 End REST.

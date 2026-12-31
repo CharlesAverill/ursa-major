@@ -102,6 +102,9 @@ Definition const_ok_ (fb: Values.block) (o: ptrofs) (rd: ireg) (n: int64) : bool
       (let c := Int64.unsigned (Int64.add (Int64.add (at_ fb o) (Int64.repr hi)) (Int64.repr low)) in
        match words (c mod 2^64), words ((c + 4) mod 2^64) with Some x, Some y => Int64.eq (Int64.repr (Z.lor x (Z.shiftl y 32))) n | _, _ => false end)
   | _, _ => false end.
+(** from the linker's table *)
+Definition got_ok_ (fb: Values.block) (o: ptrofs) (rd: ireg) (id: ident) (ofs: ptrofs) : bool :=
+  match Genv.find_symbol ge id with Some b => const_ok_ fb o rd (at_ b ofs) | None => false end.
 Definition equal_ok_ (fb: Values.block) (o: ptrofs) (d: ireg) (a b: ireg0) (e: bool) : bool :=
   (match b with X0 => word_ok fb o (last_ d (code0 a) e) | _ => false end) ||
   (is_at (here fb o) (D.IInstruction (D.Xor (code d) (code0 a) (code0 b))) && is_at (here fb o + 4) (last_ d (code d) e) && next_ fb o 8).
@@ -110,7 +113,7 @@ Definition check_instr (f: function) (fb: Values.block) (o: ptrofs) (i: instruct
   | Pallocframe sz pos => frame_ok_ fb o sz pos
   | Pfreeframe sz pos => word_ok fb o (D.I64Instruction (D.Ld (code X2) (code X2) (Ptrofs.signed pos))) || word_ok fb o (D.IInstruction (D.Addi (code X2) (code X2) sz))
   | Plabel _ | Pcfi_rel_offset _ | Pcvtw2l _ => Int64.eq (at_ fb (Ptrofs.add o Ptrofs.one)) (at_ fb o)
-  | Ploadsymbol rd id ofs => symbol_ok_ fb o rd id ofs
+  | Ploadsymbol rd id ofs => symbol_ok_ fb o rd id ofs || got_ok_ fb o rd id ofs
   | Ploadli rd n => const_ok_ fb o rd n
   | Pluil rd n => word_ok fb o (D.IInstruction (D.Lui (code rd) (Int64.signed (Int64.sign_ext 32 (Int64.shl n (Int64.repr 12))))))
   | Pcvtl2w rd r => word_ok fb o (D.I64Instruction (D.Addiw (code rd) (code0 r) 0))
@@ -183,12 +186,16 @@ Proof.
   exists (the (at_ fb o)), z1, z2, hi, low, (the c), x, y. split; [apply the_L|]. repeat (split; [assumption|]). split; [apply the_L|].
   split; [unfold prog; rewrite U1; exact X1|]. split; [unfold prog; rewrite U2; exact X2 | assumption].
 Qed.
+Lemma got_ok_ok fb o rd id ofs : got_ok_ fb o rd id ofs = true -> laid_got at_ prog ge fb o rd id ofs.
+Proof.
+  unfold got_ok_. destruct (Genv.find_symbol ge id) as [b|] eqn:FS; [|discriminate]. intros H. exists (at_ b ofs). split; [exact (const_ok_ok _ _ _ _ H)|]. unfold Genv.symbol_address. rewrite FS. intros b1 q E. injection E as <- <-. reflexivity.
+Qed.
 
 Theorem check_instr_ok f fb o i : check_instr f fb o i = true -> laid_instr is_code at_ prog sp ge f fb o i.
 Proof.
   intros H. destruct i; cbn [check_instr laid_instr] in *;
   first [ exact (plain_ok_ok _ _ _ _ H) | exact (word_ok_ok _ _ _ H) | exact (call_ok_ok _ _ _ H) | exact (frame_ok_ok _ _ _ _ H) | exact (equal_ok_ok _ _ _ _ _ _ H)
-        | exact (symbol_ok_ok _ _ _ _ _ H) | exact (const_ok_ok _ _ _ _ H) | apply Int64.same_if_eq; exact H
+        | apply orb_prop in H; destruct H as [H|H]; [left; exact (symbol_ok_ok _ _ _ _ _ H) | right; exact (got_ok_ok _ _ _ _ _ H)] | exact (const_ok_ok _ _ _ _ H) | apply Int64.same_if_eq; exact H
         | apply orb_prop in H; destruct H as [H|H]; [left | right]; exact (word_ok_ok _ _ _ H) ].
 Qed.
 
