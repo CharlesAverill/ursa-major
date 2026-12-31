@@ -1,6 +1,6 @@
 --- a/driver/IsaCheck.ml
 +++ b/driver/IsaCheck.ml
-@@ -122,10 +122,24 @@
+@@ -122,10 +122,50 @@
    | BA_addptr (a, b) -> Val.addl (arg se rs m a) (arg se rs m b)
    | _ -> bad "an argument of a built-in that the check does not know"
  
@@ -8,6 +8,32 @@
 +(* the conditions of run_ok (riscv-coq/Program.v, ok_state) on the state before an instruction: arithmetic and comparisons of 64 bits have no pointer to code, and a register that is called has one.
 +   The rest is checked with the comparison: the stack pointer of a new frame, and after its end *)
 +let unmet = ref 0 and returns = ref 0
++(* The accesses that the C program makes, and a circuit in its place would make, too: is there a byte of a saved register ([saved], riscv-coq/View.v)?
++   Not the program's: what the compiler does with its frame, which is with Many32 and Many64, and for the return address with X1 and X2.  Their loads are counted as a control. *)
++let c_accesses = ref 0 and c_saved = ref 0 and own_saved = ref 0 and c_pointers = ref 0
++let touch ge ins (rs: regset) m =
++  let look own ch a ofs = match Values.Val.offset_ptr (rs (IR a)) (Asm.eval_offset ge ofs) with
++    | Vptr (b, o) ->
++        (match Memory.Mem.loadbytes m b (Integers.Ptrofs.unsigned o) (Memdata.size_chunk ch) with
++         | Some l ->
++             let odd = List.exists (function Memdata.Fragment (v, q, _) -> (match v with
++               | Vlong _ -> false | Vint _ -> q <> Memdata.Q32 | Vptr (b, o) -> Hashtbl.mem code b && not (Z.eq (Integers.Ptrofs.unsigned o) Z.zero) | _ -> true) | _ -> false) l in
++             if own then (if odd then incr own_saved)
++             else begin incr c_accesses; if odd then incr c_saved else if List.exists (function Memdata.Fragment _ -> true | _ -> false) l then incr c_pointers end
++         | None -> ())
++    | _ -> () in
++  let ra r a = r = X1 && a = X2 in
++  match ins with
++  | Plb (_, a, o) | Plbu (_, a, o) | Psb (_, a, o) -> look false Mint8unsigned a o
++  | Plh (_, a, o) | Plhu (_, a, o) | Psh (_, a, o) -> look false Mint16unsigned a o
++  | Plw (_, a, o) | Psw (_, a, o) -> look false Mint32 a o
++  | Pld (r, a, o) -> look (ra r a) Mint64 a o
++  | Psd (r, a, o) -> if not (ra r a) then look false Mint64 a o
++  | Pfls (_, a, o) | Pfss (_, a, o) -> look false Mfloat32 a o
++  | Pfld (_, a, o) | Pfsd (_, a, o) -> look false Mfloat64 a o
++  | Plw_a (_, a, o) -> look true Many32 a o
++  | Pld_a (_, a, o) | Pfld_a (_, a, o) -> look true Many64 a o
++  | _ -> ()
 +let conditions ins (rs: regset) =
 +  let isc v = match v with Vptr (b, _) -> Hashtbl.mem code b | _ -> false in
 +  let r0 a = match a with X0 -> Vlong Integers.Int64.zero | X r -> rs (IR r) in
@@ -26,7 +52,7 @@
    let syms = Hashtbl.create 9973 in
    (let ic = open_in (Sys.getenv "ISA_SYMS") in
     try while true do Scanf.sscanf (input_line ic) "%s %s %s" (fun a _ s -> Hashtbl.replace syms s (hex ("0x" ^ a))) done with End_of_file -> close_in ic);
-@@ -146,6 +160,33 @@
+@@ -146,6 +186,33 @@
                                                       match Hashtbl.find_opt syms s with Some a -> a | None -> bad "no label %s" s) in
            k := !k + Array.length c + 1; Hashtbl.replace code b (f, c, a)
        | _ -> ()) p.AST.prog_defs;
@@ -60,19 +86,19 @@
    let main = match Globalenvs.Genv.find_symbol se p.AST.prog_main with Some b -> b | None -> bad "no main" in
    (* the caller's frame, of no size: the stack pointer at the start *)
    let m0, caller = Memory.Mem.alloc m0 Z.zero Z.zero in
-@@ -171,6 +212,7 @@
+@@ -171,6 +238,7 @@
        if a.(i) <> !pc then bad "the machine is not there";
        Hashtbl.replace forms form (1 + Option.value (Hashtbl.find_opt forms form) ~default:0);
        let special = match ins with Ploadsymbol_high _ -> true | _ -> false in
-+      conditions ins !rs;
++      conditions ins !rs; touch se ins !rs !m;
        let rs', m', alive = match ins with
          | Pbuiltin (ef, args, res) ->
              let vs = List.map (arg se !rs !m) args in
-@@ -256,6 +298,7 @@
+@@ -256,6 +324,7 @@
                if !noval > u then incr undefined else incr total
            | _ -> incr undefined
          done) !live;
-+    Printf.printf "states where a condition of run_ok is not met: %d; returns to address 0: %d\n" !unmet !returns;
++    Printf.printf "states where a condition of run_ok is not met: %d; returns to address 0: %d; accesses of the C program: %d, to a pointer %d, to a saved register %d; loads of saved registers by the compiler's own code: %d\n" !unmet !returns !c_accesses !c_pointers !c_saved !own_saved;
      Printf.printf "%s: %d steps of CompCert's semantics, %d instructions of the machine\nregisters compared %d times, left out %d; %d writes compared; %d bytes of memory at the end, %d without a number\nreturn addresses: %d times in a register, %d writes to memory; %d volatile accesses\nbytes above a saved number of 32 bits that are not zero, but its sign: %d\n%d forms of instructions; the result (x10): %Ld\n"
        (if !stop then "SAME, to the return of main" else "SAME, so far") !steps !instrs !compared !skipped !words !total !undefined !codeptrs !codeptrs_mem !volatile !signs (Hashtbl.length forms) regs.(10)
    with Bad s -> Printf.printf "DIFFERENT after %d steps, %s\n  %s\n" !steps !where s; exit 1)

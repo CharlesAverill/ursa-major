@@ -89,6 +89,10 @@ What is missing is proofs for instructions. Of the 28,637 instructions in the bo
 
 This is about software. The same test next to circuits is not done.
 
+**Does a C program touch saved registers?** `ursa_processor_real` and `riscv_runs` stop if a circuit does, and that it can't happen is not proved: CompCert's theorem doesn't say where saved registers are, and a proof would go through its whole back end. A circuit makes the accesses that its C function would make.
+So the check looks at each load and store of the C program's own, in software, and at what is in memory there (2026-12-31). In the same runs there are 5,761,441, of which 2,792,394 are the boot loader's, and none is to a byte of a saved register, as [View.v](../ursa/isa/riscv-coq/View.v) defines them.
+The compiler's own code loaded saved registers 61,733 times in these runs, and a wrong program that reads its return address through a pointer is found. This is a test: it says something about these runs, and the circuits' buses were not watched.
+
 ## Next to the circuits
 
 `riscv_runs` ([Riscv.v](../ursa/isa/riscv-coq/Riscv.v), 2026-12-31) is about a C program that is compiled for RISC-V with some functions as circuits. riscv-coq's machine runs the software, one cycle at a time, next to the netlists of the units and their wrappers.

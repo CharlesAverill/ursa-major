@@ -74,6 +74,24 @@ These are estimates. The CPU's time is computed and not measured, the clock is t
 The circuit needs 26.15 cycles for a hash, 80,019 for the 3,060. With the rest of the program and 26 calls of the circuit that is about 233,000 cycles. A core that does an instruction in each cycle, with a memory that never makes it wait, and has the circuit's clock, would need 98 times as long for the software.
 With code for the hash that is twice as good as CompCert's it would be 48 times. This is computed, too: from instructions of the simulator, cycles of the printed Verilog, and 60 instructions and 9.4 accesses of 10 cycles for each call.
 
+## What an argument for certification would use
+
+Without the theorem, somebody has to argue that the circuit computes the hash chains, that the wrapper connects it to the bus correctly, that the driver uses the registers as the wrapper has them, and that the three fit together for every timing of the bus. Each of these is written or generated apart from the C code.
+With it, these four are one statement about the C program, for every input and every timing. What has to be reviewed or tested about the function is C.
+
+What is left to show, for the device:
+
+| | how |
+|---|---|
+| the C program accepts only good signatures | not our subject: a proof or a review of the C code |
+| the printed Verilog is the circuit of the theorem | checked for this design, by a script and yosys and ABC, which are trusted |
+| synthesis, place and route keep the circuit's function | the vendor's tools, or an equivalence check of the netlist |
+| the CPU executes the binary as CompCert's assembly says | as for any program that CompCert compiles. For RISC-V: `riscv_runs` and the comparison with the simulator ([isa-check.md](isa-check.md)) |
+| the CPU and the circuit see the same memory | the board's memory attributes, or a coherent port, and the barriers of [ursa_mmio.c](../ursa/board/ursa_mmio.c) |
+| the clock and the bus go on | the board |
+
+Nobody has made such an argument for a real device with this compiler.
+
 ## Limits
 
 - Nothing ran on a board.
