@@ -70,18 +70,24 @@ The image has to be hashed too, and that stays in software: a block of 136 bytes
 
 These are estimates. The CPU's time is computed and not measured, the clock is that of a Lattice FPGA, and the CPU is that of another chip.
 
-**Next to a small core on the same FPGA** the difference is larger. This one is counted (2026-12-31): the same check as software on [VexRiscv](https://github.com/SpinalHDL/VexRiscv), a RISC-V core made for FPGAs, in a simulation of its Verilog. It has its fastest configuration without caches,
-and a memory that answers in the next cycle, always, which is the best case for software.
+## The whole system, in simulation
 
-| cycles for the check of the test vector | chains | for a hash | the rest | all |
-|---|---|---|---|---|
-| C, gcc -O2 | 97,536,986 | 31,874 | 441,010 | 97,977,996 |
-| the hash in [Stoffelen's assembly](https://github.com/Ko-/riscvcrypto) | 46,891,088 | 15,323 | 441,046 | 47,332,134 |
-| chains in the circuit | about 80,000 | 26.15 | 441,000 | about 525,000 |
+Here the compiled program runs on a CPU that is not ours, with our driver, wrapper and circuit, and one memory for all (2026-12-31, [run.sh](../ursa/tests/boot/system/run.sh)). It is a simulation of Verilog, cycle by cycle, with one clock. The CPU is [VexiiRiscv](https://github.com/SpinalHDL/VexiiRiscv), RV64IM, one instruction at a time, with 16 KB of instruction cache.
+Next to the circuit it has no data cache, since the theorem asks that both see the same memory. For the software alone the same CPU has a data cache of 16 KB.
 
-So the circuit takes 90 times fewer cycles for the whole check than the best software here. The last row is put together: the circuit's cycles are from its own simulation, and about 4,000 cycles for its 26 calls (60 instructions and 9.4 accesses of 10 cycles each) are an estimate. It is not one system that ran, and can't be with this core:
-it has 32 bits, and our driver needs a 64-bit CPU, on which the software would be faster, too. RISC-V's official 64-bit simulator counts 22,800,298 instructions for the check, compiled by CompCert, and 99.3% of them are in the chains. The clocks are taken as equal: the circuit is at 50 MHz on an ECP5, and such a core can be faster.
-[run.sh](../ursa/tests/boot/softcore/run.sh) repeats the software's part.
+| cycles for the check of the test vector | memory without waits | 10 wait cycles |
+|---|---|---|
+| all in software, with a data cache | 26,264,271 | 26,264,891 |
+| chains in the circuit, `-fhw-fast` | 341,009 | 609,143 |
+| chains in the circuit, default settings | 20,858,638 | 21,206,831 |
+
+So with `-fhw-fast` the check takes 77 times fewer cycles, or 43 times with the slower memory, where the CPU without a data cache loses the most. A default unit does one instruction in a cycle and has the CPU do its loads and stores, and is hardly faster than software.
+The software is compiled by CompCert. gcc 11 -O3 needs 36.1 million cycles. The CPU has no instructions for rotation, which would help the software. The number of cycles says nothing about the clock: the circuit's is 50 MHz on an ECP5.
+
+The system accepts the right signature and refuses the five wrong ones, in both settings. Of eight changes of one operator in the circuit, yosys shows that four don't change the function. Of the other four, this run notices three.
+
+**A smaller core, and better software.** On [VexRiscv](https://github.com/SpinalHDL/VexRiscv), 32 bits, in its fastest configuration without caches and with a memory that answers in the next cycle, always, the check as software takes 97,977,996 cycles in C (gcc -O2), and 47,332,134 with the hash in
+[Stoffelen's assembly](https://github.com/Ko-/riscvcrypto), 15,323 for a hash ([run.sh](../ursa/tests/boot/softcore/run.sh)). Our driver needs a 64-bit CPU, so there is no such system with a circuit.
 
 ## What an argument for certification would use
 
@@ -103,6 +109,6 @@ Nobody has made such an argument for a real device with this compiler.
 
 ## Limits
 
-- Nothing ran on a board.
+- Nothing ran on a board. The simulation has one clock and a simple memory.
 - A real stage has more to do: get the image, check its version, defend against glitches. A proof about C says nothing about faults in the hardware.
 - LMS keys can sign a fixed number of times, and signing needs state. That is on the signer's side, and not in this program.
