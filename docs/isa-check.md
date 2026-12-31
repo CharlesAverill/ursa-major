@@ -79,7 +79,7 @@ This same binary, which has no compressed instructions, also ran on the official
 
 ## How far the conditions hold
 
-With the check of `build.sh` (MIT and RVP set) the comparison with the official simulator also tests the conditions of `ok_state` at each state (2026-12-31). For the boot loader's software and the 31 programs of tacle-bench that run without undefined behavior, at up to 3 million instructions each, none fails.
+With the check of `build.sh` (MIT and RVP set) the comparison with the official simulator also tests the conditions of `ok_state` at each state (2026-12-31). For the boot loader's software, all 23,323,060 steps of it, and 32 of the 34 programs of tacle-bench, up to 3 million instructions each, none fails. The other two, `iir` and `huff_enc`, stop at undefined behavior before that.
 (One condition is about the return from `main`: here `main` returns to the start code, and in the theorem to address 0.)
 
 What is missing is proofs for instructions. Of the 28,637 instructions in the boot loader and the 34 programs, 87% have one. Three programs have it for every instruction: the boot loader's software, `bsort` and `jfdctint`. Most of the others need built-in functions
