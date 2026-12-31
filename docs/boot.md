@@ -70,9 +70,18 @@ The image has to be hashed too, and that stays in software: a block of 136 bytes
 
 These are estimates. The CPU's time is computed and not measured, the clock is that of a Lattice FPGA, and the CPU is that of another chip.
 
-**Next to a small core on the same FPGA** the difference is larger (2026-12-31). RISC-V's official simulator counts 22,800,298 instructions for one check of the test vector, compiled by CompCert, and 22,651,342 of them (99.3%) are in the chains: 7,402 for a hash.
-The circuit needs 26.15 cycles for a hash, 80,019 for the 3,060. With the rest of the program and 26 calls of the circuit that is about 233,000 cycles. A core that does an instruction in each cycle, with a memory that never makes it wait, and has the circuit's clock, would need 98 times as long for the software.
-With code for the hash that is twice as good as CompCert's it would be 48 times. This is computed, too: from instructions of the simulator, cycles of the printed Verilog, and 60 instructions and 9.4 accesses of 10 cycles for each call.
+**Next to a small core on the same FPGA** the difference is larger. This one is counted (2026-12-31): the same check as software on [VexRiscv](https://github.com/SpinalHDL/VexRiscv), a RISC-V core made for FPGAs, in a simulation of its Verilog. It has its fastest configuration without caches,
+and a memory that answers in the next cycle, always, which is the best case for software.
+
+| cycles for the check of the test vector | chains | for a hash | the rest | all |
+|---|---|---|---|---|
+| C, gcc -O2 | 97,536,986 | 31,874 | 441,010 | 97,977,996 |
+| the hash in [Stoffelen's assembly](https://github.com/Ko-/riscvcrypto) | 46,909,011 | 15,329 | 441,049 | 47,350,060 |
+| chains in the circuit | about 80,000 | 26.15 | 441,000 | about 525,000 |
+
+So the circuit takes 90 times fewer cycles for the whole check than the best software here. The last row is put together: the circuit's cycles are from its own simulation, and about 4,000 cycles for its 26 calls (60 instructions and 9.4 accesses of 10 cycles each) are an estimate. It is not one system that ran, and can't be with this core:
+it has 32 bits, and our driver needs a 64-bit CPU, on which the software would be faster, too. RISC-V's official 64-bit simulator counts 22,800,298 instructions for the check, compiled by CompCert, and 99.3% of them are in the chains. The clocks are taken as equal: the circuit is at 50 MHz on an ECP5, and such a core can be faster.
+[run.sh](../ursa/tests/boot/softcore/run.sh) repeats the software's part.
 
 ## What an argument for certification would use
 
