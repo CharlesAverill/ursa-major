@@ -203,6 +203,28 @@ artifact: SJTU-PLV/compcertoc-pldi25-artifact
   close to a DimSum-style wrapper. Its definitions (in Coq/Iris) are not
   used: the operator here is CompCertO-style (`UrsaDevice.product`).
 
+### Fully Composable and Adequate Verified Compilation with Direct Refinements between Open Modules — Zhang, Wang, Wu, Koenig, Shao (POPL 2024)
+<https://doi.org/10.1145/3632914>, <https://arxiv.org/abs/2302.12990>
+* The compiler theorem of CompCertO as one refinement between the native semantics of open modules. "Heterogeneous" here
+  is C next to handwritten assembly that call each other, on one CPU. No device or hardware.
+* Our split into software and units is the same kind of composition, with two differences: one side ends as a netlist with a clock, and
+  the compiler makes both sides. *(Read: the abstract, and parts of an earlier version.)*
+
+### Verified compilation to dataflow hardware (2026)
+* **Let it Flow** — Lin, Cai, Surbatovich (PACMPL 10, 2026), <https://arxiv.org/abs/2608.05451>. A sequential language with
+  permissions, to a dataflow calculus, in Lean, with translation validation for the front. For programs that end, the graph
+  has the result of the program under every schedule. The last pass, to the operators of an architecture, is not verified.
+* **Compositional Semantics and Verified Compilation for Finite-Buffer Dynamic Dataflow Hardware** — Huang et al. (arXiv, 2026-12-30),
+  <https://arxiv.org/abs/2612.48525>. A C-like language with banks of memory, to processing elements with finite FIFOs, in Rocq.
+  For runs that end, the hardware ends, too, without deadlocks or races.
+* **What they have:** parallel hardware, which our units are not. **What we have:** a netlist, a bus, a driver and a CPU next to it, and
+  runs that don't end. *(Both read in part. In what we read there is no netlist, bus or driver.)*
+
+### KCert — a verified optimizing compiler for GPU kernels (2026)
+<https://arxiv.org/abs/2612.18795>
+* MLIR to MLIR for GPU kernels, in Rocq. The code that launches a kernel, the CUDA driver and the GPU are outside of the proof.
+  That side is what our theorem is about. *(Read: the authors' blog post, not the paper.)*
+
 ### Wang, Cuellar, Chlipala — Compiler Verification Meets Cross-Language Linking via Data Abstraction (OOPSLA 2014)
 <https://people.csail.mit.edu/wangpeng/bedrock-comp.pdf>
 * Linking verified modules from different languages via ADT specs.
