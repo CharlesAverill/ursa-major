@@ -79,7 +79,7 @@ Proof.
   - unfold asm_ret. apply Asm.Pregmap.gss.
   - unfold asm_ret, result_reg. rewrite LR. cbn [map_rpair Asm.set_pair]. rewrite Asm.Pregmap.gso by apply NP. apply Asm.Pregmap.gss.
   - apply UrsaWords.asm_ret_sp.
-  - intros r C. unfold asm_ret. rewrite LR. cbn [map_rpair Asm.set_pair]. rewrite Asm.Pregmap.gso by apply NP. apply Asm.Pregmap.gso. exact (NC r C).
+  - intros r C. apply asm_ret_saved. exact C.
 Qed.
 
 (** The program with that call, and the library [lib]. *)

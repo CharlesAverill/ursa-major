@@ -100,7 +100,7 @@ Qed.
 
 Lemma lib_ret_same sg v1 v2 rs1 rs2: regs_same base rs1 rs2 -> same base v1 v2 -> regs_same base (asm_lib_ret sg v1 rs1) (asm_lib_ret sg v2 rs2).
 Proof.
-  intros R V. unfold asm_lib_ret, asm_ret. apply rs_set; [|apply R]. apply rs_set; [|apply rs_saved; assumption]. apply rs_pair; [exact V|]. apply rs_saved. exact R.
+  intros R V. unfold asm_lib_ret, asm_ret. apply rs_set; [|apply R]. apply rs_set; [|apply rs_saved; assumption]. apply rs_pair; [exact V|]. do 2 apply rs_saved. exact R.
 Qed.
 
 Theorem move_same pm s1 t1 s1' s2 t2 s2':

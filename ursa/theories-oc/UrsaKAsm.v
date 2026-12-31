@@ -40,9 +40,10 @@ Definition asm_args (sg: signature) (rs: Asm.regset) (m: mem) : list val :=
   List.map (fun p => Locmap.getpair p (make_locset_rs rs m (rs preg_sp))) (loc_arguments sg).
 
 (** The reply: the result in the result register, back to the return
-    address. *)
+    address.  The function for an access keeps the registers that the calling
+    convention says, as every C function: nothing is known of the others. *)
 Definition asm_ret (sg: signature) (v: val) (rs: Asm.regset) : Asm.regset :=
-  Asm.Pregmap.set Asm.PC (rs preg_ra) (Asm.set_pair (map_rpair Asm.preg_of (loc_result sg)) v rs).
+  Asm.Pregmap.set Asm.PC (rs preg_ra) (Asm.set_pair (map_rpair Asm.preg_of (loc_result sg)) v (Asm.undef_caller_save_regs rs)).
 
 (** The C view of an assembly MMIO call to the function at [b] with
     signature [sg]. *)

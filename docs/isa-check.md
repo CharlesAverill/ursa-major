@@ -109,8 +109,8 @@ The proof doesn't go through `implements`. That definition asks a processor to g
 
 What is assumed besides `laid_program`, which now is about the software around the units:
 
-- *What an access does* (`back_read`, `back_write` in [Board.v](../ursa/isa/riscv-coq/Board.v)). It is one step here: the function for it returns with the word, the memory is the one behind the units' port, and other registers are as they were. In reality it is a small C function with a load or
-  a store and barriers, and it may change registers that a caller saves.
+- *What an access does* (`back_read`, `back_write` in [Board.v](../ursa/isa/riscv-coq/Board.v)). It is one step here: the function for it returns with the word, the memory is the one behind the units' port, and the stack pointer and s0 to s11 are as they were, as the calling convention says. Of the other registers nothing is assumed. In reality it is a small C function with a load or
+  a store and barriers, and it also writes to the stack below the stack pointer, which `back_write` leaves out.
 - *Where the functions for the accesses are* (`placed_in`): apart from each other and from the program's code.
 - *The start* (`rv_start`): the program is in memory, the machine is at `main`, and the netlists are after a reset.
 

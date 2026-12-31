@@ -120,23 +120,12 @@ Qed.
 Lemma asm_lib_ret_saved sg v rs r:
   is_callee_save r = true -> asm_lib_ret sg v rs (Asm.preg_of r) = rs (Asm.preg_of r).
 Proof.
-  intros CS. destruct (loc_result_one sg) as (r0 & E & CS0). unfold asm_lib_ret.
-  rewrite Asm.Pregmap.gso by apply Asmgenproof0.preg_of_not_PC.
-  rewrite (asm_ret_other sg v _ _ r0 E).
-  - unfold Asm.undef_caller_save_regs. destruct (orb _ _) eqn:O; auto.
-    exfalso. apply orb_false_elim in O. destruct O as [_ O].
-    destruct (in_dec _ _ _) as [IN|NIN]; [discriminate|]. apply NIN. apply in_map.
-    apply filter_In. split; auto. apply all_mregs_complete.
-  - apply Asmgenproof0.preg_of_not_PC.
-  - intros EQ. apply Asmgenproof0.preg_of_injective in EQ. congruence.
+  intros CS. unfold asm_lib_ret. rewrite Asm.Pregmap.gso by apply Asmgenproof0.preg_of_not_PC.
+  rewrite asm_ret_saved by exact CS. apply undef_saved. exact CS.
 Qed.
 
 Lemma asm_lib_ret_sp sg v rs: asm_lib_ret sg v rs preg_sp = rs preg_sp.
-Proof.
-  destruct (loc_result_one sg) as (r0 & E & _). unfold asm_lib_ret.
-  rewrite Asm.Pregmap.gso by discriminate. rewrite (asm_ret_other sg v _ _ r0 E); try discriminate; auto.
-  intros EQ. symmetry in EQ. exact (Asmgenproof0.preg_of_not_SP r0 EQ).
-Qed.
+Proof. unfold asm_lib_ret. rewrite Asm.Pregmap.gso by discriminate. rewrite asm_ret_stack. reflexivity. Qed.
 
 Lemma asm_lib_ret_pc sg v rs: asm_lib_ret sg v rs Asm.PC = rs preg_ra.
 Proof. apply Asm.Pregmap.gss. Qed.

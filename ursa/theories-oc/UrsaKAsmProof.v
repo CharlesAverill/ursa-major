@@ -80,12 +80,25 @@ Proof.
   rewrite Asm.Pregmap.gso. apply Asm.Pregmap.gss. apply Asmgenproof0.preg_of_not_PC.
 Qed.
 
-Lemma asm_ret_other sg v rs r r0:
-  loc_result sg = One r0 -> r <> Asm.PC -> r <> Asm.preg_of r0 ->
-  asm_ret sg v rs r = rs r.
+Lemma undef_saved rs r: is_callee_save r = true -> Asm.undef_caller_save_regs rs (Asm.preg_of r) = rs (Asm.preg_of r).
 Proof.
-  intros E N1 N2. unfold asm_ret. rewrite E. cbn.
-  rewrite Asm.Pregmap.gso by auto. rewrite Asm.Pregmap.gso by auto. reflexivity.
+  intros CS. unfold Asm.undef_caller_save_regs. destruct (orb _ _) eqn:O; auto.
+  exfalso. apply orb_false_elim in O. destruct O as [_ O]. destruct (in_dec _ _ _) as [IN|NIN]; [discriminate|]. apply NIN. apply in_map.
+  apply filter_In. split; auto. apply all_mregs_complete.
+Qed.
+
+Lemma asm_ret_saved sg v rs r: is_callee_save r = true -> asm_ret sg v rs (Asm.preg_of r) = rs (Asm.preg_of r).
+Proof.
+  intros CS. destruct (loc_result_one sg) as (r0 & E & CS0). unfold asm_ret. rewrite E. cbn.
+  rewrite Asm.Pregmap.gso by apply Asmgenproof0.preg_of_not_PC.
+  rewrite Asm.Pregmap.gso by (intros EQ; apply Asmgenproof0.preg_of_injective in EQ; congruence). apply undef_saved. exact CS.
+Qed.
+
+Lemma asm_ret_stack sg v rs: asm_ret sg v rs preg_sp = rs preg_sp.
+Proof.
+  destruct (loc_result_one sg) as (r0 & E & _). unfold asm_ret. rewrite E. cbn [map_rpair Asm.set_pair]. unfold Asm.Pregmap.set.
+  destruct (Asm.PregEq.eq _ _) as [X|_]; [discriminate X|].
+  destruct (Asm.PregEq.eq _ _) as [X|_]; [symmetry in X; elim (Asmgenproof0.preg_of_not_SP r0 X) | reflexivity].
 Qed.
 
 Lemma asm_ret_lessdef sg v rs rs':
@@ -96,6 +109,7 @@ Proof.
   unfold asm_ret. rewrite E. cbn. unfold Asm.Pregmap.set.
   destruct (Asm.PregEq.eq r Asm.PC); auto.
   destruct (Asm.PregEq.eq r (Asm.preg_of r0)); auto.
+  unfold Asm.undef_caller_save_regs. destruct (orb _ _); auto.
 Qed.
 
 Lemma getpair_lessdef (ls ls': loc -> val) p:
@@ -166,11 +180,8 @@ Proof.
   - destruct (loc_result_one sg) as (r0 & E0 & CS0).
     constructor.
     + rewrite asm_ret_res. exact V.
-    + intros r CS. eapply asm_ret_other; eauto.
-      * apply Asmgenproof0.preg_of_not_PC.
-      * intros EQ. apply Asmgenproof0.preg_of_injective in EQ. subst. congruence.
-    + eapply asm_ret_other; eauto. discriminate.
-      intros EQ. symmetry in EQ. apply (Asmgenproof0.preg_of_not_SP r0). auto.
+    + intros r CS. apply asm_ret_saved. exact CS.
+    + apply asm_ret_stack.
     + unfold asm_ret. apply Asm.Pregmap.gss.
   - split.
     + intros r. apply val_inject_id. apply asm_ret_lessdef. auto.

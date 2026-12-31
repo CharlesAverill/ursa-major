@@ -160,15 +160,13 @@ Qed.
 Lemma asm_ret_le sg v1 v2 rs1 rs2: Val.lessdef v1 v2 -> regs_le rs1 rs2 -> regs_le (asm_ret sg v1 rs1) (asm_ret sg v2 rs2).
 Proof.
   intros V RS r. destruct (loc_result_one sg) as (r0 & E & _). unfold asm_ret. rewrite E. cbn. unfold Asm.Pregmap.set.
-  destruct (Asm.PregEq.eq r Asm.PC); [apply RS|]. destruct (Asm.PregEq.eq r (Asm.preg_of r0)); [exact V | apply RS].
+  destruct (Asm.PregEq.eq r Asm.PC); [apply RS|]. destruct (Asm.PregEq.eq r (Asm.preg_of r0)); [exact V|].
+  unfold Asm.undef_caller_save_regs. destruct (_ || _); [apply RS | constructor].
 Qed.
 
 (** It leaves the stack pointer alone. *)
 Lemma asm_ret_sp sg v rs: asm_ret sg v rs preg_sp = rs preg_sp.
-Proof.
-  destruct (loc_result_one sg) as (r0 & E & CS). unfold asm_ret. rewrite E. cbn. unfold Asm.Pregmap.set.
-  destruct (Asm.PregEq.eq _ _) as [X|_]; [destruct r0; discriminate X | reflexivity].
-Qed.
+Proof. apply asm_ret_stack. Qed.
 
 Lemma asm_lib_ret_sp sg v rs: asm_lib_ret sg v rs preg_sp = rs preg_sp.
 Proof. transitivity (asm_ret sg v (Asm.undef_caller_save_regs rs) preg_sp); [reflexivity | rewrite asm_ret_sp; reflexivity]. Qed.

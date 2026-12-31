@@ -1884,8 +1884,9 @@ since they are about more processors. No proof had to change but for the place w
 was calculated. A real processor does something else there, since the semantics counts instructions and the processor bytes. So `implements` has a parameter `fine`, which says in which states of the two something is asked of the processor. The theorems hold up to
 the first state that is not `fine`, as they do up to the first one without room (`stops`). With `fun _ _ => True` they say what they said before.
 
-**What an access does to the registers.** The third and fourth points treat an access as one instruction: it changes the result's register and the pc, and no other. In the board's software an access is a call of a small C function (`ursa_mmio.c`), and a C function may
-use the registers that a caller has to save. Compiled code doesn't expect anything of these after a call, but the theorems don't say so. So the two points are about a function that leaves the other registers as they are.
+**What an access does to the registers.** The third and fourth points treat an access as one step. In the board's software it is a call of a small C function (`ursa_mmio.c`). After it, the semantics (`asm_ret`) has the result, the pc at the return address, the stack pointer and
+the registers that a C function keeps for its caller, and nothing of the others. So a processor may have anything in these. Until 2026-12-31 the definition said that the others are as before, which the real function doesn't do: compiled for RISC-V by gcc, it changes a3, a4, a5 and ra.
+That was the fourth thing that the definition asked and a real machine doesn't do.
 
 **`ursa_processor_real`** (`UrsaReturn.v`) repairs it. A processor has a real memory next to its view (`real_memory`), and they may differ in a set of bytes that the processor names: those of saved return addresses, and on RISC-V those above saved 32-bit numbers. The units
 work on the real one. The conclusions of `ursa_processor` hold up to the first state in which a unit has an access to such a byte open (`touches`). For an infinite run it has to be assumed that there is none. No program

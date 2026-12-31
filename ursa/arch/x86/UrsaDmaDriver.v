@@ -303,7 +303,10 @@ Proof. unfold data_reg, loc_arguments. change Archi.ptr64 with true. rewrite W64
 
 Lemma ret_keeps rs v sg: map_rpair preg_of (loc_result sg) = One (IR RAX) -> keeps rs -> keeps (asm_ret sg v rs) /\ asm_ret sg v rs PC = rs RA /\ asm_ret sg v rs RAX = v.
 Proof.
-  intros L K. unfold asm_ret. rewrite L. cbn [set_pair]. split; [split; [exact (proj1 K)|]|split; reflexivity]. eapply saved_same; [exact (proj2 K)|]. callee.
+  intros L K. split; [split|].
+  - exact (eq_trans (asm_ret_stack sg v rs) (proj1 K)).
+  - eapply saved_same; [exact (proj2 K)|]. intros r C. apply asm_ret_saved. exact C.
+  - unfold asm_ret. rewrite L. cbn [set_pair]. split; reflexivity.
 Qed.
 
 (** The engine takes a word: the next instruction.  After the command it
@@ -722,7 +725,7 @@ Proof.
     destruct KI as [[_ E]|[-> E]]; [destruct (dr_names DR _ _ E)|]. apply (dr_reads DR) in E. subst kk.
     pose proof AC as CR. apply call_regs in CR. destruct CR as (R1 & R2 & K & _). change (asm_args (mmio_read_sig MK_i64) rs ml = Vint (fst i) :: Vint (snd i) :: nil) in ARG.
     rewrite (args_read (dr_abi DR)), R1, R2 in ARG. injection ARG as I1 I2. destruct DR' as (_ & ER & ->). rewrite <- I2 in *. change (Int.unsigned (Int.repr (index 21))) with COMPLETE in *.
-    destruct (stands_read base _ _ _ _ _ ST ER) as (EV' & ST'). pose proof AC as AP. eapply after_read in AP; [|exact (dr_abi DR)].
+    destruct (stands_read base _ _ _ _ _ ST ER) as (EV' & ST'). pose proof AC as AP. eapply after_read in AP.
     assert (C2: c' = (nb, State (asm_ret (mmio_read_sig MK_i64) (fst (engine_read (Vlong Int64.zero) COMPLETE (fst (shadow h)))) rs) (snd (shadow h)) true)).
     { apply (sd_after_external_determ DT _ _ _ _ AF). apply returns_live with (sp := sp); [exact NS | exact (proj1 (proj1 (proj2 AP))) | rewrite <- (proj1 SH); intros y Y; exact Y]. }
     subst c'. rewrite E0_right.
@@ -735,7 +738,7 @@ Proof.
     pose proof AC as CR. apply call_regs in CR. destruct CR as (R1 & R2 & K & RI). change (asm_args (mmio_write_sig MK_i64) rs ml = Vint (fst i) :: Vint (snd i) :: v :: nil) in ARG.
     rewrite (args_write (dr_abi DR)), R1, R2 in ARG. injection ARG as I1 I2 _. destruct DW as (_ & EW & ->). rewrite (data_is (dr_abi DR)) in *. rewrite <- I2, (index_word _ RI) in EW.
     destruct (stands_write base _ _ _ _ _ _ _ ST (SW RDX) EW) as (e' & EW' & ST'). change (cregs (nb, State rs ml true) RDX) with (rs RDX) in EW'.
-    pose proof AC as AP. eapply after_write in AP; [| exact (dr_abi DR) | exact CA | exact W | exact EW'].
+    pose proof AC as AP. eapply after_write in AP; [| exact CA | exact W | exact EW'].
     assert (C2: c' = (nb, State (asm_ret (mmio_write_sig MK_i64) Vundef rs) ml true)).
     { apply (sd_after_external_determ DT _ _ _ _ AF). apply returns_live with (sp := sp); [exact NS | exact (proj1 (proj1 (proj2 AP))) | intros y Y; exact Y]. }
     subst c'. rewrite E0_right.

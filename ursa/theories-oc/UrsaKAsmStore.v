@@ -61,11 +61,8 @@ Proof.
     + destruct (loc_result_one sg) as (r0 & E0 & CS0).
       constructor.
       * rewrite asm_ret_res. exact V.
-      * intros r CS. eapply asm_ret_other; eauto.
-        -- apply Asmgenproof0.preg_of_not_PC.
-        -- intros EQ. apply Asmgenproof0.preg_of_injective in EQ. subst. congruence.
-      * eapply asm_ret_other; eauto. discriminate.
-        intros EQ. symmetry in EQ. apply (Asmgenproof0.preg_of_not_SP r0). auto.
+      * intros r CS. apply asm_ret_saved. exact CS.
+      * apply asm_ret_stack.
       * unfold asm_ret. apply Asm.Pregmap.gss.
     + split.
       * intros r. apply val_inject_id. apply asm_ret_lessdef. auto.

@@ -49,7 +49,8 @@ Lemma shows_returned base sg v z rs r: shows base rs r -> encodes (penc base) v 
 Proof.
   intros SH E p. destruct (loc_result_one sg) as (r0 & L & _). unfold asm_ret, returned, result_reg. rewrite L. cbn [map_rpair Asm.set_pair].
   unfold Asm.Pregmap.set at 1. destruct (Asm.PregEq.eq p Asm.PC); destruct (Asm.preg_eq p Asm.PC); try congruence; [apply SH|].
-  unfold Asm.Pregmap.set. destruct (Asm.PregEq.eq p (Asm.preg_of r0)); destruct (Asm.preg_eq p (Asm.preg_of r0)); try congruence. apply SH.
+  unfold Asm.Pregmap.set. destruct (Asm.PregEq.eq p (Asm.preg_of r0)); destruct (Asm.preg_eq p (Asm.preg_of r0)); try congruence.
+  unfold Asm.undef_caller_save_regs. destruct (_ || _); [apply SH | constructor].
 Qed.
 
 Lemma write_data kk rs m u j v: asm_args (mmio_write_sig kk) rs m = u :: j :: v :: nil -> v = rs (data_reg kk).
