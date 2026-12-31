@@ -95,7 +95,7 @@ The compiler's own code loaded saved registers 61,733 times in these runs, and a
 
 ## Next to the circuits
 
-`riscv_runs` ([Riscv.v](../ursa/isa/riscv-coq/Riscv.v), 2026-12-31) is about a C program that is compiled for RISC-V with some functions as circuits. riscv-coq's machine runs the software, one cycle at a time, next to the netlists of the units and their wrappers.
+`riscv_runs` ([Choose.v](../ursa/isa/riscv-coq/Choose.v), 2026-12-31) is about a C program that is compiled for RISC-V with some functions as circuits. riscv-coq's machine runs the software, one cycle at a time, next to the netlists of the units and their wrappers.
 The units read and write the machine's own memory. The clocks of the machine and of the units go in any order, and the bus answers when it wants.
 
 If the machine returns from `main`, the C program can end with the same number. Until then the machine always has a next cycle, or it is at an access to a unit.
@@ -107,9 +107,13 @@ This holds up to the first state at which one of these is so (`stop`, [Follow.v]
 - the program is at an instruction without a proof, or `ok_state` above doesn't hold;
 - a unit has an access to a byte where a function has saved a register: a return address, or a number of 32 bits in 64. 64-bit numbers and pointers to data don't count, since the machine has them as the theorem's memory does
   (`plain` in [View.v](../ursa/isa/riscv-coq/View.v)). Until 2026-12-31 every pointer in memory did, and this page did not say so: the theorem stopped at the first pointer that a circuit loaded;
-- there is no room for a block of memory.
+- there is no room for a block of memory: under the stack pointer the machine has no memory, or it is in use.
 
 The state is that of the machine, and it is one that the program's own run gets to. That none of these happens is not proved.
+
+**Where the blocks are.** CompCert's memory has blocks, and the theorems have a map from blocks to addresses that is there before the run. A machine puts a new frame where its stack pointer is, during the run. Here this is proved, too: which blocks are made, and when, depends only on the run of the machine
+(`blocks_at`, [Follow.v](../ursa/isa/riscv-coq/Follow.v)), so each run has a map that puts every frame where the stack pointer is, less the frame's size (`chosen`). The theorem says that there is a map, with the linker's addresses for what is there at the start, and is about the run with this one.
+For `ursa_processor` the same step is an argument in prose.
 
 The proof doesn't go through `implements`. That definition asks a processor to go along with every way to read a word from a unit, as a number or as a pointer, and a machine has one word. Instead the machine goes along with the one run that the proof of
 `ursa_processor` constructs for the hardware, and that run says how each word was read and what each unit stored.
@@ -118,7 +122,7 @@ What is assumed besides `laid_program`, which now is about the software around t
 
 - *What an access does* (`back_read`, `back_write` in [Board.v](../ursa/isa/riscv-coq/Board.v)). It is one step here: the function for it returns with the word, the memory is the one behind the units' port, and the stack pointer and s0 to s11 are as they were, as the calling convention says. Of the other registers nothing is assumed. In reality it is a small C function with a load or
   a store and barriers, and it also writes to the stack below the stack pointer, which `back_write` leaves out.
-- *Where the functions for the accesses are* (`placed_in`): apart from each other and from the program's code.
+- *Where things are* (`placed_in`, [Riscv.v](../ursa/isa/riscv-coq/Riscv.v)): the functions for the accesses are apart from each other and from the program's code, and where a frame is made there is no other instruction, and no second or third word of one. `laid.sh` checks this for a binary; the boot loader passes.
 - *The start* (`rv_start`): the program is in memory, the machine is at `main`, and the netlists are after a reset.
 
 Not covered are division, jump tables, built-in functions, floating point, library functions, and the circuit for several reads in flight.

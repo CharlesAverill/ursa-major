@@ -52,7 +52,7 @@
    let syms = Hashtbl.create 9973 in
    (let ic = open_in (Sys.getenv "ISA_SYMS") in
     try while true do Scanf.sscanf (input_line ic) "%s %s %s" (fun a _ s -> Hashtbl.replace syms s (hex ("0x" ^ a))) done with End_of_file -> close_in ic);
-@@ -146,6 +186,33 @@
+@@ -146,6 +186,42 @@
                                                       match Hashtbl.find_opt syms s with Some a -> a | None -> bad "no label %s" s) in
            k := !k + Array.length c + 1; Hashtbl.replace code b (f, c, a)
        | _ -> ()) p.AST.prog_defs;
@@ -72,6 +72,14 @@
 +    Hashtbl.iter (fun _ (_, _, a) -> let n = Array.length a in if n > 1 then begin let x = ref a.(0) in while !x < a.(n - 1) do Hashtbl.replace own (Int64.logand !x 0xFFFFFFFFL) (); x := Int64.add !x 4L done end) code;
 +    let at_access z = List.exists (fun (_, a) -> l64 z = a) access in
 +    let apart = List.length (List.sort_uniq compare (List.map snd access)) = List.length access && List.for_all (fun (_, a) -> a <> 0L && not (Hashtbl.mem own a)) access in
++    (* where a frame is made there is no other instruction, and no word of one ([pi_frames], riscv-coq/Riscv.v) *)
++    let starts = Hashtbl.create 97 in
++    Hashtbl.iter (fun b (_, c, a) -> Array.iteri (fun i ins -> match ins with Pallocframe _ -> Hashtbl.add starts a.(i) (b, i) | _ -> ()) c) code;
++    let clear = ref true in
++    Hashtbl.iter (fun b (_, c, a) -> Array.iteri (fun i ins -> match ins with
++      | Plabel _ | Pcfi_rel_offset _ | Pcvtw2l _ -> ()
++      | _ -> if List.exists (fun p -> p <> (b, i)) (Hashtbl.find_all starts a.(i)) then clear := false;
++             let x = ref (Int64.add a.(i) 4L) in while !x < a.(i + 1) do if Hashtbl.mem starts !x then clear := false; x := Int64.add !x 4L done) c) code;
 +    let words z = if at_access z then None else let k = Int64.to_int (Int64.sub (l64 z) base) in
 +      if k < 0 || k + 4 > !loaded then None else Some (Z.of_sint64 (Int64.logand (Int64.of_int32 (Bytes.get_int32_le mem k)) 0xFFFFFFFFL)) in
 +    let n = ref 0 and bad_ = ref 0 in
@@ -80,13 +88,14 @@
 +        incr bad_; if !bad_ <= 12 then (let (_, _, a) = Hashtbl.find code b in let r = Obj.repr ins in
 +          Printf.printf "not laid out: instruction %d at 0x%Lx, form %d\n" i a.(i) (if Obj.is_int r then - Obj.magic r - 1 else Obj.tag r)) end) f.fn_code) funcs;
 +    Printf.printf "%d functions, %d instructions, %d not laid out as they should be; addresses are multiples of 4: %b; check_all: %b\n" (List.length funcs) !n !bad_ (Check.fours funcs) (Check.check_all ge base_of funcs words);
++    Printf.printf "%d frames are made, and nothing else is there: %b\n" (Hashtbl.length starts) !clear;
 +    if access <> [] then Printf.printf "%d functions for accesses, apart from each other and from the program's code: %b\n" (List.length access) apart;
-+    exit (if !bad_ = 0 && Check.fours funcs && Check.check_all ge base_of funcs words && apart then 0 else 1)
++    exit (if !bad_ = 0 && Check.fours funcs && Check.check_all ge base_of funcs words && apart && !clear then 0 else 1)
 +  end;
    let main = match Globalenvs.Genv.find_symbol se p.AST.prog_main with Some b -> b | None -> bad "no main" in
    (* the caller's frame, of no size: the stack pointer at the start *)
    let m0, caller = Memory.Mem.alloc m0 Z.zero Z.zero in
-@@ -171,6 +238,7 @@
+@@ -171,6 +247,7 @@
        if a.(i) <> !pc then bad "the machine is not there";
        Hashtbl.replace forms form (1 + Option.value (Hashtbl.find_opt forms form) ~default:0);
        let special = match ins with Ploadsymbol_high _ -> true | _ -> false in
@@ -94,7 +103,7 @@
        let rs', m', alive = match ins with
          | Pbuiltin (ef, args, res) ->
              let vs = List.map (arg se !rs !m) args in
-@@ -256,6 +324,7 @@
+@@ -256,6 +333,7 @@
                if !noval > u then incr undefined else incr total
            | _ -> incr undefined
          done) !live;
