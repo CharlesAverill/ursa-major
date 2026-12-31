@@ -26,7 +26,7 @@
    let syms = Hashtbl.create 9973 in
    (let ic = open_in (Sys.getenv "ISA_SYMS") in
     try while true do Scanf.sscanf (input_line ic) "%s %s %s" (fun a _ s -> Hashtbl.replace syms s (hex ("0x" ^ a))) done with End_of_file -> close_in ic);
-@@ -146,6 +160,20 @@
+@@ -146,6 +160,33 @@
                                                       match Hashtbl.find_opt syms s with Some a -> a | None -> bad "no label %s" s) in
            k := !k + Array.length c + 1; Hashtbl.replace code b (f, c, a)
        | _ -> ()) p.AST.prog_defs;
@@ -34,7 +34,19 @@
 +  if Sys.getenv_opt "ISA_LAID" <> None then begin
 +    let base_of b = match Hashtbl.find_opt beta b with Some a -> Z.of_sint64 (Int64.logand a 0xFFFFFFFFL) | None -> Z.of_sint (-1) in
 +    let funcs = Hashtbl.fold (fun b (f, _, a) l -> (b, (f, List.map (fun x -> Z.of_sint64 (Int64.logand x 0xFFFFFFFFL)) (Array.to_list a))) :: l) code [] in
-+    let words z = let k = Int64.to_int (Int64.sub (l64 z) base) in
++    (* the functions for accesses to units (placed_in, riscv-coq/Riscv.v): code, but none of the program's words are there *)
++    let nothing = { fn_sig = AST.signature_main; fn_code = [] } in
++    let access = List.filter_map (fun (id, d) -> match d with
++      | AST.Gfun (AST.External _) when (let n = name id in String.length n > 11 && String.sub n 0 11 = "__ursa_mmio") ->
++          let b = match Globalenvs.Genv.find_symbol se id with Some b -> b | None -> bad "no block" in
++          (match Hashtbl.find_opt beta b with Some a -> Some (b, Int64.logand a 0xFFFFFFFFL) | None -> bad "%s has no address" (name id))
++      | _ -> None) p.AST.prog_defs in
++    let funcs = List.map (fun (b, a) -> (b, (nothing, [Z.of_sint64 a]))) access @ funcs in
++    let own = Hashtbl.create 9973 in
++    Hashtbl.iter (fun _ (_, _, a) -> let n = Array.length a in if n > 1 then begin let x = ref a.(0) in while !x < a.(n - 1) do Hashtbl.replace own (Int64.logand !x 0xFFFFFFFFL) (); x := Int64.add !x 4L done end) code;
++    let at_access z = List.exists (fun (_, a) -> l64 z = a) access in
++    let apart = List.length (List.sort_uniq compare (List.map snd access)) = List.length access && List.for_all (fun (_, a) -> a <> 0L && not (Hashtbl.mem own a)) access in
++    let words z = if at_access z then None else let k = Int64.to_int (Int64.sub (l64 z) base) in
 +      if k < 0 || k + 4 > !loaded then None else Some (Z.of_sint64 (Int64.logand (Int64.of_int32 (Bytes.get_int32_le mem k)) 0xFFFFFFFFL)) in
 +    let n = ref 0 and bad_ = ref 0 in
 +    List.iter (fun (b, (f, _)) -> List.iteri (fun i ins -> incr n;
@@ -42,12 +54,13 @@
 +        incr bad_; if !bad_ <= 12 then (let (_, _, a) = Hashtbl.find code b in let r = Obj.repr ins in
 +          Printf.printf "not laid out: instruction %d at 0x%Lx, form %d\n" i a.(i) (if Obj.is_int r then - Obj.magic r - 1 else Obj.tag r)) end) f.fn_code) funcs;
 +    Printf.printf "%d functions, %d instructions, %d not laid out as they should be; addresses are multiples of 4: %b; check_all: %b\n" (List.length funcs) !n !bad_ (Check.fours funcs) (Check.check_all ge base_of funcs words);
-+    exit (if !bad_ = 0 then 0 else 1)
++    if access <> [] then Printf.printf "%d functions for accesses, apart from each other and from the program's code: %b\n" (List.length access) apart;
++    exit (if !bad_ = 0 && Check.fours funcs && Check.check_all ge base_of funcs words && apart then 0 else 1)
 +  end;
    let main = match Globalenvs.Genv.find_symbol se p.AST.prog_main with Some b -> b | None -> bad "no main" in
    (* the caller's frame, of no size: the stack pointer at the start *)
    let m0, caller = Memory.Mem.alloc m0 Z.zero Z.zero in
-@@ -171,6 +199,7 @@
+@@ -171,6 +212,7 @@
        if a.(i) <> !pc then bad "the machine is not there";
        Hashtbl.replace forms form (1 + Option.value (Hashtbl.find_opt forms form) ~default:0);
        let special = match ins with Ploadsymbol_high _ -> true | _ -> false in
@@ -55,7 +68,7 @@
        let rs', m', alive = match ins with
          | Pbuiltin (ef, args, res) ->
              let vs = List.map (arg se !rs !m) args in
-@@ -256,6 +285,7 @@
+@@ -256,6 +298,7 @@
                if !noval > u then incr undefined else incr total
            | _ -> incr undefined
          done) !live;

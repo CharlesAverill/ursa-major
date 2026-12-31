@@ -74,6 +74,8 @@ What `run_ok` assumes:
 
 **The layout of a binary,** `check_ok` ([Check.v](../ursa/isa/riscv-coq/Check.v)): a function that looks at the words of a binary and the addresses of its instructions. If it says yes, then `laid_program` holds. The proof uses no axioms.
 Extracted and run on the software of the boot loader ([laid.sh](../ursa/isa/laid.sh)), it says yes for all 1,664 instructions of its 11 functions, in 0.1 seconds. Of 150 binaries with one bit of the code changed at random, it refused all.
+
+It also says yes for the boot loader with its hash chains as a circuit (`UNITS=1`, 2026-12-31), next to the functions of [ursa_mmio.c](../ursa/board/ursa_mmio.c): 1,486 instructions by default, 1,301 with `-fhw-fast`. For these functions it checks what `placed_in` asks: their addresses are apart from each other and from the program's code, multiples of 4, and not 0. That part is a few lines of OCaml and not proved. Again it refused 150 of 150 changed binaries, and two where the addresses of these functions were wrong.
 Trusted are the extraction, and the few lines that read the binary and the table of symbols.
 This same binary, which has no compressed instructions, also ran on the official simulator to the end: 23,323,060 steps, all the same.
 
@@ -112,8 +114,7 @@ What is assumed besides `laid_program`, which now is about the software around t
 - *Where the functions for the accesses are* (`placed_in`): apart from each other and from the program's code.
 - *The start* (`rv_start`): the program is in memory, the machine is at `main`, and the netlists are after a reset.
 
-The theorem says that the results are right, and not that they come: infinite runs are not covered. Nor are division, jump tables, built-in functions, floating point, library functions, and the circuit for several reads in flight. The check of the layout ran on the
-boot loader as software, and not yet on the one with circuits.
+The theorem says that the results are right, and not that they come: infinite runs are not covered. Nor are division, jump tables, built-in functions, floating point, library functions, and the circuit for several reads in flight.
 
 `sh ursa/isa/riscv-coq/build.sh DIR` checks all of this, in a few minutes. It needs clones of riscv-coq and coqutil in DIR. The axioms are those that the build allows for `ursa_processor`.
 
