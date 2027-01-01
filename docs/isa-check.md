@@ -100,7 +100,7 @@ link to the caller's frame. Each access of the circuit is compared with the list
 |---|---|---|---|
 | the corpus (docs/fuzzing.md), one function as a circuit, 1,743 configurations, `-fhw-fast` | 2,730,497,638 | 500,177,623 | 0 |
 | the boot loader, its hash chains as a circuit | 1,248 | 1,248 | 0 |
-| the Verilog with its wrapper, in Verilator with random delays: the crypto and signal processing programs and four of CompCert's tests, 587 configurations; here an access to the bus is a word, or a byte of a store | 891,652,224 | 453,914,218 | 0 |
+| the Verilog with its wrapper, in Verilator with random delays: the crypto and signal processing programs and five of CompCert's tests, 587 configurations; here an access to the bus is a word, or a byte of a store | 891,652,224 | 453,914,218 | 0 |
 
 The control is a program in which a circuit goes past the ends of its caller's array: all reads and writes of a slot are found. `ursa/tests/saved.sh` runs the control and the unit tests, as part of `dune test`. Limits: in 455 of the 1,743 configurations the program never gets to a unit, and in 295 more the unit makes no access to memory; 1% of the walks stop early, at a function of the C library
 that calls back (`qsort`), which the theorems exclude anyway; and it is x86-64, not RISC-V. Again this is a test, and no proof.
