@@ -838,18 +838,34 @@ addresses other than 0, all arguments sent, and a bus that keeps an answer until
 
 | of the 239 | faults |
 |---|---|
-| caught by the tests | 61 |
+| caught by the tests | 69 |
 | go wrong, and passed all tests until there was one for it | 1 |
-| no wrong access or answer found in 32 cycles or more, on both units | 177 |
+| no wrong access or answer found | 169 |
 
-The first line has the 51 and 10 more, all that the check finds but one.
+The first line has the 51, 10 more that the check finds (it finds one that the tests missed), and 8 from the correction below.
 
 **The one that got past the tests** (101.0): the size of some loads gets one too large, so the wrapper reads the next word, too. The data that the unit gets is right, so no output changes. On a
 board the word could lie outside of the program's memory, or in a device. The test bus could not know which reads are wanted. Now `verilog.sh` compares the number of
 accesses with that of the C++ model, on aligned data: 48 reads instead of 32 in `memory.c`. In the proof this fault is excluded by the step from the netlist to the machine
 (`UrsaWrapperNet.wrapper_step`), which has these reads and no others. The statement of `ursa_processor` itself is about events, and says nothing about extra reads.
 
-What it doesn't say: 177 faults are not proved harmless. The check saw some tens of cycles on two units. The theorem is for all units and runs of any length. The wrapper without a fault passes everything.
+**Correction** (2027-01-01). This table said 177 for the last line. For 16 of these the Verilog of the two units is the same with the fault and without it, because units this small do not have
+the part with the fault, so the comparison said nothing. Most need a unit that makes several loads at a time. The tests ran on all 16:
+
+| of the 16 | faults |
+|---|---|
+| caught by the tests (`reentrant.c`) | 8 |
+| pass all 92 tests, and occur in some units | 2 |
+| pass all 92 tests, and in none of the 60 units where we looked for them | 6 |
+
+The two (108.0, 109.0) leave an old answer, or a 1, in the register of a load where the wrapper puts 0. On two units that have them, the pins were the same as those of the right wrapper for 18 and 7
+cycles, then the time was up. So nothing is known about them for longer runs.
+
+**What is known about the 169.** 31 have the same pins as the right wrapper on both units, for runs of any length (ABC, by induction). That is for these two units: 102.0 has this property, too, and the
+tests catch it with another unit. For 130, no wrong access or answer was found in 32 cycles or more, on both units. The other 8 are the two and the six above. So most of the 169 are not proved harmless.
+The theorem is for all units and runs of any length. The wrapper without a fault passes everything.
+
+`mutants.py` now sets up the simulation of the Verilog itself, and a fault that breaks every load has to fail before it starts. Without that setting the programs run on the C++ model, which has no wrapper, and every fault passes.
 
 ## 12. A whole library: Monocypher (2026-12-28)
 
