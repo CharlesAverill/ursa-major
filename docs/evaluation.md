@@ -879,3 +879,19 @@ does not say that the C is right. Others prove algorithms right, and then need a
 ## 13. A boot loader (2026-12-29)
 
 A program for which the proved setting fits: [boot.md](boot.md).
+
+## 14. Programs on a whole system (2026-12-31)
+
+In the other tests the software runs as a process on the PC. Here it runs on a CPU that is not ours, VexiiRiscv, in a simulation of its Verilog, with our driver, wrapper and circuit and one memory ([boot.md](boot.md) has the system). [corpus.py](../ursa/tests/boot/system/corpus.py) takes the programs of tacle-bench in one file without floating point, which this CPU
+doesn't have, and functions of each chosen at random, one at a time as a circuit, with 0 to 12 wait cycles of the memory. Each program runs twice on the same system: all in software, and with the circuit. What `main` returns and all global variables at the end have to be the same.
+
+| 22 programs, 135 functions in the first two lines | same | wrong | the circuit was never started | the software didn't end in 2 minutes |
+|---|---|---|---|---|
+| `-fhw-fast` | 117 | 0 | 1 | 6 |
+| default settings | 65 | 0 | 1 | 3 |
+| one operator of the circuit or its wrapper changed | 37 | 28 | 1 | 3 |
+
+The last line says how much the test notices: 28 of 65 changes, and not more. We did not look at the other 37. From the study of the wrapper in section 11 many such changes are harmless, but not all have to be.
+The first version of the test called 17 results wrong. They were pointers in global variables: the two binaries have things at different addresses. Now it compares what they point to.
+
+Most of these circuits are slower than the software. They are not chosen for speed.

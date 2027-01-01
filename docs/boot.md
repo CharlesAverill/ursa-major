@@ -86,6 +86,8 @@ The software is compiled by CompCert. gcc 11 -O3 needs 36.1 million cycles. The 
 
 The system accepts the right signature and refuses the five wrong ones, in both settings. Of eight changes of one operator in the circuit, yosys shows that four don't change the function. Of the other four, this run notices three.
 
+Other programs run on the same system, too: [evaluation.md](evaluation.md), section 14.
+
 **A smaller core, and better software.** On [VexRiscv](https://github.com/SpinalHDL/VexRiscv), 32 bits, in its fastest configuration without caches and with a memory that answers in the next cycle, always, the check as software takes 97,977,996 cycles in C (gcc -O2), and 47,332,134 with the hash in
 [Stoffelen's assembly](https://github.com/Ko-/riscvcrypto), 15,323 for a hash ([run.sh](../ursa/tests/boot/softcore/run.sh)). Our driver needs a 64-bit CPU, so there is no such system with a circuit.
 
