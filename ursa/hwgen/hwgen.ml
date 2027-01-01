@@ -998,6 +998,7 @@ let () =
             if d.memport <> [] then fail "URSA_VERILATOR: %s has the old memory ports" d.name;
             if Sys.command cmd <> 0 then fail "verilator failed: %s.verilator.log" m) designs;
         Some !outdir
+    | Some f when f <> "" -> fail "URSA_VERILATOR asks for a simulation of the Verilog, and -fno-hardware-verilog for none"
     | _ -> None in
   let buf = Buffer.create 4096 in
   bus ?verilated buf designs;

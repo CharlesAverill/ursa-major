@@ -1,6 +1,10 @@
 (*! Interop | Custom extraction settings (also used by external Kôika programs !*)
 Require Export Coq.extraction.Extraction.
-From Coq.extraction Require Export ExtrOcamlBasic ExtrOcamlString ExtrOcamlNatInt ExtrOcamlZInt.
+From Coq.extraction Require Export ExtrOcamlBasic ExtrOcamlString ExtrOcamlNatInt.
+(* Ursa Major: integers of any size (zarith).  This was ExtrOcamlZInt, OCaml's int of 63 bits: then the circuit
+   optimizer, which is proved, folds constants of 64 bits wrongly (0 + 0xfff...fe gave 1), since [Bits.plus] and the
+   others go through N. *)
+From Stdlib.extraction Require Export ExtrOcamlZBigInt.
 
 Require Koika.Types
         Koika.TypedSyntaxFunctions

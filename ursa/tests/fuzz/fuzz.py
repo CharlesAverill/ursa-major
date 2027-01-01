@@ -137,7 +137,8 @@ def build(prog, work, hw, timeout):
     """hw: None (software) or a list of function names."""
     os.makedirs(work, exist_ok=True)
     flag = ["-fno-hardware"] if hw is None else \
-        ["-fhardware-functions=" + ",".join(hw), "-fno-hardware-verilog"] + hw_flags()
+        ["-fhardware-functions=" + ",".join(hw)] + hw_flags() + \
+        ([] if os.environ.get("URSA_VERILATOR") else ["-fno-hardware-verilog"])   # only the C++ model is wanted
     env = dict(os.environ, URSA_HWGEN=HWGEN)
     rc, out, err = run(ccomp_cmd(prog, flag) + sources(prog) + ["-o", "prog"] + prog.ldflags,
                        work, timeout, env)
