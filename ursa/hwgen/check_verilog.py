@@ -195,7 +195,11 @@ def check(design, top, timeout):
         # sound for any choice: a load that finds no port gets any answer.  If a port still can have another address, it is
         # compared with every load the next time.
         every = {j: [k for k in range(nq) if ref.loads[k] == f] for j, f, x, y in loads}
-        few = pairs(t, top, v, fixed, loads, ref, nq) if nq * len(loads) > 64 else None
+        # The same simulation compares the two modules: a difference is one, and needs no proof.  The proof can be without an answer
+        # for the circuits that are too big (SHA-512 was "not decided" until 2027-01-01, and its Verilog was wrong).
+        few, differs = pairs(t, top, v, fixed, loads, ref, nq, a)
+        if differs: return "DIFFERENT"
+        if nq * len(loads) <= 64: few = None
         chosen, rounds, all_ports, todo = few or every, 0, False, None
         while True:
             body, w, b = list(fixed), list(v), list(a)
@@ -240,33 +244,37 @@ def states(regs, pcs):
     for q in regs: run += "    r = $random; case (r[2:0]) 0: %s = 0; 1: %s = r[7:3]; 2: %s = last; default: %s = {$random, $random}; endcase last = %s;\n" % ((q,) * 5)
     return run + "    q_pc = pcs[i %% %d]; r = $random; if (r[2:0] != 0) q_status = 1;\n    #1;\n" % len(pcs)
 
-def pairs(t, top, v, fixed, loads, ref, nq):
-    """{load: ports}: which ports have the address of a load, in a simulation with random registers."""
-    if not shutil.which("iverilog") or nq == 0: return None
+def pairs(t, top, v, fixed, loads, ref, nq, goals):
+    """{load: ports}: which ports have the address of a load, in a simulation with random registers; and if one of the goals is false in it,
+    with a memory that gives each load its answer."""
+    if not shutil.which("iverilog"): return None, False
     # the memory: any function of the address
     mem = "  function [63:0] mem(input [127:0] a); reg [63:0] h; begin h = (a[127:64] ^ (a[63:0] * 64'h9E3779B97F4A7C15)) * 64'hD6E8FEB86659FD93; mem = h ^ (h >> 31); end endfunction\n"
     body = fixed + ["  wire [63:0] answer%d = mem({%s, %s});" % (j, x, y) for j, f, x, y in loads]
     body += ["  assign p_q%d_out = mem(p_q%d_arg);" % (k, k) for k in range(nq)]
     body += ["  assign port[%d] = p_q%d_arg;" % (k, k) for k in range(nq)] + ["  assign load[%d] = {%s, %s};" % (n, x, y) for n, (j, f, x, y) in enumerate(loads)]
+    body.append("  wire same = &{1'b1%s};" % "".join(", " + c for _, c in goals))
     ins = [re.fullmatch(r"(?:, )?input (\[\d+:0\]) (\S+)", x) for x in v[1:]]
     outs = ["p_q%d_out" % k for k in range(nq)]
     decl = "module tb;\n  reg RST_N = 1;\n" + "".join("  %s %s %s;\n" % ("wire" if m[2] in outs else "reg", m[1], m[2]) for m in ins)
-    decl += "  wire [127:0] port[0:%d], load[0:%d];\n" % (nq - 1, len(loads) - 1) + mem
+    decl += "  wire [127:0] port[0:%d], load[0:%d];\n" % (max(nq, 1) - 1, max(len(loads), 1) - 1) + mem
     regs = [m for m in ins if m[2] not in outs]
     run = states([m[2] for m in regs], counters(ref))
+    run += "    if (!same) $display(\"d 0 0 0\");\n"
     run += "    for (k = 0; k < %d; k = k + 1) $display(\"p %%0d %%0d %%h\", i, k, port[k]);\n    for (k = 0; k < %d; k = k + 1) $display(\"l %%0d %%0d %%h\", i, k, load[k]);\n  end end\nendmodule\n" % (nq, len(loads))
     p = yosys("read_rtlil %s/g.il; write_verilog -noattr %s/gate.v" % (t, t))
-    if p.returncode: return None
+    if p.returncode: return None, False
     # iverilog wants declarations before their use
     named = [(m[1], m[2]) if m else (None, l) for l in top("", body).split("\n")[1:] for m in [re.match(r"(  wire \[\d+:0\] \w+) = (.*)", l)]]
     text = decl + "".join(d + ";\n" for d, _ in named if d) + "\n".join("  assign %s = %s" % (d.split()[-1], e) if d else e for d, e in named)
     open(t + "/tb.v", "w").write(text + "\n" + run)
     p = tool(["iverilog", "-g2012", "-o", t + "/tb", t + "/tb.v", t + "/gate.v"], 600)
-    if p.returncode: return None
+    if p.returncode: return None, False
     p = tool(["vvp", "-n", t + "/tb"], 600)
     at_port, at_load, size, seen = {}, {}, [f for j, f, x, y in loads], {}
     for l in p.stdout.splitlines():
         side, i, n, z = l.split(); i, n = int(i), int(n)
+        if side == "d": return None, True
         if side == "p": seen.setdefault((i, ref.loads[n], z), []).append(n)
         else:
             same = seen.get((i, size[n], z), [])
@@ -279,7 +287,7 @@ def pairs(t, top, v, fixed, loads, ref, nq):
             b = max(seen, key=lambda q: len(seen[q] & left)); put(b); left -= seen[b]
     for k, seen in at_port.items(): cover(seen, lambda n: chosen[loads[n][0]].add(k))
     for n, seen in at_load.items(): cover(seen, lambda k: chosen[loads[n][0]].add(k))
-    return {j: sorted(x) for j, x in chosen.items()}
+    return {j: sorted(x) for j, x in chosen.items()}, False
 
 def prove(t, text, n, timeout, pcs, last, todo):
     """None if each of the n outputs of chk is 0 for all inputs (of those in todo, if it is given), or why not; and the outputs that are left"""

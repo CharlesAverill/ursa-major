@@ -5,6 +5,7 @@ From Stdlib Require Import ZArith Lia Zmod Bits List Classical ClassicalEpsilon.
 From compcert Require Import Coqlib Integers Values AST Memory Globalenvs Events Asm.
 From compcert.ursa Require Import KIR HWStub UrsaClosed UrsaCircuit UrsaFlat UrsaAdapterData UrsaAdapterFsm UrsaLayout UrsaWords UrsaDecode UrsaKAsm UrsaRuns UrsaBoard UrsaAdapterUnit UrsaWrapperNet UrsaWrapperWires UrsaBoardNet UrsaProcessor UrsaReturn UrsaCloseInit.
 From compcert.ursa Require UrsaFromC.
+From compcert.ursa Require Import UrsaCloseCC UrsaReadStep.
 Require Smallstep ClosedSmallstep Clight RTL.
 Require Import coqutil.Map.Interface.
 Require Import riscv.Utility.Monads riscv.Utility.Utility riscv.Utility.MkMachineWidth riscv.Utility.Words64Naive.
@@ -63,27 +64,38 @@ Definition back_read (mc: mach) kk (z: Z) (pm: Z -> Z) (mc': mach) : Prop := bac
   result kk z (reg mc' 10) /\ forall r: ireg, keeps r = true -> reg mc' (code r) = reg mc (code r).
 Definition back_write (mc mc': mach) : Prop := back mc mc' /\ getMem mc' = getMem mc /\ forall r: ireg, keeps r = true -> reg mc' (code r) = reg mc (code r).
 
+(** *** The machine at a library function *)
+(** What a call of a function of the C library does to the machine, as one step: from the entry, with these events, to the return. *)
+Variable libc: mach -> trace -> mach -> Prop.
+Definition at_lib (mc: mach) : Prop := (exists id b n sg, Genv.find_symbol se id = Some b /\ lib id = Some (n, sg) /\ L (getPc mc) = at_ b Ptrofs.zero) /\ ~ at_access mc.
+(** What is assumed of it: where CompCert's semantics has the call, it is one that the semantics has, with the same events, but for pointers, which the machine shows as numbers;
+    the registers and the memory are as the semantics says, and there is no new block (so not [malloc]). *)
+Definition lib_right : Prop := forall rs m mc t mc', match_states rs m mc -> at_lib mc -> (exists t0 r0, env_asm lib se (rs, m) t0 r0) -> libc mc t mc' ->
+  exists t' rs' m', env_asm lib se (rs, m) t' (rs', m') /\ same_trace base se t' t /\ Mem.support m' = Mem.support m /\ agree base at_ rs' mc' /\ (forall b o, is_code b = true -> ~ Mem.perm m' b o Cur Readable) /\ exists p, sees ram (getMem mc') p /\ real_image base at_ m' p.
+
 (** *** The system *)
 Record rv : Type := mkrv { rv_cpu: mach; rv_dev: ndev; rv_pm: Z -> Z }.
 (** At an access the memory behind the units' port is the machine's. *)
 Definition synced (mc: mach) (pm: Z -> Z) : Prop := bytes pm /\ (at_access mc -> sees ram (getMem mc) pm).
 Definition rv_wires (mc: mach) (u: int) (x: outside) : Prop := x_arvalid x = true -> exists kk j, at_rd mc kk u j /\ window (Int.unsigned j) /\ x_aridx x = Int.unsigned j.
 
-Inductive rv_step : label -> rv -> rv -> Prop :=
+Inductive rv_step : label -> rv -> trace -> rv -> Prop :=
   (* the machine: one cycle *)
-  | rv_run mc mc' W pm pm' : ~ at_access mc -> L (getPc mc) <> Int64.zero (* where main returns to *) -> @Run.run1 64 _ (@MachineWidth_XLEN 64 _) (OState mach) _ _ _ D.RV64IM mc = (Some tt, mc') -> synced mc' pm' ->
-      rv_step Cpu (mkrv mc W pm) (mkrv mc' W pm')
+  | rv_run mc mc' W pm pm' : ~ at_access mc -> ~ at_lib mc -> L (getPc mc) <> Int64.zero (* where main returns to *) -> @Run.run1 64 _ (@MachineWidth_XLEN 64 _) (OState mach) _ _ _ D.RV64IM mc = (Some tt, mc') -> synced mc' pm' ->
+      rv_step Cpu (mkrv mc W pm) E0 (mkrv mc' W pm')
+  (* a library function: the whole call *)
+  | rv_lib mc mc' W pm pm' t : at_lib mc -> libc mc t mc' -> back mc mc' -> synced mc' pm' -> rv_step Cpu (mkrv mc W pm) t (mkrv mc' W pm')
   (* a unit and its wrapper: one cycle *)
   | rv_clock mc W pm u kd w x w' pm' :
       is_unit designs u -> W u = existT _ kd w -> fits_bus x -> net_cycle kd x w pm = (w', pm') -> rv_wires mc u x -> awready kd x w pm = false -> (rvalid kd w' = true -> rvalid kd w = true) ->
-      rv_step (Clock u) (mkrv mc W pm) (mkrv mc (nupd W u (existT _ kd w')) pm')
+      rv_step (Clock u) (mkrv mc W pm) E0 (mkrv mc (nupd W u (existT _ kd w')) pm')
   (* the cycle in which a read is answered *)
   | rv_answer mc mc' W pm u kd w x w' pm' kk j :
       at_rd mc kk u j -> is_unit designs u -> W u = existT _ kd w -> fits_bus x -> net_cycle kd x w pm = (w', pm') -> rv_wires mc u x -> awready kd x w pm = false -> rvalid kd w = false -> rvalid kd w' = true ->
-      back_read mc kk (rdata kd w') pm' mc' -> rv_step (read_label u j (rdata kd w')) (mkrv mc W pm) (mkrv mc' (nupd W u (existT _ kd w')) pm')
+      back_read mc kk (rdata kd w') pm' mc' -> rv_step (read_label u j (rdata kd w')) (mkrv mc W pm) E0 (mkrv mc' (nupd W u (existT _ kd w')) pm')
   (* the cycle in which a write is taken *)
   | rv_write mc mc' W pm u kd w x w' pm' kk j z :
       at_wr mc kk u j z -> is_unit designs u -> W u = existT _ kd w -> fits_bus x -> net_cycle kd x w pm = (w', pm') -> x_awidx x = Int.unsigned j -> x_wdata x = z -> x_arvalid x = false -> awready kd x w pm = true ->
-      back_write mc mc' -> rv_step Cpu (mkrv mc W pm) (mkrv mc' (nupd W u (existT _ kd w')) pm').
+      back_write mc mc' -> rv_step Cpu (mkrv mc W pm) E0 (mkrv mc' (nupd W u (existT _ kd w')) pm').
 
 End BOARD.

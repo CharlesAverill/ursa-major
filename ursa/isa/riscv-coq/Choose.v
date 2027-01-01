@@ -3,7 +3,7 @@
 From Stdlib Require Import ZArith Lia Zmod Bits List Classical ClassicalEpsilon.
 From compcert Require Import Coqlib Errors Integers Values AST Memory Globalenvs Events Asm.
 From compcert.ursa Require Import KIR KIRwf HWStub UrsaCompiler UrsaDevice UrsaSplitproof UrsaLayer2 UrsaLayer3 RTLtoKIR RTLtoKIRproof UrsaCircuit UrsaUnit UrsaAdapter UrsaAdapterRef UrsaKAsm UrsaKAsmProof UrsaBus UrsaBusAsm UrsaBusWhole UrsaLayout UrsaClose UrsaCloseCC UrsaCloseInit UrsaClosed UrsaFromC UrsaCircuitsWhole UrsaBusPort UrsaBusNet UrsaPorts UrsaRuns UrsaClock UrsaTheorem UrsaMain UrsaDecode UrsaBits UrsaReqs UrsaCoherence UrsaAdapterUnit UrsaNetlist UrsaWords UrsaFlat UrsaAdapterData UrsaAdapterFsm UrsaBoardFacts UrsaBoard UrsaAdapterLive UrsaBoardEndless UrsaReadings UrsaReadStep UrsaReadCpu UrsaAnyDevice UrsaBitsBoard UrsaAnyStrategy UrsaAnyDeviceEndless UrsaWrapper UrsaWrapperCircuit UrsaWrapperProof UrsaWrapperNet UrsaWrapperWires UrsaOneReq UrsaBoardNet UrsaBoardNetEndless UrsaProcessor.
-From compcert.ursa Require Import UrsaBoardEndless UrsaBoardNetEndless.
+From compcert.ursa Require Import UrsaBoardEndless UrsaBoardNetEndless UrsaReadStep UrsaAnyDeviceEndless.
 Require Smallstep ClosedSmallstep Clight RTL SimplExpr.
 Require Import ClosedBehaviors.
 Require Import coqutil.Map.Interface.
@@ -32,11 +32,13 @@ Variable is_code: Values.block -> bool.
 Variable code_at: Values.block -> ptrofs -> int64.
 Variable ram: Z -> Prop.
 Variable prog: word -> option Z.
+Variable lib: ident -> option (String.string * signature).
+Variable libc: mach -> trace -> mach -> Prop.
 Notation se := (Genv.symboltbl (erased p1)).
 Notation ge := (Genv.globalenv se asm).
 Notation rv := (rv (ORD := ORD) (Mem := Mem) (Regs := Regs) hold single).
 Notation at_ := (places is_code code_at).
-Hypothesis FUN: forall b, (exists f, Genv.find_funct_ptr ge b = Some (Internal f)) \/ (exists k, Genv.find_symbol se (mmio_read_ident k) = Some b \/ Genv.find_symbol se (mmio_write_ident k) = Some b) -> is_code b = true.
+Hypothesis FUN: forall b, (exists f, Genv.find_funct_ptr ge b = Some (Internal f)) \/ (exists k, Genv.find_symbol se (mmio_read_ident k) = Some b \/ Genv.find_symbol se (mmio_write_ident k) = Some b) \/ (exists id n sg, Genv.find_symbol se id = Some b /\ lib id = Some (n, sg)) -> is_code b = true.
 Variable base0: Values.block -> Z.
 Hypothesis FRAMES: forall fb f o i fb' f' o' sz pos (n k: nat), Genv.find_funct_ptr ge fb = Some (Internal f) -> find_instr (Ptrofs.unsigned o) (fn_code f) = Some i -> quiet i = false ->
   Genv.find_funct_ptr ge fb' = Some (Internal f') -> find_instr (Ptrofs.unsigned o') (fn_code f') = Some (Pallocframe sz pos) ->
@@ -46,17 +48,22 @@ Hypothesis FRAMES: forall fb f o i fb' f' o' sz pos (n k: nat), Genv.find_funct_
 (** What the system does depends on the addresses of code only. *)
 Lemma same_code b1 b2 b o : is_code b = true -> at_ b1 b o = at_ b2 b o. Proof. intros C. unfold places. rewrite C. reflexivity. Qed.
 Lemma same_entry b1 b2 id (mc: mach) : (exists k, id = mmio_read_ident k \/ id = mmio_write_ident k) -> entry p1 (at_ b1) id mc -> entry p1 (at_ b2) id mc.
-Proof. intros (k & K) (b & FS & P). exists b. split; [exact FS|]. rewrite P. apply same_code. apply FUN. right. exists k. destruct K as [->| ->]; auto. Qed.
+Proof. intros (k & K) (b & FS & P). exists b. split; [exact FS|]. rewrite P. apply same_code. apply FUN. right. left. exists k. destruct K as [->| ->]; auto. Qed.
 Lemma same_rd b1 b2 (mc: mach) kk u j : at_rd p1 (at_ b1) mc kk u j -> at_rd p1 (at_ b2) mc kk u j.
 Proof. intros (E & R). split; [apply (same_entry b1); eauto | exact R]. Qed.
 Lemma same_wr b1 b2 (mc: mach) kk u j z : at_wr p1 (at_ b1) mc kk u j z -> at_wr p1 (at_ b2) mc kk u j z.
 Proof. intros (E & R). split; [apply (same_entry b1); eauto | exact R]. Qed.
 Lemma same_access b1 b2 (mc: mach) : at_access p1 (at_ b1) mc -> at_access p1 (at_ b2) mc.
 Proof. intros (kk & [E|E]); exists kk; [left | right]; apply (same_entry b1); eauto. Qed.
-Lemma same_step b1 b2 l (y y': rv) : rv_step designs p1 hold single (at_ b1) ram prog l y y' -> rv_step designs p1 hold single (at_ b2) ram prog l y y'.
+Lemma same_lib b1 b2 (mc: mach) : at_lib lib p1 (at_ b1) mc -> at_lib lib p1 (at_ b2) mc.
 Proof.
-  destruct 1 as [mc mc' W pm pm' NA NZ RUN [BY SY]|mc W pm u kd w x w' pm' IU WU FB NCY WI AW RV|mc mc' W pm u kd w x w' pm' kk j AR IU WU FB NCY WI AW R0 R1 BK|mc mc' W pm u kd w x w' pm' kk j z AR IU WU FB NCY XI XD XA AW BK].
-  - apply rv_run; [intros A; exact (NA (same_access b2 b1 _ A)) | exact NZ | exact RUN | split; [exact BY | intros A; exact (SY (same_access b2 b1 _ A))]].
+  intros ((id & b & n & sg & FS & LI & P) & NA). split; [|intros A; exact (NA (same_access b2 b1 _ A))]. exists id, b, n, sg. split; [exact FS|]. split; [exact LI|]. rewrite P. apply same_code. apply FUN. right. right. eauto.
+Qed.
+Lemma same_step b1 b2 l t (y y': rv) : rv_step designs lib p1 hold single (at_ b1) ram prog libc l y t y' -> rv_step designs lib p1 hold single (at_ b2) ram prog libc l y t y'.
+Proof.
+  destruct 1 as [mc mc' W pm pm' NA NL NZ RUN [BY SY]|mc mc' W pm pm' t AL LC BK [BY SY]|mc W pm u kd w x w' pm' IU WU FB NCY WI AW RV|mc mc' W pm u kd w x w' pm' kk j AR IU WU FB NCY WI AW R0 R1 BK|mc mc' W pm u kd w x w' pm' kk j z AR IU WU FB NCY XI XD XA AW BK].
+  - apply rv_run; [intros A; exact (NA (same_access b2 b1 _ A)) | intros A; exact (NL (same_lib b2 b1 _ A)) | exact NZ | exact RUN | split; [exact BY | intros A; exact (SY (same_access b2 b1 _ A))]].
+  - apply rv_lib; [exact (same_lib b1 b2 _ AL) | exact LC | exact BK | split; [exact BY | intros A; exact (SY (same_access b2 b1 _ A))]].
   - eapply rv_clock; try eassumption. intros AV. destruct (WI AV) as (kk & j & A & R). exists kk, j. split; [exact (same_rd b1 b2 _ _ _ _ A) | exact R].
   - eapply rv_answer; try eassumption; [exact (same_rd b1 b2 _ _ _ _ AR)|]. intros AV. destruct (WI AV) as (kk1 & j1 & A & R). exists kk1, j1. split; [exact (same_rd b1 b2 _ _ _ _ A) | exact R].
   - eapply rv_write; try eassumption. exact (same_wr b1 b2 _ _ _ _ _ AR).
@@ -83,13 +90,14 @@ Qed.
 
 (** *** The addresses that a run gives *)
 Variable y: nat -> rv.
+Variable tr: nat -> trace.
 Variable lb: nat -> label.
 Variable B0: sup.
 (** its length, if it has one *)
 Variable N: option nat.
 Definition before (i: nat) : Prop := match N with Some n => (i < n)%nat | None => True end.
 Definition upto (i: nat) : Prop := match N with Some n => (i <= n)%nat | None => True end.
-Hypothesis STEPS: forall i, before i -> rv_step designs p1 hold single (at_ base0) ram prog (lb i) (y i) (y (S i)).
+Hypothesis STEPS: forall i, before i -> rv_step designs lib p1 hold single (at_ base0) ram prog libc (lb i) (y i) (tr i) (y (S i)).
 Notation blk := (blocks_at asm p1 hold single (at_ base0) y lb B0).
 
 Lemma one_frame (mc: mach) sz sz' : frame_at asm p1 (at_ base0) mc sz -> frame_at asm p1 (at_ base0) mc sz' -> sz = sz'.
@@ -101,7 +109,7 @@ Lemma bump_more (mc: mach) S b : Mem.sup_In b S -> Mem.sup_In b (bump asm p1 (at
 Proof. intros I. unfold bump. destruct (excluded_middle_informative _); [apply Mem.sup_incr_in2; exact I | exact I]. Qed.
 Lemma blk_more i b : Mem.sup_In b B0 -> Mem.sup_In b (blk i).
 Proof. intros I. induction i as [|i IH]; [exact I|]. cbn [blocks_at]. unfold next_blocks. destruct (lb i); [apply bump_more | | apply bump_more]; exact IH. Qed.
-Lemma clock_keeps u (y1 y2: rv) : rv_step designs p1 hold single (at_ base0) ram prog (Clock u) y1 y2 -> rv_cpu _ _ y2 = rv_cpu _ _ y1.
+Lemma clock_keeps u t (y1 y2: rv) : rv_step designs lib p1 hold single (at_ base0) ram prog libc (Clock u) y1 t y2 -> rv_cpu _ _ y2 = rv_cpu _ _ y1.
 Proof. intros H. inversion H; subst; [reflexivity|]. exfalso. match goal with E: read_label _ _ _ = Clock _ |- _ => exact (read_moves _ _ _ _ E) | E: Clock _ = read_label _ _ _ |- _ => exact (read_moves _ _ _ _ (eq_sym E)) end. Qed.
 (** From a cycle where a frame is made: the machine stands there still, or the block is made. *)
 Lemma made i sz : frame_at asm p1 (at_ base0) (rv_cpu _ _ (y i)) sz -> forall k, upto (i + k)%nat -> rv_cpu _ _ (y (i + k)%nat) = rv_cpu _ _ (y i) /\ blk (i + k)%nat = blk i \/ Mem.sup_In (Mem.fresh_block (blk i)) (blk (i + k)%nat).
@@ -111,7 +119,7 @@ Proof.
   pose proof (STEPS _ BF) as ST. cbn [blocks_at]. destruct (IH U2) as [[C E]|IN].
   - rewrite E. destruct (lb (i + k)%nat) as [|u|u] eqn:LB; unfold next_blocks.
     + right. rewrite C, (bump_yes asm p1 (at_ base0) _ _ _ F). apply Mem.sup_incr_in1.
-    + left. rewrite (clock_keeps _ _ _ ST). auto.
+    + left. rewrite (clock_keeps _ _ _ _ ST). auto.
     + right. rewrite C, (bump_yes asm p1 (at_ base0) _ _ _ F). apply Mem.sup_incr_in1.
   - right. unfold next_blocks. destruct (lb (i + k)%nat); [apply bump_more | | apply bump_more]; exact IN.
 Qed.
@@ -152,38 +160,38 @@ Theorem riscv_runs opts p asm designs :
     forall base0 lib hold single, let src := source_c lib p in
       (forall kd f, In (kd, f) designs -> wrap_ok (load_codes kd) (kd_stores kd) hold true true (single kd) = true /\ (single kd = true -> single_ok kd = true)) ->
       (forall beh, program_behaves src beh -> not_wrong beh) -> 0 < hold -> names_apart ->
-      forall is_code code_at ram prog nb B0 (y: nat -> rv (ORD := ORD) (Mem := Mem) (Regs := Regs) hold single) (lb: nat -> label) (N: option nat),
+      forall is_code code_at ram prog nb B0 (y: nat -> rv (ORD := ORD) (Mem := Mem) (Regs := Regs) hold single) (tr: nat -> trace) (lb: nat -> label) (N: option nat) (libc: mach -> trace -> mach -> Prop),
         let at_ := places is_code code_at in
-        (* the start, and what the linker gives, whatever the addresses of blocks that are not there yet *)
-        (forall base, (forall b, Mem.sup_In b B0 -> base b = base0 b) -> placed_in p1 asm base is_code (at_ base) prog nb /\ rv_start designs p1 asm hold single base is_code (at_ base) ram prog nb B0 (y O)) ->
-        (forall i, before N i -> rv_step designs p1 hold single (at_ base0) ram prog (lb i) (y i) (y (S i))) ->
+        (* the start, what the linker gives, and what the C library does, whatever the addresses of blocks that are not there yet *)
+        (forall base, (forall b, Mem.sup_In b B0 -> base b = base0 b) -> placed_in lib p1 asm base is_code (at_ base) prog nb /\ lib_right (FO := both) base lib p1 is_code (at_ base) ram prog libc /\ rv_start designs p1 asm hold single base is_code (at_ base) ram prog nb B0 (y O)) ->
+        (forall i, before N i -> rv_step designs lib p1 hold single (at_ base0) ram prog libc (lb i) (y i) (tr i) (y (S i))) ->
         exists base, (forall b, Mem.sup_In b B0 -> base b = base0 b) /\ exists pi0,
-          let stops i h := gets_to base designs asm lib p1 hold single pi0 E0 h /\ stop base designs asm lib p1 hold single pi0 is_code (at_ base) ram prog nb (y i) h /\ frame_right p1 asm hold single base nb (rv_cpu _ _ (y i)) h in
+          let stops i h := (exists t, same_trace base (Genv.symboltbl (erased p1)) t (seg tr 0 i) /\ gets_to base designs asm lib p1 hold single pi0 t h) /\ stop base designs asm lib p1 hold single pi0 is_code (at_ base) ram prog nb (y i) h /\ frame_right p1 asm hold single base nb (rv_cpu _ _ (y i)) h in
           (** a finite run *)
-          (forall n, N = Some n -> as_source src p1 (at_ base0) (rv_cpu _ _ (y n)) \/ exists i h, (i <= n)%nat /\ stops i h) /\
+          (forall n, N = Some n -> as_source base lib src p1 (at_ base0) (seg tr 0 n) (rv_cpu _ _ (y n)) \/ exists i h, (i <= n)%nat /\ stops i h) /\
           (** one without an end, if it is fair *)
-          (N = None -> (forall i h, ~ stops i h) -> rv_fair designs p1 hold single (at_ base0) y lb -> program_behaves src (Diverges E0)).
+          (N = None -> (forall i h, ~ stops i h) -> rv_fair designs p1 hold single (at_ base0) y lb -> exists beh beh', program_behaves src beh /\ is_run tr beh' /\ same_behavior base (Genv.symboltbl (erased p1)) beh beh').
 Proof.
   intros PV T OKS. destruct (runs_fixed opts p asm designs PV T OKS) as (p1 & P1 & X). exists p1. split; [exact P1|].
-  intros base0 lib hold single src WOK SAFE HOLD NA is_code code_at ram prog nb B0 y lb N at_ LINK ST.
-  destruct (LINK base0 (fun _ _ => eq_refl)) as [PL0 _]. pose proof (pi_code _ _ _ _ _ _ _ PL0) as FUN. pose proof (pi_frames _ _ _ _ _ _ _ PL0) as FR. cbv zeta in FUN, FR.
+  intros base0 lib hold single src WOK SAFE HOLD NA is_code code_at ram prog nb B0 y tr lb N libc at_ LINK ST.
+  destruct (LINK base0 (fun _ _ => eq_refl)) as [PL0 _]. pose proof (pi_code _ _ _ _ _ _ _ _ PL0) as FUN. pose proof (pi_frames _ _ _ _ _ _ _ _ PL0) as FR. cbv zeta in FUN, FR.
   set (base := chosen p1 asm hold single is_code code_at base0 y lb B0 N).
   assert (OLD: forall b, Mem.sup_In b B0 -> base b = base0 b) by (intros b I; exact (chosen_old _ _ _ _ _ _ _ _ _ _ _ _ I)).
-  destruct (LINK base OLD) as [PL S0]. destruct (X base lib hold single WOK SAFE HOLD NA) as (pi0 & Y). exists base. split; [exact OLD|]. exists pi0. cbv zeta in Y.
-  specialize (Y is_code (at_ base) ram prog nb B0 PL y lb S0). destruct Y as [FINI INFI]. intros stops.
-  assert (UP: forall i h, upto N i -> gets_to base designs asm lib p1 hold single pi0 E0 h /\ stop base designs asm lib p1 hold single pi0 is_code (at_ base) ram prog nb (y i) h /\ blocks asm hold single h = blocks_at asm p1 hold single (at_ base) y lb B0 i -> stops i h).
+  destruct (LINK base OLD) as (PL & LR & S0). destruct (X base lib hold single WOK SAFE HOLD NA) as (pi0 & Y). exists base. split; [exact OLD|]. exists pi0. cbv zeta in Y.
+  specialize (Y is_code (at_ base) ram prog nb B0 libc PL LR y tr lb S0). destruct Y as [FINI INFI]. intros stops.
+  assert (UP: forall i h, upto N i -> (exists t, same_trace base (Genv.symboltbl (erased p1)) t (seg tr 0 i) /\ gets_to base designs asm lib p1 hold single pi0 t h) /\ stop base designs asm lib p1 hold single pi0 is_code (at_ base) ram prog nb (y i) h /\ blocks asm hold single h = blocks_at asm p1 hold single (at_ base) y lb B0 i -> stops i h).
   { intros i h U (G & STP & BL). split; [exact G|]. split; [exact STP|]. intros rs m fb f o sz pos NC PCE FF FI. unfold blocks in BL. rewrite NC in BL. cbn [snd UrsaLayout.asm_mem] in BL. rewrite BL.
-    rewrite (same_blocks p1 asm hold single is_code code_at FUN base base0). apply (chosen_ok designs p1 asm hold single is_code code_at ram prog base0 FR y lb B0 N ST i). split; [exact U|]. exists sz. split; [|split; reflexivity].
+    rewrite (same_blocks p1 asm hold single is_code code_at lib FUN base base0). apply (chosen_ok designs p1 asm hold single is_code code_at ram prog lib libc base0 FR y tr lb B0 N ST i). split; [exact U|]. exists sz. split; [|split; reflexivity].
     destruct STP as [_ [(rs1 & m1 & E & MS & _)|((t1 & [_ _ _ (rs1 & m1 & E & _)]) & _)]]; rewrite NC in E; [injection E as <- <- | discriminate E].
     destruct (ms_pc _ _ _ _ _ _ _ _ MS) as (fb' & o' & PC2 & P). rewrite PCE in PC2. injection PC2 as <- <-. exists fb, f, o, pos. split; [exact FF|]. split; [exact FI|]. rewrite P. apply same_code. apply FUN. left. eauto. }
   split.
   - intros n ->. destruct (FINI n) as [[A1 A2]|(i & h & LE & Q)].
-    + intros i I. exact (same_step designs p1 asm hold single is_code code_at ram prog FUN base0 base _ _ _ (ST i I)).
-    + left. split; [exact A1|]. intros NZ. destruct (A2 NZ) as [A|A]; [left; exact (same_access p1 asm is_code code_at FUN base base0 _ A) | right; exact A].
+    + intros i I. exact (same_step designs p1 asm hold single is_code code_at ram prog lib libc FUN base0 base _ _ _ _ (ST i I)).
+    + left. split; [exact A1|]. intros NZ. destruct (A2 NZ) as [EV9 [A|[A|A]]]; (split; [exact EV9|]); [left; exact (same_access p1 asm is_code code_at lib FUN base base0 _ A) | right; left; exact (same_lib p1 asm is_code code_at lib FUN base base0 _ A) | right; right; exact A].
     + right. exists i, h. split; [exact LE|]. apply UP; [exact LE | exact Q].
   - intros -> NS FAIR. apply INFI.
-    + intros i. exact (same_step designs p1 asm hold single is_code code_at ram prog FUN base0 base _ _ _ (ST i Logic.I)).
+    + intros i. exact (same_step designs p1 asm hold single is_code code_at ram prog lib libc FUN base0 base _ _ _ _ (ST i Logic.I)).
     + intros i h Q. exact (NS i h (UP i h Logic.I Q)).
-    + exact (same_fair designs p1 asm hold single is_code code_at FUN base0 base y lb FAIR).
+    + exact (same_fair designs p1 asm hold single is_code code_at lib FUN base0 base y lb FAIR).
 Qed.
 End CHOOSE.

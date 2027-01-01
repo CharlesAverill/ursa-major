@@ -190,6 +190,11 @@ def test_config(prog, ref, hw, work, args):
     nunits = sum(open(os.path.join(work, f)).read().count("(design")
                  for f in os.listdir(work) if f.endswith(".kir"))
     res = {"hw": hw, "units": nunits, "time": round(dt, 2)}
+    if os.environ.get("URSA_VERILATOR"):   # does the program really have the Verilog of its units?
+        res["verilated"] = sum(open(os.path.join(d, f)).read().count("(Verilog, Verilator)") for d, _, fs in os.walk(work) for f in fs if f == "ursa_sim.cpp")
+        if res["verilated"] < nunits:
+            res.update(outcome="HWFAIL", reason="%d of %d units run on their Verilog" % (res["verilated"], nunits))
+            return res
     if erc == "timeout":
         res.update(outcome="HWTIMEOUT")
     elif erc == ref["rc"] and out == ref["out"]:
