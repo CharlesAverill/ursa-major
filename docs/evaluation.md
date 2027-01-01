@@ -879,13 +879,16 @@ Eight of the 92 tests are programs of the corpus, and `fuzz.py` ran these on the
 | test vectors | all pass, with the output of the software build |
 | circuits that the vectors reach | 137; 31 of them never need the CPU, `fe_mul` and `fe_sq` among them |
 | starts in this run | 487,103 |
-| cycles | 11.9 million in the C++ model, which counts less for an access to memory than the wrapper takes (4.0 million accesses, 4.5 to 6 cycles more for each) |
+| cycles | 75.8 million on the printed Verilog with its wrappers, in Verilator, with a memory that answers after 2 cycles and random stalls (2027-01-01). 11.9 million in the C++ model, which has no wrapper |
 | loads and stores by circuits | 2,433,740 and 1,539,098 |
 | calls back to the CPU | 925,284: 496,464 calls of functions, 428,648 volatile accesses, 172 divisions |
-| printed Verilog | 291 of 292 modules the same as in the theorems; `sha512_compress` not decided. The wires are right in all 146 |
+| printed Verilog | 291 of 292 modules were the same as in the theorems, and `sha512_compress` was not decided. That one was wrong, see below. Corrected, it is the same, too. The wires are right in all 146 |
 | size with the wrapper (yosys, ECP5) | 311 to 82,512 LUTs, median 1,713. An ECP5-85k has 84,000 |
 
-With every verified optimization on, the vectors pass, too: 11.0 million cycles, 915,434 calls back, and 35 circuits that never need the CPU.
+Until 2027-01-01 the vectors had run on the C++ model only, and this page did not say so. On the printed Verilog they failed at SHA-512: a constant was wrong, because of an error in how Kôika is extracted ([fuzzing.md](fuzzing.md), "Bugs found"). With that corrected, all vectors pass on the Verilog,
+with the same numbers of starts, loads, stores and calls back.
+
+With every verified optimization on, the vectors pass on the C++ model, too: 11.0 million cycles, 915,434 calls back, and 35 circuits that never need the CPU.
 
 Volatile accesses are events in C, so the CPU makes them. Monocypher uses them to wipe secrets, and in `fe_ccopy` and `fe_cswap`.
 

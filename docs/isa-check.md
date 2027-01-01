@@ -101,6 +101,9 @@ link to the caller's frame. Each access of the circuit is compared with the list
 | the corpus (docs/fuzzing.md), one function as a circuit, 1,743 configurations, `-fhw-fast`, C++ model of the circuits | 2,730,497,638 | 500,177,623 | 0 |
 | the boot loader, its hash chains as a circuit | 1,248 | 1,248 | 0 |
 | the same on the printed Verilog with the wrapper, in Verilator: the 1,727 configurations that finished | 2,577,910,639 | 310,372,626 | 0 |
+| all of Monocypher in hardware, on the printed Verilog ([evaluation.md](evaluation.md), 12) | 9,658,795 | 9,231,966 | 0 |
+
+On the Verilog the wrapper's bus is watched: there a load is one or two words of 8 bytes, and each byte of a store counts as an access. So the two numbers for the corpus can't be compared.
 
 The control is a program in which a circuit goes past the ends of its caller's array: all reads and writes of a slot are found. `ursa/tests/saved.sh` runs the control and the unit tests, as part of `dune test`. Limits: in 455 of the 1,743 configurations the program never gets to a unit, and in 295 more the unit makes no access to memory; 1% of the walks stop early, at a function of the C library
 that calls back (`qsort`), which the theorems exclude anyway; and it is x86-64, not RISC-V. Again this is a test, and no proof.
