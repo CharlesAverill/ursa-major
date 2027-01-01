@@ -87,11 +87,23 @@ With the check of `build.sh` (MIT and RVP set) the comparison with the official 
 What is missing is proofs for instructions. Of the 28,638 instructions in the boot loader and the 34 programs, compiled with `-fpic`, 94% have one (without it, 87%: then CompCert splits the address of a global variable into two halves, which has no proof). Five programs have it for every instruction: the boot loader's software, `bsort`, `jfdctint`, `bitonic` and `md5`.
 Nine more need only built-in functions (a `volatile` access is one). The rest is mostly floating point.
 
-This is about software. The same test next to circuits is not done.
+This is about software. Next to circuits only the accesses to saved registers are tested, on x86-64 (below).
 
 **Does a C program touch saved registers?** `ursa_processor_real` and `riscv_runs` stop if a circuit does, and that it can't happen is not proved: CompCert's theorem doesn't say where saved registers are, and a proof would go through its whole back end. A circuit makes the accesses that its C function would make.
 So the check looks at each load and store of the C program's own, in software, and at what is in memory there (2026-12-31). In the same runs there are 5,761,441, of which 2,792,394 are the boot loader's, and none is to a byte of a saved register, as [View.v](../ursa/isa/riscv-coq/View.v) defines them.
-The compiler's own code loaded saved registers 61,733 times in these runs, and a wrong program that reads its return address through a pointer is found. This is a test: it says something about these runs, and the circuits' buses were not watched.
+The compiler's own code loaded saved registers 61,733 times in these runs, and a wrong program that reads its return address through a pointer is found. This is a test: it says something about these runs.
+
+**Does a circuit?** (2027-01-01) On x86-64 [saved.h](../ursa/tests/saved.h) looks at the accesses of the circuits themselves, while the software runs as machine code. When the CPU is at a unit, it goes through the stack up to `main`, and lists each slot with a return address, a saved register or the
+link to the caller's frame. Each access of the circuit is compared with the list.
+
+| runs | accesses of circuits | on the stack | to such a slot |
+|---|---|---|---|
+| the corpus (docs/fuzzing.md), one function as a circuit, 1,743 configurations, `-fhw-fast` | 2,730,497,638 | 500,177,623 | 0 |
+| the boot loader, its hash chains as a circuit | 1,248 | 1,248 | 0 |
+| the Verilog with its wrapper, in Verilator with random delays: the crypto and signal processing programs and four of CompCert's tests, 587 configurations; here an access to the bus is a word, or a byte of a store | 891,652,224 | 453,914,218 | 0 |
+
+The control is a program in which a circuit goes past the ends of its caller's array: all reads and writes of a slot are found. `ursa/tests/saved.sh` runs the control and the unit tests, as part of `dune test`. Limits: in 455 of the 1,743 configurations the program never gets to a unit, and in 295 more the unit makes no access to memory; 1% of the walks stop early, at a function of the C library
+that calls back (`qsort`), which the theorems exclude anyway; and it is x86-64, not RISC-V. Again this is a test, and no proof.
 
 ## Next to the circuits
 

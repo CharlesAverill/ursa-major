@@ -24,6 +24,27 @@
      %{workspace_root}/dist/bin/ursa-hwgen
      (run sh %{dep:run-unit.sh}))))))
 
+; Does a circuit touch a saved register?  (saved.h; x86-64)
+(rule
+ (alias runtest)
+ (deps
+  difftest.sh
+  saved.h
+  saved_bad.c
+  (glob_files unit/*.c)
+  %{workspace_root}/dist)
+ (action
+  (setenv
+   CCOMP
+   %{workspace_root}/dist/bin/ccomp
+   (setenv
+    STDLIB
+    %{workspace_root}/dist/lib/compcert
+    (setenv
+     URSA_HWGEN
+     %{workspace_root}/dist/bin/ursa-hwgen
+     (run sh %{dep:saved.sh}))))))
+
 ; Multi-file program, separate compilation (ursa/tests/multi)
 (rule
  (alias runtest)

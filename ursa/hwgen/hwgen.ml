@@ -390,13 +390,13 @@ let bus_unit_verilated buf dir d =
     t->CLK = 1; t->eval(); cx.timeInc(1);
     if (rdone) { t->m_rvalid = 0; t->m_rdata = junk; t->m_rresp = 3; reads.pop_front(); }
     if (bdone) { t->m_bvalid = 0; t->m_bresp = 3; aw = w = false; }
-    if (!t->m_rvalid && !reads.empty() && cycles >= reads.front().at) { std::uint64_t x; std::memcpy(&x, (const void*)(std::uintptr_t) reads.front().a, 8); t->m_rdata = x; t->m_rresp = 0; t->m_rvalid = 1; }
+    if (!t->m_rvalid && !reads.empty() && cycles >= reads.front().at) { std::uint64_t x; URSA_TOUCH(reads.front().a, 8, false, "a wrapper") std::memcpy(&x, (const void*)(std::uintptr_t) reads.front().a, 8); t->m_rdata = x; t->m_rresp = 0; t->m_rvalid = 1; }
     if (ar) words_read++;
     if (ar) reads.push_back({ra, cycles + 1 + ursa_mem_latency() + ursa_jitter()});
     if (awh) { aw = true; waddr = wa; wwait = ursa_mem_latency() + ursa_jitter(); }
     if (wh) { if (!ws) bad("a store of no bytes: an access that the program did not make"); w = true; wdata = wd; wstrb = ws; words_written++; }
     if (aw && w && !t->m_bvalid && !bdone && !awh && !wh) { if (wwait) wwait--; else {
-      for (int i = 0; i < 8; i++) if (wstrb >> i & 1) ((unsigned char*)(std::uintptr_t) waddr)[i] = (unsigned char)(wdata >> (8 * i));
+      for (int i = 0; i < 8; i++) if (wstrb >> i & 1) { URSA_TOUCH(waddr + i, 1, true, "a wrapper") ((unsigned char*)(std::uintptr_t) waddr)[i] = (unsigned char)(wdata >> (8 * i)); }
       t->m_bresp = 0; t->m_bvalid = 1; } }
     t->CLK = 0; t->eval(); cx.timeInc(1); cycles++;
   }
@@ -459,7 +459,7 @@ let bus_unit buf d =
         String.iter (fun x -> p "%d," (Char.code x)) t;
         p "0};\n    std::uint64_t r = 0; if (a < %d) std::memcpy(&r, t + a, 8);\n" (String.length t)
       end else if c >= 256 then begin
-        p "    (void) b; std::uint64_t r = 0; std::memcpy(&r, (const void*)(std::uintptr_t) a, %d);\n" (c - 256);
+        p "    (void) b; std::uint64_t r = 0; URSA_TOUCH(a, %d, false, \"%s\") std::memcpy(&r, (const void*)(std::uintptr_t) a, %d);\n" (c - 256) d.name (c - 256);
         p "    ext_stall = std::max(ext_stall, std::max<std::uint64_t>(1, ursa_mem_latency()));\n    if (ext_st) ext_st->mem_loads++;\n";
         p "    if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: load %d byte(s) at 0x%%llx -> 0x%%llx\\n\", (unsigned long long) a, (unsigned long long) r);\n" d.name (c - 256)
       end else begin
@@ -529,7 +529,7 @@ let bus_unit buf d =
                p "    if (get(%d) != 0) {\n" (ix q);
                p "      { int g = region(get(%d), get(%d)); if (g >= 0) { rused[g]++; dirty[g] = true; if (st) st->mem_local++; } }\n" (ix a) (ix z);
                p "      std::uint64_t a = get(%d), n = get(%d), v = get(%d);\n      check_size(n);\n" (ix a) (ix z) (ix v);
-               p "      std::memcpy((void*)(std::uintptr_t) a, &v, n);\n";
+               p "      URSA_TOUCH(a, n, true, \"%s\") std::memcpy((void*)(std::uintptr_t) a, &v, n);\n" d.name;
                p "      if (st) st->mem_stores++;\n";
                p "      if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: store %%llu byte(s) at 0x%%llx <- 0x%%llx\\n\", (unsigned long long) n, (unsigned long long) a, (unsigned long long) v);\n" d.name;
                p "      set(%d, 0);\n    }\n" (ix q)
@@ -546,7 +546,7 @@ let bus_unit buf d =
                p "      else if (mem_wait[%d] < ursa_mem_wait()) { mem_wait[%d]++; stalled = true; }\n" j j;
                p "      else {\n        mem_wait[%d] = 0;\n" j;
                p "        std::uint64_t a = get(%d), n = get(%d), v = 0;\n        check_size(n);\n" (ix a) (ix z);
-               p "        std::memcpy(&v, (const void*)(std::uintptr_t) a, n);\n";
+               p "        URSA_TOUCH(a, n, false, \"%s\") std::memcpy(&v, (const void*)(std::uintptr_t) a, n);\n" d.name;
                p "        set(%d, v); set(%d, 1); set(%d, 0);\n" (ix v) (ix r) (ix q);
                p "        if (st) st->mem_loads++;\n";
                p "        if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: load (port %d) %%llu byte(s) at 0x%%llx -> 0x%%llx\\n\", (unsigned long long) n, (unsigned long long) a, (unsigned long long) v);\n" d.name j;
@@ -587,7 +587,7 @@ let bus_unit buf d =
     p "  bool service_store() {\n    if (get(%d) != 0 || get(%d) != 0) return false;\n" idx_status idx_cmd;
     p "    std::uint64_t a = get(%d), v;\n    switch (get(%d)) {\n" idx_ret idx_pc;
     List.iter (fun (n, z, r, s) ->
-        p "    case %d: v = get(%d); std::memcpy((void*)(std::uintptr_t) a, &v, %d); set(%d, %d);\n" n (idx_pseudo r) z idx_pc s;
+        p "    case %d: v = get(%d); URSA_TOUCH(a, %d, true, \"%s\") std::memcpy((void*)(std::uintptr_t) a, &v, %d); set(%d, %d);\n" n (idx_pseudo r) z d.name z idx_pc s;
         p "      if (ursa_trace()) std::fprintf(stderr, \"[ursa]   hw %s: store %d byte(s) at 0x%%llx <- 0x%%llx\\n\", (unsigned long long) a, (unsigned long long) v);\n      break;\n" d.name z) d.stores;
     p "    default: return false;\n    }\n    set(%d, 2); cycles++;\n    if (ext_st) ext_st->mem_stores++;\n    return true;\n  }\n" idx_cmd
   end else p "  bool service_store() { return false; }\n";
@@ -651,6 +651,10 @@ let bus ?verilated buf (ds: design list) =
   p "// MMIO bus connecting CompCert-compiled software to Cuttlesim models\n";
   p "// of the hardware units. Set URSA_TRACE=1 to see the protocol.\n";
   p "#include <chrono>\n#include <cstdint>\n#include <cstdio>\n#include <cstdlib>\n#include <cstring>\n#include <deque>\n#include <map>\n";
+  (* tests: a header that sees each access of a circuit to memory (ursa/tests/saved.h) *)
+  (match Sys.getenv_opt "URSA_WATCH" with
+   | Some h when h <> "" -> p "#include \"%s\"\n" h
+   | _ -> p "#define URSA_ENTER\n#define URSA_TOUCH(a, n, w, who)\n");
   List.iter (fun d -> p "#include \"%s.hpp\"\n" (modname d)) ds;
   Buffer.add_string buf {|
 // ---- shared by all the hardware units of the program ----
@@ -741,14 +745,14 @@ inline ursa_unit_entry& ursa_lookup(int id) {
   return it->second;
 }
 extern "C" {
-__attribute__((weak)) int __ursa_mmio_read_i32(int unit, int idx) { return (int)(std::uint32_t) ursa_lookup(unit).read(idx); }
-__attribute__((weak)) long long __ursa_mmio_read_i64(int unit, int idx) { return (long long) ursa_lookup(unit).read(idx); }
-__attribute__((weak)) float __ursa_mmio_read_f32(int unit, int idx) { std::uint32_t b = (std::uint32_t) ursa_lookup(unit).read(idx); float f; std::memcpy(&f, &b, 4); return f; }
-__attribute__((weak)) double __ursa_mmio_read_f64(int unit, int idx) { std::uint64_t b = ursa_lookup(unit).read(idx); double f; std::memcpy(&f, &b, 8); return f; }
-__attribute__((weak)) void __ursa_mmio_write_i32(int unit, int idx, int v) { ursa_lookup(unit).write(idx, (std::uint64_t)(std::uint32_t) v); }
-__attribute__((weak)) void __ursa_mmio_write_i64(int unit, int idx, long long v) { ursa_lookup(unit).write(idx, (std::uint64_t) v); }
-__attribute__((weak)) void __ursa_mmio_write_f32(int unit, int idx, float v) { std::uint32_t b; std::memcpy(&b, &v, 4); ursa_lookup(unit).write(idx, b); }
-__attribute__((weak)) void __ursa_mmio_write_f64(int unit, int idx, double v) { std::uint64_t b; std::memcpy(&b, &v, 8); ursa_lookup(unit).write(idx, b); }
+__attribute__((weak)) int __ursa_mmio_read_i32(int unit, int idx) { URSA_ENTER return (int)(std::uint32_t) ursa_lookup(unit).read(idx); }
+__attribute__((weak)) long long __ursa_mmio_read_i64(int unit, int idx) { URSA_ENTER return (long long) ursa_lookup(unit).read(idx); }
+__attribute__((weak)) float __ursa_mmio_read_f32(int unit, int idx) { URSA_ENTER std::uint32_t b = (std::uint32_t) ursa_lookup(unit).read(idx); float f; std::memcpy(&f, &b, 4); return f; }
+__attribute__((weak)) double __ursa_mmio_read_f64(int unit, int idx) { URSA_ENTER std::uint64_t b = ursa_lookup(unit).read(idx); double f; std::memcpy(&f, &b, 8); return f; }
+__attribute__((weak)) void __ursa_mmio_write_i32(int unit, int idx, int v) { URSA_ENTER ursa_lookup(unit).write(idx, (std::uint64_t)(std::uint32_t) v); }
+__attribute__((weak)) void __ursa_mmio_write_i64(int unit, int idx, long long v) { URSA_ENTER ursa_lookup(unit).write(idx, (std::uint64_t) v); }
+__attribute__((weak)) void __ursa_mmio_write_f32(int unit, int idx, float v) { URSA_ENTER std::uint32_t b; std::memcpy(&b, &v, 4); ursa_lookup(unit).write(idx, b); }
+__attribute__((weak)) void __ursa_mmio_write_f64(int unit, int idx, double v) { URSA_ENTER std::uint64_t b; std::memcpy(&b, &v, 8); ursa_lookup(unit).write(idx, b); }
 }
 
 // ---- local to this file ----

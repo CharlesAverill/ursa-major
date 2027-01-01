@@ -1890,7 +1890,7 @@ That was the fourth thing that the definition asked and a real machine doesn't d
 
 **`ursa_processor_real`** (`UrsaReturn.v`) repairs it. A processor has a real memory next to its view (`real_memory`), and they may differ in a set of bytes that the processor names: those of saved return addresses, and on RISC-V those above saved 32-bit numbers. The units
 work on the real one. The conclusions of `ursa_processor` hold up to the first state in which a unit has an access to such a byte open (`touches`). For an infinite run it has to be assumed that there is none. No program
-that means something in C has a reason to do this, but that it can't happen is not proved. `ursa_processor` is not changed: each run of the new system is a run of the old one, with the return addresses written as CompCert has them.
+that means something in C has a reason to do this, but that it can't happen is not proved. It is tested: none of 2.7 billion accesses of circuits does it ([isa-check.md](isa-check.md)). `ursa_processor` is not changed: each run of the new system is a run of the old one, with the return addresses written as CompCert has them.
 
 **With `ursa-hwgen -ahead`.** The wrapper makes the loads of a clock cycle one after another. With this option a third circuit
 ([UrsaAhead.v](../ursa/theories-oc/UrsaAhead.v)) sits between it and the memory's bus. It knows all loads of the cycle, since none of them can depend on another
