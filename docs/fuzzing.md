@@ -84,6 +84,7 @@ passes all **4051** tests of its own test suite (`make test`).
 | **Reserved C++ identifiers.** Kôika renames identifiers containing `__` (reserved in C++), so the generated bus referred to a class that did not exist. 95 HWFAILs, on libm functions such as `__copysignf`. | ROSACE, TACLeBench | Module names collapse runs of underscores (`ursa-hwgen`). |
 | **Generator scalability.** `ursa-hwgen` took more than 10 minutes on large unrolled functions (e.g. OpenSSL's `sha256_block_data_order`, 1166 pseudo-registers). | OpenSSL, Monocypher | Hardware register allocation (design.md §5b): 1166 → 24 registers, 3 s. |
 | **Implicit declarations truncate pointers** (in third-party builds). An undeclared function returns `int`, so the upper half of a returned pointer was lost (`fdopen` in OpenSSL). | OpenSSL `test_rand_config` | `ccomp-gcc.sh` makes `-Wimplicit-function-declaration` an error. |
+| **Constants of 64 bits in the Verilog.** `(0 - 2) & 15` was printed as 1. Kôika's circuit optimizer, which is proved, folds constants with Rocq's integers, and Kôika's extraction made them OCaml's `int` of 63 bits. So an operation on constants of more than 62 bits could be wrong in the printed Verilog, and not in the C++ model. The theorems are about the netlist, and don't see it. Kôika upstream has the same line (8921e30). `check_verilog.py` finds the error, but had said "not decided" for the only circuit that had it | Monocypher's SHA-512, the first time that it ran on its Verilog (2027-01-01) | Integers of any size (`ExtrOcamlZBigInt`); [wide.c](../ursa/tests/unit/wide.c); `check_verilog.py` also compares the two circuits in a simulation |
 | `-fhw-simp`: `x * -1` became `(x << 64) - x`, and the simulated unit computed 0. **Below the theorems, not a gap in their statement**: in KIR and in Kôika's semantics the shift is 0 (proved), and in Verilog too: the same compiler passes the test in Verilator. Cuttlesim's C++, which is trusted, shifts a `uint64_t` by 64, which is undefined and gives `x` (correctness.md, "Kôika circuits → Verilog") | Monocypher, `crypto_elligator_rev` (2026-12-24) | `KIRsimp.shl` writes 0 for a shift by the width or more. `unit/constants.c` fails before the fix and passes after. Then Cuttlesim's shifts were fixed too, with a test of their own (`tests/shifts.cpp`) |
 
 ## The CRASH: a bug in the benchmark (patched)
@@ -260,7 +261,10 @@ for `-fhw-fast`.
 The full run on that build (f18, same flags as f17) passes: **1743/1743
 PASS**.
 
-**On the generated Verilog (2026-12-22).** The same corpus, with each
+**Wrong, found on 2027-01-01: the runs v1 to v4 below were not on the Verilog.** `fuzz.py` gives `-fno-hardware-verilog` to the compiler, and then `ursa-hwgen` uses the C++ model, whatever `URSA_VERILATOR` says. So they repeat f16 to g2. The unit tests of
+`verilog.sh` did use the Verilog, and so did the whole system in simulation. Now `ursa-hwgen` refuses the two together, and `fuzz.py` counts the units that run on their Verilog. The first real run is [below](#the-corpus-on-the-verilog-2027-01-01).
+
+**On the generated Verilog (2026-12-22; see above).** The same corpus, with each
 unit running as its emitted Verilog in Verilator instead of the Cuttlesim
 model, behind the simulated bus and `ursa/board/ursa_fpu_sim.v`:
 
@@ -282,12 +286,27 @@ Cuttlesim models:
 | g2 | the flags of f16 (every verified option) | **1743/1743 PASS** |
 
 The same on the generated Verilog, repeating v1 and v2 with the 3.18
-compiler:
+compiler (also not on the Verilog, see above):
 
 | run | what | result |
 |---|---|---|
 | v3 | the flags of f16 (every verified option) | **1743/1743 PASS** |
 | v4 | the default compiler | **1743/1743 PASS** |
+
+## The corpus on the Verilog (2027-01-01)
+
+One function at a time, `-fhw-fast`, memory latency 2 and random stalls. Each unit runs as its printed Verilog behind the printed wrapper, in Verilator, next to the program as a process on the PC. `fuzz.py` looks for the Verilog in each program that it runs.
+
+| result | configurations |
+|---|---|
+| the same output as in software | 1,727 |
+| a wrong output | 0 |
+| a crash | 0 |
+| not finished in 30 minutes | 11 |
+| not built | 5 |
+
+Those not finished are programs of CompCert's own tests with large inputs (`fft`, `fftsp`, `fftw`, `sha3`, `aes`, `almabench`, `fannkuch`, `nbody`) and three functions of ROSACE's second thread. All of them pass on the C++ model.
+Of those not built, two had lines too long for Verilator, and three, in Monocypher, put a function of a header into two files, so that the simulator's library was linked twice. Neither is about the circuits.
 
 ## All verified optimizations, three CPUs (2026-12-23)
 

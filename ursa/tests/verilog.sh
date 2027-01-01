@@ -62,7 +62,7 @@ for flags in "-fhw-fast" "-fhw-fast -fhw-load-ports=1" "$fast"; do
 done
 [ $# -gt 0 ] || set -- --only crypto/sha256,crypto/aes,dsp/fir2dim,compcert/chomp
 echo "== corpus [$fast]"
-python3 "$here/fuzz/fuzz.py" --mode each -j "${JOBS:-4}" "--hw-flags=$fast" "$@" || st=1
+python3 "$here/fuzz/fuzz.py" --mode each -j "${JOBS:-4}" --run-timeout 1800 "--hw-flags=$fast" "$@" || st=1
 echo "== corpus [$small]"
-python3 "$here/fuzz/fuzz.py" --mode each -j "${JOBS:-4}" "--hw-flags=$small" "$@" || st=1
+python3 "$here/fuzz/fuzz.py" --mode each -j "${JOBS:-4}" --run-timeout 1800 "--hw-flags=$small" "$@" || st=1
 exit $st

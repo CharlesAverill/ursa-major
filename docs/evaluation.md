@@ -866,6 +866,7 @@ tests catch it with another unit. For 130, no wrong access or answer was found i
 The theorem is for all units and runs of any length. The wrapper without a fault passes everything.
 
 `mutants.py` now sets up the simulation of the Verilog itself, and a fault that breaks every load has to fail before it starts. Without that setting the programs run on the C++ model, which has no wrapper, and every fault passes.
+Eight of the 92 tests are programs of the corpus, and `fuzz.py` ran these on the C++ model in spite of the setting (found later the same day, [fuzzing.md](fuzzing.md)). So for the wrapper the other 84 did the work, and the eight could only have caught more.
 
 ## 12. A whole library: Monocypher (2026-12-28)
 

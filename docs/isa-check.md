@@ -98,9 +98,9 @@ link to the caller's frame. Each access of the circuit is compared with the list
 
 | runs | accesses of circuits | on the stack | to such a slot |
 |---|---|---|---|
-| the corpus (docs/fuzzing.md), one function as a circuit, 1,743 configurations, `-fhw-fast` | 2,730,497,638 | 500,177,623 | 0 |
+| the corpus (docs/fuzzing.md), one function as a circuit, 1,743 configurations, `-fhw-fast`, C++ model of the circuits | 2,730,497,638 | 500,177,623 | 0 |
 | the boot loader, its hash chains as a circuit | 1,248 | 1,248 | 0 |
-| the Verilog with its wrapper, in Verilator with random delays: the crypto and signal processing programs and five of CompCert's tests, 587 configurations; here an access to the bus is a word, or a byte of a store | 891,652,224 | 453,914,218 | 0 |
+| the same on the printed Verilog with the wrapper, in Verilator: the 1,727 configurations that finished | 2,577,910,639 | 310,372,626 | 0 |
 
 The control is a program in which a circuit goes past the ends of its caller's array: all reads and writes of a slot are found. `ursa/tests/saved.sh` runs the control and the unit tests, as part of `dune test`. Limits: in 455 of the 1,743 configurations the program never gets to a unit, and in 295 more the unit makes no access to memory; 1% of the walks stop early, at a function of the C library
 that calls back (`qsort`), which the theorems exclude anyway; and it is x86-64, not RISC-V. Again this is a test, and no proof.
@@ -110,7 +110,8 @@ that calls back (`qsort`), which the theorems exclude anyway; and it is x86-64, 
 `riscv_runs` ([Choose.v](../ursa/isa/riscv-coq/Choose.v), 2026-12-31) is about a C program that is compiled for RISC-V with some functions as circuits. riscv-coq's machine runs the software, one cycle at a time, next to the netlists of the units and their wrappers.
 The units read and write the machine's own memory. The clocks of the machine and of the units go in any order, and the bus answers when it wants.
 
-If the machine returns from `main`, the C program can end with the same number. Until then the machine always has a next cycle, or it is at an access to a unit.
+If the machine returns from `main`, the C program can end with the same number and the same events. Until then the C program can have the events so far, and the machine always has a next cycle, or it is at an access to a unit or at a function of the C library.
+Events are calls of library functions, such as `printf`, with arguments and results (2027-01-01; before, the theorem stopped at the first such call). If the C program shows a pointer to a global variable, the machine shows its address (`same_trace`).
 If the machine runs for ever, the C program can run for ever, too (2026-12-31). This is for fair runs (`rv_fair`, [Follow.v](../ursa/isa/riscv-coq/Follow.v)): again and again the CPU has a cycle if it is not at a read of a unit, a read is accepted, no write waits for the response to the last one,
 a wrapper that has accepted a read has a clock cycle, and the memory's bus has done what a wrapper wants. So a program that can only end doesn't hang in a fair run. That each start has a fair run is proved for the main theorem's system, and not for this one.
 
@@ -135,9 +136,11 @@ What is assumed besides `laid_program`, which now is about the software around t
 - *What an access does* (`back_read`, `back_write` in [Board.v](../ursa/isa/riscv-coq/Board.v)). It is one step here: the function for it returns with the word, the memory is the one behind the units' port, and the stack pointer and s0 to s11 are as they were, as the calling convention says. Of the other registers nothing is assumed. In reality it is a small C function with a load or
   a store and barriers, and it also writes to the stack below the stack pointer, which `back_write` leaves out.
 - *Where things are* (`placed_in`, [Riscv.v](../ursa/isa/riscv-coq/Riscv.v)): the functions for the accesses are apart from each other and from the program's code, and where a frame is made there is no other instruction, and no second or third word of one. `laid.sh` checks this for a binary; the boot loader passes.
+- *What the C library does* (`lib_right` in [Board.v](../ursa/isa/riscv-coq/Board.v), 2027-01-01). A call of a library function is one step, from its entry to its return. Where CompCert's semantics has a result for the call, the machine's registers, memory and events after it are those of one that the semantics has,
+  and the function makes no new block of memory that the program sees. So `malloc` is not covered. `ursa_processor` assumes the same of the library, in the definition of a processor. The functions of the library are apart from the program's code, which `laid.sh` checks, for those that are in the binary.
 - *The start* (`rv_start`): the program is in memory, the machine is at `main`, and the netlists are after a reset.
 
-Not covered are division, jump tables, built-in functions, floating point, library functions, and the circuit for several reads in flight.
+Not covered are division, jump tables, built-in functions (also `volatile` accesses), floating point, library functions that make new memory or call back, and the circuit for several reads in flight.
 
 `sh ursa/isa/riscv-coq/build.sh DIR` checks all of this, in a few minutes. It needs clones of riscv-coq and coqutil in DIR. The axioms are those that the build allows for `ursa_processor`.
 

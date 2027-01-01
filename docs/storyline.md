@@ -187,6 +187,8 @@ Commit links go to GitHub. "(chat, MM-DD HH:MM)" points to a message in the auth
 | 12-28 | Infinite runs with the poller on the netlists (`ursa_polling_net_runs`); each wire between the circuits checked | [3ca46ee1](https://github.com/CharlesAverill/ursa-major/commit/3ca46ee1) |
 | 12-29 | Several reads under way at a time, proved (`ursa_processor_ahead`) | [dca84c0a](https://github.com/CharlesAverill/ursa-major/commit/dca84c0a) |
 | 12-29 | A boot loader that checks a post-quantum signature, a case where the proved setting fits ([boot.md](boot.md)) | [47caf2ff](https://github.com/CharlesAverill/ursa-major/commit/47caf2ff) |
+| 01-01 | Wrong Verilog for constants of 64 bits, corrected. The corpus had never run on its Verilog, and now has: no wrong result ([fuzzing.md](fuzzing.md#the-corpus-on-the-verilog-2027-01-01)) | [4e323968](https://github.com/CharlesAverill/ursa-major/commit/4e323968) |
+| 01-01 | `riscv_runs` with the events of library functions ([isa-check.md](isa-check.md)) | [5d39d025](https://github.com/CharlesAverill/ursa-major/commit/5d39d025) |
 
 ## Open now
 - `goes_through` and the memory-address condition, still open.
