@@ -52,7 +52,7 @@
    let syms = Hashtbl.create 9973 in
    (let ic = open_in (Sys.getenv "ISA_SYMS") in
     try while true do Scanf.sscanf (input_line ic) "%s %s %s" (fun a _ s -> Hashtbl.replace syms s (hex ("0x" ^ a))) done with End_of_file -> close_in ic);
-@@ -146,6 +186,42 @@
+@@ -146,6 +186,43 @@
                                                       match Hashtbl.find_opt syms s with Some a -> a | None -> bad "no label %s" s) in
            k := !k + Array.length c + 1; Hashtbl.replace code b (f, c, a)
        | _ -> ()) p.AST.prog_defs;
@@ -60,12 +60,13 @@
 +  if Sys.getenv_opt "ISA_LAID" <> None then begin
 +    let base_of b = match Hashtbl.find_opt beta b with Some a -> Z.of_sint64 (Int64.logand a 0xFFFFFFFFL) | None -> Z.of_sint (-1) in
 +    let funcs = Hashtbl.fold (fun b (f, _, a) l -> (b, (f, List.map (fun x -> Z.of_sint64 (Int64.logand x 0xFFFFFFFFL)) (Array.to_list a))) :: l) code [] in
-+    (* the functions for accesses to units (placed_in, riscv-coq/Riscv.v): code, but none of the program's words are there *)
++    (* the functions for accesses to units, and those of the C library (placed_in, riscv-coq/Riscv.v): code, but none of the program's words are there *)
 +    let nothing = { fn_sig = AST.signature_main; fn_code = [] } in
 +    let access = List.filter_map (fun (id, d) -> match d with
 +      | AST.Gfun (AST.External _) when (let n = name id in String.length n > 11 && String.sub n 0 11 = "__ursa_mmio") ->
 +          let b = match Globalenvs.Genv.find_symbol se id with Some b -> b | None -> bad "no block" in
 +          (match Hashtbl.find_opt beta b with Some a -> Some (b, Int64.logand a 0xFFFFFFFFL) | None -> bad "%s has no address" (name id))
++      | AST.Gfun (AST.External (AST.EF_external _)) -> Option.bind (Globalenvs.Genv.find_symbol se id) (fun b -> Option.map (fun a -> (b, Int64.logand a 0xFFFFFFFFL)) (Hashtbl.find_opt beta b))
 +      | _ -> None) p.AST.prog_defs in
 +    let funcs = List.map (fun (b, a) -> (b, (nothing, [Z.of_sint64 a]))) access @ funcs in
 +    let own = Hashtbl.create 9973 in
@@ -89,13 +90,13 @@
 +          Printf.printf "not laid out: instruction %d at 0x%Lx, form %d\n" i a.(i) (if Obj.is_int r then - Obj.magic r - 1 else Obj.tag r)) end) f.fn_code) funcs;
 +    Printf.printf "%d functions, %d instructions, %d not laid out as they should be; addresses are multiples of 4: %b; check_all: %b\n" (List.length funcs) !n !bad_ (Check.fours funcs) (Check.check_all ge base_of funcs words);
 +    Printf.printf "%d frames are made, and nothing else is there: %b\n" (Hashtbl.length starts) !clear;
-+    if access <> [] then Printf.printf "%d functions for accesses, apart from each other and from the program's code: %b\n" (List.length access) apart;
++    if access <> [] then Printf.printf "%d functions for accesses or of the library, apart from each other and from the program's code: %b\n" (List.length access) apart;
 +    exit (if !bad_ = 0 && Check.fours funcs && Check.check_all ge base_of funcs words && apart && !clear then 0 else 1)
 +  end;
    let main = match Globalenvs.Genv.find_symbol se p.AST.prog_main with Some b -> b | None -> bad "no main" in
    (* the caller's frame, of no size: the stack pointer at the start *)
    let m0, caller = Memory.Mem.alloc m0 Z.zero Z.zero in
-@@ -171,6 +247,7 @@
+@@ -171,6 +248,7 @@
        if a.(i) <> !pc then bad "the machine is not there";
        Hashtbl.replace forms form (1 + Option.value (Hashtbl.find_opt forms form) ~default:0);
        let special = match ins with Ploadsymbol_high _ -> true | _ -> false in
@@ -103,7 +104,7 @@
        let rs', m', alive = match ins with
          | Pbuiltin (ef, args, res) ->
              let vs = List.map (arg se !rs !m) args in
-@@ -256,6 +333,7 @@
+@@ -256,6 +334,7 @@
                if !noval > u then incr undefined else incr total
            | _ -> incr undefined
          done) !live;

@@ -992,7 +992,7 @@ let () =
             let m = modname d in
             let q = Filename.quote in
             let cmd = Printf.sprintf
-                "verilator --cc -Wno-fatal -Wno-lint -Wno-style --prefix V%s --top-module %s_top --Mdir %s %s %s >%s 2>&1"
+                "verilator --cc --preproc-token-limit 10000000 -Wno-fatal -Wno-lint -Wno-style --prefix V%s --top-module %s_top --Mdir %s %s %s >%s 2>&1"
                 m m (q (Filename.concat !outdir ("V" ^ m))) (q (Filename.concat !outdir (m ^ "_top.v"))) (q fpu)
                 (q (Filename.concat !outdir (m ^ ".verilator.log"))) in
             if d.memport <> [] then fail "URSA_VERILATOR: %s has the old memory ports" d.name;
